@@ -358,7 +358,15 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const popupContents=<>{toolbar}{options}{context}</>
  return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
   {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} tabIndex={disabled?undefined:0} onKeyDown={event=>{
+   if(event.target!==event.currentTarget||tool!=='select'||gesture.current||disabled||!selectedObject||selectedObject.locked||event.altKey||event.ctrlKey||event.metaKey)return
+   const direction=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]} as Record<string,number[]>)[event.key]
+   if(!direction||!event.key.startsWith('Arrow'))return
+   event.preventDefault()
+   event.stopPropagation()
+   const step=event.shiftKey?10:1
+   patchObject({x:clamp(selectedObject.x+direction[0]*step,-320,640),y:clamp(selectedObject.y+direction[1]*step,-220,440)})
+  }} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
