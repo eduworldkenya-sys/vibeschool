@@ -8,6 +8,7 @@ import styles from './LiveClassroom.module.css'
 import ClassroomManager from './ClassroomManager'
 import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
+import VibeTutorLaunch from './VibeTutorLaunch'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
 import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
@@ -231,7 +232,7 @@ function TeacherSticker({prompt,hidden,onHide}:{prompt:Prompt|null|undefined;hid
  </div>
 }
 
-export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,scheduledBooking}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;scheduledBooking?:ScheduledBookingContext}) {
+export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext}) {
   const scheduledId=scheduledBooking?.id
   const bookedRoomRef=useRef<string|null>(scheduledBooking?.roomId??null)
   useEffect(()=>{if(scheduledBooking?.roomId)bookedRoomRef.current=scheduledBooking.roomId},[scheduledBooking?.roomId])
@@ -254,7 +255,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [studioReturn,setStudioReturn]=useState(false)
   const [studioInspector,setStudioInspector]=useState<'content'|'design'|'notes'>('content')
   const [deletedSlide,setDeletedSlide]=useState<{slide:LiveSlide;index:number}|null>(null)
-  const [beforeLibrary,setBeforeLibrary]=useState(initialStudio&&teacher)
+  const [beforeLibrary,setBeforeLibrary]=useState(initialStudio&&teacher&&!launchOnly)
   const preparedRoomId=useRef<string|null>(null)
   const preparedDeck=useRef<{title:string;slides:LiveSlide[]}|null>(null)
   const [preparedTitle,setPreparedTitle]=useState('')
@@ -667,12 +668,12 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   useEffect(()=>{if(!teacher||classId||hostMode!=='tuition')return;let cancelled=false;void call('groups').then(data=>{if(!cancelled)setGroups(data as {id:string;title:string}[])}).catch(()=>{if(!cancelled)setGroups([])});return()=>{cancelled=true}},[teacher,classId,hostMode,call])
   useEffect(()=>{
     const params=new URLSearchParams(window.location.search)
-    if(teacher&&params.get('studio')==='1')setBeforeLibrary(true)
+    if(teacher&&!launchOnly&&params.get('studio')==='1')setBeforeLibrary(true)
     const requested=params.get('mode')
     if(!classId&&teacher&&(requested==='tuition'||requested==='open')&&hostModeKey.split(',').includes(requested))setHostMode(requested)
     const id=params.get('room')
     if(!teacher&&id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))setSharedId(id)
-  },[classId,teacher,hostModeKey])
+  },[classId,teacher,hostModeKey,launchOnly])
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
@@ -1335,6 +1336,14 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     setBeforeLibrary(false)
   }
 
+  if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking){
+    const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
+    return <VibeTutorLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
+      if(error){void refresh();return}
+      if(currentClass){void act('get',currentClass.id);return}
+      void act('start',null,{title:'Untitled lesson',mode:'tuition',groupId:null})
+    }}/>
+  }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
   if(immersive&&room){
     const stage=<main ref={immersiveRef} tabIndex={-1} className={instantEntry&&teacher?styles.immersive+" "+styles.premium:styles.immersive} role="dialog" aria-modal="true" aria-label="Live classroom" onKeyDown={e=>{if((e.target as HTMLElement).closest('dialog'))return;if(instantEntry&&teacher&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!endConfirm&&!executiveInvite){e.preventDefault();setPremiumMenu(null);setCommandOpen(true);return}if(e.key==='Escape'){if(endConfirm)setEndConfirm(false);else if(premiumMenu)setPremiumMenu(null);else if(contentTab){if(!photoPreparing)setContentTab(null)}else if(rehearsalOpen)setRehearsalOpen(false);else if(panel)setPanel(null);else if(focusMode)toggleFocus()}if(e.key==='Tab'&&immersiveRef.current){const controls=Array.from(immersiveRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===immersiveRef.current)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}}>

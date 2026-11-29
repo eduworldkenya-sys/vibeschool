@@ -20,7 +20,7 @@ if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/mig
 if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
 const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
 const result=await build({
-  stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
@@ -753,6 +753,19 @@ try{
  await l.getByRole('button',{name:'First lesson page'}).click()
  await see(l,'Equivalent fractions')
  const oldTrial=await fixture.rpc(fixture.teacher,'start',null,null,{mode:'tuition',title:'Earlier invited class'},null)
+ // The public VibeTutor entry has one action and resumes without duplicating a live room.
+ const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
+ await lp.getByRole('main',{name:'VibeTutor'}).waitFor()
+ await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
+ assert.deepEqual(await lp.getByRole('button').allTextContents(),['Go Live'])
+ assert.equal(await lp.getByRole('navigation').count(),0)
+ await noPageOverflow(lp)
+ await button(lp,'Go Live').click()
+ await dialog(lp).waitFor()
+ assert.equal(new URL(lp.url()).searchParams.get('resumeRoom'),oldTrial.id,'Go Live resumes the existing room')
+ await button(lp,'Leave classroom').click()
+ await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
+ await launch.context.close()
  const standalone=await open('teacher',1024,768,'?executive=1&standalone=1')
  const st=standalone.page
  const calendar=st.getByRole('region',{name:'My teaching schedule'})
