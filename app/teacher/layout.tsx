@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useVibeChatInboxUpdates } from "@/components/vibechat/useVibeChatInboxUpdates";
 import { Avatar } from "@/components/teacher/ui";
 import TwinDrawer from "@/components/teacher/TwinDrawer";
 import { VIBETWIN_ENABLED } from "@/lib/vibetwin-availability";
@@ -106,7 +107,9 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   const [school, setSchool] = useState("");
   const [initials, setInitials] = useState("");
   const [fullName, setFullName] = useState("");
-  const [unreadConnect, setUnreadConnect] = useState(0);
+  const [chatOwner,setChatOwner]=useState('');
+  const [chatUnread,setChatUnread]=useState<{owner:string;count:number}|null>(null);
+  const unreadConnect=chatUnread?.owner===chatOwner?chatUnread.count:0;
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [creditsLoading, setCreditsLoading] = useState(true);
   const [authReady, setAuthReady] = useState(false);
@@ -114,6 +117,32 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
   const [authRetry, setAuthRetry] = useState(0);
   const teacherIdRef = useRef<string | null>(null);
 
+  // Use the same server-authorized inbox as standalone VibeChat.
+  const chatGeneration=useRef(0);
+  const chatOwnerRef=useRef('');
+  const refreshChatUnread=useCallback(async()=>{
+    const owner=chatOwnerRef.current;
+    if(!owner||!navigator.onLine)return;
+    const generation=++chatGeneration.current;
+    try{
+      const {data,error}=await supabase.rpc("vibechat_my_inbox_state");
+      if(generation!==chatGeneration.current||chatOwnerRef.current!==owner)return;
+      if(error||!Array.isArray(data)){setChatUnread(null);return;}
+      setChatUnread({owner,count:data.reduce((total,row)=>total+Math.max(0,Number(row.unread)||0),0)});
+    }catch{if(generation===chatGeneration.current&&chatOwnerRef.current===owner)setChatUnread(null);}
+  },[]);
+  useVibeChatInboxUpdates(chatOwner,refreshChatUnread);
+  useEffect(()=>{
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'||(session?.user.id&&chatOwnerRef.current!==session.user.id)){
+        chatGeneration.current++;
+        chatOwnerRef.current='';
+        setChatOwner('');
+        setChatUnread(null);
+      }
+    });
+    return()=>{chatGeneration.current++;chatOwnerRef.current='';subscription.unsubscribe();};
+  },[]);
   const refreshCredits = useCallback(() => {
     const uid = teacherIdRef.current;
     if (!uid) return;
@@ -153,6 +182,10 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
       // Session is the only hard gate for rendering the Teacher OS shell.
       // Every page/RPC retains its own server/RLS authority checks.
       teacherIdRef.current = user.id
+      if(chatOwnerRef.current!==user.id){chatGeneration.current++;setChatUnread(null);}
+      chatOwnerRef.current=user.id
+      setChatOwner(user.id)
+      void refreshChatUnread()
       setAuthReady(true)
 
       // Profile, active school and credits are shell enrichment. They must never
@@ -182,7 +215,7 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
 
     void bootstrapShell()
     return () => { cancelled = true }
-  }, [refreshCredits, router, authRetry, pathname]);
+  }, [refreshCredits, refreshChatUnread, router, authRetry, pathname]);
 
   // Onboarding routes are already server-authorized by middleware and must not be
   // blocked by the full Teacher OS bootstrap. A brand-new teacher may not yet

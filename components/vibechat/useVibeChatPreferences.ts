@@ -3,7 +3,8 @@ import {useCallback,useEffect,useRef,useState} from 'react'
 import {getSupabaseClient} from '@/lib/supabase'
 type Preference={kind:'vc'|'tuition';room_id:string;pinned:boolean;archived:boolean;muted:boolean}
 type Setting='pinned'|'archived'|'muted'
-type Incoming={key:string;unread:number;latestIncomingId?:string|null;muted?:boolean}
+type Incoming={key:string;unread:number;latestIncomingId?:string|null;latestIncomingAt?:string|null;muted?:boolean}
+type Watermark={at:number|null;ids:Set<string>}
 
 export function useVibeChatPreferences(owner:string,refreshVersion:number){
  const [preferences,setPreferences]=useState<Preference[]>([])
@@ -51,13 +52,26 @@ export function useVibeChatPreferences(owner:string,refreshVersion:number){
 }
 
 export function useVibeChatOpenAppNotifications(owner:string,enabled:boolean,inbox:Incoming[],ready:boolean){
- const seen=useRef<Map<string,string>>(new Map())
+ const seen=useRef<Map<string,Watermark>>(new Map())
  const initialized=useRef(false)
  useEffect(()=>{seen.current=new Map();initialized.current=false},[owner,enabled])
  useEffect(()=>{
   if(!owner||!enabled||!ready)return
-  const changed=inbox.filter(c=>c.latestIncomingId&&c.unread>0&&!c.muted&&seen.current.get(c.key)!==c.latestIncomingId)
-  for(const c of inbox)if(c.latestIncomingId)seen.current.set(c.key,c.latestIncomingId)
+  const changed=inbox.filter(c=>{
+   if(!c.latestIncomingId)return false
+   const parsed=c.latestIncomingAt?Date.parse(c.latestIncomingAt):NaN
+   const at=Number.isFinite(parsed)?parsed:null
+   const previous=seen.current.get(c.key)
+   // Older snapshots (for example after a teacher hides the latest message)
+   // must not cause a new alert. Track same-millisecond identities as well.
+   if(previous?.at!=null&&at!=null&&at<previous.at)return false
+   if(previous?.ids.has(c.latestIncomingId))return false
+   const ids=previous&&(at===null||previous.at===at)?new Set(previous.ids):new Set<string>()
+   ids.add(c.latestIncomingId)
+   if(ids.size>256)ids.delete(ids.values().next().value!)
+   seen.current.set(c.key,{at:at??previous?.at??null,ids})
+   return c.unread>0&&!c.muted
+  })
   const first=!initialized.current
   initialized.current=true
   // Never show a backlog on first load. Keep lock-screen text generic.
