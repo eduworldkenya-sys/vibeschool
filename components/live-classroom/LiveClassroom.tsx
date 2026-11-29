@@ -8,7 +8,7 @@ import styles from './LiveClassroom.module.css'
 import ClassroomManager from './ClassroomManager'
 import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
-import VibeTutorLaunch from './VibeTutorLaunch'
+import VibeClassLaunch from './VibeClassLaunch'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
 import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
@@ -1338,7 +1338,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
 
   if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking){
     const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
-    return <VibeTutorLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
+    return <VibeClassLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
       if(error){void refresh();return}
       if(currentClass){void act('get',currentClass.id);return}
       void act('start',null,{title:'Untitled lesson',mode:'tuition',groupId:null})

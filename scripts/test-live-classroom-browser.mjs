@@ -753,9 +753,9 @@ try{
  await l.getByRole('button',{name:'First lesson page'}).click()
  await see(l,'Equivalent fractions')
  const oldTrial=await fixture.rpc(fixture.teacher,'start',null,null,{mode:'tuition',title:'Earlier invited class'},null)
- // The public VibeTutor entry has one action and resumes without duplicating a live room.
+ // The public VibeClass entry has one action and resumes without duplicating a live room.
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
- await lp.getByRole('main',{name:'VibeTutor'}).waitFor()
+ await lp.getByRole('main',{name:'VibeClass'}).waitFor()
  await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
  assert.deepEqual(await lp.getByRole('button').allTextContents(),['Go Live'])
  assert.equal(await lp.getByRole('navigation').count(),0)
