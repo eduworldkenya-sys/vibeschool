@@ -4,7 +4,7 @@ import test from "node:test";
 
 const migration=readFileSync("supabase/migrations/20261114035040_vibetutor_private_teaching_unification.sql","utf8");
 const student=readFileSync("app/student/tutoring/page.tsx","utf8");
-const tutor=readFileSync("app/teacher/tutoring/students/page.tsx","utf8");
+const tutor=readFileSync("components/vibetutor/TuitionStudents.tsx","utf8");
 const tasks=readFileSync("app/student/tasks/page.tsx","utf8");
 const ui=readFileSync("components/vibetutor/PrivateTutorTasks.tsx","utf8");
 const groups=readFileSync("components/vibetutor/PrivateTutorGroups.tsx","utf8");

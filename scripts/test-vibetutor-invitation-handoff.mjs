@@ -65,6 +65,6 @@ const signedIn = await run({ data: { user: { id: 'student' } }, error: null });
 assert.equal(signedIn.redirects.length, 0);
 assert.deepEqual(signedIn.calls.sort(), ['vibetutor_preview_student_invite', 'vibetutor_student_inbox']);
 assert.equal(signedIn.calls.includes('vibetutor_claim_student_invite'), false, 'Viewing a link must not accept it');
-const tutor = readFileSync('app/teacher/tutoring/students/page.tsx', 'utf8');
+const tutor = readFileSync('components/vibetutor/TuitionStudents.tsx', 'utf8');
 assert.equal(tutor.split('Create invitation link').length - 1, 1);
 console.log('VibeTutor invitation handoff: PASS (missing session, no session, network error, signed-in preview, no automatic acceptance, single create action)');

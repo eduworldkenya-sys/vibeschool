@@ -12,7 +12,7 @@ import styles from './OnlineTeacherWorkspace.module.css'
 
 const dates=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short'})
 const weekdays=['Mon','Tue','Wed','Thu','Fri','Sat','Sun']
-const scheduleHref='/teacher/tutoring/students?tool=lessons'
+const scheduleHref='/onlineteacherv1/learners?tool=lessons'
 const detailHref=(lesson:TuitionTimetableLesson)=>scheduleHref+'&invitation='+encodeURIComponent(lesson.invitation_id)
 const availabilityHref='/vibetutor/availability'
 const home='/onlineteacherv1'
@@ -29,7 +29,7 @@ function LessonItem({lesson,now}:{lesson:TuitionTimetableLesson;now:number}){
  </Link>
 }
 
-export default function OnlineTeacherWorkspace({children,back='/teacher/pulse',scheduleOnly=false,onOpenStudio}:{children?:ReactNode;back?:string;scheduleOnly?:boolean;onOpenStudio?:()=>void}){
+export default function OnlineTeacherWorkspace({children,back='/onlineteacherv1',scheduleOnly=false,onOpenStudio}:{children?:ReactNode;back?:string;scheduleOnly?:boolean;onOpenStudio?:()=>void}){
  const {lessons,error,loading,refresh}=useTuitionTimetable()
  const [now,setNow]=useState(()=>Date.now())
  const [offset,setOffset]=useState(0)
@@ -66,7 +66,7 @@ export default function OnlineTeacherWorkspace({children,back='/teacher/pulse',s
  const currentWeek=tuitionLessonsBetween(lessons,monday(today),dayAt(monday(today),6))
  const completed=currentWeek.filter(l=>tuitionLessonState(l,now)==='completed').length
  return <main id="workspace-home" className={styles.workspace}>
-  <header className={styles.header}><Link className={styles.back} href={scheduleOnly?home:back}><ArrowLeft size={18}/><span>{scheduleOnly?'Home':'Teacher workspace'}</span></Link><div className={styles.brand}><span>VibeSchool</span><h1>{scheduleOnly?'My schedule':'Online teaching'}</h1></div><Link className={styles.profile} href="/vibetutor/become-tutor" aria-label="Tutor profile"><UserRound size={22}/></Link></header>
+  <header className={styles.header}>{(scheduleOnly || back!==home)&&<Link className={styles.back} href={scheduleOnly?home:back}><ArrowLeft size={18}/><span>{scheduleOnly?'Home':'Back'}</span></Link>}<div className={styles.brand}><span>VibeSchool</span><h1>{scheduleOnly?'My schedule':'Online teaching'}</h1></div><Link className={styles.profile} href="/vibetutor/become-tutor" aria-label="Tutor profile"><UserRound size={22}/></Link></header>
   {!scheduleOnly&&<section className={styles.hero} id="teach" aria-label="Teaching controls"><div><small>YOUR TEACHING WORKSPACE</small><h2>Ready to teach?</h2><p>Start an instant class or prepare your next lesson.</p></div><div className={styles.heroActions}>{children}</div></section>}
   {!scheduleOnly&&<section className={styles.summary} aria-label="Schedule insights" id="insights">
     <div><span>Upcoming lessons</span><strong>{ready?upcoming.length:'—'}</strong></div>
@@ -79,7 +79,7 @@ export default function OnlineTeacherWorkspace({children,back='/teacher/pulse',s
    <div className={styles.calendarActions}><button className={styles.action} type="button" aria-expanded={bookingOpen} onClick={()=>setBookingOpen(v=>!v)}>{bookingOpen?'Close booking':'Schedule lesson'}</button><Link className={styles.secondary} href={availabilityHref}>Set availability</Link><button type="button" onClick={refresh} disabled={loading}>Refresh</button></div>
    {bookingOpen&&<section className={styles.bookingPanel} aria-label="New lesson booking">
     <h3>Book a private lesson</h3>
-    {connectionState==='loading'?<p role="status">Loading connected learners…</p>:connectionState==='error'?<div role="alert">Could not load learners. <button type="button" onClick={()=>setConnectionRetry(v=>v+1)}>Retry learners</button></div>:connections.length===0?<p>No accepted learners yet. <Link className={styles.secondary} href="/teacher/tutoring/students">Invite a learner</Link></p>:<>
+    {connectionState==='loading'?<p role="status">Loading connected learners…</p>:connectionState==='error'?<div role="alert">Could not load learners. <button type="button" onClick={()=>setConnectionRetry(v=>v+1)}>Retry learners</button></div>:connections.length===0?<p>No accepted learners yet. <Link className={styles.secondary} href="/onlineteacherv1/learners">Invite a learner</Link></p>:<>
      <label>Connected learner<select value={connectionId} onChange={e=>setConnectionId(e.target.value)}>{connections.map(c=><option key={c.id} value={c.id}>{c.student||'Connected learner'}</option>)}</select></label>
      {connectionId&&<TuitionLessonBookingForm key={connectionId} invitationId={connectionId} onBooked={()=>{setOffset(0);refresh()}}/>}
     </>}
@@ -95,14 +95,14 @@ export default function OnlineTeacherWorkspace({children,back='/teacher/pulse',s
   {!scheduleOnly&&<section aria-label="Teaching tools" className={styles.tools}><h2>Workspace</h2><div className={styles.tiles}>
     {[
       {name:'Schedule',detail:'Weekly bookings',icon:CalendarDays,href:'#schedule'},
-      {name:'My learners',detail:'Learners and groups',icon:Users,href:'/teacher/tutoring/students'},
+      {name:'My learners',detail:'Learners and groups',icon:Users,href:'/onlineteacherv1/learners'},
       {name:'Live Studio',detail:'Prepare and rehearse',icon:Presentation,href:'#teach'},
       {name:'Earnings',detail:'Not enabled yet',icon:Wallet,href:null},
       {name:'VibeChat',detail:'Messages',icon:MessageCircle,href:'/vibechat'},
       {name:'Resources',detail:'Browse and prepare teaching resources',icon:BookOpen,href:'#teach'},
       {name:'Insights',detail:'Schedule overview',icon:ChartNoAxesColumn,href:'#insights'},
       {name:'Tutor profile',detail:'Subjects and rates',icon:UserRound,href:'/vibetutor/become-tutor'},
-      {name:'Assignments',detail:'Tasks and feedback',icon:ClipboardList,href:'/teacher/tutoring/students?tool=tasks'}
+      {name:'Assignments',detail:'Tasks and feedback',icon:ClipboardList,href:'/onlineteacherv1/learners?tool=tasks'}
     ].map(({name,detail,icon:Icon,href})=>(name==='Resources'||name==='Live Studio')&&onOpenStudio?<button key={name} type="button" className={styles.tile} onClick={onOpenStudio}><Icon size={21}/><strong>{name}</strong><small>{detail}</small></button>:href?<Link key={name} className={styles.tile} href={href}><Icon size={21}/><strong>{name}</strong><small>{detail}</small></Link>:<div key={name} className={styles.tile} aria-disabled="true"><Wallet size={21}/><strong>{name} <Lock size={13}/></strong><small>{detail}</small></div>)}
   </div></section>}
   <nav className={styles.nav} aria-label="Online teacher navigation">
