@@ -27,23 +27,21 @@ language sql stable security definer set search_path='' as $members$
  and vibe_live.can_join(s.id,r.teacher_id,r.mode,r.class_id,r.school_id,r.group_id)
  and (select count(*) from public.students candidate
       where candidate.profile_id=s.profile_id and vibe_live.eligible_student(candidate.id))=1
- and (r.mode<>'open' or exists(select 1 from vibe_live.waiting_requests w
-      where w.session_id=r.id and w.student_id=s.id and w.status='admitted')
-      and exists(select 1 from public.vibetutor_student_invitations i
-       where i.tutor_id=r.teacher_id and i.student_id=s.id and i.status='accepted'))
+
 $members$;
 revoke all on function private.vibechat_classroom_admitted(uuid) from public,anon,authenticated;
 
--- One stable key for an existing school class or consent-backed tuition group;
--- otherwise the real session is the scope. Never merge audiences by title.
+-- Use the stable school class or consent-backed tuition group identity.
 create function private.vibechat_classroom_scope(p_session uuid)
 returns text language sql stable security definer set search_path='' as $scope$
  select case
   when r.mode='school' then 'school:'||r.teacher_id||':'||r.school_id||':'||r.class_id
-  when r.mode='tuition' and r.group_id is not null then 'tuition:'||r.teacher_id||':'||r.group_id
-  else 'session:'||r.id end
+  when r.mode='tuition' then 'tuition:'||r.teacher_id||':'||r.group_id end
  from vibe_live.sessions r
  where r.id=p_session and r.status='active' and r.expires_at>now()
+ -- Open rooms can admit a guest at any time. Keep one session-local chat
+ -- for the entire room, even when some attendees also have tuition consent.
+ and (r.mode='school' or (r.mode='tuition' and r.group_id is not null))
  and vibe_live.host_allowed(r.teacher_id,r.mode,r.class_id,r.school_id,r.group_id)
  and (auth.uid()=r.teacher_id or exists(select 1 from private.vibechat_classroom_admitted(r.id) m where m.profile_id=auth.uid()))
  and (select count(*) from private.vibechat_classroom_admitted(r.id))>=2
@@ -105,8 +103,7 @@ returns boolean language sql stable security definer set search_path='' as $memb
    select 1 from public.students s where s.profile_id=p_user
    and vibe_live.can_join(s.id,origin.teacher_id,origin.mode,origin.class_id,origin.school_id,origin.group_id)
    and (select count(*) from public.students candidate where candidate.profile_id=p_user and vibe_live.eligible_student(candidate.id))=1
-   and (origin.mode<>'open' or (exists(select 1 from vibe_live.waiting_requests w where w.session_id=origin.id and w.student_id=s.id and w.status='admitted')
-     and exists(select 1 from public.vibetutor_student_invitations i where i.tutor_id=origin.teacher_id and i.student_id=s.id and i.status='accepted')))
+
   ))
  )
 $member$;
