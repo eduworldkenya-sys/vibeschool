@@ -1083,6 +1083,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const canNavigateSlides=teacher&&!busy&&!draftLoading&&online&&room?.status==='active'
   function editSlide(patch:Partial<LiveSlide>){setSlides(items=>items.map((item,i)=>i===slideIndex?{...item,...patch}:item))}
   const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
+  const [vibeSlideRailOpen,setVibeSlideRailOpen]=useState(false)
   const [photoPreparing,setPhotoPreparing]=useState(false)
   const photoLock=useRef(false)
   async function preparePhotoSlide(index:number,revealCount?:number){
@@ -1368,7 +1369,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
         <div className={styles.vibeSlideBar}>
-          <button type="button" aria-expanded={!slideRailCollapsed} onClick={()=>setSlideRailCollapsed(v=>!v)}><PanelTop size={17}/> Slides</button>
+          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}><PanelTop size={17}/> Slides</button>
           <button type="button" disabled={locked||!!editingLive||slides.length>=30} onClick={()=>addSlide()}>+ Add slide</button>
           <button type="button" aria-label="Previous slide" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>‹</button>
           <small>{slideIndex+1} / {slides.length}</small>
@@ -1378,10 +1379,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           {!editingLive&&<button type="button" disabled={locked||!selectedLive||!prompt||!canEditCurrentSlide(prompt.body)||room.status!=='active'||!online||process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED!=='true'} onClick={openCurrentSlide}>Edit live</button>}
           {!editingLive&&<button type="button" className={styles.vibeSlideShow} disabled={locked||!canNavigateSlides||!slideText} onClick={()=>presentSlide(slideIndex)}>Show to class</button>}
         </div>
-        <div className={styles.vibeSlideGrid} data-collapsed={slideRailCollapsed}>
-          {!slideRailCollapsed&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>setSlideIndex(i)}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
+        <div className={styles.vibeSlideGrid} onKeyDown={e=>{if(e.key==='Escape'&&vibeSlideRailOpen){e.stopPropagation();setVibeSlideRailOpen(false)}}}>
+          {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
           <section className={styles.vibeSlideCanvas} aria-label="Slide canvas">
-            {editingLive&&prompt?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} allowActivities={false} onChange={editSlide}/>}
+            {editingLive&&prompt?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} allowActivities={false} floatingTools onChange={editSlide}/>}
           </section>
         </div>
       </div>}
