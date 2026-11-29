@@ -84,6 +84,8 @@ jobs:
         run: node scripts/test-live-classroom-pilot.mjs
       - name: Verify private persistent VibeChat class scope and group binding
         run: node scripts/test-vibechat-classroom-authority.mjs
+      - name: Verify authorized Viber attendance and assessment evidence
+        run: node scripts/test-live-viber-evidence.mjs
       - name: Verify booked-room authorization, isolation and cancellation
         run: node scripts/test-live-tuition-booking.mjs
       - name: Verify private VibeMesh signaling and microphone lifecycle

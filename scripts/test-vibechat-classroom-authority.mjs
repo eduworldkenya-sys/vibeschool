@@ -19,6 +19,9 @@ try {
  await db.exec(migration('20261125000200_live_breakout_discussions.sql'))
  await db.exec(migration('20261127173000_live_classroom_slide_update.sql'))
  await db.exec(migration('20261129142400_live_classroom_canvas_image_objects.sql'))
+ // Reconstruct Viber migrations preceding the VibeChat authority migration on main.
+ await db.exec(migration('20261129194203_live_classroom_viber_evidence.sql'))
+ await db.exec(migration('20261129200004_live_classroom_viber_presence.sql'))
  const groups=migration('20261124235600_vibechat_groups.sql')
  const receipts=migration('20261124235100_vibechat_realtime_receipts.sql')
  const discovery=migration('20261123071500_vibechat_contact_discovery_typing.sql')
@@ -79,6 +82,8 @@ try {
  await assert.rejects(rpc(b,'dm_list',r.id),/live_join_required/)
  await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/live_not_authorized/)
  await rpc(b,'join',r.id)
+ const integratedRoster=(await rpc(teacher,'get',r.id)).participants
+ assert.ok(integratedRoster.some(p=>p.studentId===id(30)&&p.connection==='recent'&&Number.isFinite(Date.parse(p.joinedAt))),'Viber presence survives canonical chat binding')
  assert.ok((await db.query('select vibechat_thread_id from vibe_live.sessions where id=$1',[r.id])).rows[0].vibechat_thread_id)
  const key=await scope(teacher,r.id)
  assert.ok(key.startsWith('school:'))

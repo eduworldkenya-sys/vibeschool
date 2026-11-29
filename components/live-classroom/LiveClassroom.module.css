@@ -587,7 +587,9 @@
 .managerTile strong{overflow-wrap:anywhere;text-align:center;font-size:12px}
 .managerTile small{font-size:11px}
 .managerGrid .managerTile[data-state=joined]{background:#64748b30;border-color:#94a3b8}
-.managerGrid .managerTile[data-state=answered]{background:#22c55e26;border-color:#22c55e}
+.managerGrid .managerTile[data-state=answered]{background:#dbeafe;border-color:#93c5fd}
+.managerGrid .managerTile[data-state=correct]{background:#dcfce7;border-color:#16a34a}
+.managerGrid .managerTile[data-state=incorrect]{background:#fee2e2;border-color:#dc2626}
 .managerGrid .managerTile[data-state=help]{background:#eab30830;border-color:#eab308}
 .managerGrid .managerTile[aria-pressed=true]{outline:2px solid currentColor;outline-offset:2px}
 .managerDetail{border:1px solid currentColor;border-radius:8px;padding:10px;display:grid;gap:8px;overflow-wrap:anywhere}
@@ -944,3 +946,8 @@
 .chatSheet>section{max-height:35%;overflow:auto;flex-shrink:0}
 .chatSheet .classChatHeader small{color:var(--vc-muted,#475569)}
 .chatSheet .classChatActions button{color:var(--vc-ink,#14263d)}
+.managerRoster{display:grid;gap:6px}.managerRoster>.managerTile{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px;min-width:0}.managerDetail dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:12px}.managerDetail dd{margin:0;overflow-wrap:anywhere}.managerTile strong{overflow-wrap:anywhere}
+
+.viberActivityHistory{display:grid;gap:6px;list-style:none;padding:0;margin:0}.viberActivityHistory li{display:grid;gap:3px;border:1px solid #cbd5e1;padding:8px;overflow-wrap:anywhere}.viberActivityHistory time{font-size:11px;color:inherit}.viberActivityHistory [data-outcome=correct]{color:#15803d}.viberActivityHistory [data-outcome=incorrect]{color:#b91c1c}
+
+.managerGrid .managerTile[data-state=recent]{background:#dcfce7;border-color:#16a34a}.managerGrid .managerTile[data-state=interrupted]{background:#fef3c7;border-color:#d97706}

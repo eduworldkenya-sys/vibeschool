@@ -135,3 +135,18 @@ for(const expected of ["learnerTool==='work'","liveAnswerChoices(prompt.body)","
 const learnerCss=readFileSync(new URL('../components/live-classroom/LiveClassroom.module.css',import.meta.url),'utf8')
 assert.ok(learnerCss.includes('.answerChoices')&&learnerCss.includes('.workpadActions'))
 console.log('PASS: explicit choice handling and scoped learner working remain private until authorized submission')
+
+const {liveResponseOutcome,readViberEvidence}=await import('../lib/live/learnerActivity.ts')
+const keyed={id:'q1',kind:'quiz',body:'Choose one.\nA. One\nB. Two',answerKey:'B. Two\n\nExplanation: Two halves.',revealed:false}
+assert.equal(liveResponseOutcome(keyed,'B. Two'),'correct')
+assert.equal(liveResponseOutcome(keyed,'A. One'),'incorrect')
+assert.equal(liveResponseOutcome(keyed,null),'no-response')
+assert.equal(liveResponseOutcome(keyed,'unrecognized answer'),'submitted')
+assert.equal(liveResponseOutcome({...keyed,kind:'poll'},'A. One'),'submitted')
+assert.equal(liveResponseOutcome({...keyed,answerKey:'Two'},'B. Two'),'submitted')
+assert.equal(liveResponseOutcome({...keyed,body:'Explain your answer'},'B. Two'),'submitted')
+assert.equal(liveResponseOutcome(null,'B. Two'),'no-activity')
+assert.deepEqual(readViberEvidence({studentId:'v1',activities:[]},'v1'),{studentId:'v1',activities:[]})
+assert.throws(()=>readViberEvidence({studentId:'v2',activities:[]},'v1'))
+assert.throws(()=>readViberEvidence({studentId:'v1',activities:[{promptId:'q1',answer:null,submittedAt:null,workbookStatus:'draft'}]},'v1'))
+console.log('Viber assessment projection: exact choices, polls, free text, no responses and evidence validation passed')

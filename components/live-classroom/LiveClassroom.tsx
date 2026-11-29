@@ -46,7 +46,7 @@ import { validLessonId } from '@/lib/teaching/liveLessonLinks'
 import LiveLessonReview from './LiveLessonReview'
 import TeachingKit from '@/components/teacher/TeachingKit'
 import {TeachingModelPicker} from './TeachingModelPicker'
-import { liveAnswerChoices, addWorkToPrivateNotes } from '@/lib/live/learnerActivity'
+import { liveAnswerChoices, addWorkToPrivateNotes, readViberEvidence } from '@/lib/live/learnerActivity'
 import type { LessonDeliveryStep } from '@/lib/teaching/lessonPlanCodec'
 
 type ClassroomMode = 'school' | 'tuition' | 'homeschool' | 'open'
@@ -58,7 +58,7 @@ type TeachingPhase = 'teaching' | 'activity' | 'discussion'
 const phaseLabels:Record<TeachingPhase,string>={teaching:'Teach',activity:'Activity',discussion:'Discuss'}
 type Prompt = { id: string; kind: Mode; body: string; answerKey: string | null; revealed: boolean }
 type HistoryPrompt = Prompt & { position: number; createdAt: string }
-type Participant = { studentId: string; name: string; needsHelp: boolean; answer: string | null; unreadDm?: number }
+type Participant = { studentId: string; name: string; needsHelp: boolean; answer: string | null; unreadDm?: number; joinedAt?:string; lastSeenAt?:string|null; observedAttendanceSeconds?:number|null; connection?:'recent'|'interrupted'|'unknown'|'ended' }
 type PresenterPosition = {roomId:string;promptId:string;currentPromptId:string;ratio:number}
 type WaitingRequest = {studentId:string;name:string;requestedAt:string}
 type LiveQuestion = {id:string;body:string;reply:string|null;name?:string}
@@ -475,13 +475,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     try {
       const current=active.current
       if(current&&current.status!=='ended') {
-        const next=await call('get',current.id) as Room
+        const next=await call('get',current.id,null,teacher?{}:{observePresence:true}) as Room
         if(mounted.current&&generation.current===stamp) accept(next)
       } else if(!current) {
         const resumeId=recoverRoomId()
         if(resumeId&&scheduledId&&resumeId!==bookedRoomRef.current)roomUrl(null)
         if(resumeId&&(!scheduledId||resumeId===bookedRoomRef.current)){
-          const next=await call('get',resumeId) as Room
+          const next=await call('get',resumeId,null,teacher?{}:{observePresence:true}) as Room
           if(mounted.current&&generation.current===stamp){accept(next);setError('')}
           return true
         }
@@ -872,6 +872,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   )).sort((a,b)=>Number(b.id===sharedId)-Number(a.id===sharedId)||Number(a.mode==='open')-Number(b.mode==='open'))
   const prompt=room?.prompt
   const history=room?historyFor(room):[]
+  const evidenceRoomId=room?.id
+  const loadViberEvidence=useCallback(async(studentId:string)=>{
+    if(!teacher||!evidenceRoomId)throw Error('Viber history unavailable')
+    const result=await call('get',evidenceRoomId,null,{viberEvidenceStudentId:studentId}) as Room&{viberEvidence?:unknown}
+    if(result.id!==evidenceRoomId||result.teacher!==true)throw Error('Viber history unavailable')
+    return readViberEvidence(result.viberEvidence,studentId)
+  },[teacher,evidenceRoomId,call])
   const teachingPhase=room?.teachingPhase??(prompt&&['quiz','exercise','poll'].includes(prompt.kind)?'activity':'teaching')
   const lessonMaterials=history.filter(item=>item.kind==='teach'||item.kind==='board')
   const lessonActivities=history.filter(item=>['quiz','exercise','poll'].includes(item.kind))
@@ -1365,7 +1372,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const selectedLive=!!liveSlide&&liveSlide.number===slideIndex+1&&liveSlide.total===slides.length
     return createPortal(<VibeClassRoom key={room.id} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
       online={online} busy={busy} error={error} focusMode={focusMode}
-      participants={participants} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
+      participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} privateChat={(recipient,onClose)=><LivePrivateChat key={room.id+':'+recipient.studentId} roomId={room.id} teacher recipient={recipient} status={room.status} command={call} onClose={onClose}/>} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
       onAdmission={(studentId,admit)=>void decideAdmission(studentId,admit)}
       onAcknowledge={studentId=>void act('ack',null,{studentId})}
       onFullscreen={toggleFocus} onRetry={()=>void refresh()}
@@ -1539,7 +1546,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           {(mode==='quiz'||mode==='exercise')&&<label>Answer (hidden until reveal)<textarea maxLength={2000} value={key} onChange={e=>setKey(e.target.value)}/></label>}
           <button className={styles.primary} disabled={busy||room.status!=='active'||!content.trim()}>Share with class</button>
         </form>}
-        {panel==='learners'&&<><LiveWorkbook roomId={room.id} teacher={teacher} status={room.status} online={online} questions={history} currentId={prompt?.id} command={call} joined={participants.length}/><ClassroomManager key={room.id} participants={participants} waitingCount={room.waitingCount??0} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} busy={busy} stale={!online||!!error} onMessage={p=>{setPrivateTarget({studentId:p.studentId,name:p.name});setPanel(null);setReviewId(null);setEditingBoard(false)}} onAcknowledge={studentId=>void act('ack',null,{studentId})}/>{room.mode==='open'&&<section aria-label="Waiting room" className={styles.waitingRoom}><h3>Waiting room · {waitingRequests.length}</h3><small>Only eligible learners can request entry. The teacher approves admission.</small>{waitingError&&<p role="alert">{waitingError}</p>}{!waitingRequests.length?<p>No pending requests.</p>:<ul className={styles.participants}>{waitingRequests.map(w=><li key={w.studentId}><strong>{w.name}</strong><div className={styles.waitingActions}><button type="button" disabled={busy||!online} onClick={()=>void decideAdmission(w.studentId,true)}>Admit</button><button type="button" disabled={busy||!online} onClick={()=>void decideAdmission(w.studentId,false)}>Decline</button></div></li>)}</ul>}</section>}<h3>Private questions</h3>{(room.questions??[]).map(q=><form key={q.id} onSubmit={e=>{e.preventDefault();void act('reply',null,{questionId:q.id,body:replyDrafts[q.id]??''})}}><div className={styles.messageExchange}><div className={styles.messageBubble}><small>{q.name??'Learner'} → You</small><span>{q.body}</span></div>{q.reply&&<div className={styles.messageBubble} data-own="true"><small>You → {q.name??'Learner'}</small><span>{q.reply}</span><small>Sent</small></div>}</div>{!q.reply?<><label>Reply privately<textarea maxLength={1000} value={replyDrafts[q.id]??''} disabled={busy} onChange={e=>setReplyDrafts(items=>({...items,[q.id]:e.target.value}))}/></label><button disabled={busy||!online||!(replyDrafts[q.id]??'').trim()}>Send reply</button></>:<small>Reply saved. Start another private conversation through the learner list.</small>}</form>)}</>}
+        {panel==='learners'&&<><LiveWorkbook roomId={room.id} teacher={teacher} status={room.status} online={online} questions={history} currentId={prompt?.id} command={call} joined={participants.length}/><ClassroomManager key={room.id} participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} waitingCount={room.waitingCount??0} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} busy={busy} stale={!online||!!error} onMessage={p=>{setPrivateTarget({studentId:p.studentId,name:p.name});setPanel(null);setReviewId(null);setEditingBoard(false)}} onAcknowledge={studentId=>void act('ack',null,{studentId})}/>{room.mode==='open'&&<section aria-label="Waiting room" className={styles.waitingRoom}><h3>Waiting room · {waitingRequests.length}</h3><small>Only eligible learners can request entry. The teacher approves admission.</small>{waitingError&&<p role="alert">{waitingError}</p>}{!waitingRequests.length?<p>No pending requests.</p>:<ul className={styles.participants}>{waitingRequests.map(w=><li key={w.studentId}><strong>{w.name}</strong><div className={styles.waitingActions}><button type="button" disabled={busy||!online} onClick={()=>void decideAdmission(w.studentId,true)}>Admit</button><button type="button" disabled={busy||!online} onClick={()=>void decideAdmission(w.studentId,false)}>Decline</button></div></li>)}</ul>}</section>}<h3>Private questions</h3>{(room.questions??[]).map(q=><form key={q.id} onSubmit={e=>{e.preventDefault();void act('reply',null,{questionId:q.id,body:replyDrafts[q.id]??''})}}><div className={styles.messageExchange}><div className={styles.messageBubble}><small>{q.name??'Learner'} → You</small><span>{q.body}</span></div>{q.reply&&<div className={styles.messageBubble} data-own="true"><small>You → {q.name??'Learner'}</small><span>{q.reply}</span><small>Sent</small></div>}</div>{!q.reply?<><label>Reply privately<textarea maxLength={1000} value={replyDrafts[q.id]??''} disabled={busy} onChange={e=>setReplyDrafts(items=>({...items,[q.id]:e.target.value}))}/></label><button disabled={busy||!online||!(replyDrafts[q.id]??'').trim()}>Send reply</button></>:<small>Reply saved. Start another private conversation through the learner list.</small>}</form>)}</>}
         {panel==='plan'&&<div className={styles.planGuide}>
           <strong>Lesson Plan · {linkedPlan?.title}</strong>
           <small>Private teaching guidance. Nothing on this panel is shared with learners.</small>
@@ -1639,6 +1646,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         return item?<LiveStageInk key={endedRoom.id+':'+item.id+':teacher'} roomId={endedRoom.id} promptId={item.id} currentId={prompt?.id} teacher status={endedRoom.status} online={online} participants={participants} command={call} version={endedRoom.version}><SharedPrompt prompt={item} roomId={endedRoom.id}/></LiveStageInk>:null
       }}
       work={<LiveWorkbook roomId={room.id} teacher status={room.status} online={online} questions={history} currentId={prompt?.id} command={call} joined={participants.length}/>}
+      vibers={<ClassroomManager key={room.id} participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} waitingCount={0} pendingQuestions={0} busy={busy} stale={!online||!!error} readOnly onMessage={()=>{}} onAcknowledge={()=>{}}/>}
       files={<LiveClassFiles roomId={room.id} teacher status="ended"/>}
       followup={room.mode!=='open'?<LiveIndependentStudy showUnavailable key={room.id} classId={room.mode==='school'?classId:null} teacher mode={room.mode} roomId={room.id}/>:undefined}/>
   }
