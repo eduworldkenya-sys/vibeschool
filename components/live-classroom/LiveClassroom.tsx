@@ -1577,7 +1577,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       <button type="button" disabled={!canNavigateSlides||photoPreparing||!!conflictDraft} onClick={()=>void returnToPreparedSlide()}>Return to slide {returnSlide.number}</button>
       {instantEntry&&<small>{returnSlide.title||'Prepared lesson'}</small>}
     </div>}
-    {teacher&&instantEntry&&panel===null&&!contentTab&&!editingBoard&&reviewId===null&&liveSlide&&(!focusMode||focusDock)&&<section className={styles.deliveryGuidance} aria-label="Private teaching guidance">
+    {teacher&&instantEntry&&panel===null&&!editingBoard&&reviewId===null&&liveSlide&&(!focusMode||focusDock)&&<section className={styles.deliveryGuidance} aria-label="Private teaching guidance">
       <span>Slide {liveSlide.number} of {liveSlide.total}{plannedMinutes>0?` · ${plannedMinutes} min planned`:''}</span>
       {upcomingSlide&&<span>Up next: {upcomingSlide.title||'Untitled slide'}{studioMinutes(upcomingSlide)>0?` · ${studioMinutes(upcomingSlide)} min`:''}</span>}
       {liveNotes&&<details><summary>Private teacher notes</summary><p>{liveNotes}</p></details>}
