@@ -16,11 +16,11 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026110612321
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261128070000_live_tuition_booking.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261125000100_live_slide_study.sql',import.meta.url),'utf8'))
 const liveUpdateEnabled=process.env.TEST_LIVE_SLIDE_UPDATE==='1'
-if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
-if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
-if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
+await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
+await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129194203_live_classroom_viber_evidence.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129200004_live_classroom_viber_presence.sql',import.meta.url),'utf8'))
+await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
 const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
 const result=await build({
   stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
@@ -1079,6 +1079,38 @@ try{
  await boardTools.click()
  await lp.mouse.click(rulerCorner.x,rulerCorner.y)
  assert.equal(await drawing.locator('[data-selection-outline]').count(),1,'Ungroup restores independent selection')
+ const beforePinch=await drawing.getAttribute('viewBox')
+ const fixedObjects=await readPositions()
+ const center=await drawing.evaluate(svg=>{
+  const point=new DOMPoint(195,108).matrixTransform(svg.getScreenCTM())
+  return {x:Math.round(point.x),y:Math.round(point.y)}
+ })
+ const worldAt=point=>drawing.evaluate((svg,point)=>{
+  const world=new DOMPoint(point.x,point.y).matrixTransform(svg.getScreenCTM().inverse())
+  return {x:world.x,y:world.y}
+ },point)
+ const anchor=await worldAt(center)
+ const endCenter={x:center.x+12,y:center.y+9}
+ const touchPoints=(point,distance)=>[-distance,distance].map((dx,id)=>({x:point.x+dx,y:point.y,id}))
+ const touchSession=await lp.context().newCDPSession(lp)
+ try{
+  await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+  await touchSession.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:touchPoints(center,16)})
+  await touchSession.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:touchPoints(endCenter,36)})
+  await touchSession.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+ }finally{
+  await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:false})
+  await touchSession.detach()
+ }
+ assert.notEqual(await drawing.getAttribute('viewBox'),beforePinch,'Pinching changes the camera')
+ const afterPinch=await worldAt(endCenter)
+ assert.ok(Math.hypot(afterPinch.x-anchor.x,afterPinch.y-anchor.y)<1,'The same canvas point stays under the moving midpoint')
+ assert.deepEqual(await readPositions(),fixedObjects,'Pinching leaves the document unchanged')
+ await boardTools.click()
+ await boardWorkspace.getByRole('button',{name:'Fit canvas',exact:true}).click()
+ assert.equal(await drawing.getAttribute('viewBox'),beforePinch,'Fit restores the full page')
+ assert.deepEqual(await readPositions(),fixedObjects,'Fit leaves the document unchanged')
+ await boardTools.click()
 
 
  await minimal.getByRole('button',{name:'Slides',exact:true}).click()

@@ -115,6 +115,8 @@ export function SharedObjectBoard({value,animate=false,roomId,ownerPreview=false
 }
 type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
+type Pinch={ids:[number,number];distance:number;zoom:number;cameraCenter:Point;anchor:Point;screenToWorld:DOMMatrix}
+const midpoint=(a:Point,b:Point)=>new DOMPoint((a.x+b.x)/2,(a.y+b.y)/2)
 const canvasClipboardType='application/x-vibeschool-canvas'
 const primaryTools = [
  ['select', 'Select', MousePointer2], ['pan', 'Hand', Hand], ['pen', 'Pen', Pen],
@@ -189,7 +191,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
- const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
+ const touches=useRef(new Map<number,Point>()),pinch=useRef<Pinch|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const [extendSelection,setExtendSelection]=useState(false)
  const directlySelected=new Set(selectionIds)
@@ -305,7 +307,18 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(disabled||e.button!==0)return
   if(e.pointerType==='touch'){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});e.currentTarget.setPointerCapture(e.pointerId)
-   if(touches.current.size>=2){const [a,b]=[...touches.current.values()];pinch.current={distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom};gesture.current=null;latest.current=null;setPreview(null);return}
+   if(touches.current.size>=2){
+    if(touches.current.size===2){
+     const [[first,a],[second,b]]=[...touches.current]
+     const screenToWorld=e.currentTarget.getScreenCTM()?.inverse()
+     if(screenToWorld)pinch.current={
+      ids:[first,second],distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,
+      cameraCenter:{x:160+pan.x,y:110+pan.y},anchor:midpoint(a,b).matrixTransform(screenToWorld),screenToWorld,
+     }
+     gesture.current=null;latest.current=null;setPreview(null)
+    }
+    return
+   }
   }
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
@@ -333,7 +346,21 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  function move(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
-   if(pinch.current&&touches.current.size>=2){const [a,b]=[...touches.current.values()];setZoom(Math.max(1,Math.min(4,pinch.current.zoom*Math.hypot(a.x-b.x,a.y-b.y)/pinch.current.distance)));return}
+   const active=pinch.current
+   if(active){
+    const a=touches.current.get(active.ids[0]),b=touches.current.get(active.ids[1])
+    if(!a||!b)return
+    const nextZoom=Math.max(1,Math.min(4,active.zoom*Math.hypot(a.x-b.x,a.y-b.y)/active.distance))
+    const position=midpoint(a,b).matrixTransform(active.screenToWorld)
+    const ratio=active.zoom/nextZoom
+    // Keep the same world point under the moving midpoint, even on a letterboxed surface.
+    setPan({
+     x:Math.max(-240,Math.min(240,active.anchor.x-(position.x-active.cameraCenter.x)*ratio-160)),
+     y:Math.max(-160,Math.min(160,active.anchor.y-(position.y-active.cameraCenter.y)*ratio-110)),
+    })
+    setZoom(nextZoom)
+    return
+   }
   }
   const g=gesture.current;if(!g||g.id!==e.pointerId)return
   if(g.pan){
@@ -379,8 +406,12 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   }else return
   if(encodeBoard(next)){latest.current=next;setPreview(next)}else setMessage('Page full. Add another page.')
  }
+ function releaseTouch(id:number){
+  touches.current.delete(id)
+  if(pinch.current?.ids.includes(id))pinch.current=null
+ }
  function stop(e:PointerEvent<SVGSVGElement>){
-  touches.current.delete(e.pointerId);if(touches.current.size<2)pinch.current=null
+  releaseTouch(e.pointerId)
   const g=gesture.current;if(g?.id!==e.pointerId)return
   if(disabled||g.sourceValue!==value)setMessage('The board changed during this edit. Try again.')
   else if(latest.current)commit(latest.current)
@@ -388,7 +419,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   gesture.current=null;latest.current=null;setPreview(null)
  }
  function cancel(e:PointerEvent<SVGSVGElement>){
-  if(touches.current.delete(e.pointerId)&&touches.current.size<2)pinch.current=null
+  releaseTouch(e.pointerId)
   if(gesture.current?.id!==e.pointerId)return
   gesture.current=null;latest.current=null;setPreview(null)
  }
