@@ -1,7 +1,8 @@
 'use client'
 import {supabase} from '@/lib/supabase'
 import {decodePhotoSlide,encodePhotoSlide,visualSlidePayload,visualSlideBody,type LiveSlide} from './LiveSlideProtocol'
-import {decodeBoard,encodeBoard,slideBoardImages,type BoardImage} from './LiveBoardProtocol'
+import {decodeBoard,encodeBoard,slideBoardImages,slidePreparedImages,type BoardImage} from './LiveBoardProtocol'
+import {copyStudioFileToRoom} from './LiveStudioFiles'
 const bucket='vibe-live-private'
 const mime=['image/jpeg','image/png','image/webp']
 type Asset={id:string;object_path:string;mime_type:string;title:string;shared_at:string|null}
@@ -14,7 +15,7 @@ function photoReferences(body:string):BoardImage[]{
  const photoSlide=decodePhotoSlide(body)
  return photoSlide?photoSlide.photos.map(photo=>({roomId:photoSlide.roomId,fileId:photo.id,fit:photo.fit})):slideBoardImages(body)
 }
-export function hasSlidePhotos(body:string){return photoReferences(body).length>0}
+export function hasSlidePhotos(body:string){return photoReferences(body).length>0||slidePreparedImages(body).length>0}
 /** Copies referenced photos through the existing room RLS, preserving placement.
  * No original signed URL or original room permission is published. */
 export async function copyPhotoDeck(slides:readonly LiveSlide[],roomId:string,stillActive:()=>boolean):Promise<LiveSlide[]>{
@@ -23,10 +24,13 @@ export async function copyPhotoDeck(slides:readonly LiveSlide[],roomId:string,st
  const owner=auth.data.user.id
  const refs=new Map<string,{roomId:string;id:string}>()
  for(const slide of slides)for(const photo of photoReferences(slide.body))if(photo.roomId!==roomId)refs.set(photo.roomId+':'+photo.fileId,{roomId:photo.roomId,id:photo.fileId})
- if(!refs.size)return [...slides]
+ const prepared=slides.flatMap(slide=>slidePreparedImages(slide.body).map(image=>({image,title:slide.title})))
+ if(!refs.size&&!prepared.length)return [...slides]
+ if(refs.size){
  const existing=await supabase.from('live_classroom_assets').select('id',{count:'exact',head:true}).eq('session_id',roomId)
  if(existing.error||existing.count===null)throw Error('Could not check classroom photo capacity.')
  if(existing.count+refs.size>20)throw Error('This classroom cannot hold all copied photos. Remove private files or use fewer photos.')
+ }
  const created:Asset[]=[],mapping=new Map<string,string>()
  const check=()=>{if(!stillActive())throw Error('Classroom changed. Photo preparation cancelled.')}
  try{
@@ -45,6 +49,11 @@ export async function copyPhotoDeck(slides:readonly LiveSlide[],roomId:string,st
    if(uploaded.error)throw Error('Photo upload failed.')
    mapping.set(key,dest.id)
   }
+  const preparedIds=new Map<string,string>()
+  for(const {image,title} of prepared){
+   const key=image.hash+':'+image.mime
+   if(!preparedIds.has(key))preparedIds.set(key,await copyStudioFileToRoom(image,title,roomId,stillActive))
+  }
   check()
   const copiedId=(sourceRoom:string,id:string)=>{
    if(sourceRoom===roomId)return id
@@ -62,8 +71,16 @@ export async function copyPhotoDeck(slides:readonly LiveSlide[],roomId:string,st
    }
    const visual=visualSlidePayload(slide.body)
    const board=visual===null?null:decodeBoard(visual)
-   if(!board||!board.objects.some(object=>object.image&&object.image.roomId!==roomId))return slide
-   const objects=board.objects.map(object=>object.image?{...object,image:{...object.image,roomId,fileId:copiedId(object.image.roomId,object.image.fileId)}}:object)
+   if(!board||!board.objects.some(object=>object.preparedImage||object.image&&object.image.roomId!==roomId))return slide
+   const objects=board.objects.map(object=>{
+    if(object.preparedImage){
+     const {preparedImage,...geometry}=object
+     const fileId=preparedIds.get(preparedImage.hash+':'+preparedImage.mime)
+     if(!fileId)throw Error('Prepared photo mapping incomplete.')
+     return {...geometry,image:{roomId,fileId,fit:preparedImage.fit}}
+    }
+    return object.image?{...object,image:{...object.image,roomId,fileId:copiedId(object.image.roomId,object.image.fileId)}}:object
+   })
    const encoded=encodeBoard({...board,objects})
    if(!encoded)throw Error('Invalid copied photo layout.')
    return {...slide,body:visualSlideBody(encoded)}

@@ -1,17 +1,21 @@
 'use client'
 import {ArrowUpRight, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
-import {useRef,useState,type PointerEvent} from 'react'
+import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
 import {TeachingModelOptions} from './TeachingModelPicker'
 import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
 import {LiveFilePresentation} from './LiveFilePresentation'
+import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
 import {LiveClassFiles} from './LiveClassFiles'
 import styles from './LiveClassroom.module.css'
 
 function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolean,thumbnail:boolean){
+ if(o.preparedImage)return <foreignObject width={o.w} height={o.h}>
+  {ownerPreview&&!thumbnail?<StudioFilePreview reference={o.preparedImage} title="Prepared photo" fit={o.preparedImage.fit}/>:<span>Photo</span>}
+ </foreignObject>
  if(o.image){
   const canOpen=!thumbnail&&(ownerPreview||roomId===o.image.roomId)
   return <foreignObject width={o.w} height={o.h}>
@@ -121,6 +125,11 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  const toolOptions=useRef<HTMLDetailsElement>(null)
  const shapesMenu=useRef<HTMLDetailsElement>(null)
  const textInput=useRef<HTMLInputElement>(null)
+ const alive=useRef(false)
+ const uploadState=useRef({doc,disabled,onChange})
+ uploadState.current={doc,disabled,onChange}
+ const [uploading,setUploading]=useState(false)
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
@@ -135,6 +144,22 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   if(disabled||kind==='text'&&!text.trim())return
   const o={...createObject(kind,{x:55,y:45}),w:kind==='diagram'?210:150,h:kind==='diagram'?118:20,...(kind==='diagram'?{diagram}:{text:text.trim()})}
   commit({...doc,objects:[...doc.objects,o]});setSelected(o.id);setTool('select');setText('')
+ }
+ async function addPreparedPhoto(file:File){
+  if(disabled||uploading)return
+  if(!['image/jpeg','image/png','image/webp'].includes(file.type)){setMessage('Choose a JPEG, PNG or WebP photo.');return}
+  setUploading(true);setMessage('')
+  try{
+   const reference=await uploadStudioFile(file)
+   if(!alive.current)return
+   const current=uploadState.current
+   if(current.disabled){setMessage('The editor is unavailable. Try inserting the photo again.');return}
+   const object:BoardObject={...createObject('image',{x:45,y:40}),w:136,h:102,preparedImage:{...reference,fit:'contain'}}
+   const next=encodeBoard({...current.doc,objects:[...current.doc.objects,object]})
+   if(!next){setMessage('The canvas is full. Remove an object before inserting another photo.');return}
+   current.onChange(next);setSelected(object.id);setTool('select')
+  }catch(error){if(alive.current)setMessage(error instanceof Error?error.message:'Could not upload the photo.')}
+  finally{if(alive.current)setUploading(false)}
  }
  function addImage(fileId:string){
   if(disabled||!roomId||roomStatus!=='active')return
@@ -217,7 +242,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  }
  function cancel(e:PointerEvent<SVGSVGElement>){touches.current.delete(e.pointerId);pinch.current=null;gesture.current=null;latest.current=null;setPreview(null)}
  function exportCurrent(format:'svg'|'png'){
-  if(!svg.current||doc.objects.some(object=>object.image))return
+  if(!svg.current||doc.objects.some(object=>object.kind==='image'))return
   const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}))
   const save=(u:string,ext:string)=>{const link=document.createElement('a');link.href=u;link.download='vibeschool-board-'+page+'.'+ext;link.click()}
@@ -243,6 +268,14 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  </div>
  const settings=<div className={styles.boardTools}><label>Colour<select aria-label="Colour" disabled={disabled} value={color} onChange={e=>{const c=e.target.value as BoardColor;setColor(c)}}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><label>Width<select aria-label="Width" disabled={disabled} value={width} onChange={e=>{setWidth(+e.target.value)}}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label><label>Background<select aria-label="Background" value={doc.background} disabled={disabled} onChange={e=>commit({...doc,background:e.target.value as BoardDocument['background']})}><option value="plain">Plain</option><option value="grid">Grid</option><option value="ruled">Ruled</option></select></label></div>
  const controls=<>
+  {allowAdjustable&&!roomId&&<label className={styles.boardTextEditor}>Upload photo to canvas
+   <input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||uploading} onChange={event=>{
+    const file=event.currentTarget.files?.[0]
+    event.currentTarget.value=''
+    if(file)void addPreparedPhoto(file)
+   }}/>
+   {uploading&&<small role="status">Uploading private photo…</small>}
+  </label>}
   {allowAdjustable&&roomId&&roomStatus==='active'&&<div className={styles.boardTools}><button type="button" disabled={disabled} aria-expanded={photoPicker} onClick={()=>setPhotoPicker(open=>!open)}>Insert photo</button></div>}
   {photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:addImage}/>}
   {settings}
@@ -250,7 +283,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   <div className={styles.boardTools}><input ref={textInput} aria-label="Board text" onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();add('text')}}} placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
   <div className={styles.boardTools}><select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button disabled={disabled} onClick={()=>add('diagram')}>Insert diagram</button></div>
   {allowAdjustable&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
-  <div className={styles.boardTools}>{doc.objects.some(object=>object.image)?<small>Board export is unavailable for classroom photos.</small>:<><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
+  <div className={styles.boardTools}>{doc.objects.some(object=>object.kind==='image')?<small>Board export is unavailable for classroom photos.</small>:<><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowAdjustable&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
@@ -261,6 +294,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   }}/>}
   {allowAdjustable&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
   <div className={styles.boardTools}>
+   {selectedObject.preparedImage&&<label>Image fit<select value={selectedObject.preparedImage.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({preparedImage:{...selectedObject.preparedImage!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&<label>Object colour<select value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label>}
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&selectedObject.kind!=='text'&&<label>Object stroke width<select value={selectedObject.stroke} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({stroke:Number(e.target.value)})}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n}>{n}</option>)}</select></label>}

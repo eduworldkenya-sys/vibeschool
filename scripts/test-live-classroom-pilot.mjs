@@ -863,6 +863,17 @@ await import('./test-live-stage-ink.mjs')
    const image={...shape,id:'fractions-photo',kind:'image',image:{roomId:sid,fileId:f.id(997),fit:'contain'}}
    const imageBoard={...emptyBoard(),objects:[image,shape]}
    const imageBody=visualSlideBody(encodeBoard(imageBoard))
+   const {image:roomImage,...geometry}=image
+   const sourceHash='a'.repeat(64)
+   const draftImage={...geometry,preparedImage:{hash:sourceHash,mime:'image/png',fit:'cover'}}
+   const photoDraft=visualSlideBody(encodeBoard({...emptyBoard(),objects:[draftImage,shape]}))
+   assert.deepEqual(decodeBoard(visualSlidePayload(photoDraft)).objects[0],draftImage)
+   const projected=encodeSlide({title:'Private prepared photo',body:photoDraft},1,1)
+   assert.ok(!projected.includes(sourceHash))
+   assert.deepEqual(decodeBoard(visualSlidePayload(decodeSlide(projected).body)).objects,[shape])
+   assert.equal(decodeSlide('VSLIDE1:'+JSON.stringify({...decodeSlide(projected),body:photoDraft})),null)
+   assert.throws(()=>exportDeck('Private prepared photo',[{title:'Photo',body:photoDraft}]),/Room-specific photos/)
+
    assert.throws(()=>exportDeck("Room photos",[{title:"Photo",body:imageBody}]),/Room-specific photos/)
    assert.deepEqual(decodeBoard(visualSlidePayload(imageBody)).objects,[image,shape])
    assert.equal(encodeBoard({...imageBoard,objects:[{...image,image:{...image.image,fileId:'https://example.invalid/a.png'}}]}),'')

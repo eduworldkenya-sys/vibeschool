@@ -18,14 +18,14 @@ export function validSlide(s:unknown):s is LiveSlide {
 export function encodeSlide(s:LiveSlide,number:number,total:number):string {
  if(!validSlide(s)||!Number.isInteger(number)||!Number.isInteger(total)||number<1||number>total||total>30||(!s.title.trim()&&!s.body.trim()&&(!s.diagram||s.diagram==='none')))return ''
  // Construct an explicit public projection. Private presenter notes never enter the RPC.
- const body=prefix+JSON.stringify({title:s.title.trim(),body:s.body.trim(),diagram:s.diagram??'none',theme:s.theme??'paper',layout:s.layout??'wide',font:s.font??'normal',number,total})
+ const body=prefix+JSON.stringify({title:s.title.trim(),body:publicSlideBody(s.body.trim()),diagram:s.diagram??'none',theme:s.theme??'paper',layout:s.layout??'wide',font:s.font??'normal',number,total})
  return body.length<=4000?body:''
 }
 export function decodeSlide(body:string):PublishedSlide|null {
  if(!body.startsWith(prefix)||body.length>4000)return null
  try{
   const raw:unknown=JSON.parse(body.slice(prefix.length))
-  if(!validSlide(raw)||raw.notes!==undefined)return null
+  if(!validSlide(raw)||raw.notes!==undefined||publicSlideBody(raw.body)!==raw.body)return null
   const x=raw as PublishedSlide
   if(!Number.isInteger(x.number)||!Number.isInteger(x.total)||x.number<1||x.total>30||x.number>x.total)return null
   return {title:x.title,body:x.body,diagram:x.diagram,theme:x.theme,layout:x.layout,font:x.font,number:x.number,total:x.total}
@@ -99,6 +99,20 @@ export function visualSlidePayload(body:string):string|null{
 }
 export function visualSlideBody(board:string):string{
  return VISUAL_SLIDE_PREFIX+board
+}
+// Private Studio references are materialized before sharing. Defense in depth
+// keeps them out of public payloads even when callers encode a draft directly.
+function publicSlideBody(body:string):string{
+ const payload=visualSlidePayload(body)
+ if(!payload?.startsWith('VBOARD1:'))return body
+ try{
+  const board=JSON.parse(payload.slice('VBOARD1:'.length))
+  if(!Array.isArray(board?.objects))return ''
+  const publicObjects=board.objects.filter((object:unknown)=>!object||typeof object!=='object'||!Object.prototype.hasOwnProperty.call(object,'preparedImage'))
+  if(publicObjects.length===board.objects.length)return body
+  board.objects=publicObjects
+  return visualSlideBody('VBOARD1:'+JSON.stringify(board))
+ }catch{return ''}
 }
 export function hasRoomPhotoReferences(body:string):boolean{
  if(isPhotoBody(body))return true
