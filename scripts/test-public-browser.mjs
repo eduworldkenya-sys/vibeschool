@@ -105,11 +105,14 @@ try {
   const page = await context.newPage()
   await page.goto(base+'/',{waitUntil:'domcontentloaded'})
   const publicBar = page.getByRole('navigation', { name: 'Public bottom navigation' })
-  if (await publicBar.getByRole('link', {name:'Explore', exact:true}).getAttribute('aria-current') !== 'page') fail('root: Explore is not selected')
-  if (await page.locator('header').getByRole('link', {name:'VibeSchool home'}).getAttribute('href') !== '/home') fail('root: original homepage link missing')
-  await publicBar.getByRole('link', {name:'VibeTutor', exact:true}).click()
-  await page.waitForURL('**/vibetutor')
-  await page.goto(base+'/',{waitUntil:'domcontentloaded'})
+  const launchLinks = await publicBar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
+  if (launchLinks.join(',') !== '/onlineteacherv1,/login') fail('root: public bar must show Online Teacher and sign-in')
+  if (await page.locator('header').getByRole('link', {name:'VibeSchool home'}).getAttribute('href') !== '/') fail('root: canonical homepage link missing')
+  if (!await page.getByRole('link', {name:'Start teaching'}).isVisible()) fail('root: start teaching action missing')
+  for (const path of ['/learn','/teacher/marketplace']) {
+    const response = await context.request.get(base + path)
+    if (!response.ok()) fail('direct product route unavailable: ' + path)
+  }
   // Verify keyboard activation on the hydrated client, not during a moving
   // hydration boundary that can replace the focused element between Tab and Enter.
   await page.locator('a[data-vs-public-skip][data-vs-skip-ready="true"]')

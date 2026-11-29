@@ -46,7 +46,7 @@ if 'preventDefault' in skip_enhancement:
 header = text('components/public/PublicHeader.tsx')
 footer = text('components/public/PublicFooter.tsx')
 shell_css = text('components/public/PublicShell.module.css')
-for fragment in ['Skip to content','aria-label="Public navigation"','/product','/pathways','/institutions','/about','/contact','/login/global','PublicJourneyTracker']:
+for fragment in ['Skip to content','aria-label="Public navigation"','/onlineteacherv1','/pathways','/login/global','PublicJourneyTracker']:
     if fragment not in header: errors.append(f'PublicHeader missing: {fragment}')
 for fragment in ['@vibeschoolkenya','officialWhatsAppHref','/legal/privacy','/legal/terms','/legal/aup','/careers','/institutions','/trust']:
     if fragment not in footer: errors.append(f'PublicFooter missing: {fragment}')
@@ -77,20 +77,11 @@ for fragment in [':focus-visible','@media(max-width:640px)','min-height:44px','p
 # Footer clarity and mobile-public navigation must not regress to duplicated
 # contact CTAs or signed-in global activity/profile routes.
 bottom_nav = text('components/public/PublicBottomNav.tsx')
-for label, destination in [
-    ('Home', '/home'),
-    ('VibeTutor', '/vibetutor'),
-    ('Explore', '/explore'),
-    ('Learn', '/learn'),
-    ('Schools', '/schools'),
-    ('Teachers', '/teacher'),
-]:
+for label, destination in [('Online Teacher', '/onlineteacherv1'), ('Sign in', '/login')]:
     if f"label: '{label}', href: '{destination}'" not in bottom_nav:
         errors.append(f'public mobile navigation missing {label}: {destination}')
 if "label: 'Contact', href: '/contact'" in bottom_nav:
     errors.append('Contact must not occupy the public bottom navigation')
-if "'/explore'" not in bottom_nav:
-    errors.append('Explore route must remain public in bottom navigation')
 for forbidden in ["label: 'Create'", "href: '/global/activity'", "href: '/global/profile'", "href: '/global/signup'"]:
     if forbidden in bottom_nav:
         errors.append(f'public mobile navigation contains account-only destination: {forbidden}')
@@ -149,9 +140,9 @@ for fragment in [
 
 home = text('app/home/page.tsx')
 landing = text('app/page.tsx')
-if "export { default } from './explore/page'" not in landing:
-    errors.append('public root must reuse Explore')
-if 'href="/home" aria-label="VibeSchool home"' not in header:
+if 'href="/onlineteacherv1"' not in landing or 'href="/explore"' in landing:
+    errors.append('public root must feature Online Teacher')
+if 'href="/" aria-label="VibeSchool home"' not in header:
     errors.append('public wordmark must retain original homepage access')
 for fragment in ['RoleJourneySelector','ConnectedEducationExplorer','SchoolReadinessAssessment','GET TO KNOW VIBESCHOOL','FOR SCHOOLS &amp; EDUCATION INSTITUTIONS','Pathways','Trust Centre','/product','/institutions']:
     if fragment not in home: errors.append(f'homepage communication missing: {fragment}')

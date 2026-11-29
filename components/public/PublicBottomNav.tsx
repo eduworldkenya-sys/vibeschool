@@ -5,15 +5,11 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import styles from './PublicBottomNav.module.css'
 
-// Reuse the existing public navigation on the website and a Learn-specific version in Learn.
+// Keep launch navigation separate from navigation within Learn.
 // Students keep their existing student navigation; focused readers have none.
 const items = [
-  { label: 'Home', href: '/home', icon: 'home' },
-  { label: 'Explore', href: '/explore', icon: 'explore' },
-  { label: 'Learn', href: '/learn', icon: 'learn' },
-  { label: 'VibeTutor', href: '/vibetutor', icon: 'tutor' },
-  { label: 'Schools', href: '/schools', icon: 'schools' },
-  { label: 'Teachers', href: '/teacher', icon: 'teachers' },
+  { label: 'Online Teacher', href: '/onlineteacherv1', icon: 'teachers' },
+  { label: 'Sign in', href: '/login', icon: 'signin' },
 ] as const
 
 const learnItems = [
@@ -35,13 +31,11 @@ function NavIcon({ name }: { name: NavIconName }) {
   }
   switch (name) {
     case 'home': return <svg {...common}><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg>
-    case 'explore': return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="m15.8 8.2-2.5 5.1-5.1 2.5 2.5-5.1 5.1-2.5Z"/></svg>
     case 'learn': return <svg {...common}><path d="M2 4h7a3 3 0 0 1 3 3v14a3 3 0 0 0-3-3H2z"/><path d="M22 4h-7a3 3 0 0 0-3 3v14a3 3 0 0 1 3-3h7z"/></svg>
     case 'reading': return <svg {...common}><path d="M4 5h15v15H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M3 17c0-1 1-2 3-2h13M8 9h7M8 12h5"/></svg>
     case 'stories': return <svg {...common}><path d="M4 20h16M6 20V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v14M9 8h6M9 12h6M9 16h4"/></svg>
     case 'courses': return <svg {...common}><path d="m2 9 10-5 10 5-10 5L2 9zM6 12v5c4 3 8 3 12 0v-5M22 9v7"/></svg>
-    case 'schools': return <svg {...common}><path d="M4 21V7l8-4 8 4v14M4 10h16M9 21v-7h6v7M7 13h.01M17 13h.01"/></svg>
-    case 'tutor': return <svg {...common}><path d="m2 9 10-5 10 5-10 5-10-5zM6 12v5c4 3 8 3 12 0v-5M22 9v7"/></svg>
+    case 'signin': return <svg {...common}><path d="M9 5h10v14H9M4 12h10m-4-4 4 4-4 4"/></svg>
     case 'teachers': return <svg {...common}><path d="M3 5h18v11H3zM7 21l5-5 5 5M8 9h8M8 12h5"/></svg>
   }
 }

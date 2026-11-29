@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 const read=path=>fs.readFileSync(path,'utf8')
-const header=read('components/public/PublicHeader.tsx'),footer=read('components/public/PublicFooter.tsx'),listing=read('components/blog/BlogExplorer.tsx'),article=read('app/blog/[id]/page.tsx'),css=read('app/blog/[id]/article.module.css'),blogContent=read('lib/blogContent.ts'),editor=read('components/hq/SimpleArticleEditor.tsx'),sitemap=read('app/sitemap.ts')
-assert.match(header,/\['\/blog', 'News & Guides'\]/,'shared public navigation must expose the blog')
+const footer=read('components/public/PublicFooter.tsx'),listing=read('components/blog/BlogExplorer.tsx'),article=read('app/blog/[id]/page.tsx'),css=read('app/blog/[id]/article.module.css'),blogContent=read('lib/blogContent.ts'),editor=read('components/hq/SimpleArticleEditor.tsx'),sitemap=read('app/sitemap.ts')
 assert.match(footer,/href="\/blog"/,'public footer must expose the blog')
 assert.match(listing,/aria-label="Article categories"/,'category controls must be labelled')
 assert.match(listing,/aria-pressed=/,'category controls must expose selection state')
