@@ -850,6 +850,16 @@ await import('./test-live-stage-ink.mjs')
      assert.equal(result.rows[0].ok,Boolean(encodeDemo(demo)),kind)
     }
    }
+   const formatted={...shape,id:'fraction-explanation',kind:'text',text:'Two quarters\nOne half',textStyle:{bold:true,italic:true,underline:true,size:16,font:'serif',align:'center',list:'number'}}
+   const formatBody=visualSlideBody(encodeBoard({...emptyBoard(),objects:[formatted]}))
+   const reopened=importDeck(exportDeck('Fractions',[{title:'Equivalent fractions',body:formatBody}])).slides[0]
+   assert.deepEqual(decodeBoard(visualSlidePayload(reopened.body)).objects[0],formatted)
+   const malformed={...formatted,textStyle:{...formatted.textStyle,size:41}}
+   assert.equal(encodeBoard({...emptyBoard(),objects:[malformed]}),'')
+   for(const [body,expected] of [[formatBody,true],[visualSlideBody('VBOARD1:'+JSON.stringify({...emptyBoard(),objects:[malformed]})),false]]){
+    const {rows}=await f.db.query('select vibe_live.valid_editable_slide_content($1) as ok',[body])
+    assert.equal(rows[0].ok,expected)
+   }
    const image={...shape,id:'fractions-photo',kind:'image',image:{roomId:sid,fileId:f.id(997),fit:'contain'}}
    const imageBoard={...emptyBoard(),objects:[image,shape]}
    const imageBody=visualSlideBody(encodeBoard(imageBoard))

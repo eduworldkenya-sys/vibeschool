@@ -882,7 +882,7 @@
  background:var(--vs-surface,Canvas);
 }
 .boardTextEditor{display:grid;gap:4px;margin-bottom:6px}
-.boardTextEditor input{box-sizing:border-box;width:100%;max-width:100%;min-height:40px;font:inherit}
+.boardTextEditor input,.boardTextEditor textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:40px;font:inherit}
 .canvasBodyEditor textarea{
  box-sizing:border-box;
  min-height:7lh;

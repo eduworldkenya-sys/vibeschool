@@ -17,6 +17,7 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026112807000
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261125000100_live_slide_study.sql',import.meta.url),'utf8'))
 const liveUpdateEnabled=process.env.TEST_LIVE_SLIDE_UPDATE==='1'
 if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
+if(liveUpdateEnabled)await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
 const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
 const result=await build({
   stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
@@ -329,6 +330,15 @@ try{
   await editor.getByRole('button',{name:'Insert tool',exact:true}).click()
   const selection=editor.getByRole('group',{name:'Selected object controls',exact:true})
   await selection.getByRole('slider',{name:'Angle (degrees)',exact:true}).press('ArrowRight')
+  await editor.getByText('Three of four equal parts.',{exact:true}).click()
+  const formatting=editor.getByRole('group',{name:'Text formatting'})
+  await button(formatting,'Bold').click()
+  await button(formatting,'Italic').click()
+  await button(formatting,'Underline').click()
+  await formatting.getByLabel('Font').selectOption('serif')
+  await formatting.getByLabel('Size').selectOption('16')
+  await formatting.getByLabel('Alignment').selectOption('center')
+
   await editor.getByText('Shared with class',{exact:true}).waitFor()
   await l.bringToFront()
   const stage=l.getByLabel('Shared lesson',{exact:true})
@@ -346,6 +356,10 @@ try{
   const mixed=JSON.parse(projected.body.slice('VSLIDEVIS1:VBOARD1:'.length))
   assert.deepEqual(mixed.objects.map(object=>object.demo?.kind??object.kind),['text','ruler','protractor'])
   assert.equal(mixed.objects[2].demo.a,61)
+  assert.deepEqual(mixed.objects[0].textStyle,{bold:true,italic:true,underline:true,size:16,font:'serif',align:'center'})
+  const learnerText=stage.locator('text[font-weight="bold"][font-style="italic"][text-decoration="underline"][text-anchor="middle"]')
+  assert.match(await learnerText.textContent(),/Three of four equal parts/)
+
   assert.equal(await stage.getByRole('slider').count(),0,'Published mixed tools are read-only for learners')
   await t.bringToFront()
   await editor.getByRole('button',{name:'Done',exact:true}).click()

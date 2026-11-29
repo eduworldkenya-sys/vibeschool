@@ -1,8 +1,8 @@
--- Validate room-scoped image references in editable teaching slides.
+-- Validate room-scoped images and text formatting in editable teaching slides.
 -- Classroom asset and storage policies continue to authorize the actual image.
 CREATE OR REPLACE FUNCTION vibe_live.valid_editable_slide_content(p_body text) RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $content$
-DECLARE d jsonb; o jsonb; object_id text; seen text[]:=ARRAY[]::text[];
+DECLARE d jsonb; o jsonb; text_style jsonb; object_id text; seen text[]:=ARRAY[]::text[];
 BEGIN
  IF p_body IS NULL OR char_length(p_body)>3878 THEN RETURN false; END IF;
  IF left(p_body,length('VSLIDEVIS1:'))='VSLIDEVIS1:' THEN
@@ -14,6 +14,20 @@ BEGIN
     OR NOT vibe_live.valid_object_board('VBOARD1:'||jsonb_set(d,'{objects}','[]'::jsonb)::text) THEN RETURN false; END IF;
   FOR o IN SELECT value FROM jsonb_array_elements(d->'objects') LOOP
    IF jsonb_typeof(o) IS DISTINCT FROM 'object' THEN RETURN false; END IF;
+   IF o?'textStyle' THEN
+    text_style:=o->'textStyle';
+    IF o->>'kind' IS DISTINCT FROM 'text' OR jsonb_typeof(text_style) IS DISTINCT FROM 'object' THEN RETURN false; END IF;
+    IF EXISTS(SELECT 1 FROM jsonb_object_keys(text_style) k(key) WHERE k.key NOT IN ('bold','italic','underline','size','font','align','list'))
+      OR EXISTS(SELECT 1 FROM jsonb_each(text_style) AS entry(key,value)
+        WHERE key IN ('bold','italic','underline') AND jsonb_typeof(value) IS DISTINCT FROM 'boolean')
+      OR (text_style?'size' AND (jsonb_typeof(text_style->'size') IS DISTINCT FROM 'number'
+        OR (text_style->>'size') !~ '^[0-9]+$' OR (text_style->>'size')::numeric NOT BETWEEN 10 AND 40))
+      OR (text_style?'font' AND COALESCE(text_style->>'font','') NOT IN ('sans-serif','serif','monospace'))
+      OR (text_style?'align' AND COALESCE(text_style->>'align','') NOT IN ('left','center','right'))
+      OR (text_style?'list' AND COALESCE(text_style->>'list','') NOT IN ('none','bullet','number'))
+      THEN RETURN false; END IF;
+    o:=o-'textStyle';
+   END IF;
    IF o->>'kind'='image' THEN
     IF jsonb_typeof(o->'image') IS DISTINCT FROM 'object'
       OR o ?| array['points','text','diagram','demo']

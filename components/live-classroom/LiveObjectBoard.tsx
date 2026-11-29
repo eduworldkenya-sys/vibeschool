@@ -1,12 +1,12 @@
 'use client'
-import {ArrowUpRight, Circle, Eraser, Hand, Highlighter, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Undo2} from 'lucide-react'
+import {ArrowUpRight, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
 import {useRef,useState,type PointerEvent} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
 import {TeachingModelOptions} from './TeachingModelPicker'
-import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
+import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
 import {LiveFilePresentation} from './LiveFilePresentation'
 import {LiveClassFiles} from './LiveClassFiles'
 import styles from './LiveClassroom.module.css'
@@ -29,6 +29,21 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='rectangle')return <rect width={o.w} height={o.h} {...common}/>
  if(o.kind==='ellipse')return <ellipse cx={o.w/2} cy={o.h/2} rx={o.w/2} ry={o.h/2} {...common}/>
  if(o.kind==='triangle')return <path d={`M${o.w/2} 0L${o.w} ${o.h}H0Z`} {...common}/>
+ if(o.kind==='text'&&o.textStyle){
+  const style=o.textStyle
+  const size=style.size??Math.max(11,Math.min(32,o.h))
+  const anchor=style.align==='center'?'middle':style.align==='right'?'end':'start'
+  const x=anchor==='middle'?o.w/2:anchor==='end'?o.w:0
+  return <svg width={o.w} height={o.h} overflow="hidden">
+   <text x={x} y={size} fill={o.color} fontSize={size} fontFamily={style.font} textAnchor={anchor}
+    fontWeight={style.bold?'bold':undefined} fontStyle={style.italic?'italic':undefined}
+    textDecoration={style.underline?'underline':undefined} xmlSpace="preserve">
+    {(o.text??'').split(/\r?\n/).map((line,index)=><tspan key={index} x={x} dy={index?size*1.25:0}>
+     {style.list==='bullet'?'• ':style.list==='number'?(index+1)+'. ':''}{line}
+    </tspan>)}
+   </text>
+  </svg>
+ }
  if(o.kind==='text')return <text x="0" y={Math.max(11,Math.min(32,o.h))} fontSize={Math.max(11,Math.min(32,o.h))} fill={o.color} textLength={o.text&&o.text.length>4?o.w:undefined} lengthAdjust="spacingAndGlyphs">{o.text}</text>
  if(o.kind==='diagram'&&o.demo)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><DemoDrawing demo={o.demo}/></svg>
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
@@ -62,15 +77,16 @@ const shapeTools = [
 ] as const
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(n)))
 const box=(points:Point[])=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(1,...points.map(p=>p.x-x)),h=Math.max(1,...points.map(p=>p.y-y));return {x,y,w,h,points:points.flatMap(p=>[clamp((p.x-x)*1000/w,0,1000),clamp((p.y-y)*1000/h,0,1000)])}}
-function BoardTextEditor({value,disabled,onChange}:{value:string;disabled:boolean;onChange:(value:string)=>void}){
+function BoardTextEditor({value,disabled,multiline,onChange}:{value:string;disabled:boolean;multiline:boolean;onChange:(value:string)=>void}){
  const [draft,setDraft]=useState<string|null>(null)
  const composing=useRef(false)
  function update(text:string){
   setDraft(text)
   if(text.trim())onChange(text)
  }
+ const Input=multiline?'textarea':'input'
  return <label className={styles.boardTextEditor}>Edit selected text
-  <input aria-label="Edit selected text" value={draft??value} maxLength={180} disabled={disabled}
+  <Input aria-label="Edit selected text" value={draft??value} maxLength={180} disabled={disabled}
    onChange={event=>{
     const text=event.target.value
     if(composing.current)setDraft(text)
@@ -79,9 +95,25 @@ function BoardTextEditor({value,disabled,onChange}:{value:string;disabled:boolea
    onCompositionStart={()=>{composing.current=true}}
    onCompositionEnd={event=>{composing.current=false;update(event.currentTarget.value)}}
    onBlur={()=>setDraft(null)}
-   onKeyDown={event=>{if(event.key==='Enter'&&!composing.current&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.blur()}}}
+   onKeyDown={event=>{if(!multiline&&event.key==='Enter'&&!composing.current&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.blur()}}}
   />
  </label>
+}
+const textEmphasis=[['bold','Bold',Bold],['italic','Italic',Italic],['underline','Underline',Underline]] as const
+function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:boolean;onChange:(patch:Partial<BoardObject>)=>void}){
+ const style=object.textStyle??{}
+ function format(patch:BoardTextStyle){
+  const textStyle={...style,size:Math.max(11,Math.min(32,object.h)),...object.textStyle,...patch}
+  const lines=(object.text??'').split(/\r?\n/).length
+  onChange({textStyle,h:Math.min(440,Math.max(object.h,Math.ceil(lines*textStyle.size*1.25)))})
+ }
+ return <div className={styles.boardTools+' '+styles.boardIconToolbar} role="group" aria-label="Text formatting">
+  {textEmphasis.map(([key,label,Icon])=><button key={key} type="button" aria-label={label} title={label} aria-pressed={!!style[key]} disabled={disabled} onClick={()=>format({[key]:!style[key]})}><Icon aria-hidden="true"/></button>)}
+  <label>Font<select value={style.font??'sans-serif'} disabled={disabled} onChange={event=>format({font:event.target.value as BoardTextStyle['font']})}>{BOARD_TEXT_FONTS.map(font=><option key={font} value={font}>{font}</option>)}</select></label>
+  <label>Size<select value={style.size??''} disabled={disabled} onChange={event=>format({size:Number(event.target.value)})}><option value="" disabled>Auto</option>{Array.from({length:31},(_,index)=>index+10).map(size=><option key={size}>{size}</option>)}</select></label>
+  <label>Alignment<select value={style.align??'left'} disabled={disabled} onChange={event=>format({align:event.target.value as BoardTextStyle['align']})}>{BOARD_TEXT_ALIGNMENTS.map(align=><option key={align}>{align}</option>)}</select></label>
+  <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
+ </div>
 }
 export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
  const doc=boardFromLegacy(value,page,total)
@@ -222,7 +254,12 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowAdjustable&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
-  {selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} onChange={text=>patchObject({text})}/>}
+  {selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} multiline={allowAdjustable} onChange={text=>{
+   if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text});return}
+   const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
+   patchObject({text,textStyle,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
+  }}/>}
+  {allowAdjustable&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
   <div className={styles.boardTools}>
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&<label>Object colour<select value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label>}
