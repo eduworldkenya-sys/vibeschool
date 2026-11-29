@@ -382,6 +382,32 @@ try{
  const reconnected=await fixture.rpc(fixture.teacher,'workspace_get',sid)
  assert.equal(reconnected.draft.slides[1].title,offlineTitle,'Reconnect saves the retained offline edit')
  assert.equal(reconnected.revision,retrySaved.revision+1,'Reconnect acknowledges the draft exactly once')
+ const lostAckTitle='Private draft saved before connection failed'
+ let droppedAcknowledgement=false
+ const dropDraftAcknowledgement=async route=>{
+  if(droppedAcknowledgement||route.request().postDataJSON()?.params?.p_action!=='workspace_save'){
+   await route.continue()
+   return
+  }
+  droppedAcknowledgement=true
+  const savedResponse=await route.fetch()
+  assert.equal((await savedResponse.json()).data.revision,reconnected.revision+1)
+  await route.abort('connectionfailed')
+ }
+ await t.route('**/rpc',dropDraftAcknowledgement)
+ try{
+  await draftTitle.fill(lostAckTitle)
+  await button(t,'Retry draft sync').waitFor()
+ }finally{
+  await t.unroute('**/rpc',dropDraftAcknowledgement)
+ }
+ await button(t,'Retry draft sync').click()
+ await t.getByText('Draft restored from server',{exact:true}).first().waitFor({state:'attached'})
+ assert.equal(await button(t,'Restore local copy').count(),0,'A lost acknowledgement of identical content is not a conflict')
+ const acknowledged=await fixture.rpc(fixture.teacher,'workspace_get',sid)
+ assert.equal(acknowledged.revision,reconnected.revision+1,'Retry does not duplicate the committed write')
+ assert.equal(acknowledged.draft.slides[1].title,lostAckTitle)
+ await see(l,'Three quarters')
  await draftTitle.fill('Three quarters')
  await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
  await t.getByText('Prepare slides',{exact:true}).locator('xpath=../..').getByRole('button',{name:'Close',exact:true}).click()
@@ -1198,6 +1224,20 @@ try{
  await boardWorkspace.getByRole('button',{name:'Fit canvas',exact:true}).click()
  assert.equal(await drawing.getAttribute('viewBox'),beforePinch,'Fit restores the full page')
  assert.deepEqual(await readPositions(),fixedObjects,'Fit leaves the document unchanged')
+ const pngDownload=lp.waitForEvent('download')
+ await boardWorkspace.getByRole('button',{name:'Export PNG',exact:true}).click()
+ const png=readFileSync(await (await pngDownload).path())
+ assert.equal(png.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+ assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[960,660])
+ const containsInk=await lp.evaluate(async data=>{
+  const bitmap=await createImageBitmap(new Blob([Uint8Array.from(atob(data),value=>value.charCodeAt(0))],{type:'image/png'}))
+  const surface=new OffscreenCanvas(bitmap.width,bitmap.height)
+  const ctx=surface.getContext('2d')
+  ctx.drawImage(bitmap,0,0)
+  bitmap.close()
+  return ctx.getImageData(0,0,surface.width,surface.height).data.some((channel,index)=>index%4!==3&&channel<180)
+ },png.toString('base64'))
+ assert.equal(containsInk,true,'The exported raster contains visible board content')
  const svgDownload=lp.waitForEvent('download')
  await boardWorkspace.getByRole('button',{name:'Export SVG',exact:true}).click()
  const exported=readFileSync(await (await svgDownload).path(),'utf8')
