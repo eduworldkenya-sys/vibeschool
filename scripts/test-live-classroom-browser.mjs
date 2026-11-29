@@ -574,9 +574,25 @@ try{
  await selectedBoardText.fill('')
  assert.equal(await selectedBoardText.inputValue(),'')
  await selectedBoardText.pressSequentially('2 + 3 = 5')
+ await selectedBoardText.evaluate(input=>input.setSelectionRange(0,1))
+ await selectedBoardText.press('Control+b')
  await selectedBoardText.press('Control+Enter')
+ await button(t,'Rotate').click()
+ const editorBoard=t.getByRole('img',{name:'Editable drawing board'})
+ const objectScene=board=>board.locator('[data-object]').evaluateAll(objects=>objects.map(object=>({
+  id:object.getAttribute('data-object'),
+  transform:object.getAttribute('transform'),
+  text:object.querySelector('text')?.textContent,
+  bold:[...object.querySelectorAll('tspan[font-weight="bold"]')].map(span=>span.textContent),
+ })))
+ const editorScene=await objectScene(editorBoard)
+ assert.match(editorScene[0].transform,/rotate\(15 /)
+ assert.deepEqual(editorScene[0].bold,['2'])
  await button(t,'Share board').click()
- await l.getByRole('img',{name:'Shared board page 1 of 1'}).waitFor()
+ const viberBoard=l.getByRole('img',{name:'Shared board page 1 of 1'})
+ await viberBoard.waitFor()
+ assert.deepEqual(await objectScene(viberBoard),editorScene,'The Viber receives the same text, emphasis, object identity, and geometry')
+ assert.equal(await viberBoard.locator('[data-selection-outline], [data-resize-handle], [data-rotation-control]').count(),0)
  await see(l,'2 + 3 = 5')
  await button(t,'Return to slide 2').click()
  await l.getByRole('heading',{name:'Three quarters',exact:true}).first().waitFor()
