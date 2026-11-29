@@ -1,14 +1,14 @@
 'use client'
 import {useEffect,useRef,useState,type ReactNode,type Ref} from 'react'
-import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,ChevronDown,ChevronUp} from 'lucide-react'
+import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp} from 'lucide-react'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
 
 type Learner={studentId:string;name:string;needsHelp:boolean}
 type Waiting={studentId:string;name:string}
-type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:Learner[];waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean}
+type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:Learner[];waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
-export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent}:Props){
+export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|null>(null)
   const [showContent,setShowContent]=useState(false)
   const [hideDock,setHideDock]=useState(false)
@@ -91,7 +91,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
           {dialog==='learners'&&<>{waitingError&&<p role="alert">{waitingError}</p>}{waiting.length>0&&<><h3>Waiting room</h3><ul className={styles.roster}>{waiting.map(p=><li key={p.studentId}><span>{p.name}</span><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,true)}>Admit</button><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,false)}>Decline</button></li>)}</ul></>}<small>Joined learners are not a guarantee of current connectivity.</small><button type="button" onClick={()=>toggle('invite')}>Invite learners</button></>}
         </>}
         {dialog==='invite'&&<><p>Share with eligible learners. Existing access permissions apply.</p><label>Lesson link<input readOnly value={link} onFocus={e=>e.target.select()}/></label><button type="button" onClick={()=>void invite()}>Copy link</button><a href={'https://wa.me/?text='+encodeURIComponent(link)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><small role="status">{feedback}</small></>}
-        {dialog==='more'&&<><button type="button" onClick={()=>{setShowContent(true);closePopup()}}><PanelTop size={18}/> Slides</button>{showStage&&!hasSharedContent&&<button type="button" onClick={()=>{setShowContent(false);closePopup()}}>Return to ready screen</button>}</>}
+        {dialog==='more'&&<><button type="button" onClick={()=>{onOpenWorkspace('slides');setShowContent(true);closePopup()}}><PanelTop size={18}/> Slides</button><button type="button" onClick={()=>{onOpenWorkspace('board');setShowContent(true);closePopup()}}><Pencil size={18}/> Whiteboard</button>{showStage&&!hasSharedContent&&<button type="button" onClick={()=>{setShowContent(false);closePopup()}}>Return to ready screen</button>}</>}
         </>}
       </div>}
     </div>
