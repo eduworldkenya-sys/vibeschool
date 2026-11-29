@@ -1378,7 +1378,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
-          <ObjectBoard key={boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
+          <ObjectBoard floatingTools key={boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </section>
       </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}

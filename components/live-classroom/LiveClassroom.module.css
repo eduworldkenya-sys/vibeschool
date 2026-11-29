@@ -936,3 +936,8 @@
 .vibeWhiteboard .boardTools button{min-height:32px;padding:4px 6px;border:1px solid #dce3ee;border-radius:4px;background:#fff;color:#172033}
 .vibeWhiteboard .boardTools button[aria-pressed=true]{background:#eaf1ff;color:#0b5cff;border-color:#0b5cff}
 .vibeWhiteboard .boardTools button:disabled{opacity:.5}
+
+.vibeBoardCanvas{overflow:hidden}
+.vibeBoardCanvas>.objectBoard{position:relative}
+.vibeBoardCanvas .objectBoard>.board{min-height:0;height:100%}
+.canvasOverlayStatus{position:absolute;bottom:8px;inset-inline-start:8px;background:#fff;color:#172033;padding:4px 8px}

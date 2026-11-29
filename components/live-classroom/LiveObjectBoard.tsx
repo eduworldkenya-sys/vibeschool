@@ -9,6 +9,7 @@ import {TeachingModelOptions} from './TeachingModelPicker'
 import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
 import {LiveFilePresentation} from './LiveFilePresentation'
 import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
+import {CanvasToolPopup} from './CanvasToolPopup'
 import {LiveClassFiles} from './LiveClassFiles'
 import styles from './LiveClassroom.module.css'
 
@@ -119,7 +120,7 @@ function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
+export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,floatingTools=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
  const doc=boardFromLegacy(value,page,total)
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const toolOptions=useRef<HTMLDetailsElement>(null)
@@ -300,14 +301,15 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&selectedObject.kind!=='text'&&<label>Object stroke width<select value={selectedObject.stroke} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({stroke:Number(e.target.value)})}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n}>{n}</option>)}</select></label>}
    <button disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.max(1,Math.round(selectedObject.w*.85)),h:Math.max(1,Math.round(selectedObject.h*.85))})}>Smaller</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.min(640,Math.round(selectedObject.w*1.15)),h:Math.min(440,Math.round(selectedObject.h*1.15))})}>Larger</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button><button disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};commit({...doc,objects:[...doc.objects,o]});setSelected(o.id)}}>Duplicate</button><button disabled={disabled||selectedObject.locked} onClick={()=>{commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)});setSelected(null)}}>Delete</button></div>
  </div>
- return <div className={styles.objectBoard}>
-  {toolsHost?createPortal(toolbar,toolsHost):toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable}/></svg>
-  {context}
-  {message&&<small role="status">{message}</small>}
-  <details ref={toolOptions} className={styles.boardToolOptions}>
+ const options=<details ref={toolOptions} className={styles.boardToolOptions}>
    <summary>Insert and canvas settings</summary>
    {controls}
   </details>
+ return <div className={styles.objectBoard}>
+  {floatingTools?<CanvasToolPopup label="Whiteboard tools">{toolbar}{options}{context}</CanvasToolPopup>:toolsHost?createPortal(toolbar,toolsHost):toolbar}
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable}/></svg>
+  {!floatingTools&&context}
+  {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
+  {!floatingTools&&options}
  </div>
 }
