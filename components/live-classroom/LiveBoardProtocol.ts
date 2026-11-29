@@ -98,11 +98,13 @@ export function decodeBoard(value:string):BoardDocument|null{
 export function boardFromLegacy(value:string,page=1,total=1):BoardDocument|null{
  const d=decodeBoard(value);if(d)return {...d,page,total}
  if(!value.trim())return emptyBoard(page,total)
- if(/^VBOARD\d+:/.test(value))return null
  const objects:BoardObject[]=[]
- for(const [i,line] of value.split('|').slice(0,40).entries()){
-  const points=line.split(';').filter(p=>/^\d{1,3},\d{1,3}$/.test(p)).slice(0,240).map(p=>p.split(',').map(Number)).filter(([x,y])=>x<=320&&y<=220)
-  if(!points.length)continue
+ for(const [i,line] of value.split('|').entries()){
+  const samples=line.split(';').map(sample=>sample.trim()).filter(Boolean)
+  if(!samples.length)continue
+  if(objects.length>=40||samples.length>240||samples.some(sample=>!/^\d{1,3},\d{1,3}$/.test(sample)))return null
+  const points=samples.map(sample=>sample.split(',').map(Number))
+  if(points.some(([x,y])=>x>320||y>220))return null
   const x=Math.min(...points.map(p=>p[0])),y=Math.min(...points.map(p=>p[1])),w=Math.max(1,...points.map(p=>p[0]-x)),h=Math.max(1,...points.map(p=>p[1]-y))
   objects.push({id:'legacy-'+i,kind:'pen',x,y,w,h,angle:0,color:BOARD_COLORS[0],stroke:3,points:points.flatMap(p=>[Math.round((p[0]-x)*1000/w),Math.round((p[1]-y)*1000/h)])})
  }
