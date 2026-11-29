@@ -49,6 +49,8 @@ try {
  await db.exec(fn(discovery,'private.vc_user_is_thread_participant'))
  await db.exec(fn(discovery,'private.vibechat_room_peer'))
  await db.exec(fn(discovery,'private.vibechat_room_blocked'))
+ await db.exec(fn(discovery,'private.vibechat_can_use_typing_topic'))
+ await db.exec('revoke all on function private.vibechat_can_use_typing_topic(text) from public,anon; grant execute on function private.vibechat_can_use_typing_topic(text) to authenticated;')
  await db.exec(fn(discovery,'public.vibetutor_send_lesson_message'))
  await db.exec(fn(migration('20261124235200_vibechat_idempotent_send.sql'),'public.vibechat_send_once'))
  await db.exec(section(receipts,'create table if not exists private.vibechat_receipts(','create index if not exists vibechat_vc_message_recent'))
@@ -437,7 +439,24 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
    const rpc=(name,params)=>{const request=fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json());request.abortSignal=()=>request;return request}
    const ids=${JSON.stringify(identities)}
    const actor=ids[location.pathname.slice(1)]
-   const channel=(name)=>{let timer;const c={on:(_kind,event,fn)=>{if(event.event==='refresh')c.refresh=fn;return c},subscribe(fn){fn('SUBSCRIBED');if(c.refresh)timer=setInterval(c.refresh,1500);return c},send:async()=> 'ok',close(){clearInterval(timer)}};return c}
+   const channel=(name,options)=>{
+    let timer,cursor=0,closed=false,busy=false
+    const c={
+     on:(_kind,event,fn)=>{if(event.event==='refresh')c.refresh=fn;if(event.event==='typing')c.typing=fn;return c},
+     subscribe(fn){
+      if(c.refresh){fn('SUBSCRIBED');timer=setInterval(c.refresh,1500);return c}
+      if(options?.config?.private!==true){fn('CHANNEL_ERROR');return c}
+      const poll=async()=>{
+       if(closed||busy)return
+       busy=true
+       try{const {data,error}=await rpc('fixture_typing_poll',{name,cursor});if(closed)return;if(error){fn('CHANNEL_ERROR');return}fn('SUBSCRIBED');cursor=data.cursor;for(const event of data.events)c.typing?.({payload:event})}catch{}finally{busy=false}
+      }
+      void poll();timer=setInterval(poll,150);return c
+     },
+     send:async message=>{const {error}=await rpc('fixture_typing_send',{name,message});return error?'error':'ok'},
+     close(){closed=true;clearInterval(timer)}
+    };return c
+   }
    const from=name=>{let q;const filters={};q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},is:(k,v)=>{filters[k]=v;return q},in:(k,v)=>{filters[k]=v;return q},limit:()=>q,order:()=>q,maybeSingle:()=>rpc('fixture_table',{name,filters,single:true}),then:(resolve,reject)=>rpc('fixture_table',{name,filters}).then(resolve,reject)};return q}
    const db={rpc,from,channel,removeChannel:async c=>c.close(),auth:{getUser:async()=>({data:{user:{id:actor,app_metadata:{}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}}
    export const supabase=db
@@ -448,6 +467,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
  assert.ok(assets.has('/app.js')&&assets.has('/app.css'))
  let queue=Promise.resolve()
  const traces=[]
+ const typingEvents=[]
  const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
   if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
@@ -464,7 +484,18 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
     const {name,params:p={}}=JSON.parse(body)
     let data
     if(name==='vibe_live_command')data=await rpc(actor,p.action,p.id,p.version,p.payload)
-    else if(name==='fixture_table'){
+    else if(name==='fixture_typing_poll'||name==='fixture_typing_send'){
+     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
+     await db.exec('set role authenticated')
+     let allowed
+     try{allowed=(await db.query('select private.vibechat_can_use_typing_topic($1) allowed',[p.name])).rows[0].allowed}finally{await db.exec('reset role')}
+     if(!allowed)throw Object.assign(Error('Typing unavailable'),{code:'42501'})
+     if(name==='fixture_typing_send'){
+      assert.equal(p.message.type,'broadcast');assert.equal(p.message.event,'typing')
+      assert.deepEqual(Object.keys(p.message.payload),['active']);assert.equal(typeof p.message.payload.active,'boolean')
+      typingEvents.push({actor,topic:p.name,active:p.message.payload.active,at:Date.now()});data=true
+     }else data={cursor:typingEvents.length,events:typingEvents.slice(p.cursor).filter(e=>e.actor!==actor&&e.topic===p.name&&Date.now()-e.at<3800).map(e=>({active:e.active}))}
+    }else if(name==='fixture_table'){
      // Only the inbox discovery projection is a fixture adapter; real message reads,
      // sends, receipts and safety below use authenticated canonical SQL.
      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
@@ -578,6 +609,17 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   const privateTeacher=await open('teacher',1024,'?private=1')
   const privateLearner=await open('learner',390,'?private=1&thread=vc:'+directRoom)
   await see(privateLearner,'Private browser initial message')
+  await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('Typing from standalone')
+  await see(privateTeacher,'Fixture learner is typing…')
+  await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('')
+  await privateTeacher.getByText('Fixture learner is typing…',{exact:true}).waitFor({state:'hidden'})
+  await privateTeacher.getByRole('textbox',{name:'Private message',exact:true}).fill('Typing from live')
+  await privateLearner.getByText('Typing…',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'})
+  await privateTeacher.getByRole('textbox',{name:'Private message',exact:true}).fill('')
+  await privateLearner.getByText('Typing…',{exact:true}).first().waitFor({state:'hidden'})
+  assert.ok(typingEvents.some(e=>e.actor===a&&e.topic==='vibechat:vc:'+directRoom&&e.active))
+  assert.ok(typingEvents.some(e=>e.actor===teacher&&e.topic==='vibechat:vc:'+directRoom&&e.active))
+  assert.ok(!traces.some(e=>e.action==='dm_typing'),'Persistent conversation must not use session-local typing')
   await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('Private browser standalone reply')
   await privateLearner.getByRole('button',{name:'Send message',exact:true}).click()
   await see(privateTeacher,'Private browser standalone reply')
@@ -593,6 +635,8 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   const privateOutsider=await open('outsider',1024,'?private=1&thread=vc:'+directRoom)
   await see(privateOutsider,'Select a conversation to read or send a message.')
   assert.equal(await privateOutsider.getByText('Private browser teacher reply',{exact:true}).count(),0)
+  const denied=await privateOutsider.evaluate(async topic=>(await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'fixture_typing_poll',params:{name:topic,cursor:0}})})).json(),'vibechat:vc:'+directRoom)
+  assert.equal(denied.error?.code,'42501')
   assert.deepEqual(errors,[])
   console.log('PASS: real LiveClassChat, LivePrivateChat, VibeChatGroups and VibeChat browser components, group and school private messaging both directions, same persisted IDs, offline retry, moderation and outsider isolation; loopback RPC and polling harness')
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}

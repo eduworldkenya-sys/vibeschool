@@ -6,6 +6,7 @@ import styles from './LiveClassroom.module.css'
 import VibeChatComposer from '../vibechat/VibeChatComposer'
 import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
 import chatStyles from '../vibechat/VibeChat.module.css'
+import {useVibeChatTyping} from '../vibechat/useVibeChatTyping'
 
 type Message = {
   id:string
@@ -14,6 +15,13 @@ type Message = {
   createdAt:string
   deliveredAt:string|null
   readAt:string|null
+}
+type PrivateResponse={messages?:unknown;peerTyping?:boolean;conversationId?:string;conversationKind?:string;typingAllowed?:boolean}
+type TypingRoute={scope:string;key:string|null;local:boolean}
+function typingRoute(result:PrivateResponse,scope:string):TypingRoute {
+  const id=result.conversationId,kind=result.conversationKind
+  if(id!==undefined)return {scope,key:typeof id==='string'&&VALID_ID.test(id)&&(kind==='vc'||kind==='tuition')&&result.typingAllowed===true?kind+':'+id:null,local:false}
+  return {scope,key:null,local:true}
 }
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
 const VALID_ID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -44,10 +52,14 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   const [sending,setSending]=useState(false)
   const [online,setOnline]=useState(true)
   const [peerTyping,setPeerTyping]=useState(false)
+  const [route,setRoute]=useState<TypingRoute|null>(null)
   const lastTyping=useRef(0)
   const pending=useRef<{body:string;requestId:string}|null>(null)
   const refreshing=useRef(false)
   const studentId=teacher?recipient?.studentId:null
+  const scope=roomId+':'+(studentId??'self')
+  const activeRoute=route?.scope===scope?route:null
+  const {otherTyping,sendTyping}=useVibeChatTyping(status==='active'&&online?activeRoute?.key??null:null)
 
   useEffect(()=>{
     const check=()=>setOnline(navigator.onLine)
@@ -59,40 +71,42 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
     let cancelled=false
     refreshing.current=false
     pending.current=null
-    setMessages([]);setDraft('');setError('');setPeerTyping(false);lastTyping.current=0
+    setMessages([]);setDraft('');setError('');setPeerTyping(false);setRoute(null);lastTyping.current=0
     const payload:Record<string,unknown>=teacher?{studentId}:{}
     const refresh=async()=>{
       if(cancelled||refreshing.current||document.visibilityState==='hidden'||!navigator.onLine)return
       refreshing.current=true
       try{
-        const result=await command('dm_list',roomId,null,payload) as {messages?:unknown;peerTyping?:boolean}
+        const result=await command('dm_list',roomId,null,payload) as PrivateResponse
         if(!Array.isArray(result.messages))throw new Error('Private messages are unavailable.')
         let items=result.messages.filter(validMessage)
         if(cancelled)return
         setMessages(items)
-        setPeerTyping(result.peerTyping===true)
+        const nextRoute=typingRoute(result,scope)
+        setRoute(nextRoute)
+        setPeerTyping(nextRoute.local&&result.peerTyping===true)
         const me=teacher?'teacher':'learner'
-        if(items.some(item=>item.sender!==me&&!item.readAt)){
+        if(document.hasFocus()&&items.some(item=>item.sender!==me&&!item.readAt)){
           const read=await command('dm_read',roomId,null,payload) as {messages?:unknown}
           if(!cancelled&&Array.isArray(read.messages))items=read.messages.filter(validMessage)
           if(!cancelled)setMessages(items)
         }
         if(!cancelled)setError('')
       }catch(e){
-        if(!cancelled)setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'?'Classroom access is no longer available.':'Private conversation could not sync. Retry when connected.')
+        if(!cancelled){setRoute(null);setPeerTyping(false);if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')setMessages([]);setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'?'Classroom access is no longer available.':'Private conversation could not sync. Retry when connected.')}
       }finally{refreshing.current=false}
     }
     void refresh()
     const interval=window.setInterval(()=>void refresh(),2000)
     const onWake=()=>void refresh()
     document.addEventListener('visibilitychange',onWake)
-    window.addEventListener('online',onWake)
+    window.addEventListener('online',onWake);window.addEventListener('focus',onWake)
     return()=>{
       cancelled=true;window.clearInterval(interval)
       document.removeEventListener('visibilitychange',onWake)
-      window.removeEventListener('online',onWake)
+      window.removeEventListener('online',onWake);window.removeEventListener('focus',onWake)
     }
-  },[roomId,teacher,studentId,command])
+  },[roomId,teacher,studentId,command,scope])
 
   async function send(){
     const body=draft.trim()
@@ -102,18 +116,20 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
     try {
       const payload:Record<string,unknown>={body,requestId:pending.current.requestId}
       if(teacher)payload.studentId=studentId
-      const data=await command('dm_send',roomId,null,payload) as {messages?:unknown}
+      const data=await command('dm_send',roomId,null,payload) as PrivateResponse
       if(!Array.isArray(data.messages))throw new Error('Message not saved')
       setMessages(data.messages.filter(validMessage))
       pending.current=null;setDraft('')
-      void command('dm_typing',roomId,null,teacher?{studentId,typing:false}:{typing:false}).catch(()=>{})
+      announceTyping('');setRoute(typingRoute(data,scope))
     }catch(e){
       setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'?'Classroom access is no longer available.':'Not sent. Check your connection and retry.')
     }finally{setSending(false)}
   }
 
   function announceTyping(value:string){
-    if(status!=='active'||!online)return
+    if(status!=='active'||!online||!activeRoute)return
+    if(activeRoute.key){sendTyping(Boolean(value.trim()));return}
+    if(!activeRoute.local)return
     const now=Date.now()
     if(value.trim()&&now-lastTyping.current>=2600){
       lastTyping.current=now
@@ -139,13 +155,13 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
         {m.sender===myRole&&<small>{m.readAt?'Read':m.deliveredAt?'Delivered':'Sent'}</small>}
       </VibeChatMessageBubble>)}
     </div>
-    {peerTyping&&<small role="status">{teacher?recipient?.name??'Learner':'Teacher'} is typing…</small>}
+    {status==='active'&&online&&(activeRoute?.key?otherTyping:activeRoute?.local&&peerTyping)&&<small role="status">{teacher?recipient?.name??'Learner':'Teacher'} is typing…</small>}
     {error&&<p role="alert">{error}</p>}
     {status==='ended'?<small>This class has ended. Messages are available for review only.</small>:
       <>
         <VibeChatComposer label="Private message" sendLabel="Send privately" maxLength={1000} body={draft}
           disabled={sending||!online||status!=='active'} sending={sending}
-          onChange={value=>{setDraft(value);announceTyping(value)}} placeholder="Write a private message…"
+          onChange={value=>{setDraft(value);announceTyping(value)}} onBlur={()=>announceTyping('')} placeholder="Write a private message…"
           onSubmit={e=>{e.preventDefault();void send()}}/>
         {status==='paused'&&<small>Messages can be sent when the class resumes.</small>}
       </>}

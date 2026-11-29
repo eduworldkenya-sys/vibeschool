@@ -287,7 +287,7 @@ export default function VibeChat() {
       if(setting==='archived'){setChatFilter(chat.archived?'all':'archived');setActive(null)}
     }
   }
-  const { otherTyping, sendTyping } = useVibeChatTyping(selected?.key ?? null)
+  const { otherTyping, sendTyping } = useVibeChatTyping(safety&&!safety.blocked?selected?.key??null:null)
   const loadMessages = useCallback(async (chat: Chat, ownerId: string) => {
     const db = getSupabaseClient()
     const read=++messageReadRef.current

@@ -581,9 +581,9 @@ $a$||old;
          perform public.vibechat_ack_message(dm_kind,dm_room,dm_receipt_id,p_action='dm_read');
        end if;
      end if;
-     return jsonb_build_object('conversationId',dm_room,'messageId',dm_message_id,
-       'peerTyping',exists(select 1 from vibe_live.dm_typing t where t.session_id=room.id and t.student_id=dm_student
-          and t.sender_role<>dm_sender and t.touched_at>clock_timestamp()-interval '7 seconds'),
+     return jsonb_build_object('conversationId',dm_room,'conversationKind',dm_kind,'messageId',dm_message_id,
+       'typingAllowed',room.status='active' and private.vibechat_can_use_typing_topic('vibechat:'||dm_kind||':'||dm_room::text),
+       'peerTyping',false,
        'messages',coalesce((select jsonb_agg(to_jsonb(q) order by q."createdAt",q.id) from (
          select m.id,m.body,m.sender_role as sender,m.created_at as "createdAt",m.delivered_at as "deliveredAt",m.read_at as "readAt"
          from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student
