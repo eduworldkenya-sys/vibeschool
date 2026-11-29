@@ -21,6 +21,9 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026112914240
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129194203_live_classroom_viber_evidence.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129200004_live_classroom_viber_presence.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
+await fixture.db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public boolean not null,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security; grant usage on schema storage to authenticated,anon; grant select,insert,delete on storage.objects to authenticated; grant select on storage.buckets to authenticated;")
+await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261121073938_live_private_session_assets.sql',import.meta.url),'utf8'))
+const photoFixtureId=fixture.id(978)
 const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
 const canvasPartFixture = `
 import {CanvasToolPopup} from './components/live-classroom/CanvasToolPopup';
@@ -53,7 +56,7 @@ const result=await build({
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[root,forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row)));const q={select:()=>q,eq:(key,val)=>{filters.push(row=>row[key]===val);return q},in:(key,values)=>{filters.push(row=>values.includes(row[key]));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>row[key]!==null&&row[key]!==undefined);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[root,forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row)));const q={select:()=>q,eq:(key,val)=>{filters.push(row=>row[key]===val);return q},in:(key,values)=>{filters.push(row=>values.includes(row[key]));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>row[key]!==null&&row[key]!==undefined);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -70,6 +73,25 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  if(path==='/fixture-photo'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const request=queue.then(async()=>{
+      await fixture.db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+identity[viewer]+"',false)")
+      try{
+        return (await fixture.db.query('select id,title,session_id,uploader_id,mime_type,object_path,shared_at from public.live_classroom_assets where id=$1',[photoFixtureId])).rows[0]
+      }finally{await fixture.db.exec('reset role')}
+    })
+    queue=request.then(()=>undefined,()=>undefined)
+    const data=await request
+    if(new URL(req.url,'http://127.0.0.1').searchParams.has('bytes')){
+      if(!data){res.writeHead(403);return res.end()}
+      res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'})
+      return res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZioAAAAASUVORK5CYII=','base64'))
+    }
+    res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
+    return res.end(JSON.stringify({data:data??null}))
   }
   if(path!=='/rpc'||req.method!=='POST'){res.writeHead(404);return res.end()}
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -606,8 +628,25 @@ try{
  assert.equal(await viberBoard.locator('[data-selection-outline], [data-resize-handle], [data-rotation-control]').count(),0)
  await see(l,'2 + 3 = 5')
  const nativeBoardRoom=await fixture.rpc(fixture.teacher,'get',sid)
+ await fixture.db.query("insert into public.live_classroom_assets(id,session_id,uploader_id,title,mime_type,byte_size) values($1,$2,$3,'Fixture board photo','image/png',68)",[photoFixtureId,sid,fixture.teacher])
+ await fixture.db.query("insert into storage.objects(bucket_id,name) values('vibe-live-private',$1)",[sid+'/'+photoFixtureId+'.png'])
+ const photoBoard='VBOARD1:'+JSON.stringify({page:1,total:1,background:'plain',objects:[{
+  id:'fixture-photo',kind:'image',x:10,y:20,w:100,h:80,angle:0,color:'#182b3a',stroke:1,
+  image:{roomId:sid,fileId:photoFixtureId,fit:'contain'},
+ }]})
+ await assert.rejects(fixture.rpc(fixture.teacher,'publish',sid,nativeBoardRoom.version,{kind:'board',body:photoBoard}),/live_invalid_board/)
+ assert.equal(await l.evaluate(async()=> (await (await fetch('/fixture-photo')).json()).data),null)
+ await fixture.db.exec("select set_config('request.jwt.claim.sub','"+fixture.teacher+"',false)")
+ await fixture.db.query('update public.live_classroom_assets set shared_at=now() where id=$1',[photoFixtureId])
+ const sharedPhotoRoom=await fixture.rpc(fixture.teacher,'publish',sid,nativeBoardRoom.version,{kind:'board',body:photoBoard})
+ const sharedPhoto=l.getByAltText('Fixture board photo',{exact:true})
+ await sharedPhoto.waitFor()
+ assert.ok(await sharedPhoto.evaluate(async image=>{await image.decode();return image.naturalWidth>0}))
+ await l.reload()
+ await sharedPhoto.waitFor()
+ assert.ok(await sharedPhoto.evaluate(async image=>{await image.decode();return image.naturalWidth>0}),'Photo reloads in the authenticated Viber view')
  const legacyBoard='10,20;80,20;80,70;|100,120;'
- await fixture.rpc(fixture.teacher,'publish',sid,nativeBoardRoom.version,{kind:'board',body:legacyBoard})
+ await fixture.rpc(fixture.teacher,'publish',sid,sharedPhotoRoom.version,{kind:'board',body:legacyBoard})
  const legacyStage=l.getByRole('img',{name:'Shared drawing board',exact:true})
  await legacyStage.waitFor()
  assert.equal(await legacyStage.getAttribute('viewBox'),'0 0 320 220')
