@@ -57,6 +57,9 @@ try {
  await db.exec('alter table public.vc_messages add column edited_at timestamptz, add column reply_to_id uuid; alter table public.vibetutor_lesson_messages add column edited_at timestamptz, add column reply_to_id uuid;')
  await db.exec(fn(rich,'private.vibechat_rich_peer'))
  await db.exec(fn(rich,'public.vibechat_rich_messages'))
+ await db.exec(fn(rich,'public.vibechat_send_rich'))
+ await db.exec(fn(discovery,'public.vibechat_thread_safety'))
+ await db.exec('revoke all on function public.vibechat_send_rich(uuid,text,uuid,uuid,text,uuid),public.vibechat_thread_safety(text,uuid) from public,anon; grant execute on function public.vibechat_send_rich(uuid,text,uuid,uuid,text,uuid),public.vibechat_thread_safety(text,uuid) to authenticated;')
  await db.exec('revoke all on function public.vibechat_rich_messages(text,uuid) from public,anon; grant execute on function public.vibechat_rich_messages(text,uuid) to authenticated;')
 
  await db.exec('revoke all on function public.vibechat_send_once(uuid,text,uuid,uuid,text) from public,anon; grant execute on function public.vibechat_send_once(uuid,text,uuid,uuid,text) to authenticated;')
@@ -112,7 +115,7 @@ try {
  assert.equal(await member(group,a),true)
  assert.equal(await member(group,b),true)
  if(process.env.TEST_VIBECHAT_CROSS_SURFACE==='1'){
-  await exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room:r.id,group})
+  await exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room:r.id,group,student:id(30)})
  }else{
  const schoolDm=await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
  assert.ok(schoolDm.conversationId)
@@ -387,7 +390,7 @@ try {
  }
 } finally {await db.close()}
 
-async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group}){
+async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group,student}){
  const {createRequire}=await import('node:module')
  const {createServer}=await import('node:http')
  const require=createRequire(import.meta.url)
@@ -395,10 +398,15 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
  const {build}=require(modules+'/esbuild')
  const {chromium}=require(modules+'/playwright')
  const identities={teacher,learner:a,outsider}
+ const seeded=await rpc(teacher,'dm_send',room,null,{studentId:student,body:'Private browser initial message',requestId:crypto.randomUUID()})
+ const directRoom=seeded.conversationId
+ assert.ok(directRoom)
  const entry=`
  import React,{useCallback,useEffect,useState} from 'react'
  import {createRoot} from 'react-dom/client'
  import {LiveClassChat} from './components/live-classroom/LiveClassChat'
+ import {LivePrivateChat} from './components/live-classroom/LivePrivateChat'
+ import VibeChat from './components/vibechat/VibeChat'
  import VibeChatGroups from './components/vibechat/VibeChatGroups'
  import {useVibeChatOutbox} from './components/vibechat/useVibeChatOutbox'
  import {useVibeChatDrafts} from './components/vibechat/useVibeChatDrafts'
@@ -416,16 +424,23 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
    const {data,error}=await getSupabaseClient().rpc('vibe_live_command',{action,id,version,payload})
    if(error)throw Error(error.message);return data
   },[])
+  const privateMode=new URLSearchParams(location.search).has('private')
+  if(privateMode)return role==='teacher'?<LivePrivateChat roomId={room} teacher recipient={{studentId:${JSON.stringify(student)},name:'Fixture learner'}} status="active" command={command} onClose={()=>{}}/>:<VibeChat/>
   return role==='teacher'?<LiveClassChat roomId={room} version={version} teacher status="active" command={command} onClose={()=>{}}/>:
    <VibeChatGroups owner={ids[role]} adultEligible={false} refreshVersion={version} refresh={refresh} outbox={outbox} drafts={drafts}/>
  }
  createRoot(document.getElementById('root')).render(<App/>)
  `
- const bundle=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',nodePaths:[modules],define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'loopback-chat-fixture',setup(b){
-  b.onResolve({filter:/^@\/lib\/supabase$/},args=>({path:args.path,namespace:'fixture'}))
-  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
+ const bundle=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',nodePaths:[modules],define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBECHAT_VAPID_PUBLIC_KEY':'""','process.env.NEXT_PUBLIC_SUPABASE_URL':'"https://invalid.invalid"'},plugins:[{name:'loopback-chat-fixture',setup(b){
+  b.onResolve({filter:/^(@\/lib\/supabase|next\/link|next\/navigation)$/},args=>({path:args.path,namespace:'fixture'}))
+  b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'js',resolveDir:process.cwd(),contents:args.path==='next/link'?"import React from 'react'; export default function Link({children,...props}){return React.createElement('a',props,children)}":args.path==='next/navigation'?"export const useSearchParams=()=>new URLSearchParams(location.search)":`
    const rpc=(name,params)=>{const request=fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json());request.abortSignal=()=>request;return request}
-   const db={rpc,auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}}
+   const ids=${JSON.stringify(identities)}
+   const actor=ids[location.pathname.slice(1)]
+   const channel=(name)=>{let timer;const c={on:(_kind,event,fn)=>{if(event.event==='refresh')c.refresh=fn;return c},subscribe(fn){fn('SUBSCRIBED');if(c.refresh)timer=setInterval(c.refresh,1500);return c},send:async()=> 'ok',close(){clearInterval(timer)}};return c}
+   const from=name=>{let q;const filters={};q={select:()=>q,eq:(k,v)=>{filters[k]=v;return q},is:(k,v)=>{filters[k]=v;return q},in:(k,v)=>{filters[k]=v;return q},limit:()=>q,order:()=>q,maybeSingle:()=>rpc('fixture_table',{name,filters,single:true}),then:(resolve,reject)=>rpc('fixture_table',{name,filters}).then(resolve,reject)};return q}
+   const db={rpc,from,channel,removeChannel:async c=>c.close(),auth:{getUser:async()=>({data:{user:{id:actor,app_metadata:{}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}}
+   export const supabase=db
    export const getSupabaseClient=()=>db
   `}))
  }}]})
@@ -449,12 +464,30 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
     const {name,params:p={}}=JSON.parse(body)
     let data
     if(name==='vibe_live_command')data=await rpc(actor,p.action,p.id,p.version,p.payload)
+    else if(name==='fixture_table'){
+     // Only the inbox discovery projection is a fixture adapter; real message reads,
+     // sends, receipts and safety below use authenticated canonical SQL.
+     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
+     const access=(await db.query("select private.vibechat_room_peer('vc',$1) peer",[directRoom])).rows[0].peer
+     let rows=[]
+     if(p.name==='profiles')rows=[{role:actor===teacher?'teacher':'student',school_id:null}]
+     if(p.name==='vc_participants'&&access)rows=[{thread_id:directRoom,last_read_at:null}]
+     if(p.name==='vc_threads'&&access&&p.filters.id?.includes(directRoom))rows=(await db.query('select id,school_id,type,subject,context_tag,last_message_at,last_message_preview,created_at from public.vc_threads where id=$1',[directRoom])).rows
+     data=p.single?rows[0]??null:rows
+    }else if(name==='get_my_auth_access_state')data={role:actor===teacher?'teacher':'student',account_status:'active',is_anonymized:false}
+    else if(name==='vibechat_presence_settings')data={eligible:false,enabled:false}
+    else if(name==='vibechat_notification_preferences')data=false
+    else if(['vibetutor_my_student_invites','vibetutor_student_inbox','vibechat_my_chat_peers','vibechat_my_tuition_peers','vibechat_my_inbox_state','vibechat_my_conversation_preferences'].includes(name))data=[]
     else{
      const args={
       vibechat_group_list:['select public.vibechat_group_list() as result',[]],
       vibechat_group_messages:['select public.vibechat_group_messages($1,$2,$3,$4) as result',[p.p_room,p.p_before,p.p_before_id,p.p_query]],
       vibechat_group_ack:['select public.vibechat_group_ack($1,$2) as result',[p.p_room,p.p_message]],
-      vibechat_group_send:['select public.vibechat_group_send($1,$2,$3,$4) as result',[p.p_owner,p.p_room,p.p_operation,p.p_body]]
+      vibechat_group_send:['select public.vibechat_group_send($1,$2,$3,$4) as result',[p.p_owner,p.p_room,p.p_operation,p.p_body]],
+      vibechat_rich_messages:['select public.vibechat_rich_messages($1,$2) as result',[p.p_kind,p.p_room]],
+      vibechat_send_rich:['select public.vibechat_send_rich($1,$2,$3,$4,$5,$6) as result',[p.p_owner,p.p_kind,p.p_room,p.p_operation,p.p_body,p.p_reply]],
+      vibechat_ack_message:['select public.vibechat_ack_message($1,$2,$3,$4) as result',[p.p_kind,p.p_room,p.p_message,p.p_read]],
+      vibechat_thread_safety:['select public.vibechat_thread_safety($1,$2) as result',[p.p_kind,p.p_room]]
      }[name]
      if(!args)throw Error('Unexpected RPC '+name)
      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
@@ -475,10 +508,10 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   browser=await chromium.launch({headless:true})
   const origin='http://127.0.0.1:'+server.address().port
   const errors=[]
-  const open=async(role,width)=>{
+  const open=async(role,width,search='')=>{
    const context=await browser.newContext({viewport:{width,height:780}})
    const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(role+': '+e.message))
-   await page.goto(origin+'/'+role);return page
+   await page.goto(origin+'/'+role+search);return page
   }
   const t=await open('teacher',1024),l=await open('learner',390)
   const see=async(page,value)=>page.getByText(value,{exact:true}).filter({visible:true}).first().waitFor({state:'visible'})
@@ -542,7 +575,25 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser blocked by moderation'",[group])).rows[0].n,0)
   const outside=await open('outsider',390)
   await see(outside,'No groups yet.')
+  const privateTeacher=await open('teacher',1024,'?private=1')
+  const privateLearner=await open('learner',390,'?private=1&thread=vc:'+directRoom)
+  await see(privateLearner,'Private browser initial message')
+  await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('Private browser standalone reply')
+  await privateLearner.getByRole('button',{name:'Send message',exact:true}).click()
+  await see(privateTeacher,'Private browser standalone reply')
+  await privateTeacher.getByRole('textbox',{name:'Private message',exact:true}).fill('Private browser teacher reply')
+  await privateTeacher.getByRole('button',{name:'Send privately',exact:true}).click()
+  await see(privateLearner,'Private browser teacher reply')
+  const privateRows=(await db.query("select id,body from public.vc_messages where thread_id=$1 and body like 'Private browser %'",[directRoom])).rows
+  assert.equal(privateRows.length,3)
+  for(const row of privateRows){
+   assert.ok(traces.some(x=>x.name==='vibe_live_command'&&['dm_list','dm_send','dm_read'].includes(x.action)&&x.data?.messages?.some(m=>m.id===row.id)),'Live private ID '+row.body)
+   assert.ok(traces.some(x=>x.name==='vibechat_rich_messages'&&x.data?.some(m=>m.id===row.id)),'Standalone private ID '+row.body)
+  }
+  const privateOutsider=await open('outsider',1024,'?private=1&thread=vc:'+directRoom)
+  await see(privateOutsider,'Select a conversation to read or send a message.')
+  assert.equal(await privateOutsider.getByText('Private browser teacher reply',{exact:true}).count(),0)
   assert.deepEqual(errors,[])
-  console.log('PASS: real LiveClassChat and VibeChatGroups browser components, both directions, same persisted IDs, cross-surface moderation, outsider group isolation; loopback RPC and polling harness')
+  console.log('PASS: real LiveClassChat, LivePrivateChat, VibeChatGroups and VibeChat browser components, group and school private messaging both directions, same persisted IDs, offline retry, moderation and outsider isolation; loopback RPC and polling harness')
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
 }
