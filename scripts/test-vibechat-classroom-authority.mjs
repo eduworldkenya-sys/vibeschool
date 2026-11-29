@@ -68,6 +68,8 @@ try {
  await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
  await rpc(a,'join',r.id)
  assert.equal(await bind(teacher,r.id),null,'one learner does not create a group')
+ await assert.rejects(rpc(b,'dm_list',r.id),/live_join_required/)
+ await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/live_not_authorized/)
  await rpc(b,'join',r.id)
  assert.ok((await db.query('select vibechat_thread_id from vibe_live.sessions where id=$1',[r.id])).rows[0].vibechat_thread_id)
  const key=await scope(teacher,r.id)
@@ -96,8 +98,19 @@ try {
  assert.equal((await db.query('select count(*)::int n from public.vc_participants where thread_id=$1',[group])).rows[0].n,3)
  assert.equal(await member(group,a),true)
  assert.equal(await member(group,b),true)
+ await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
+ assert.equal((await rpc(b,'dm_list',r.id)).messages[0].body,'Private school feedback')
+ assert.equal((await rpc(a,'dm_list',r.id)).messages.length,0)
+ const assignment=(await db.query('delete from public.teacher_classes where teacher_id=$1 returning *',[teacher])).rows[0]
+ await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/not_authorized/)
+ await assert.rejects(rpc(b,'dm_list',r.id),/not_authorized/)
+ await db.query('insert into public.teacher_classes(teacher_id,class_id,school_id) values($1,$2,$3)',[assignment.teacher_id,assignment.class_id,assignment.school_id])
+
  await db.query('update public.student_classes set is_current=false where student_id=$1',[id(31)])
  assert.equal(await member(group,b),false,'revoked enrollment invalidates a still-joined membership')
+ await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/live_not_authorized/)
+ await assert.rejects(rpc(b,'dm_list',r.id),/not_authorized/)
+
  await assert.rejects(messages(b,group),/Group unavailable/)
  await db.query('update public.student_classes set is_current=true where student_id=$1',[id(31)])
  assert.equal(await member(group,b),true)

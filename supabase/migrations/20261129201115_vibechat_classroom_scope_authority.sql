@@ -345,7 +345,11 @@ begin
  src:=replace(src,old,replacement);
 
  old:=$a$   if p_action='dm_typing' then$a$;
- replacement:=$a$   dm_invitation:=private.vibechat_live_tuition_room(room.id,dm_student);
+ replacement:=$a$   if room.mode='school' and (
+     not exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=dm_student)
+     or not vibe_live.can_join(dm_student,room.teacher_id,room.mode,room.class_id,room.school_id,room.group_id)
+   ) then raise exception 'live_not_authorized' using errcode='42501';end if;
+   dm_invitation:=private.vibechat_live_tuition_room(room.id,dm_student);
    if dm_invitation is not null and p_action in ('dm_send','dm_typing') and private.vibechat_room_blocked('tuition',dm_invitation) then
      raise exception 'live_not_authorized' using errcode='42501';
    end if;
