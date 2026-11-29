@@ -9,7 +9,7 @@ import { MeshLiveVoice } from './MeshLiveVoice'
 type Learner = { studentId:string; name:string; needsHelp:boolean }
 type Props = {
   roomId:string;classId:string|null;teacher:boolean;enabled:boolean;status:'active'|'paused'|'ended'
-  learners:Learner[];compact?:boolean;onAcknowledge:(studentId:string)=>Promise<void>
+  learners:Learner[];compact?:boolean;simple?:boolean;onAcknowledge:(studentId:string)=>Promise<void>
 }
 // Keep provider details out of learner-facing UI. Daily's typed fatal-error
 // category is enough to distinguish a transport fault from a rejected meeting.
@@ -58,7 +58,7 @@ function canPublishAudio(value:unknown):boolean{
   if (value instanceof Set)return value.has('audio')
   return false
 }
-function DailyLiveVoice({roomId,classId,teacher,enabled,status,learners,onAcknowledge,compact=false}:Props) {
+function DailyLiveVoice({roomId,classId,teacher,enabled,status,learners,onAcknowledge,compact=false,simple=false}:Props) {
   const [audioDetails,setAudioDetails]=useState(false)
   const meeting=useRef<DailyCall|null>(null)
   const media=useRef<Map<string,HTMLAudioElement>>(new Map())
@@ -392,9 +392,9 @@ function DailyLiveVoice({roomId,classId,teacher,enabled,status,learners,onAcknow
       {phase==='listening'&&enabled?<button type="button" onClick={()=>void toggleMic()}
         disabled={busy||(!teacher&&!permission)} aria-pressed={micOn}
         title={!teacher&&!permission?'Raise your hand and wait for teacher approval':'Microphone'}>
-        {micOn?<Mic size={15}/>:<MicOff size={15}/>} {micOn?'Mute':teacher?'Speak':permission?'Speak':'Muted'}
+        {micOn?<Mic size={15}/>:<MicOff size={15}/>} {micOn?'Mute':teacher?(simple?'Unmute':'Speak'):permission?'Speak':'Muted'}
       </button>:<button type="button" disabled title={!enabled?'Audio has not been activated for this classroom.':'Join audio first to use the microphone.'} aria-label="Microphone off"><MicOff size={15}/> Mic off</button>}
-      {compact&&<button type="button" aria-expanded={audioDetails} title={error||"Audio settings and speaking requests"} onClick={()=>setAudioDetails(v=>!v)}>{error?"Audio issue":learners.some(l=>l.needsHelp)?"Audio · requests":"Audio settings"}</button>}
+      {compact&&(!simple||!!error||!!activeSpeaker||soundBlocked||learners.some(l=>l.needsHelp))&&<button type="button" aria-expanded={audioDetails} title={error||"Audio settings and speaking requests"} onClick={()=>setAudioDetails(v=>!v)}>{error?"Audio issue":learners.some(l=>l.needsHelp)?"Audio · requests":"Audio settings"}</button>}
     </div>
     <div className={styles.audioDetails} hidden={compact&&!audioDetails}>
     {teacher&&enabled&&status==='active'&&<label className={styles.listenVolume}>Listening volume <input type="range" min={0} max={100} step={5} value={listenVolume} onChange={e=>setListenVolume(Number(e.target.value))} aria-label="Local listening volume"/><output>{listenVolume}%</output></label>}
