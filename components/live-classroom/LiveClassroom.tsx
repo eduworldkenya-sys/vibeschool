@@ -1342,7 +1342,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     return <VibeClassLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
       if(error){void refresh();return}
       if(currentClass){void act('get',currentClass.id);return}
-      void act('start',null,{title:'Untitled lesson',mode:'tuition',groupId:null})
+      // Published tutors may open a room before any learner accepts an invitation.
+      // Keep the existing open-class admission checks on the server.
+      void act('start',null,{title:'Untitled lesson',mode:'open',groupId:null})
     }}/>
   }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
