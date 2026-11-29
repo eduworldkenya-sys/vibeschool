@@ -50,6 +50,12 @@ try {
  await db.exec(fn(migration('20261124235200_vibechat_idempotent_send.sql'),'public.vibechat_send_once'))
  await db.exec(section(receipts,'create table if not exists private.vibechat_receipts(','create index if not exists vibechat_vc_message_recent'))
  await db.exec(fn(rich,'public.vibechat_ack_message'))
+ await db.exec(section(rich,'create table private.vibechat_reactions(','create or replace function private.vibechat_rich_peer('))
+ await db.exec('alter table public.vc_messages add column edited_at timestamptz, add column reply_to_id uuid; alter table public.vibetutor_lesson_messages add column edited_at timestamptz, add column reply_to_id uuid;')
+ await db.exec(fn(rich,'private.vibechat_rich_peer'))
+ await db.exec(fn(rich,'public.vibechat_rich_messages'))
+ await db.exec('revoke all on function public.vibechat_rich_messages(text,uuid) from public,anon; grant execute on function public.vibechat_rich_messages(text,uuid) to authenticated;')
+
  await db.exec('revoke all on function public.vibechat_send_once(uuid,text,uuid,uuid,text) from public,anon; grant execute on function public.vibechat_send_once(uuid,text,uuid,uuid,text) to authenticated;')
  // Record inbox invalidations in the disposable fixture; no external realtime service.
  await db.exec("create table private.fixture_inbox_events(profile_id uuid); create function private.vibechat_notify_inbox(p_user uuid) returns void language sql as $$insert into private.fixture_inbox_events values(p_user)$$;")
@@ -107,7 +113,11 @@ try {
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
  assert.equal((await db.query("select private.vibechat_room_peer('vc',$1) peer",[schoolDm.conversationId])).rows[0].peer,teacher)
  await db.exec('set role authenticated')
- try{assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows[0].id,schoolDm.messageId)}
+ try{
+  const standalone=(await db.query("select public.vibechat_rich_messages('vc',$1) messages",[schoolDm.conversationId])).rows[0].messages
+  assert.equal(standalone[0].id,schoolDm.messageId)
+  assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows[0].id,schoolDm.messageId)
+ }
  finally{await db.exec('reset role')}
  let schoolReply
  await db.exec('set role authenticated')
@@ -143,7 +153,10 @@ try {
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
  assert.equal((await db.query("select private.vibechat_room_peer('vc',$1) peer",[schoolDm.conversationId])).rows[0].peer,null)
  await db.exec('set role authenticated')
- try{assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows.length,0)}
+ try{
+  await assert.rejects(db.query("select public.vibechat_rich_messages('vc',$1)",[schoolDm.conversationId]),/Messaging unavailable/)
+  assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows.length,0)
+ }
  finally{await db.exec('reset role')}
 
  await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/live_not_authorized/)
