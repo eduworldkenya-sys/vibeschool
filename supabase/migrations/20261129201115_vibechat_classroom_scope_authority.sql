@@ -684,7 +684,17 @@ $a$||old;
  src:=replace(src,old,replacement);
 
  old:=$a$   if p_action='chat_list' then$a$;
- replacement:=$a$   if p_action='chat_list' and private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
+ replacement:=$a$   -- A bound classroom must not create a parallel legacy conversation for
+   -- a departed, ambiguous or otherwise ineligible member. Lesson attendance
+   -- remains independent of permission to read or send group messages.
+   if room.vibechat_thread_id is not null and not private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
+     if p_action='chat_list' then
+       return jsonb_build_object('enabled',false,'scopeDenied',true,'messages','[]'::jsonb);
+     elsif p_action in ('chat_send','chat_hide','chat_report') then
+       raise exception 'live_chat_scope_unavailable' using errcode='42501';
+     end if;
+   end if;
+   if p_action='chat_list' and private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
      return jsonb_build_object('enabled',room.chat_enabled,'conversationId',room.vibechat_thread_id,'messages',coalesce((
        select jsonb_agg(to_jsonb(q) order by q."sentAt",q.id) from (
          select m.id,m.body,case when m.sender_role='teacher' then 'Teacher' else coalesce(s.name,'Learner') end as author,

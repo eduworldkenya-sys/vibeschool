@@ -12,7 +12,7 @@ import {useLiveChatOutbox} from '../vibechat/useVibeChatOutbox'
 
 type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number;canonical?:boolean}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
-type ChatResponse={enabled?:boolean;messages?:unknown;conversationId?:string}
+type ChatResponse={enabled?:boolean;messages?:unknown;conversationId?:string;scopeDenied?:boolean}
 
 function isMessage(m:unknown):m is Message {
  const v=m as Partial<Message>|null
@@ -32,6 +32,7 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
  const [conversation,setConversation]=useState<{room:string;id:string}|null>(null)
  const acknowledged=useRef('')
  const [enabled,setEnabled]=useState(false)
+ const [scopeDenied,setScopeDenied]=useState(false)
  const [draft,setDraft]=useState('')
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
@@ -46,13 +47,23 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
      const result=await command('chat_list',roomId) as ChatResponse
      if(!Array.isArray(result.messages)||typeof result.enabled!=='boolean')throw Error('Chat is not available')
      if(!alive.current)return
-     setEnabled(result.enabled)
+     const denied=result.scopeDenied===true
+     setScopeDenied(denied)
+     setEnabled(result.enabled&&!denied)
+     if(denied){
+       setMessages([]);setConversation(null);setDraft('');setReported([]);acknowledged.current='';setError('')
+       return
+     }
      setMessages(result.messages.filter(isMessage))
      setConversation(typeof result.conversationId==='string'?{room:roomId,id:result.conversationId}:null)
      setError('')
    }catch(e){
-     if(alive.current)setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'
-       ?'Your class access has changed.':'Class chat could not sync. Check your connection.')
+     if(alive.current){
+       if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'){
+         setScopeDenied(true);setEnabled(false);setMessages([]);setConversation(null);setDraft('');setReported([]);acknowledged.current=''
+         setError('Your class access has changed.')
+       }else setError('Class chat could not sync. Check your connection.')
+     }
    }finally {inFlight.current=false}
  },[command,roomId])
 
@@ -94,12 +105,12 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
  const outbox=useLiveChatOutbox(roomId,'group',null,command,()=>void refresh())
  function send(){
    const body=draft.trim()
-   if(!body||!enabled||busy||status!=='active')return
+   if(!body||!enabled||scopeDenied||busy||status!=='active')return
    if(outbox.enqueue(body)){setDraft('');setError('')}
    else setError('Could not queue message. Your draft is preserved.')
  }
  async function toggle(){
-   if(!teacher||status==='ended'||busy)return
+   if(!teacher||scopeDenied||status==='ended'||busy)return
    setBusy(true)
    try{
      const result=await command('chat_toggle',roomId,null,{enabled:!enabled}) as {enabled?:boolean}
@@ -128,9 +139,9 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
    <div className={styles.sheetTitle}><strong><ShieldCheck size={17} aria-hidden="true"/> Class chat</strong>
      <button type="button" aria-label="Close class chat" onClick={onClose}><X size={18}/></button></div>
    <small>Only learners admitted to this Live class can participate. The teacher can close chat or hide messages.</small>
-   {teacher&&<button type="button" disabled={busy||status==='ended'} onClick={()=>void toggle()}>{enabled?'Close learner chat':'Enable class chat'}</button>}
+   {teacher&&<button type="button" disabled={busy||scopeDenied||status==='ended'} onClick={()=>void toggle()}>{enabled?'Close learner chat':'Enable class chat'}</button>}
    <LiveBreakoutDiscussion roomId={roomId} teacher={teacher} status={status} command={command}/>
-   {!enabled&&<p role="status">Class chat is closed by the teacher.</p>}
+   {scopeDenied?<p role="status">Class chat is unavailable for this account.</p>:!enabled&&<p role="status">Class chat is closed by the teacher.</p>}
    <div className={chatStyles.messages} role="log" aria-live="polite" aria-relevant="additions text">
      {enabled&&!messages.length&&<p>There are no class messages yet.</p>}
      {messages.map(m=><VibeChatMessageBubble key={m.id} mine={m.own}>
@@ -143,13 +154,13 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
      </VibeChatMessageBubble>)}
      {outbox.items.map(item=><VibeChatMessageBubble key={item.id} mine>
        <p>{item.body}</p><small>{item.failed?'Needs attention':!outbox.online?'Queued offline':item.attempts?'Retrying…':'Sending…'}</small>
-       {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={!enabled||status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
+       {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={scopeDenied||!enabled||status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
      </VibeChatMessageBubble>)}
    </div>
    {!outbox.online&&<small role="status">Offline · messages will send when you reconnect.</small>}
    {!outbox.storageAvailable&&outbox.items.length>0&&<p role="alert">Messages are queued in memory only. Keep this tab open until they send.</p>}
    {error&&<p role="alert">{error}</p>}
-   {enabled&&status==='active'&&<VibeChatComposer label="Message the class" sendLabel="Send to class" maxLength={500} body={draft}
+   {enabled&&!scopeDenied&&status==='active'&&<VibeChatComposer label="Message the class" sendLabel="Send to class" maxLength={500} body={draft}
      disabled={busy} sending={busy||!outbox.ready} onChange={setDraft} placeholder="Message the class…"
      onSubmit={e=>{e.preventDefault();void send()}}/>}
    {status==='paused'&&<small>Sending is paused until the teacher resumes the session.</small>}

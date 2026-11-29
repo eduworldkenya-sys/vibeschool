@@ -283,6 +283,13 @@ try {
  await db.query('update public.vc_participants set left_at=now() where thread_id=$1 and profile_id=$2',[group,b])
  assert.equal(await bind(teacher,r.id),group)
  assert.ok((await db.query('select left_at from public.vc_participants where thread_id=$1 and profile_id=$2',[group,b])).rows[0].left_at)
+ // Departure does not revoke lesson attendance, but must never fork chat.
+ assert.ok((await rpc(b,'get',r.id)).id===r.id)
+ assert.deepEqual(await rpc(b,'chat_list',r.id),{enabled:false,scopeDenied:true,messages:[]})
+ await assert.rejects(rpc(b,'chat_send',r.id,null,{body:'Forbidden split chat',requestId:crypto.randomUUID()}),/live_chat_scope_unavailable/)
+ await assert.rejects(rpc(b,'chat_report',r.id,null,{messageId:legacy.id,reason:'Unsafe'}),/live_chat_scope_unavailable/)
+ assert.equal((await db.query("select count(*)::int n from vibe_live.class_messages where session_id=$1",[r.id])).rows[0].n,1)
+
  // A second lesson uses the same group, not a copied conversation.
  await db.query("update vibe_live.sessions set status='ended',created_at=now()-interval '11 seconds' where id=$1",[r.id])
  assert.equal(await bind(teacher,r.id),null)
@@ -292,6 +299,7 @@ try {
  await assert.rejects(rpc(teacher,'start',null,null,{title:'Different title',chatGroupId:null}),/live_end_previous_session/)
  await rpc(a,'join',r2.id);await rpc(b,'join',r2.id)
  assert.equal(await bind(teacher,r2.id),group)
+ assert.deepEqual(await rpc(b,'chat_list',r2.id),{enabled:false,scopeDenied:true,messages:[]})
  await db.query('update public.student_classes set is_current=false where student_id=$1',[id(31)])
  assert.equal(await scope(b,r2.id),null)
  assert.equal(await member(group,b),false)
@@ -453,7 +461,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   },[])
   const privateMode=new URLSearchParams(location.search).has('private')
   if(privateMode)return role==='teacher'?<LivePrivateChat roomId={room} teacher recipient={{studentId:${JSON.stringify(student)},name:'Fixture learner'}} status="active" command={command} onClose={()=>{}}/>:<VibeChat/>
-  return role==='teacher'?<LiveClassChat roomId={room} version={version} teacher status="active" command={command} onClose={()=>{}}/>:
+  return role==='teacher'||new URLSearchParams(location.search).has('live')?<LiveClassChat roomId={room} version={version} teacher={role==='teacher'} status="active" command={command} onClose={()=>{}}/>:
    <VibeChatGroups owner={ids[role]} adultEligible={false} refreshVersion={version} refresh={refresh} outbox={outbox} drafts={drafts}/>
  }
  createRoot(document.getElementById('root')).render(<App/>)
@@ -732,6 +740,15 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   assert.equal(await privateOutsider.getByText('Private browser teacher reply',{exact:true}).count(),0)
   const denied=await privateOutsider.evaluate(async topic=>(await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'fixture_typing_poll',params:{name:topic,cursor:0}})})).json(),'vibechat:vc:'+directRoom)
   assert.equal(denied.error?.code,'42501')
+  // Live view must remove previously rendered history when membership is lost.
+  const liveLearner=await open('learner',390,'?live=1')
+  await see(liveLearner,'Group notification while reading private chat')
+  await db.query('update public.vc_participants set left_at=now() where thread_id=$1 and profile_id=$2',[group,a])
+  await see(liveLearner,'Class chat is unavailable for this account.')
+  assert.equal(await liveLearner.getByText('Group notification while reading private chat',{exact:true}).count(),0)
+  assert.equal(await liveLearner.getByRole('textbox',{name:'Message the class'}).count(),0)
+  await assert.rejects(rpc(a,'chat_send',room,null,{body:'Forbidden split browser chat',requestId:crypto.randomUUID()}),/live_chat_scope_unavailable/)
+  assert.equal((await rpc(a,'get',room)).id,room)
   assert.deepEqual(errors,[])
   console.log('PASS: real LiveClassChat, LivePrivateChat, VibeChatGroups and VibeChat browser components, group and school private messaging both directions, same persisted IDs, offline retry, moderation and outsider isolation; loopback RPC and polling harness')
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
