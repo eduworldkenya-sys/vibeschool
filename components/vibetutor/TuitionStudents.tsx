@@ -123,7 +123,7 @@ export default function TuitionStudents({ home, homeLabel, path }: { home: strin
               </button>;
             })}
           </div>
-          {expanded?.id === row.id && (expanded.tool === "tasks" ? <PrivateTutorTasks key={row.id} invitationId={row.id} isTutor /> : <PrivateTuitionTools key={row.id} invitationId={row.id} isTutor={true} section={expanded.tool} />)}
+          {expanded?.id === row.id && (expanded.tool === "tasks" ? <PrivateTutorTasks key={row.id} invitationId={row.id} isTutor /> : <PrivateTuitionTools key={row.id} invitationId={row.id} isTutor={true} section={expanded.tool} onlineTeacher={home === "/onlineteacherv1"} />)}
           <button type="button" disabled={busy} onClick={() => void revoke(row.id)} style={{ border: 0, background: "transparent", color: "#6b7280", cursor: "pointer", fontSize: 12, marginTop: 12, padding: "8px 2px" }}>Remove connection</button>
         </article>)}
       </section>

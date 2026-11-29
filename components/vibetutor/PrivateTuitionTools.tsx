@@ -9,7 +9,7 @@ import {scheduledLiveEnabled} from "@/components/live-classroom/ScheduledBooking
 type Lesson = { id: string; invitation_id: string; title: string; starts_at: string; ends_at: string; status: string };
 const panel: React.CSSProperties = { background: "#fff", border: "1px solid #dfe5de", padding: 14, borderRadius: 12 };
 const btn: React.CSSProperties = { minHeight: 42, borderRadius: 10, padding: "9px 12px", background: "#087451", color: "white", border: 0, cursor: "pointer" };
-export default function PrivateTuitionTools({ invitationId, isTutor, section = "all" }: { invitationId: string; isTutor: boolean; section?: "all" | "lessons" | "messages" }) {
+export default function PrivateTuitionTools({ invitationId, isTutor, section = "all", onlineTeacher = false }: { invitationId: string; isTutor: boolean; section?: "all" | "lessons" | "messages"; onlineTeacher?: boolean }) {
   const [now, setNow] = useState(Date.now);
   const [lessons, setLessons] = useState<Lesson[]>([]);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export default function PrivateTuitionTools({ invitationId, isTutor, section = "
     {(section === "all" || section === "messages") && <section style={panel} aria-label="Private tuition messages">
       <h3 style={{ marginTop: 0 }}>VibeChat</h3>
       <p style={{ fontSize: 12 }}>Continue private tuition conversations in VibeChat. Only approved connections may exchange messages.</p>
-      <Link href={"/vibechat?thread=tuition:" + encodeURIComponent(invitationId)} style={{ ...btn, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Open VibeChat</Link>
+      <Link href={"/vibechat?thread=tuition:" + encodeURIComponent(invitationId) + (onlineTeacher ? "&from=online-teacher" : "")} style={{ ...btn, display: "inline-flex", alignItems: "center", textDecoration: "none" }}>Open VibeChat</Link>
     </section>}
   </div>;
 }
