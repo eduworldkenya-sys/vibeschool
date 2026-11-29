@@ -496,6 +496,44 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
    assert.ok(traces.some(x=>x.name==='vibe_live_command'&&x.action==='chat_list'&&x.data?.messages?.some(m=>m.id===row.id)),'Live canonical identity '+row.body)
    assert.ok(traces.some(x=>x.name==='vibechat_group_messages'&&x.data?.some(m=>m.id===row.id)),'Standalone canonical identity '+row.body)
   }
+  // Losing the network must not close the active group or discard the draft.
+  await l.context().setOffline(true)
+  await l.getByRole('textbox',{name:'Group message'}).fill('Browser offline queued')
+  await l.getByRole('button',{name:'Send message',exact:true}).click()
+  await see(l,'Queued offline')
+  await l.waitForTimeout(3500)
+  await see(l,'Queued offline')
+  assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser offline queued'",[group])).rows[0].n,0)
+  await l.context().setOffline(false)
+  await see(t,'Browser offline queued')
+  await see(l,'Browser offline queued')
+  await l.getByText('Queued offline',{exact:true}).waitFor({state:'hidden'})
+  assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser offline queued'",[group])).rows[0].n,1)
+  // Commit once, drop the HTTP acknowledgement, then retry with the same op ID.
+  const retryOps=[]
+  const dropAck=async route=>{
+   const request=route.request().postDataJSON()
+   if(request.name==='vibechat_group_send'&&request.params.p_body==='Browser lost acknowledgement'){
+    retryOps.push(request.params.p_operation)
+    if(retryOps.length===1){
+     const response=await route.fetch()
+     assert.ok((await response.json()).data,'The first attempt must commit before loss')
+     await route.abort()
+     return
+    }
+   }
+   await route.continue()
+  }
+  await l.route('**/rpc',dropAck)
+  await l.waitForTimeout(2200)
+  await l.getByRole('textbox',{name:'Group message'}).fill('Browser lost acknowledgement')
+  await l.getByRole('button',{name:'Send message',exact:true}).click()
+  await see(t,'Browser lost acknowledgement')
+  await l.waitForFunction(()=>!document.body.innerText.includes('Retrying…')&&!document.body.innerText.includes('Sending…'))
+  assert.ok(retryOps.length>=2,'Lost acknowledgement must trigger retry')
+  assert.equal(new Set(retryOps).size,1,'All attempts must use one operation ID')
+  assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser lost acknowledgement'",[group])).rows[0].n,1)
+  await l.unroute('**/rpc',dropAck)
   await t.getByRole('button',{name:'Close learner chat'}).click()
   await see(t,'Class chat is closed by the teacher.')
   await l.getByRole('textbox',{name:'Group message'}).fill('Browser blocked by moderation')

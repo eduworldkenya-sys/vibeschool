@@ -40,7 +40,9 @@ export default function VibeChatGroups({owner,adultEligible,refreshVersion,refre
  const messageSeq=useRef(0)
  const createId=useRef<string|null>(null)
  const activeRef=useRef(active)
+ const ownerRef=useRef(owner)
  activeRef.current=active
+ ownerRef.current=owner
  const group=groups.find(g=>g.id===active)??null
  const canInvite=adultEligible&&(group?.can_invite??group?.owner??false)
  const draftKey=group?'group:'+group.id:null
@@ -50,6 +52,7 @@ export default function VibeChatGroups({owner,adultEligible,refreshVersion,refre
 
  const load=useCallback(async()=>{
   const seq=++listSeq.current
+  if(!navigator.onLine){setLoaded(true);return}
   try{
    const db=getSupabaseClient()
    if(adultEligible){
@@ -69,23 +72,30 @@ export default function VibeChatGroups({owner,adultEligible,refreshVersion,refre
    if(activeRef.current&&!data.some(group=>group.id===activeRef.current)){setActive(null);setMessages([])}
   }catch{
    if(seq===listSeq.current){
+    if(!navigator.onLine){setLoaded(true);return}
     setGroups([]);setActive(null);setMessages([])
     setLoaded(true);setListError(true)
    }
   }
  },[adultEligible])
+ useEffect(()=>{
+  setGroups([]);setActive(null);setMessages([]);setCandidates([]);setInvitations([]);setLoaded(false);setListError(false);setError('')
+ },[owner])
  useEffect(()=>{void load();return()=>{listSeq.current++}},[owner,refreshVersion,load])
+ useEffect(()=>{const reconnect=()=>void load();window.addEventListener('online',reconnect);return()=>window.removeEventListener('online',reconnect)},[load,owner])
  useEffect(()=>{
   messageSeq.current++
   setMessages([]);setDone(false);setPageBusy(false);setQuery('');setAppliedQuery('');setInviting(false);setChosen([]);setConfirmLeave(false);setReporting(false)
  },[active,owner])
  const loadMessages=useCallback(async(room:string,search:string,before?:Message)=>{
   const seq=++messageSeq.current
+  if(!navigator.onLine){setPageBusy(false);return}
+  const account=ownerRef.current
   setPageBusy(true)
   try{
    const db=getSupabaseClient()
    const {data,error}=await db.rpc('vibechat_group_messages',{p_room:room,p_before:before?.created_at??null,p_before_id:before?.id??null,p_query:search||null})
-   if(seq!==messageSeq.current||activeRef.current!==room)return
+   if(seq!==messageSeq.current||activeRef.current!==room||ownerRef.current!==account)return
    if(error||!Array.isArray(data))throw Error('Group history unavailable')
    setMessages(previous=>before?[...new Map([...data,...previous].map(m=>[m.id,m])).values()].sort((a,b)=>a.created_at.localeCompare(b.created_at)||a.id.localeCompare(b.id)):data)
    setDone(data.length<50)
@@ -96,10 +106,11 @@ export default function VibeChatGroups({owner,adultEligible,refreshVersion,refre
      if(!ack.error&&ack.data&&activeRef.current===room)setGroups(previous=>previous.map(g=>g.id===room?{...g,unread:0}:g))
     }
    }
-  }catch{if(seq===messageSeq.current&&activeRef.current===room){setMessages([]);setError('Could not load this group conversation.')}}
+  }catch{if(seq===messageSeq.current&&activeRef.current===room&&ownerRef.current===account&&navigator.onLine){setMessages([]);setError('Could not load this group conversation.')}}
   finally{if(seq===messageSeq.current)setPageBusy(false)}
  },[])
  useEffect(()=>{if(active)void loadMessages(active,appliedQuery);return()=>{messageSeq.current++}},[active,appliedQuery,refreshVersion,loadMessages])
+ useEffect(()=>{const reconnect=()=>{if(active)void loadMessages(active,appliedQuery)};window.addEventListener('online',reconnect);return()=>window.removeEventListener('online',reconnect)},[active,appliedQuery,loadMessages])
  function toggleCandidate(id:string){
   createId.current=null
   setChosen(previous=>previous.includes(id)?previous.filter(x=>x!==id):previous.length<19?[...previous,id]:previous)
@@ -138,6 +149,7 @@ export default function VibeChatGroups({owner,adultEligible,refreshVersion,refre
    {!loaded?<p role="status" className={styles.empty}>Loading groups…</p>:listError?null:groups.filter(g=>g.archived===archived).length===0?<p className={styles.empty}>No {archived?'archived ':''}groups yet.</p>:groups.filter(g=>g.archived===archived).map(g=><button type="button" className={styles.thread+(active===g.id?' '+styles.selected:'')} key={g.id} onClick={()=>{setActive(g.id);setCreating(false)}}><span className={styles.threadText}><strong>{g.pinned?'Pinned · ':''}{g.name}{g.unread>0&&<span className={styles.unreadDot}>{g.unread}</span>}</strong><small>{g.preview||g.members+' members'}{g.muted?' · Muted':''}</small></span></button>)}
   </aside>
   <div className={styles.conversation} data-open={group?'true':'false'}>
+   {!outbox.online&&<p role="status">Offline. Messages will send when you reconnect.</p>}
    {group?<><header className={styles.conversationHeader}><div><strong>{group.name}</strong><div className={styles.subtitle}>{group.members} members</div></div><button type="button" className={styles.back} onClick={()=>setActive(null)}>Back</button></header>
     <div className={styles.actionPanel}>{canInvite&&<button type="button" onClick={()=>{setInviting(v=>!v);setCreating(false);setChosen([])}}>Invite</button>}
      {(['pinned','muted','archived'] as const).map(setting=><button key={setting} type="button" disabled={busy} onClick={()=>void action(async()=>{const {data,error}=await getSupabaseClient().rpc('vibechat_group_preference',{p_room:group.id,p_setting:setting,p_value:!group[setting]});if(error||!data)throw error;if(setting==='archived'){setArchived(!group.archived);setActive(null)}})}>{setting==='pinned'?(group.pinned?'Unpin':'Pin'):setting==='muted'?(group.muted?'Unmute':'Mute'):(group.archived?'Unarchive':'Archive')}</button>)}
