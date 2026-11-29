@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit --pretty false",
-    "test:live-resources": "node --import ./scripts/register-typescript.mjs scripts/test-live-resource-presentation.mjs",
+    "test:live-resources": "node --import ./scripts/register-typescript.mjs scripts/test-live-resource-presentation.mjs && node --import ./scripts/register-typescript.mjs --test scripts/test-live-resource-search.mjs scripts/test-live-resource-import.mjs",
     "test:reference-convergence": "node scripts/test-reference-convergence.mjs && node --test scripts/test-grade4-social-studies-outline.mjs && node --test scripts/test-grade4-social-studies-premium-revision.mjs",
     "test:canonical-references": "node scripts/test-canonical-reference-selectors.mjs",
     "test:seo-authority": "node scripts/seo-content-authority-contract-test.mjs",

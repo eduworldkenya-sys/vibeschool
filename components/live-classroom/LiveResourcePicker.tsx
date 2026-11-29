@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { LIVE_LEARNER_ASSET_KINDS, LIVE_SCHOOL_GRADE_LABELS, liveResourcePages, readableLiveResourceText } from '@/lib/live/resourcePresentation'
 import styles from './LiveResourcePicker.module.css'
+import {resourcePageRange,resourceSearchFilter,splitResourcePage,certifiedVersionId,resourceRequestIsCurrent} from '@/lib/live/resourceSearch'
 import { TeachingDiagram, SLIDE_DIAGRAMS, diagramLabel, encodeSlide, type LiveSlide, type SlideDiagram } from './LiveSlideCanvas'
 import {setStudioResource} from './LiveSlideProtocol'
 
@@ -17,12 +18,19 @@ type ResourceChoice = {
   schemeTopic?: string
   lessonPlanId?: string
   planTopic?: string
-  pinnedVersionId?: string | null
+  pinnedVersionId?: string
+  linkedVersionId?: string | null
 }
+function matchesLinkedResource(item: ResourceChoice, query: string) {
+  const needle = query.trim().toLocaleLowerCase()
+  return [item.title, item.subject, item.grade, item.schemeTopic, item.planTopic]
+    .some(value => value?.toLocaleLowerCase().includes(needle))
+}
+
 type Selected = { item: ResourceChoice; pages: string[]; version: string | null }
 type SchemeRow = { id: string; topic: string | null }
 type SchemeLink = { scheme_lesson_id: string | null; resource_id: string | null; resource_version_id: string | null }
-type ReleasedRoot = { id: string; title: string; subject: string | null; grade: string | null }
+type ReleasedRoot = { id: string; title: string; subject: string | null; grade: string | null; learning_resource_versions: unknown }
 
 export function LiveResourcePicker({
   classId, lessonPlanId, schemeLessonId, canPresent, onPresent, onClose, onPrepare, dualActions=false, canPrepare=true, linkedOnly=false,
@@ -40,6 +48,8 @@ export function LiveResourcePicker({
 }) {
   const [items, setItems] = useState<ResourceChoice[]>([])
   const [query, setQuery] = useState('')
+  const [cataloguePage, setCataloguePage] = useState(0)
+  const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(true)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState('')
@@ -48,10 +58,16 @@ export function LiveResourcePicker({
   const [page, setPage] = useState(0)
   const [diagram,setDiagram] = useState<SlideDiagram>('none')
   const request = useRef(0)
+  const listRequest = useRef(0)
 
   useEffect(() => {
     let alive = true
+    const controller = new AbortController()
+    const generation = ++listRequest.current
+    const current = () => resourceRequestIsCurrent(generation,listRequest.current,alive)
     setLoading(true)
+    setOpening(false)
+    setHasNext(false)
     setItems([])
     setSelected(null)
     setDiagram('none')
@@ -60,28 +76,43 @@ export function LiveResourcePicker({
     async function fetchLibrary() {
       try {
         const auth = await supabase.auth.getUser()
+        if (!current()) return
         if (auth.error || !auth.data.user) throw new Error('Sign in to select teaching resources.')
-        const canonical = await supabase.from('learning_resources')
-          .select('id,title,subject,grade,asset_kind')
+        const [from,to] = resourcePageRange(cataloguePage)
+        let catalogue = supabase.from('learning_resources')
+          .select('id,title,subject,grade,asset_kind,learning_resource_versions!learning_resource_versions_resource_id_fkey!inner(id)')
           .eq('status', 'active').eq('visibility', 'public')
           .in('asset_kind', [...LIVE_LEARNER_ASSET_KINDS])
           .in('grade', LIVE_SCHOOL_GRADE_LABELS)
-          .order('updated_at', { ascending: false }).limit(80)
+          .eq('learning_resource_versions.lifecycle_status','certified')
+          .in('learning_resource_versions.rights_status',['cleared','not_applicable'])
+          .not('learning_resource_versions.certified_at','is',null)
+        const libraryFilter = resourceSearchFilter(query,'library')
+        if (libraryFilter) catalogue = catalogue.or(libraryFilter)
+        const canonical = await catalogue.order('updated_at',{ascending:false}).order('id').range(from,to).abortSignal(controller.signal)
         if (canonical.error) throw canonical.error
-        const safe: ResourceChoice[] = (canonical.data ?? []).map(r => ({
-          id: r.id, title: r.title, subject: r.subject, grade: r.grade, source: 'certified' as const,
-        }))
+        const libraryPage = splitResourcePage(canonical.data ?? [])
+        let more = libraryPage.hasNext
+        const safe: ResourceChoice[] = libraryPage.items.flatMap(r => {
+          const pinnedVersionId = certifiedVersionId(r.learning_resource_versions)
+          return pinnedVersionId ? [{id:r.id,title:r.title,subject:r.subject,grade:r.grade,source:'certified' as const,pinnedVersionId}] : []
+        })
         // Teacher-owned supplementary material is school/class scoped. An
         // accepted tuition invitation is NOT permission to copy school files.
         if (classId) {
-          const classMaterials = await supabase.from('resources')
+          let classQuery = supabase.from('resources')
             .select('id,title,subject')
             .eq('teacher_id', auth.data.user.id)
             .eq('class_id', classId)
             .eq('publication_status', 'shared')
-            .not('content', 'is', null).limit(80)
+            .not('content', 'is', null)
+          const classFilter = resourceSearchFilter(query,'class')
+          if (classFilter) classQuery = classQuery.or(classFilter)
+          const classMaterials = await classQuery.order('id').range(from,to).abortSignal(controller.signal)
           if (classMaterials.error) throw classMaterials.error
-          safe.push(...(classMaterials.data ?? []).map(r => ({
+          const classPage = splitResourcePage(classMaterials.data ?? [])
+          more = more || classPage.hasNext
+          safe.push(...classPage.items.map(r => ({
             id: r.id, title: r.title, subject: r.subject, grade: null, source: 'class' as const,
           })))
         }
@@ -105,7 +136,10 @@ export function LiveResourcePicker({
               const ids = [...new Set(links.flatMap(l => l.resource_id ? [l.resource_id] : []))]
               const roots = ids.length
                 ? await supabase.from('learning_resources')
-                    .select('id,title,subject,grade,asset_kind')
+                    .select('id,title,subject,grade,asset_kind,learning_resource_versions!learning_resource_versions_resource_id_fkey!inner(id)')
+                    .eq('learning_resource_versions.lifecycle_status','certified')
+                    .in('learning_resource_versions.rights_status',['cleared','not_applicable'])
+                    .not('learning_resource_versions.certified_at','is',null)
                     .in('id', ids).eq('status', 'active').eq('visibility', 'public')
                     .in('asset_kind', [...LIVE_LEARNER_ASSET_KINDS])
                     .in('grade', LIVE_SCHOOL_GRADE_LABELS)
@@ -119,6 +153,8 @@ export function LiveResourcePicker({
                 if (!link.resource_id || !link.scheme_lesson_id) continue
                 const root = byId.get(link.resource_id), scheme = byScheme.get(link.scheme_lesson_id)
                 if (!root || !scheme) continue
+                const pinnedVersionId = certifiedVersionId(root.learning_resource_versions, link.resource_version_id)
+                if (!pinnedVersionId) continue
                 const key = link.scheme_lesson_id + ':' + link.resource_id + ':' + (link.resource_version_id ?? '')
                 if (seen.has(key)) continue
                 seen.add(key)
@@ -126,14 +162,14 @@ export function LiveResourcePicker({
                   id: root.id, title: root.title, subject: root.subject,
                   grade: root.grade, source: 'certified',
                   schemeLessonId: scheme.id, schemeTopic: scheme.topic?.trim() || 'Linked Scheme lesson',
-                  pinnedVersionId: link.resource_version_id,
+                  pinnedVersionId, linkedVersionId: link.resource_version_id,
                 })
               }
             }
           } catch {
             // No unsafe fallback to a guessed lesson association. Unlinked
             // certified resources remain usable through the existing picker.
-            if (alive) setSchemeWarning('Linked Scheme resources are unavailable. You can still browse released materials.')
+            if (current()) setSchemeWarning('Linked Scheme resources are unavailable. You can still browse released materials.')
           }
         }
         const planPrepared: ResourceChoice[] = []
@@ -155,7 +191,10 @@ export function LiveResourcePicker({
             const ids = [...new Set(links.flatMap(link => link.resource_id ? [link.resource_id] : []))]
             if (ids.length) {
               const released = await supabase.from('learning_resources')
-                .select('id,title,subject,grade,asset_kind')
+                .select('id,title,subject,grade,asset_kind,learning_resource_versions!learning_resource_versions_resource_id_fkey!inner(id)')
+                    .eq('learning_resource_versions.lifecycle_status','certified')
+                    .in('learning_resource_versions.rights_status',['cleared','not_applicable'])
+                    .not('learning_resource_versions.certified_at','is',null)
                 .in('id', ids).eq('status', 'active').eq('visibility', 'public')
                 .in('asset_kind', [...LIVE_LEARNER_ASSET_KINDS]).in('grade', LIVE_SCHOOL_GRADE_LABELS)
               if (released.error) throw released.error
@@ -165,36 +204,39 @@ export function LiveResourcePicker({
                 if (link.lesson_plan_id !== planResult.data.id || !link.resource_id) continue
                 const root = roots.get(link.resource_id)
                 if (!root) continue
+                const pinnedVersionId = certifiedVersionId(root.learning_resource_versions, link.resource_version_id)
+                if (!pinnedVersionId) continue
                 const key = root.id+':'+(link.resource_version_id??'')
                 if (seen.has(key)) continue
                 seen.add(key)
                 planPrepared.push({id:root.id,title:root.title,subject:root.subject,grade:root.grade,
                   source:'certified',lessonPlanId:lessonPlanId,planTopic:planResult.data.topic?.trim()||'Linked Lesson Plan',
-                  pinnedVersionId:link.resource_version_id})
+                  pinnedVersionId, linkedVersionId: link.resource_version_id})
               }
             }
           } catch {
-            if (alive) setSchemeWarning('This Lesson Plan\'s released resources are unavailable. Other approved resources remain available.')
+            if (current()) setSchemeWarning('This Lesson Plan\'s released resources are unavailable. Other approved resources remain available.')
           }
         }
-        const preparedIds = new Set([...planPrepared,...prepared].map(item => item.id))
-        if (alive) setItems([...planPrepared, ...prepared.filter(item => !planPrepared.some(plan=>plan.id===item.id)),
-          ...safe.filter(item => item.source !== 'certified' || !preparedIds.has(item.id))])
+        if (current()) setHasNext(more)
+        const matchingLinkedIds = new Set([...planPrepared, ...prepared]
+          .filter(item => matchesLinkedResource(item, query)).map(item => item.id))
+        if (current()) setItems([...planPrepared, ...prepared.filter(item => !planPrepared.some(plan=>plan.id===item.id)),
+          ...safe.filter(item => item.source !== 'certified' || !matchingLinkedIds.has(item.id))])
       } catch (reason) {
-        if (alive) setError(reason instanceof Error ? reason.message : 'Could not load teaching resources.')
+        if (current()) setError(reason instanceof Error ? reason.message : 'Could not load teaching resources.')
       } finally {
-        if (alive) setLoading(false)
+        if (current()) setLoading(false)
       }
     }
-    void fetchLibrary()
-    return () => { alive = false; request.current++ }
-  }, [classId,lessonPlanId,schemeLessonId])
+    const timer = window.setTimeout(() => void fetchLibrary(), query.trim() ? 250 : 0)
+    return () => { alive = false; controller.abort(); window.clearTimeout(timer); request.current++ }
+  }, [classId,lessonPlanId,schemeLessonId,query,cataloguePage])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase()
     const available=linkedOnly?items.filter(item=>item.lessonPlanId||schemeLessonId&&item.schemeLessonId===schemeLessonId):items
-    return needle ? available.filter(item => [item.title, item.subject ?? '', item.grade ?? '', item.schemeTopic ?? '', item.planTopic ?? '']
-      .some(value => value.toLocaleLowerCase().includes(needle))) : available
+    return needle ? available.filter(item => (!item.lessonPlanId && !item.schemeLessonId) || matchesLinkedResource(item, needle)) : available
   }, [items, query, linkedOnly, schemeLessonId])
 
   async function open(item: ResourceChoice) {
@@ -232,7 +274,7 @@ export function LiveResourcePicker({
           let linkQuery = supabase.from('teaching_resource_links')
             .select('id').eq('target_type','lesson_plan')
             .eq('lesson_plan_id',item.lessonPlanId).eq('resource_id',item.id)
-          linkQuery = item.pinnedVersionId ? linkQuery.eq('resource_version_id',item.pinnedVersionId)
+          linkQuery = item.linkedVersionId ? linkQuery.eq('resource_version_id',item.linkedVersionId)
             : linkQuery.is('resource_version_id',null)
           const link = await linkQuery.limit(1).maybeSingle()
           if (link.error || !link.data) throw new Error('Lesson Plan resource link was removed.')
@@ -249,8 +291,8 @@ export function LiveResourcePicker({
           let linkQuery = supabase.from('teaching_resource_links')
             .select('resource_id').eq('target_type', 'scheme_lesson')
             .eq('scheme_lesson_id', item.schemeLessonId).eq('resource_id', item.id)
-          linkQuery = item.pinnedVersionId
-            ? linkQuery.eq('resource_version_id', item.pinnedVersionId)
+          linkQuery = item.linkedVersionId
+            ? linkQuery.eq('resource_version_id', item.linkedVersionId)
             : linkQuery.is('resource_version_id', null)
           const link = await linkQuery.limit(1).maybeSingle()
           if (link.error) throw link.error
@@ -264,14 +306,15 @@ export function LiveResourcePicker({
           .in('grade', LIVE_SCHOOL_GRADE_LABELS).maybeSingle()
         if (root.error) throw root.error
         if (!root.data) throw new Error('The resource is not released for learner presentation.')
-        let versionQuery = supabase.from('learning_resource_versions')
+        if (!item.pinnedVersionId) throw new Error('Select a certified resource version.')
+        const versionQuery = supabase.from('learning_resource_versions')
           .select('id,resource_id,version,payload')
           .eq('resource_id', root.data.id)
           .eq('lifecycle_status', 'certified')
           .in('rights_status', ['cleared', 'not_applicable'])
           .not('certified_at', 'is', null)
-        if (item.pinnedVersionId) versionQuery = versionQuery.eq('id', item.pinnedVersionId)
-        const result = await versionQuery.order('version', { ascending: false }).limit(1).maybeSingle()
+          .eq('id', item.pinnedVersionId)
+        const result = await versionQuery.maybeSingle()
         if (result.error) throw result.error
         if (!result.data) throw new Error('No authorized certified version is available.')
         body = readableLiveResourceText(result.data.payload)
@@ -322,7 +365,7 @@ export function LiveResourcePicker({
     <div className={styles.layout}>
       <div className={styles.library}>
         <label>Search resources
-          <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Topic, subject or grade" />
+          <input value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder="Topic, subject or grade" />
         </label>
         {loading ? <p role="status">Loading available resources…</p> :
           filtered.length === 0 ? <p>No released text resources found for this search.</p> :
@@ -332,6 +375,11 @@ export function LiveResourcePicker({
               <small>{item.lessonPlanId ? 'Lesson Plan · ' + item.planTopic : item.schemeLessonId ? 'Prepared · ' + item.schemeTopic : item.source === 'class' ? 'Shared class resource' : 'Certified resource'} · {[item.grade, item.subject].filter(Boolean).join(' · ')}</small>
             </button>
           </li>)}</ul>}
+        {!linkedOnly && <nav aria-label="Resource result pages" className={styles.actions}>
+          <button type="button" disabled={loading || cataloguePage === 0} onClick={() => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setItems([]);setLoading(true);setCataloguePage(p => p - 1)}}>Previous results</button>
+          <span>Page {cataloguePage + 1}</span>
+          <button type="button" disabled={loading || !hasNext} onClick={() => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setItems([]);setLoading(true);setCataloguePage(p => p + 1)}}>Next results</button>
+        </nav>}
       </div>
       <div className={styles.preview}>
         {opening ? <p role="status">Opening certified material…</p> : selected ?
