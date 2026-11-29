@@ -7,7 +7,7 @@ import styles from './PublicShell.module.css'
 
 type PublicHeaderProps = { product?: string; compact?: boolean; navigation?: ReadonlyArray<readonly [string, string]> }
 
-const primaryNav = [['/onlineteacherv1', 'Online Teacher']] as const
+const primaryNav = [['/onlineteacherv1', 'VibeClass']] as const
 
 export function PublicHeader({ product, compact = false, navigation }: PublicHeaderProps) {
   const displayedNav: ReadonlyArray<readonly [string, string]> = navigation ?? (compact ? [['/', 'Home'], ['/pathways', 'Pathways']] : primaryNav)

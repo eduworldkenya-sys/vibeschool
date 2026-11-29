@@ -106,9 +106,9 @@ try {
   await page.goto(base+'/',{waitUntil:'domcontentloaded'})
   const publicBar = page.getByRole('navigation', { name: 'Public bottom navigation' })
   const launchLinks = await publicBar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
-  if (launchLinks.join(',') !== '/onlineteacherv1,/login') fail('root: public bar must show Online Teacher and sign-in')
+  if (launchLinks.join(',') !== '/onlineteacherv1,/login') fail('root: public bar must show VibeClass and sign-in')
   if (await page.locator('header').getByRole('link', {name:'VibeSchool home'}).getAttribute('href') !== '/') fail('root: canonical homepage link missing')
-  if (!await page.getByRole('link', {name:'Start teaching'}).isVisible()) fail('root: start teaching action missing')
+  if (!await page.getByRole('link', {name:'Go Live'}).isVisible()) fail('root: Go Live action missing')
   for (const path of ['/learn','/teacher/marketplace']) {
     const response = await context.request.get(base + path)
     if (!response.ok()) fail('direct product route unavailable: ' + path)

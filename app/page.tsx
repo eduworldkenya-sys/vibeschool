@@ -5,21 +5,21 @@ import styles from './home.module.css'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
-  title: 'VibeSchool Online Teacher',
-  description: 'Prepare lessons, invite learners and teach live with VibeSchool Online Teacher.',
+  title: 'VibeClass',
+  description: 'Start a live class with VibeClass by VibeSchool.',
 }
 
-export default function OnlineTeacherLanding() {
+export default function VibeClassLanding() {
   return <div className={styles.page}>
     <PublicHeader />
     <main id="main-content" tabIndex={-1}>
       <section className={styles.hero}>
         <div className={styles.heroInner}>
-          <p className={styles.eyebrow}>VIBESCHOOL ONLINE TEACHER</p>
-          <h1>Teach online with VibeSchool</h1>
-          <p className={styles.lead}>Prepare your lesson, send your learners a classroom link, and go live from one workspace.</p>
+          <p className={styles.eyebrow}>VIBECLASS</p>
+          <h1>Teach live, without limits</h1>
+          <p className={styles.lead}>Go live and teach your learners in VibeClass.</p>
           <div className={styles.actions}>
-            <Link className={styles.primary} href="/onlineteacherv1">Start teaching</Link>
+            <Link className={styles.primary} href="/onlineteacherv1">Go Live</Link>
           </div>
         </div>
       </section>
