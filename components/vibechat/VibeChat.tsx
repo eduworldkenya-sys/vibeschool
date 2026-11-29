@@ -100,7 +100,7 @@ export default function VibeChat() {
   const [reportOpen, setReportOpen] = useState(false)
   const [reportReason, setReportReason] = useState('safety')
   const [refreshVersion,setRefreshVersion] = useState(0)
-  const [presence,setPresence] = useState<{eligible:boolean;enabled:boolean}|null>(null)
+  const [presence,setPresence] = useState<{account:string;eligible:boolean;enabled:boolean}|null>(null)
   const [presenceBusy,setPresenceBusy] = useState(false)
   const messageReadRef=useRef(0)
   const loadingRef = useRef(false)
@@ -221,7 +221,7 @@ export default function VibeChat() {
   useEffect(()=>{
     if(!uid) {setPresence(null);return}
     let alive=true
-    void getSupabaseClient().rpc('vibechat_presence_settings',{}).then(({data,error})=>{if(alive&&!error) setPresence(data)})
+    void getSupabaseClient().rpc('vibechat_presence_settings',{}).then(({data,error})=>{if(alive&&!error&&data) setPresence({...data,account:uid})})
     return ()=>{alive=false}
   },[uid])
   useEffect(()=>{
@@ -233,12 +233,12 @@ export default function VibeChat() {
     return ()=>{window.clearInterval(timer);window.removeEventListener('focus',tick)}
   },[uid,presence?.enabled])
   async function togglePresence(){
-    if(!presence?.eligible||presenceBusy) return
+    if(presence?.account!==uid||!presence.eligible||presenceBusy) return
     setPresenceBusy(true)
     try{
       const {data,error}=await getSupabaseClient().rpc('vibechat_presence_settings',{p_enabled:!presence.enabled})
       if(error||!data) throw error
-      setPresence(data)
+      setPresence({...data,account:uid})
       void load(true)
     }catch{setError('Could not update online visibility. Retry.')}
     finally{setPresenceBusy(false)}
@@ -495,7 +495,7 @@ export default function VibeChat() {
             <button type="button" onClick={()=>{setTab('notices');setMoreOpen(false)}}><Bell size={16} aria-hidden/> Notices</button>
             {preferences.ready&&<button type="button" aria-pressed={preferences.enabled} onClick={()=>void preferences.toggleNotifications()}>Message alerts: {preferences.enabled?'On':'Off'}</button>}
             {preferences.ready&&webPush.configured&&<button type="button" aria-pressed={webPush.registered} disabled={webPush.busy} onClick={()=>void webPush.toggle()}>Background alerts on this device: {webPush.registered?'On':'Off'}</button>}
-            {presence?.eligible && <button type="button" aria-pressed={presence.enabled} disabled={presenceBusy} onClick={()=>void togglePresence()}>Online visibility: {presence.enabled?'On':'Off'}</button>}
+            {presence?.account===uid && presence.eligible && <button type="button" aria-pressed={presence.enabled} disabled={presenceBusy} onClick={()=>void togglePresence()}>Online visibility: {presence.enabled?'On':'Off'}</button>}
           </div>}
         </div>
       </nav>
@@ -624,7 +624,7 @@ export default function VibeChat() {
           </> : <div className={styles.empty}>Select a conversation to read or send a message.</div>}
         </div>
       </section>}
-      {signedIn&&tab==='groups'&&<VibeChatGroups key={uid} owner={uid} refreshVersion={refreshVersion} refresh={()=>setRefreshVersion(v=>v+1)} outbox={outbox} drafts={drafts}/>}
+      {signedIn&&tab==='groups'&&<VibeChatGroups key={uid} owner={uid} adultEligible={presence?.account===uid&&presence.eligible} refreshVersion={refreshVersion} refresh={()=>setRefreshVersion(v=>v+1)} outbox={outbox} drafts={drafts}/>}
       {signedIn&&tab==='school'&&role==='teacher'&&<VibeChatSchool onOpenThread={threadId=>{
         setTab('chats')
         setSearch('')

@@ -166,6 +166,9 @@ try {
  await assert.rejects(send(teacher,adultGroup,id(94),'ineligible member'),/Group unavailable/)
  await assert.rejects(messages(outsider,group),/Group unavailable/)
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[teacher])
+ const teacherGroups=(await db.query('select public.vibechat_group_list() groups')).rows[0].groups
+ assert.equal(teacherGroups.find(g=>g.id===group).can_invite,false)
+ assert.equal(teacherGroups.find(g=>g.id===adultGroup).can_invite,true)
  await assert.rejects(db.query('select public.vibechat_group_invite($1,array[$2::uuid])',[group,otherTeacher]),/Only the group owner/)
  await db.query("update vibe_live.sessions set status='paused' where id=$1",[r.id])
  await assert.rejects(send(a,group,id(91),'paused'),/Group unavailable/)
