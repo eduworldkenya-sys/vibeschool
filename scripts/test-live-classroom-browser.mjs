@@ -448,6 +448,13 @@ try{
  await t.getByRole('button',{name:/Learner A.*Hand up/}).click()
  await see(t,'Observed attendance')
  await see(t,'Recently synced')
+ // Keep the same detail open. No new individual history request or prompt change is needed.
+ const duration=t.locator('[data-observed-seconds]')
+ const priorSeconds=Number(await duration.getAttribute('data-observed-seconds'))
+ assert.ok(Number.isSafeInteger(priorSeconds))
+ await new Promise(resolve=>setTimeout(resolve,4500))
+ await fixture.rpc(fixture.a,'get',sid,null,{observePresence:true})
+ await t.waitForFunction(previous=>Number(document.querySelector('[data-observed-seconds]')?.getAttribute('data-observed-seconds'))>previous,priorSeconds,{timeout:18000})
  await button(t,'Acknowledge hand').click()
  await see(l,'Teacher acknowledged your hand')
  // Teacher starts the private conversation before learner asks anything.

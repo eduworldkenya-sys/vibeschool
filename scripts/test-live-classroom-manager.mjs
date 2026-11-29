@@ -7,6 +7,8 @@ assert.match(parent,/<ClassroomManager key=\{room.id\} participants=\{participan
 assert.match(manager,/participants\.filter\(p=>p\.needsHelp\)/)
 assert.match(manager,/p\.answer!==null/)
 assert.match(manager,/Joined does not establish current connectivity or official attendance/)
+assert.match(manager,/const seconds=selected\?\.observedAttendanceSeconds/)
+assert.match(manager,/data-observed-seconds=\{observedSeconds\?\?undefined\}/)
 assert.match(manager,/onAcknowledge\(selected\.studentId\)/)
 assert.match(manager,/disabled=\{busy\|\|stale\}/)
 assert.match(manager,/!picked\.includes\(p\.studentId\)/)

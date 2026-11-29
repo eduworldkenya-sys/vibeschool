@@ -23,6 +23,9 @@ declare src text:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,j
 begin
  old:=$a$'joinedAt',p.joined_at,'needsHelp'$a$;
  replacement:=$b$'joinedAt',p.joined_at,'lastSeenAt',p.presence_last_seen_at,
+       'observedAttendanceSeconds',case when p.presence_last_seen_at is null then null else
+         (select coalesce(floor(sum(extract(epoch from upper(span)-lower(span)))),0)::bigint
+          from unnest(p.presence_intervals) as span) end,
        'connection',case when room.status='ended' or room.expires_at<=clock_timestamp() then 'ended'
          when p.presence_last_seen_at is null then 'unknown'
          when p.presence_last_seen_at>=clock_timestamp()-interval '12 seconds' then 'recent'

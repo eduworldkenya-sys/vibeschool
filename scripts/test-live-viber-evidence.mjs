@@ -11,7 +11,7 @@ try {
  room=await rpc(teacher,'get',sid)
  const first=room.participants.find(p=>p.studentId===id(30))
  assert.ok(first&&Number.isFinite(Date.parse(first.joinedAt)))
- assert.equal(first.connection,'recent'); assert.ok(Number.isFinite(Date.parse(first.lastSeenAt)))
+ assert.equal(first.connection,'recent'); assert.ok(Number.isFinite(Date.parse(first.lastSeenAt))); assert.equal(first.observedAttendanceSeconds,0)
  await rpc(a,'join',sid)
  assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).joinedAt,first.joinedAt)
  const evidence=(who,studentId)=>rpc(who,'get',sid,null,{viberEvidenceStudentId:studentId})
@@ -25,11 +25,14 @@ try {
  assert.equal(await countMessages(),before,'presence does not rebroadcast')
  const connected=(await evidence(teacher,id(30))).viberEvidence.presenceIntervals
  assert.equal(connected.length,1);assert.ok(Date.parse(connected[0].to)-Date.parse(connected[0].from)>=5000)
+ const observed=(await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds
+ assert.ok(observed>=5&&observed<=12,'shared roster duration advances without loading individual evidence')
  await shift(30)
  assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).connection,'interrupted')
  await rpc(a,'get',sid,null,{observePresence:true})
  const intervals=(await evidence(teacher,id(30))).viberEvidence.presenceIntervals
  assert.equal(intervals.length,2);assert.ok(Date.parse(intervals[1].from)-Date.parse(intervals[0].to)>=12000)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds,0,'gap is excluded from the shared duration')
  const unchanged=(await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).lastSeenAt
  await rpc(a,'get',sid,null,{observePresence:true})
  assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).lastSeenAt,unchanged,'sample rate limited')
@@ -65,8 +68,10 @@ try {
  const ended=(await evidence(teacher,id(30)))
  assert.equal(ended.viberEvidence.activities.length,2)
  assert.equal(ended.participants.find(p=>p.studentId===id(30)).connection,'ended')
+ const endedSeconds=ended.participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds
  await rpc(a,'get',sid,null,{observePresence:true})
  assert.deepEqual((await evidence(teacher,id(30))).viberEvidence.presenceIntervals,ended.viberEvidence.presenceIntervals)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds,endedSeconds)
  await db.exec("update student_classes set is_current=false where student_id='"+id(30)+"'")
  await assert.rejects(evidence(teacher,id(30)),/live_viber_evidence_not_authorized/)
  console.log('Viber evidence: actual join, idempotency, assessment history, private drafts, learner/outsider denial, revocation, ended session passed')
