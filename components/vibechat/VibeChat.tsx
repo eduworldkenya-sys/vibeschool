@@ -55,12 +55,15 @@ const validKey = (key: string | null) => key && /^(vc|tuition):/.test(key) && uu
 
 export default function VibeChat() {
   const params = useSearchParams()
+  const fromOnlineTeacher = params.get('from') === 'online-teacher'
+  const chatPath = params.size ? `/vibechat?${params.toString()}` : '/vibechat'
   const requestedTab = params.get('tab')
   const requestedChat = validKey(params.get('thread'))
   const [tab, setTab] = useState<Tab>(requestedTab === 'enquiries' || requestedTab === 'notices' || requestedTab === 'contacts' || requestedTab === 'school' || requestedTab === 'groups' ? requestedTab : 'chats')
   const [uid, setUid] = useState('')
   const [signedIn, setSignedIn] = useState<boolean | null>(null)
   const [role, setRole] = useState('')
+  const [onlineTeacherOnly, setOnlineTeacherOnly] = useState(false)
   const [schoolMessagingAvailable, setSchoolMessagingAvailable] = useState(false)
   const [chats, setChats] = useState<Chat[]>([])
   const [notices, setNotices] = useState<Notice[]>([])
@@ -110,6 +113,7 @@ export default function VibeChat() {
       const { data: auth, error: authError } = await db.auth.getUser()
       if (authError) throw authError
       const user = auth.user
+      setOnlineTeacherOnly(user?.app_metadata.teacher_workspace === 'online_only')
       if (!user) { setUid('');setSignedIn(false);setChats([]);setNotices([]);setMessages([]);return }
       setUid(user.id)
       setSignedIn(true)
@@ -463,12 +467,14 @@ export default function VibeChat() {
   return <main className={styles.shell}>
     <div className={styles.main}>
       <header className={styles.header}>
-        <Link className={styles.brand} href="/vibechat" aria-label="VibeChat home">
+        <Link className={styles.brand} href={fromOnlineTeacher ? '/vibechat?from=online-teacher' : '/vibechat'} aria-label="VibeChat home">
           <span className={styles.logo}><MessageCircle aria-hidden size={22}/></span>
           <h1 className={styles.heading}>VibeChat</h1>
         </Link>
         <Link className={styles.back}
-          href={role === 'parent' ? '/parent' : role === 'teacher' ? '/teacher/pulse' : role === 'student' ? '/student' : role === 'admin' ? '/admin' : '/vibetutor'}>
+          href={role === 'teacher' || !role && fromOnlineTeacher
+            ? (fromOnlineTeacher || onlineTeacherOnly ? '/onlineteacherv1' : '/teacher/pulse')
+            : role === 'parent' ? '/parent' : role === 'student' ? '/student' : role === 'admin' ? '/admin' : '/vibetutor'}>
           <ArrowLeft size={16} aria-hidden/> Back
         </Link>
       </header>
@@ -492,9 +498,9 @@ export default function VibeChat() {
         <h2>Sign in to VibeChat</h2>
         <p>Your school and tutoring conversations are private to your account.</p>
         <div className={styles.actionRow}>
-          <Link className={styles.primary} href={'/login/teacher?redirect='+encodeURIComponent('/vibechat')}>Teacher</Link>
-          <Link className={styles.back} href={'/login/parent?redirect='+encodeURIComponent('/vibechat')}>Parent</Link>
-          <Link className={styles.back} href={'/login/student?redirect='+encodeURIComponent('/vibechat')}>Learner</Link>
+          <Link className={styles.primary} href={'/login/teacher?redirect='+encodeURIComponent(chatPath)}>Teacher</Link>
+          <Link className={styles.back} href={'/login/parent?redirect='+encodeURIComponent(chatPath)}>Parent</Link>
+          <Link className={styles.back} href={'/login/student?redirect='+encodeURIComponent(chatPath)}>Learner</Link>
         </div>
       </section> : null}
       {signedIn===null && <p role="status">Checking your account…</p>}

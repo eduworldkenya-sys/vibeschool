@@ -16,6 +16,7 @@ const scheduleHref='/onlineteacherv1/learners?tool=lessons'
 const detailHref=(lesson:TuitionTimetableLesson)=>scheduleHref+'&invitation='+encodeURIComponent(lesson.invitation_id)
 const availabilityHref='/vibetutor/availability'
 const home='/onlineteacherv1'
+const chatHref='/vibechat?from=online-teacher'
 function dayAt(date:string,offset:number){const d=new Date(date+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+offset);return d.toISOString().slice(0,10)}
 function monday(date:string){return dayAt(date,-((new Date(date+'T00:00:00Z').getUTCDay()+6)%7))}
 function label(date:string){return dates.format(new Date(date+'T00:00:00Z'))}
@@ -98,7 +99,7 @@ export default function OnlineTeacherWorkspace({children,back='/onlineteacherv1'
       {name:'My learners',detail:'Learners and groups',icon:Users,href:'/onlineteacherv1/learners'},
       {name:'Live Studio',detail:'Prepare and rehearse',icon:Presentation,href:'#teach'},
       {name:'Earnings',detail:'Not enabled yet',icon:Wallet,href:null},
-      {name:'VibeChat',detail:'Messages',icon:MessageCircle,href:'/vibechat'},
+      {name:'VibeChat',detail:'Messages',icon:MessageCircle,href:chatHref},
       {name:'Resources',detail:'Browse and prepare teaching resources',icon:BookOpen,href:'#teach'},
       {name:'Insights',detail:'Schedule overview',icon:ChartNoAxesColumn,href:'#insights'},
       {name:'Tutor profile',detail:'Subjects and rates',icon:UserRound,href:'/vibetutor/become-tutor'},
@@ -109,7 +110,7 @@ export default function OnlineTeacherWorkspace({children,back='/onlineteacherv1'
     <Link href={scheduleOnly?home:'#workspace-home'} aria-current={!scheduleOnly?'page':undefined}><House size={20}/>Home</Link>
     <Link href="#schedule" aria-current={scheduleOnly?'page':undefined}><CalendarDays size={20}/>Schedule</Link>
     <Link href={scheduleOnly?home+'#teach':'#teach'}><Video size={20}/>Teach</Link>
-    <Link href="/vibechat"><MessageCircle size={20}/>Chat</Link>
+    <Link href={chatHref}><MessageCircle size={20}/>Chat</Link>
     <Link href="/vibetutor/become-tutor"><UserRound size={20}/>Profile</Link>
   </nav>
  </main>
