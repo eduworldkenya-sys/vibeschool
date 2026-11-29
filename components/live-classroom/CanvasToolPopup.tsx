@@ -12,8 +12,8 @@ export function CanvasToolPopup({label,children}:{label:string;children:ReactNod
  const dragHandle=useRef<HTMLButtonElement>(null)
  useEffect(()=>{
   const overlay=floatingPanel.current,handle=dragHandle.current
-  const workspace=overlay?.offsetParent
-  if(!overlay||!handle||!(workspace instanceof HTMLElement))return
+  const workspace=overlay?.parentElement
+  if(!overlay||!handle||!workspace)return
   const controller=attachCanvasOverlay(workspace,overlay,handle)
   return ()=>controller.dispose()
  },[toolSide])
