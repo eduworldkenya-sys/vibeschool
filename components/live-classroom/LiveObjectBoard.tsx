@@ -165,7 +165,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
- const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
+ const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const selectedObject=doc.objects.find(o=>o.id===selected)
@@ -232,7 +232,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(tool!=='select')setSelected(null)
   e.currentTarget.setPointerCapture(e.pointerId)
   const scale=e.currentTarget.getScreenCTM()?.a
-  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,object:o,resize:tool==='select'&&(e.target as Element).hasAttribute('data-resize-handle'),pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
+  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,resize:tool==='select'&&(e.target as Element).hasAttribute('data-resize-handle'),pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
  }
  function move(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
@@ -281,11 +281,16 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  function stop(e:PointerEvent<SVGSVGElement>){
   touches.current.delete(e.pointerId);if(touches.current.size<2)pinch.current=null
   const g=gesture.current;if(g?.id!==e.pointerId)return
-  if(latest.current)commit(latest.current)
+  if(disabled||g.sourceValue!==value)setMessage('The board changed during this edit. Try again.')
+  else if(latest.current)commit(latest.current)
   else if(tool==='pen'||tool==='highlighter'){const o={...createObject(tool,g.start),points:[0,0]};commit({...g.source,objects:[...g.source.objects,o]})}
   gesture.current=null;latest.current=null;setPreview(null)
  }
- function cancel(e:PointerEvent<SVGSVGElement>){touches.current.delete(e.pointerId);pinch.current=null;gesture.current=null;latest.current=null;setPreview(null)}
+ function cancel(e:PointerEvent<SVGSVGElement>){
+  if(touches.current.delete(e.pointerId)&&touches.current.size<2)pinch.current=null
+  if(gesture.current?.id!==e.pointerId)return
+  gesture.current=null;latest.current=null;setPreview(null)
+ }
  function exportCurrent(format:'svg'|'png'){
   if(!svg.current||doc.objects.some(object=>object.kind==='image'))return
   const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
@@ -353,7 +358,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const popupContents=<>{toolbar}{options}{context}</>
  return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
   {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}

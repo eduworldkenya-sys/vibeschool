@@ -885,6 +885,22 @@ try{
  assert.deepEqual(await drawing.boundingBox(),boardBounds,'Whiteboard tools leave the drawing viewport unchanged')
  await boardTools.click()
  assert.deepEqual(await drawing.boundingBox(),boardBounds,'Hiding whiteboard tools leaves the drawing viewport unchanged')
+ await drawing.evaluate(el=>el.addEventListener('pointerdown',event=>{
+  el.setAttribute('data-test-pointer',String(event.pointerId))
+ },{once:true}))
+ const strokeX=boardBounds.x+boardBounds.width/2,strokeY=boardBounds.y+boardBounds.height/2
+ await lp.mouse.move(strokeX,strokeY)
+ await lp.mouse.down()
+ await lp.mouse.move(strokeX+20,strokeY+12)
+ assert.equal(await drawing.locator('[data-object]').count(),1,'A stroke is previewed before commit')
+ await drawing.evaluate(el=>{
+  const pointer=Number(el.getAttribute('data-test-pointer'))
+  if(!el.hasPointerCapture(pointer))throw Error('Stroke pointer capture missing')
+  el.releasePointerCapture(pointer)
+ })
+ await lp.mouse.move(strokeX+24,strokeY+16)
+ await lp.mouse.up()
+ assert.equal(await drawing.locator('[data-object]').count(),0,'Lost pointer capture discards the uncommitted stroke')
  await boardTools.click()
  await boardWorkspace.getByText('Insert and canvas settings',{exact:true}).click()
  await boardWorkspace.getByLabel('Adjustable teaching tool').selectOption('ruler')
