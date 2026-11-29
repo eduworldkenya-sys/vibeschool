@@ -26,3 +26,39 @@ export function addWorkToPrivateNotes(notes:string,work:string):string|null{
   const combined=(original?original+'\n\n':'')+'Working:\n'+working
   return combined.length<=8000?combined:null
 }
+
+export type LiveActivityPrompt={id:string;kind:string;body:string;answerKey:string|null;revealed:boolean}
+export type LiveResponseOutcome='no-activity'|'no-response'|'submitted'|'correct'|'incorrect'
+/** Passive teacher-only evidence projection. Only an exact, explicitly keyed
+ * choice is mechanically comparable. Polls and free text are never guessed. */
+export function liveResponseOutcome(prompt:LiveActivityPrompt|null,answer:string|null):LiveResponseOutcome{
+  if(!prompt||!['quiz','exercise','poll'].includes(prompt.kind))return 'no-activity'
+  if(answer===null)return 'no-response'
+  if(prompt.kind==='poll'||!prompt.answerKey)return 'submitted'
+  const choices=liveAnswerChoices(prompt.body).map(o=>o.value)
+  const key=prompt.answerKey.split('\n\nExplanation: ')[0].trim()
+  if(!choices.includes(key)||!choices.includes(answer.trim()))return 'submitted'
+  return key===answer.trim()?'correct':'incorrect'
+}
+export const liveResponseLabel:Record<LiveResponseOutcome,string>={
+  'no-activity':'No current activity','no-response':'No recorded response',
+  submitted:'Submitted · unscored',correct:'Correct',incorrect:'Incorrect',
+}
+export type ViberActivityEvidence={promptId:string;answer:string|null;submittedAt:string|null;workbookStatus:'submitted'|'returned'|'accepted'|null}
+export type ViberEvidence={studentId:string;activities:ViberActivityEvidence[]}
+export function readViberEvidence(input:unknown,expectedId:string):ViberEvidence{
+  if(!input||typeof input!=='object')throw Error('Viber history unavailable')
+  const value=input as Partial<ViberEvidence>
+  if(value.studentId!==expectedId||!Array.isArray(value.activities)||value.activities.length>100)throw Error('Invalid Viber history')
+  const ids=new Set<string>()
+  for(const item of value.activities){
+    if(!item||typeof item.promptId!=='string'||ids.has(item.promptId)||
+      !(item.answer===null||(typeof item.answer==='string'&&item.answer.length<=2000))||
+      !(item.submittedAt===null||(typeof item.submittedAt==='string'&&Number.isFinite(Date.parse(item.submittedAt))))||
+      !(item.workbookStatus===null||['submitted','returned','accepted'].includes(item.workbookStatus))||
+      (item.answer===null&&item.workbookStatus===null)||
+      (item.answer===null)!==(item.submittedAt===null))throw Error('Invalid Viber activity evidence')
+    ids.add(item.promptId)
+  }
+  return {studentId:expectedId,activities:value.activities}
+}
