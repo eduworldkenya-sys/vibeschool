@@ -111,6 +111,9 @@ try {
  assert.equal((await db.query('select count(*)::int n from public.vc_participants where thread_id=$1',[group])).rows[0].n,3)
  assert.equal(await member(group,a),true)
  assert.equal(await member(group,b),true)
+ if(process.env.TEST_VIBECHAT_CROSS_SURFACE==='1'){
+  await exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room:r.id,group})
+ }else{
  const schoolDm=await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
  assert.ok(schoolDm.conversationId)
  assert.equal((await rpc(b,'dm_list',r.id)).messages[0].id,schoolDm.messageId)
@@ -381,4 +384,127 @@ try {
   assert.equal((await db.query("select has_table_privilege($1,'private.vibechat_classroom_groups','SELECT') allowed",[role])).rows[0].allowed,false)
  }
  console.log('PASS: canonical school direct routing and revocation, private tuition routing, same-ID retries, shared unread/receipts, blocked and revoked access; live and standalone group same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
+ }
 } finally {await db.close()}
+
+async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group}){
+ const {createRequire}=await import('node:module')
+ const {createServer}=await import('node:http')
+ const require=createRequire(import.meta.url)
+ const modules='/tmp/live-test/node_modules'
+ const {build}=require(modules+'/esbuild')
+ const {chromium}=require(modules+'/playwright')
+ const identities={teacher,learner:a,outsider}
+ const entry=`
+ import React,{useCallback,useEffect,useState} from 'react'
+ import {createRoot} from 'react-dom/client'
+ import {LiveClassChat} from './components/live-classroom/LiveClassChat'
+ import VibeChatGroups from './components/vibechat/VibeChatGroups'
+ import {useVibeChatOutbox} from './components/vibechat/useVibeChatOutbox'
+ import {useVibeChatDrafts} from './components/vibechat/useVibeChatDrafts'
+ import {getSupabaseClient} from '@/lib/supabase'
+ const role=location.pathname.slice(1)
+ const ids=${JSON.stringify(identities)}
+ const room=${JSON.stringify(room)}
+ function App(){
+  const [version,setVersion]=useState(0)
+  const refresh=useCallback(()=>setVersion(v=>v+1),[])
+  const outbox=useVibeChatOutbox(ids[role],refresh)
+  const drafts=useVibeChatDrafts(ids[role])
+  useEffect(()=>{const timer=setInterval(refresh,1500);return()=>clearInterval(timer)},[refresh])
+  const command=useCallback(async(action,id,version,payload)=>{
+   const {data,error}=await getSupabaseClient().rpc('vibe_live_command',{action,id,version,payload})
+   if(error)throw Error(error.message);return data
+  },[])
+  return role==='teacher'?<LiveClassChat roomId={room} version={version} teacher status="active" command={command} onClose={()=>{}}/>:
+   <VibeChatGroups owner={ids[role]} adultEligible={false} refreshVersion={version} refresh={refresh} outbox={outbox} drafts={drafts}/>
+ }
+ createRoot(document.getElementById('root')).render(<App/>)
+ `
+ const bundle=await build({stdin:{contents:entry,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',nodePaths:[modules],define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'loopback-chat-fixture',setup(b){
+  b.onResolve({filter:/^@\/lib\/supabase$/},args=>({path:args.path,namespace:'fixture'}))
+  b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',contents:`
+   const rpc=(name,params)=>{const request=fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json());request.abortSignal=()=>request;return request}
+   const db={rpc,auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})}}
+   export const getSupabaseClient=()=>db
+  `}))
+ }}]})
+ const assets=new Map(bundle.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
+ assert.ok(assets.has('/app.js')&&assets.has('/app.css'))
+ let queue=Promise.resolve()
+ const traces=[]
+ const server=createServer(async(req,res)=>{
+  const path=new URL(req.url,'http://127.0.0.1').pathname
+  if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
+  const role=path.slice(1)
+  if(req.method==='GET'&&Object.hasOwn(identities,role)){
+   res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
+   return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  const actor=identities[(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]]
+  if(path!=='/rpc'||req.method!=='POST'||!actor){res.writeHead(403);return res.end()}
+  let body='';for await(const part of req){body+=part;if(body.length>300000){res.writeHead(413);return res.end()}}
+  const job=async()=>{
+   try{
+    const {name,params:p={}}=JSON.parse(body)
+    let data
+    if(name==='vibe_live_command')data=await rpc(actor,p.action,p.id,p.version,p.payload)
+    else{
+     const args={
+      vibechat_group_list:['select public.vibechat_group_list() as result',[]],
+      vibechat_group_messages:['select public.vibechat_group_messages($1,$2,$3,$4) as result',[p.p_room,p.p_before,p.p_before_id,p.p_query]],
+      vibechat_group_ack:['select public.vibechat_group_ack($1,$2) as result',[p.p_room,p.p_message]],
+      vibechat_group_send:['select public.vibechat_group_send($1,$2,$3,$4) as result',[p.p_owner,p.p_room,p.p_operation,p.p_body]]
+     }[name]
+     if(!args)throw Error('Unexpected RPC '+name)
+     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
+     await db.exec('set role authenticated')
+     try{data=(await db.query(...args)).rows[0].result}finally{await db.exec('reset role')}
+    }
+    traces.push({actor,name,action:p.action,data})
+    return {data,error:null}
+   }catch(e){return {data:null,error:{code:e.code,message:e.message}}}
+  }
+  const done=queue.then(job);queue=done.then(()=>undefined,()=>undefined)
+  const response=await done
+  res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(response))
+ })
+ let browser
+ try{
+  await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)})
+  browser=await chromium.launch({headless:true})
+  const origin='http://127.0.0.1:'+server.address().port
+  const errors=[]
+  const open=async(role,width)=>{
+   const context=await browser.newContext({viewport:{width,height:780}})
+   const page=await context.newPage();page.setDefaultTimeout(15000);page.on('pageerror',e=>errors.push(role+': '+e.message))
+   await page.goto(origin+'/'+role);return page
+  }
+  const t=await open('teacher',1024),l=await open('learner',390)
+  const see=async(page,value)=>page.getByText(value,{exact:true}).filter({visible:true}).first().waitFor({state:'visible'})
+  const groupRow=(await db.query('select subject as title from public.vc_threads where id=$1',[group])).rows[0]
+  await l.getByRole('button',{name:new RegExp(groupRow.title.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'))}).click()
+  await l.getByRole('textbox',{name:'Group message'}).fill('Browser standalone to live')
+  await l.getByRole('button',{name:'Send message',exact:true}).click()
+  await see(t,'Browser standalone to live')
+  await t.getByRole('textbox',{name:'Message the class'}).fill('Browser live to standalone')
+  await t.getByRole('button',{name:'Send to class',exact:true}).click()
+  await see(l,'Browser live to standalone')
+  const rows=(await db.query("select id,body from public.vc_messages where thread_id=$1 and body like 'Browser %'",[group])).rows
+  assert.equal(rows.length,2)
+  for(const row of rows){
+   assert.ok(traces.some(x=>x.name==='vibe_live_command'&&x.action==='chat_list'&&x.data?.messages?.some(m=>m.id===row.id)),'Live canonical identity '+row.body)
+   assert.ok(traces.some(x=>x.name==='vibechat_group_messages'&&x.data?.some(m=>m.id===row.id)),'Standalone canonical identity '+row.body)
+  }
+  await t.getByRole('button',{name:'Close learner chat'}).click()
+  await see(t,'Class chat is closed by the teacher.')
+  await l.getByRole('textbox',{name:'Group message'}).fill('Browser blocked by moderation')
+  await l.getByRole('button',{name:'Send message',exact:true}).click()
+  await see(l,'Needs attention')
+  assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser blocked by moderation'",[group])).rows[0].n,0)
+  const outside=await open('outsider',390)
+  await see(outside,'No groups yet.')
+  assert.deepEqual(errors,[])
+  console.log('PASS: real LiveClassChat and VibeChatGroups browser components, both directions, same persisted IDs, cross-surface moderation, outsider group isolation; loopback RPC and polling harness')
+ }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
+}
