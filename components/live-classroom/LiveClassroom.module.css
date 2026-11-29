@@ -813,3 +813,24 @@
 .canvasToolRail:empty{display:none}
 .studioCanvas:has(>.canvasToolRail){flex-direction:column;overflow:auto;container-type:inline-size}
 .premium .studioCanvas:has(>.canvasToolRail)>.presentationCanvas{width:100%;max-height:none}
+
+.boardTools button[aria-pressed=true]{
+ background:#d7efe8;
+ color:#12493e;
+ border-color:#4b8f7e;
+}
+.boardSelectionControls,.boardToolOptions{
+ padding:6px 8px;
+ border:1px solid #c6d7d1;
+ background:var(--vs-surface,Canvas);
+ color:var(--vs-text,CanvasText);
+}
+.boardToolOptions summary{
+ cursor:pointer;
+ min-height:32px;
+ align-content:center;
+}
+.boardToolOptions[open]>.boardTools{
+ margin-block:6px;
+}
+.boardResizeHandle{cursor:nwse-resize}

@@ -25,12 +25,16 @@ function objectContent(o:BoardObject){
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
  return null
 }
-function DrawObjects({doc,selected}:{doc:BoardDocument;selected?:string|null}){
+function DrawObjects({doc,selected,resizable=false}:{doc:BoardDocument;selected?:string|null;resizable?:boolean}){
  return <><rect width="100%" height="100%" fill="#fff"/>
  {doc.background!=='plain'&&Array.from({length:34},(_,i)=><g key={i} stroke="#d5e3ed" strokeWidth=".6"><path d={`M-320 ${i*20-220}H640`}/>{doc.background==='grid'&&<path d={`M${i*20-320} -220V440`}/>}</g>)}
  {doc.objects.map(o=><g key={o.id} data-object={o.id} transform={`translate(${o.x} ${o.y}) rotate(${o.angle} ${o.w/2} ${o.h/2})`}>
   <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{objectContent(o)}
   {selected===o.id&&<rect x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
+  {resizable&&selected===o.id&&!o.locked&&<rect
+   data-resize-handle="" x={o.w-8} y={o.h-8} width="16" height="16" rx="2"
+   fill="white" stroke="#077e72" strokeWidth="1.5" className={styles.boardResizeHandle}
+  />}
  </g>)}</>
 }
 export function SharedObjectBoard({value,animate=false}:{value:string;animate?:boolean}){
@@ -39,13 +43,21 @@ export function SharedObjectBoard({value,animate=false}:{value:string;animate?:b
 }
 type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
+const primaryTools = [
+ ['select', 'Select'], ['pan', 'Hand'], ['pen', 'Pen'],
+ ['highlighter', 'Highlighter'], ['erase', 'Eraser'],
+] as const
+const shapeTools = [
+ ['line', 'Line'], ['rectangle', 'Rectangle'], ['triangle', 'Triangle'],
+ ['ellipse', 'Ellipse'], ['arrow', 'Arrow'],
+] as const
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(n)))
 const box=(points:Point[])=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(1,...points.map(p=>p.x-x)),h=Math.max(1,...points.map(p=>p.y-y));return {x,y,w,h,points:points.flatMap(p=>[clamp((p.x-x)*1000/w,0,1000),clamp((p.y-y)*1000/h,0,1000)])}}
 export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,toolsHost}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;toolsHost?:HTMLElement|null}){
  const doc=boardFromLegacy(value,page,total)
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
- const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;object?:BoardObject;pan?:Point;createdId?:string}|null>(null)
+ const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const selectedObject=doc.objects.find(o=>o.id===selected)
@@ -77,17 +89,45 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   if(tool==='select'){setSelected(o?.id??null);if(!o||o.locked)return}
   if(tool!=='select')setSelected(null)
   e.currentTarget.setPointerCapture(e.pointerId)
-  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,object:o,pan:tool==='pan'?pan:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
+  const scale=e.currentTarget.getScreenCTM()?.a
+  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,object:o,resize:tool==='select'&&(e.target as Element).hasAttribute('data-resize-handle'),pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
  }
  function move(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
    if(pinch.current&&touches.current.size>=2){const [a,b]=[...touches.current.values()];setZoom(Math.max(1,Math.min(4,pinch.current.zoom*Math.hypot(a.x-b.x,a.y-b.y)/pinch.current.distance)));return}
   }
-  const g=gesture.current;if(!g||g.id!==e.pointerId)return;const xy=point(e)
-  if(g.pan){setPan({x:clamp(g.pan.x-(xy.x-g.start.x),-240,240),y:clamp(g.pan.y-(xy.y-g.start.y),-160,160)});return}
+  const g=gesture.current;if(!g||g.id!==e.pointerId)return
+  if(g.pan){
+   const {origin,client,unitsPerPixel}=g.pan
+   setPan({
+    x:clamp(origin.x-(e.clientX-client.x)*unitsPerPixel,-240,240),
+    y:clamp(origin.y-(e.clientY-client.y)*unitsPerPixel,-160,160),
+   })
+   return
+  }
+  const xy=point(e)
   let next:BoardDocument
-  if(tool==='select'&&g.object){const o=g.object;next={...g.source,objects:g.source.objects.map(a=>a.id===o.id?{...a,x:clamp(o.x+xy.x-g.start.x,-320,640),y:clamp(o.y+xy.y-g.start.y,-220,440)}:a)}}
+  if(tool==='select'&&g.object){
+   const o=g.object
+   const dx=xy.x-g.start.x,dy=xy.y-g.start.y
+   let updated:BoardObject
+   if(g.resize){
+    const radians=o.angle*Math.PI/180
+    const cos=Math.cos(radians),sin=Math.sin(radians)
+    const w=clamp(o.w+dx*cos+dy*sin,1,640)
+    const h=clamp(o.h-dx*sin+dy*cos,1,440)
+    const dw=w-o.w,dh=h-o.h
+    // Board objects rotate around their centers. Offset the new center to keep the opposite corner fixed.
+    updated={...o,w,h,
+     x:clamp(o.x+(dw*cos-dh*sin-dw)/2,-320,640),
+     y:clamp(o.y+(dw*sin+dh*cos-dh)/2,-220,440),
+    }
+   }else{
+    updated={...o,x:clamp(o.x+dx,-320,640),y:clamp(o.y+dy,-220,440)}
+   }
+   next={...g.source,objects:g.source.objects.map(item=>item.id===o.id?updated:item)}
+  }
   else if(tool!=='select'&&tool!=='erase'&&tool!=='pan'&&tool!=='text'&&tool!=='diagram'){
    const free=tool==='pen'||tool==='highlighter'
    if(free&&g.points.length<100&&Math.hypot(xy.x-g.points.at(-1)!.x,xy.y-g.points.at(-1)!.y)>1)g.points.push(xy)
@@ -106,26 +146,46 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  function cancel(e:PointerEvent<SVGSVGElement>){touches.current.delete(e.pointerId);pinch.current=null;gesture.current=null;latest.current=null;setPreview(null)}
  function exportCurrent(format:'svg'|'png'){
   if(!svg.current)return
-  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
+  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle]').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}))
   const save=(u:string,ext:string)=>{const link=document.createElement('a');link.href=u;link.download='vibeschool-board-'+page+'.'+ext;link.click()}
   if(format==='svg'){save(url,'svg');setTimeout(()=>URL.revokeObjectURL(url),1000);return}
   const image=new Image();image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=960;canvas.height=660;canvas.getContext('2d')?.drawImage(image,0,0);URL.revokeObjectURL(url);canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob);save(u,'png');setTimeout(()=>URL.revokeObjectURL(u),1000)})};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Could not export this page.')};image.src=url
  }
- const toolbar=<div className={styles.boardTools}><label>Tool<select aria-label="Tool" value={tool} disabled={disabled} onChange={e=>setTool(e.target.value as Tool)}>{(['pen','highlighter','line','rectangle','triangle','ellipse','arrow','select','erase','pan'] as Tool[]).map(t=><option key={t} value={t}>{t}</option>)}</select></label><label>Colour<select aria-label="Colour" disabled={disabled} value={color} onChange={e=>{const c=e.target.value as BoardColor;setColor(c);patchObject({color:c})}}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><label>Width<select aria-label="Width" disabled={disabled} value={width} onChange={e=>{setWidth(+e.target.value);patchObject({stroke:+e.target.value})}}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label><label>Background<select aria-label="Background" value={doc.background} disabled={disabled} onChange={e=>commit({...doc,background:e.target.value as BoardDocument['background']})}><option value="plain">Plain</option><option value="grid">Grid</option><option value="ruled">Ruled</option></select></label></div>
+ const toolbar=<div className={styles.boardTools} role="group" aria-label="Canvas tools">
+  {primaryTools.map(([value,label])=><button type="button" key={value} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select')setSelected(null)}}>{label}</button>)}
+  <select aria-label="Shapes" value={shapeTools.some(([value])=>value===tool)?tool:''} disabled={disabled} onChange={e=>{setTool(e.target.value as Tool);setSelected(null)}}>
+   <option value="" disabled>Shapes</option>
+   {shapeTools.map(([value,label])=><option key={value} value={value}>{label}</option>)}
+  </select>
+  <button type="button" disabled={disabled||!canUndo} onClick={onUndo}>Undo</button>
+  <button type="button" disabled={disabled||!canRedo} onClick={onRedo}>Redo</button>
+ </div>
+ const settings=<div className={styles.boardTools}><label>Colour<select aria-label="Colour" disabled={disabled} value={color} onChange={e=>{const c=e.target.value as BoardColor;setColor(c)}}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><label>Width<select aria-label="Width" disabled={disabled} value={width} onChange={e=>{setWidth(+e.target.value)}}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label><label>Background<select aria-label="Background" value={doc.background} disabled={disabled} onChange={e=>commit({...doc,background:e.target.value as BoardDocument['background']})}><option value="plain">Plain</option><option value="grid">Grid</option><option value="ruled">Ruled</option></select></label></div>
  const controls=<>
-  <div className={styles.boardTools}><button disabled={disabled||!canUndo} onClick={onUndo}>Undo</button><button disabled={disabled||!canRedo} onClick={onRedo}>Redo</button><button onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page? Published history remains.'))commit({...doc,objects:[]})}}>Clear</button></div>
+  {settings}
+  <div className={styles.boardTools}><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page? Published history remains.'))commit({...doc,objects:[]})}}>Clear</button></div>
   <div className={styles.boardTools}><input aria-label="Board text" placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
   <div className={styles.boardTools}><select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button disabled={disabled} onClick={()=>add('diagram')}>Insert diagram</button></div>
   {allowAdjustable&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
+  <div className={styles.boardTools}><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button><small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
+ </>
+ const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowAdjustable&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
   {selectedObject?.kind==='text'&&<label>Edit selected text<input aria-label="Edit selected text" value={selectedObject.text??''} maxLength={180} disabled={disabled||!!selectedObject.locked} onChange={e=>{if(e.target.value.trim())patchObject({text:e.target.value})}}/></label>}
-  {selectedObject&&<div className={styles.boardTools}><button disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.max(1,Math.round(selectedObject.w*.85)),h:Math.max(1,Math.round(selectedObject.h*.85))})}>Smaller</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.min(640,Math.round(selectedObject.w*1.15)),h:Math.min(440,Math.round(selectedObject.h*1.15))})}>Larger</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button><button disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};commit({...doc,objects:[...doc.objects,o]});setSelected(o.id)}}>Duplicate</button><button disabled={disabled||selectedObject.locked} onClick={()=>{commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)});setSelected(null)}}>Delete</button></div>}
-  <div className={styles.boardTools}><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button><small role="status">{message||`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
- </>
+  <div className={styles.boardTools}>
+   {selectedObject.kind!=='diagram'&&<label>Object colour<select value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label>}
+   {selectedObject.kind!=='diagram'&&selectedObject.kind!=='text'&&<label>Object stroke width<select value={selectedObject.stroke} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({stroke:Number(e.target.value)})}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n}>{n}</option>)}</select></label>}
+   <button disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.max(1,Math.round(selectedObject.w*.85)),h:Math.max(1,Math.round(selectedObject.h*.85))})}>Smaller</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.min(640,Math.round(selectedObject.w*1.15)),h:Math.min(440,Math.round(selectedObject.h*1.15))})}>Larger</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button><button disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};commit({...doc,objects:[...doc.objects,o]});setSelected(o.id)}}>Duplicate</button><button disabled={disabled||selectedObject.locked} onClick={()=>{commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)});setSelected(null)}}>Delete</button></div>
+ </div>
  return <div className={styles.objectBoard}>
   {toolsHost?createPortal(toolbar,toolsHost):toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected}/></svg>
-  {toolsHost?createPortal(controls,toolsHost):controls}
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'}/></svg>
+  {context}
+  {message&&<small role="status">{message}</small>}
+  <details className={styles.boardToolOptions}>
+   <summary>Insert and canvas settings</summary>
+   {controls}
+  </details>
  </div>
 }
