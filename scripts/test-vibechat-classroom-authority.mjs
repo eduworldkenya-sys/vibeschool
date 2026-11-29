@@ -36,6 +36,19 @@ try {
  // A permissive fixture policy deliberately models a broad legacy grant; the real restrictive policy must win.
  await db.exec('create policy fixture_broad_read on public.vc_messages for select to authenticated using(true);')
  await db.exec(section(groups,'create policy vibechat_group_message_read on public.vc_messages','create policy vibechat_group_message_insert on public.vc_messages'))
+ const tuitionBase=migration('20261106123211_vibetutor_private_lessons.sql')
+ await db.exec('alter table public.vibetutor_student_invitations add primary key(id);')
+ const rich=migration('20261124235300_vibechat_rich_messages.sql')
+ await db.exec(section(tuitionBase,'create table public.vibetutor_lesson_messages(','create or replace function public.vibetutor_private_access('))
+ await db.exec('alter table public.vibetutor_lesson_messages add column deleted_at timestamptz;')
+ await db.exec(fn(tuitionBase,'public.vibetutor_private_access'))
+ await db.exec(fn(discovery,'private.vibechat_room_peer'))
+ await db.exec(fn(discovery,'private.vibechat_room_blocked'))
+ await db.exec(fn(discovery,'public.vibetutor_send_lesson_message'))
+ await db.exec(fn(migration('20261124235200_vibechat_idempotent_send.sql'),'public.vibechat_send_once'))
+ await db.exec(section(receipts,'create table if not exists private.vibechat_receipts(','create index if not exists vibechat_vc_message_recent'))
+ await db.exec(fn(rich,'public.vibechat_ack_message'))
+ await db.exec('revoke all on function public.vibechat_send_once(uuid,text,uuid,uuid,text) from public,anon; grant execute on function public.vibechat_send_once(uuid,text,uuid,uuid,text) to authenticated;')
  await db.exec(migration('20261129201115_vibechat_classroom_scope_authority.sql'))
 
  const run=async(who,fn,room)=>{
@@ -167,6 +180,31 @@ try {
  const tuition=await unscoped(teacher,'start',null,null,{mode:'tuition',groupId:id(50),title:'Maths'})
  await unscoped(a,'join',tuition.id);await unscoped(solo,'join',tuition.id)
  await assert.rejects(unscoped(b,'join',tuition.id),/not_authorized/)
+ const directSend=await unscoped(teacher,'dm_send',tuition.id,null,{studentId:id(30),body:'Private tuition message',requestId:id(101)})
+ assert.equal(directSend.conversationId,id(40))
+ assert.ok(directSend.messageId)
+ assert.equal((await unscoped(a,'get',tuition.id)).dmUnread,1)
+ assert.equal((await unscoped(solo,'get',tuition.id)).dmUnread,0)
+ assert.equal((await unscoped(teacher,'dm_send',tuition.id,null,{studentId:id(30),body:'Private tuition message',requestId:id(101)})).messageId,directSend.messageId)
+ assert.equal((await db.query('select count(*)::int n from vibe_live.private_messages where session_id=$1',[tuition.id])).rows[0].n,0)
+ assert.equal((await unscoped(a,'dm_list',tuition.id)).messages[0].id,directSend.messageId)
+ assert.equal((await unscoped(solo,'dm_list',tuition.id)).messages.length,0)
+ assert.ok((await unscoped(teacher,'dm_list',tuition.id,null,{studentId:id(30)})).messages[0].deliveredAt)
+ await unscoped(a,'dm_read',tuition.id)
+ assert.equal((await unscoped(a,'get',tuition.id)).dmUnread,0)
+ assert.ok((await unscoped(teacher,'dm_list',tuition.id,null,{studentId:id(30)})).messages[0].readAt)
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
+ await db.exec('set role authenticated')
+ let reply
+ try{reply=(await db.query("select public.vibechat_send_once($1,'tuition',$2,$3,$4) id",[a,id(40),id(102),'Standalone reply'])).rows[0].id}
+ finally{await db.exec('reset role')}
+ assert.ok((await unscoped(teacher,'dm_list',tuition.id,null,{studentId:id(30)})).messages.some(m=>m.id===reply))
+ await db.query("update public.vibetutor_student_invitations set status='revoked' where id=$1",[id(40)])
+ await assert.rejects(unscoped(a,'dm_list',tuition.id),/live_not_authorized/)
+ await db.query("update public.vibetutor_student_invitations set status='accepted' where id=$1",[id(40)])
+ await db.query('insert into public.vibechat_blocks(blocker_id,blocked_id) values($1,$2)',[a,teacher])
+ await assert.rejects(unscoped(teacher,'dm_send',tuition.id,null,{studentId:id(30),body:'Blocked',requestId:id(103)}),/live_not_authorized/)
+ await db.query('delete from public.vibechat_blocks')
  const tuitionKey=await scope(teacher,tuition.id)
  assert.ok(tuitionKey.startsWith('tuition:'))
  const tuitionGroup=await bind(teacher,tuition.id)
@@ -206,5 +244,5 @@ try {
   assert.equal((await db.query("select has_function_privilege($1,'private.vibechat_classroom_admitted(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false)
   assert.equal((await db.query("select has_table_privilege($1,'private.vibechat_classroom_groups','SELECT') allowed",[role])).rows[0].allowed,false)
  }
- console.log('PASS: live and standalone same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
+ console.log('PASS: private tuition routing, same-ID retries, shared unread/receipts, blocked and revoked access; live and standalone group same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
 } finally {await db.close()}

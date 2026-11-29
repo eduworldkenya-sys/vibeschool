@@ -266,9 +266,119 @@ alter policy vibechat_group_message_read on public.vc_messages
 
 -- Patch the existing live command, preserving all existing admission,
 -- teacher-only checks, legacy messages and unrelated classroom actions.
+create function private.vibechat_live_tuition_room(p_session uuid,p_student uuid)
+returns uuid language plpgsql stable security definer set search_path='' as $tuition$
+declare r vibe_live.sessions%rowtype; invitation uuid; candidates bigint;
+begin
+ select * into r from vibe_live.sessions where id=p_session;
+ if not found or r.mode<>'tuition' then return null;end if;
+ if not exists(select 1 from vibe_live.participants p where p.session_id=r.id and p.student_id=p_student)
+ or not vibe_live.can_join(p_student,r.teacher_id,r.mode,r.class_id,r.school_id,r.group_id)
+ or not exists(select 1 from public.students s where s.id=p_student and auth.uid() in (r.teacher_id,s.profile_id)) then
+  raise exception 'live_not_authorized' using errcode='42501';
+ end if;
+ select count(*),(array_agg(i.id))[1] into candidates,invitation
+ from public.vibetutor_student_invitations i
+ where i.tutor_id=r.teacher_id and i.student_id=p_student and i.status='accepted';
+ if candidates<>1 or not exists(select 1 from public.vibetutor_private_access(invitation)) then
+  raise exception 'live_not_authorized' using errcode='42501';
+ end if;
+ return invitation;
+end;$tuition$;
+revoke all on function private.vibechat_live_tuition_room(uuid,uuid) from public,anon,authenticated;
+
+-- Canonical unread watermark, scoped to the admitted tuition pair. Room
+-- projections must not fail when another participant has an invalid invitation.
+create function private.vibechat_live_tuition_unread(p_session uuid,p_student uuid)
+returns bigint language plpgsql stable security definer set search_path='' as $unread$
+declare invitation uuid; peer uuid;
+begin
+ begin
+  invitation:=private.vibechat_live_tuition_room(p_session,p_student);
+ exception when insufficient_privilege then return 0;
+ end;
+ if invitation is null then return 0;end if;
+ peer:=private.vibechat_room_peer('tuition',invitation);
+ if peer is null or private.vibechat_pair_blocked(auth.uid(),peer) then return 0;end if;
+ return (select count(*) from public.vibetutor_lesson_messages m
+   left join private.vibechat_receipts rec on rec.kind='tuition' and rec.room_id=invitation and rec.profile_id=auth.uid()
+   where m.invitation_id=invitation and m.sender_id=peer and m.deleted_at is null
+   and m.created_at>coalesce(rec.read_at,'-infinity'::timestamptz));
+end;$unread$;
+revoke all on function private.vibechat_live_tuition_unread(uuid,uuid) from public,anon,authenticated;
+
 do $routing$
 declare src text:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure); old text; replacement text;
 begin
+ old:=$a$dm_prior vibe_live.private_messages%rowtype;$a$;
+ replacement:=old||' dm_invitation uuid; dm_message_id uuid; dm_receipt_id uuid;';
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message declaration';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$   if p_action='dm_typing' then$a$;
+ replacement:=$a$   dm_invitation:=private.vibechat_live_tuition_room(room.id,dm_student);
+   if dm_invitation is not null and p_action in ('dm_send','dm_typing') and private.vibechat_room_blocked('tuition',dm_invitation) then
+     raise exception 'live_not_authorized' using errcode='42501';
+   end if;
+$a$||old;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message typing anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$       if (select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student)>=120$a$;
+ replacement:=$a$       if dm_invitation is not null then
+         dm_message_id:=public.vibechat_send_once(caller,'tuition',dm_invitation,dm_request,body);
+       else
+$a$||old;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message send anchor';end if;
+ src:=replace(src,old,replacement);
+ old:=$a$       if dm_prior.body is distinct from body then raise exception 'live_request_id_reused'; end if;
+     end if;$a$;
+ replacement:=$a$       if dm_prior.body is distinct from body then raise exception 'live_request_id_reused'; end if;
+       end if;
+     end if;$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message receipt anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$   return jsonb_build_object('peerTyping',exists($a$;
+ replacement:=$a$   if dm_invitation is not null then
+     if p_action in ('dm_list','dm_read') then
+       select m.id into dm_receipt_id from public.vibetutor_lesson_messages m
+       where m.invitation_id=dm_invitation and m.sender_id<>caller and m.deleted_at is null
+       order by m.created_at desc,m.id desc limit 1;
+       if dm_receipt_id is not null then
+         perform public.vibechat_ack_message('tuition',dm_invitation,dm_receipt_id,p_action='dm_read');
+       end if;
+     end if;
+     return jsonb_build_object('conversationId',dm_invitation,'messageId',dm_message_id,
+       'peerTyping',exists(select 1 from vibe_live.dm_typing t where t.session_id=room.id and t.student_id=dm_student
+          and t.sender_role<>dm_sender and t.touched_at>clock_timestamp()-interval '7 seconds'),
+       'messages',coalesce((select jsonb_agg(to_jsonb(q) order by q."createdAt",q.id) from (
+         select m.id,m.body,m.sender_role as sender,m.created_at as "createdAt",m.delivered_at as "deliveredAt",m.read_at as "readAt"
+         from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student
+         union all
+         select m.id,m.body,case when m.sender_id=room.teacher_id then 'teacher' else 'learner' end,m.created_at,
+           case when rec.delivered_at>=m.created_at then m.created_at end,
+           case when rec.read_at>=m.created_at then m.created_at end
+         from public.vibetutor_lesson_messages m
+         left join private.vibechat_receipts rec on rec.kind='tuition' and rec.room_id=dm_invitation
+           and rec.profile_id=case when m.sender_id=caller then private.vibechat_room_peer('tuition',dm_invitation) else caller end
+         where m.invitation_id=dm_invitation and m.deleted_at is null
+         order by "createdAt" desc,id desc limit 120
+       ) q),'[]'::jsonb));
+   end if;
+$a$||old;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message list anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$(select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=p.student_id and m.sender_role='learner' and m.read_at is null)$a$;
+ replacement:=$a$($a$||old||$a$+private.vibechat_live_tuition_unread(room.id,p.student_id))$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected teacher unread projection';end if;
+ src:=replace(src,old,replacement);
+ old:=$a$(select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=learner and m.sender_role='teacher' and m.read_at is null)$a$;
+ replacement:=$a$($a$||old||$a$+private.vibechat_live_tuition_unread(room.id,learner))$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected learner unread projection';end if;
+ src:=replace(src,old,replacement);
+
  old:=$a$insert into vibe_live.participants(session_id,student_id) values(room.id,learner) on conflict do nothing;$a$;
  replacement:=old||$a$
    if room.mode='school' or (room.mode='tuition' and room.group_id is not null) then

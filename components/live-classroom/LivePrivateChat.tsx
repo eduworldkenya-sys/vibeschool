@@ -23,7 +23,7 @@ function validMessage(input:unknown):input is Message {
   const m=input as Partial<Message>
   return typeof m.id==='string'&&VALID_ID.test(m.id)
     && (m.sender==='teacher'||m.sender==='learner')
-    && typeof m.body==='string'&&m.body.length>0&&m.body.length<=1000
+    && typeof m.body==='string'&&m.body.length>0&&m.body.length<=1500
     && typeof m.createdAt==='string'
     && (m.readAt==null||typeof m.readAt==='string')
     && (m.deliveredAt==null||typeof m.deliveredAt==='string')
