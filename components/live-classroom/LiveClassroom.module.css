@@ -892,3 +892,100 @@
  color:inherit;
  background:transparent;
 }
+
+
+/* Canvas-first teaching: keep the draft board in the available stage, with controls outside
+   the document coordinate system. Scope to the teacher's board, not slide thumbnails. */
+.stageContent[data-board-edit=true]{
+ overflow:hidden;
+ min-height:0;
+ gap:4px;
+}
+.stageContent[data-board-edit=true]>.boardPageToolbar{
+ flex:0 0 auto;
+ align-items:center;
+}
+.boardPageToolbar span{margin-inline-end:auto}
+.stageContent[data-board-edit=true]>.boardPageToolbar .primary{
+ width:auto;
+ min-height:36px;
+ padding:5px 14px;
+ background:#087e72;
+ color:white;
+}
+.stageContent[data-board-edit=true]>.objectBoard{
+ position:relative;
+ flex:1 1 0;
+ min-height:0;
+ gap:4px;
+ overflow:hidden;
+}
+.stageContent[data-board-edit=true]>.objectBoard>.board{
+ order:0;
+ flex:1 1 0;
+ height:100%;
+ min-height:0;
+ max-height:none;
+ width:100%;
+ display:block;
+}
+.stageContent[data-board-edit=true]>.objectBoard>.boardIconToolbar{
+ order:1;
+ flex:0 0 auto;
+ align-self:center;
+ justify-content:center;
+ padding:4px;
+ border:1px solid #c6d7d1;
+ border-radius:8px;
+ background:var(--vs-surface,Canvas);
+}
+.stageContent[data-board-edit=true]>.objectBoard>.boardToolOptions{
+ order:2;
+ flex:0 0 auto;
+ padding:2px 8px;
+ max-height:35dvh;
+ overflow:auto;
+}
+.stageContent[data-board-edit=true]>.objectBoard>.boardSelectionControls{
+ order:3;
+ flex:0 0 auto;
+ max-height:30dvh;
+ overflow:auto;
+}
+.stageContent[data-board-edit=true]>.objectBoard>.boardIconToolbar .boardShapesMenu>div{
+ top:auto;
+ bottom:calc(100% + 4px);
+}
+/* Annotation and invitation controls must not permanently reserve a second rail. */
+.premium .inkWorkspace{
+ flex-direction:column;
+ flex:1 1 0;
+ min-height:0;
+ gap:4px;
+}
+.premium .inkRail{
+ flex:0 0 auto;
+ flex-direction:row;
+ align-items:center;
+ flex-wrap:wrap;
+ width:auto;
+ max-width:100%;
+ max-height:24dvh;
+ padding:3px;
+ overflow:auto;
+}
+.premium .inkRail label{flex-direction:row;align-items:center}
+.premium .inkRail select{width:auto;max-width:160px}
+.premium .inkRail button{min-height:34px;white-space:nowrap}
+.premium .inkWorkspace>div:last-child{flex:1 1 0!important;min-height:0}
+@media(max-width:600px){
+ .stageContent[data-board-edit=true]>.objectBoard>.boardIconToolbar{
+  align-self:stretch;
+  gap:3px;
+ }
+ .stageContent[data-board-edit=true]>.objectBoard>.boardIconToolbar button,
+ .stageContent[data-board-edit=true]>.objectBoard>.boardIconToolbar summary{
+  min-width:36px;
+  min-height:36px;
+ }
+}
