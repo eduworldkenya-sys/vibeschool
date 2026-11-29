@@ -35,7 +35,7 @@ export function EditableSlideCanvas({slide, number, total, disabled, titleLabel=
   setActivityError('')
   setActivityOpen(false)
  }
- const editor=toolsHost&&<SlideBodyEditor slide={slide} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={allowActivities} toolsHost={toolsHost} inlineText={text} onChange={body=>onChange({body})}/>
+ const editor=toolsHost&&<SlideBodyEditor slide={slide} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={allowActivities} toolsHost={toolsHost} floatingTools={floatingTools} inlineText={text} onChange={body=>onChange({body})}/>
  return <>
   {floatingTools?<CanvasToolPopup label="Slide tools"><div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/></CanvasToolPopup>:<div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/>}
   <SlideCanvas slide={slide} number={number} total={total} roomId={roomId} ownerPhotoPreview edit={{

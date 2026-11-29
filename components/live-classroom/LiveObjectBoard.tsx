@@ -305,8 +305,9 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
    <summary>Insert and canvas settings</summary>
    {controls}
   </details>
- return <div className={styles.objectBoard}>
-  {floatingTools?<CanvasToolPopup label="Whiteboard tools">{toolbar}{options}{context}</CanvasToolPopup>:toolsHost?createPortal(toolbar,toolsHost):toolbar}
+ const popupContents=<>{toolbar}{options}{context}</>
+ return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
+  {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
   <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable}/></svg>
   {!floatingTools&&context}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}

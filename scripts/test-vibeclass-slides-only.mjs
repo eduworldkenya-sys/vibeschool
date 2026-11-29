@@ -30,5 +30,5 @@ test('whiteboard is the only additional teaching workspace and uses canonical bo
  assert.ok(room.includes("onOpenWorkspace('slides')"))
  assert.match(focused,/!online\|\|room\.status!=='active'\|\|!board\.trim\(\)/)
  const css=readFileSync('components/live-classroom/LiveClassroom.module.css','utf8')
- assert.match(css,/\.vibeBoardCanvas \.objectBoard>\.board\{[^}]*max-height:none/)
+ assert.match(css,/\.objectBoard\[data-floating-tools\]>\.board\{[^}]*max-height:none/)
 })
