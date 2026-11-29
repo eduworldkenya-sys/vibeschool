@@ -293,8 +293,12 @@ returns uuid language plpgsql stable security definer set search_path='' as $tui
 declare r vibe_live.sessions%rowtype; invitation uuid; candidates bigint;
 begin
  select * into r from vibe_live.sessions where id=p_session;
- if not found or r.mode<>'tuition' then return null;end if;
+ if not found or r.mode not in ('tuition','open') then return null;end if;
  if not exists(select 1 from vibe_live.participants p where p.session_id=r.id and p.student_id=p_student)
+ or (r.mode='open' and not exists(
+  select 1 from vibe_live.waiting_requests w
+  where w.session_id=r.id and w.student_id=p_student and w.status='admitted'
+ ))
  or not vibe_live.can_join(p_student,r.teacher_id,r.mode,r.class_id,r.school_id,r.group_id)
  or not exists(select 1 from public.students s where s.id=p_student and auth.uid() in (r.teacher_id,s.profile_id)) then
   raise exception 'live_not_authorized' using errcode='42501';
@@ -302,6 +306,9 @@ begin
  select count(*),(array_agg(i.id))[1] into candidates,invitation
  from public.vibetutor_student_invitations i
  where i.tutor_id=r.teacher_id and i.student_id=p_student and i.status='accepted';
+ -- Open-room admission permits the existing session-local private chat.
+ -- Only a unique, currently authorized tuition relationship can add history.
+ if r.mode='open' and candidates=0 then return null;end if;
  if candidates<>1 or not exists(select 1 from public.vibetutor_private_access(invitation)) then
   raise exception 'live_not_authorized' using errcode='42501';
  end if;
@@ -359,6 +366,11 @@ $a$||old;
          end if;
          dm_message_id:=public.vibechat_send_once(caller,'tuition',dm_invitation,dm_request,body);
        else
+         -- A retry after losing persistent access must not write a second
+         -- copy to the session-local chat.
+         if room.mode='open' and exists(select 1 from private.vibechat_send_operations o
+           where o.sender_id=caller and o.operation_id=dm_request)
+         then raise exception 'live_request_id_reused';end if;
 $a$||old;
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message send anchor';end if;
  src:=replace(src,old,replacement);

@@ -260,8 +260,18 @@ try {
   assert.deepEqual(chat.messages.map(message=>message.id),teacherChat.messages.map(message=>message.id))
  }
  assert.equal(teacherChat.messages.length,2)
+ const openPrivate=await unscoped(teacher,'dm_send',open.id,null,{studentId:id(30),body:'Continuing tuition privately',requestId:id(112)})
+ assert.equal(openPrivate.conversationId,id(40))
+ assert.ok((await unscoped(a,'dm_list',open.id)).messages.some(message=>message.id===openPrivate.messageId))
+ const guestPrivate=await unscoped(teacher,'dm_send',open.id,null,{studentId:id(32),body:'Session-only answer',requestId:id(113)})
+ assert.equal(guestPrivate.conversationId,undefined)
+ assert.deepEqual((await unscoped(outsider,'dm_list',open.id)).messages.map(message=>message.body),['Session-only answer'])
+ assert.ok(!(await unscoped(a,'dm_list',open.id)).messages.some(message=>message.body==='Session-only answer'))
+
  assert.ok(!(await messages(a,tuitionGroup)).some(message=>message.body==='Guest question'||message.body==='Classmate reply'))
  await db.query("update public.vibetutor_student_invitations set status='revoked' where id=$1",[id(40)])
+ await assert.rejects(unscoped(teacher,'dm_send',open.id,null,{studentId:id(30),body:'Continuing tuition privately',requestId:id(112)}),/live_request_id_reused/)
+ assert.ok(!(await unscoped(a,'dm_list',open.id)).messages.some(message=>message.id===openPrivate.messageId))
  assert.equal(await member(tuitionGroup,a),false)
  assert.equal(await pushMember(a,tuitionGroup),false)
  await assert.rejects(messages(a,tuitionGroup),/Group unavailable/)
