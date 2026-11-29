@@ -892,3 +892,27 @@
  color:inherit;
  background:transparent;
 }
+
+/* Standalone VibeClass: a full-viewport slide workspace, not the Teacher OS. */
+.slidesOnly{display:flex;flex-direction:column;height:100dvh;max-height:100dvh;overflow:hidden;background:#fff;color:#172033;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);box-sizing:border-box}
+.slidesOnlyHeader,.slidesOnlyBar,.slidesOnlyFooter{display:flex;align-items:center;gap:6px;min-width:0;padding:4px 8px;flex-shrink:0;border-bottom:1px solid #e2e8f0;flex-wrap:wrap;background:#fff}
+.slidesOnlyHeader strong{color:#0b5cff;font-size:16px}
+.slidesOnlySpacer{flex:1}
+.slidesOnly button{cursor:pointer}
+.slidesOnlyHeader button,.slidesOnlyBar button,.slidesOnlyFooter button{min-height:32px;padding:4px 8px;border:1px solid #dce3ee;border-radius:4px;background:#fff;color:#172033;display:inline-flex;align-items:center;gap:4px}
+.slidesOnly button:disabled{opacity:.45;cursor:not-allowed}
+.slidesOnlyBar .primary{background:#0b5cff;color:#fff;border-color:#0b5cff}
+.slidesOnlyHeader .danger{color:#b91c1c}
+.slidesOnlyGrid{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(0,1fr);overflow:hidden}
+.slidesOnlyGrid[data-collapsed=true]{grid-template-columns:minmax(0,1fr)}
+.slidesOnlyRail{display:flex;flex-direction:column;gap:5px;padding:5px;background:#f1f5f9;overflow:auto;border-right:1px solid #e2e8f0}
+.slidesOnlyRail>button{padding:2px;background:#fff;border:1px solid #dce3ee;min-width:0;border-radius:3px}
+.slidesOnlyRail>button[aria-pressed=true]{border:2px solid #0b5cff}
+.slidesOnlyCanvas{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto;background:#fff;padding:0;gap:0}
+.slidesOnlyCanvas>.canvasToolRail{flex-shrink:0;padding:4px 6px;border-bottom:1px solid #e2e8f0}
+.slidesOnlyCanvas .presentationCanvas:not([data-mini=true]){width:100%;max-width:none;min-height:0;margin:0;flex:1;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.slidesOnlyCanvas>.slideWorkspace{min-height:0;flex:1;display:flex;flex-direction:column}
+.slidesOnlyFooter{border-top:1px solid #e2e8f0;border-bottom:0}
+@media(max-width:640px){.slidesOnlyGrid{grid-template-columns:64px minmax(0,1fr)}.slidesOnlyHeader,.slidesOnlyBar,.slidesOnlyFooter{gap:4px;padding:3px 5px}.slidesOnlyBar small{font-size:10px}.slidesOnlyCanvas .canvasToolRail{flex-wrap:wrap}}
+
+.slidesOnly{gap:0}.slidesOnly button[aria-pressed=true]{background:#eaf1ff;color:#0b5cff;border-color:#0b5cff}.slidesOnly button:focus-visible,.slidesOnly input:focus-visible,.slidesOnly textarea:focus-visible{outline-color:#0b5cff}.slidesOnly .canvasToolRail button{min-height:32px;padding:4px 6px}

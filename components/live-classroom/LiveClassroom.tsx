@@ -1345,6 +1345,47 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     }}/>
   }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
+  if(immersive&&room&&launchOnly&&teacher){
+    const locked=busy||draftLoading||photoPreparing||!!conflictDraft
+    const editingLive=panel==='live-slide'&&liveEditTarget.current?.roomId===room.id&&liveEditTarget.current?.promptId===prompt?.id&&prompt&&canEditCurrentSlide(prompt.body)
+    const selectedLive=!!liveSlide&&liveSlide.number===slideIndex+1&&liveSlide.total===slides.length
+    const stage=<main ref={immersiveRef} tabIndex={-1} className={styles.immersive+' '+styles.slidesOnly} role="dialog" aria-modal="true" aria-label="VibeClass slides" onKeyDown={e=>{if((e.target as HTMLElement).closest('dialog'))return;if(e.key==='Escape'){if(endConfirm)setEndConfirm(false);else if(executiveInvite)setExecutiveInvite(false);else if(focusMode)toggleFocus()}if(e.key==='Tab'&&immersiveRef.current){const controls=Array.from(immersiveRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===immersiveRef.current)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}}>
+      <header className={styles.slidesOnlyHeader}>
+        <strong>VibeClass</strong><small role="status">{room.status==='active'?'LIVE':'PAUSED'} · {online?'Connected':'Offline'}</small>
+        <span className={styles.slidesOnlySpacer}/>
+        <button type="button" onClick={()=>setExecutiveInvite(true)}>Invite</button>
+        <button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} onClick={toggleFocus}>{focusMode?<Minimize size={18}/>:<Maximize size={18}/>}</button>
+        <button type="button" className={styles.danger} onClick={()=>setEndConfirm(true)}>End class</button>
+      </header>
+      {error&&<div role="alert" className={styles.liveAlert}>{error} <button onClick={()=>void refresh()}>Retry</button></div>}
+      {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
+      {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
+      <div className={styles.slidesOnlyBar}>
+        <button type="button" aria-expanded={!slideRailCollapsed} onClick={()=>setSlideRailCollapsed(v=>!v)}><PanelTop size={17}/> Slides</button>
+        <button type="button" disabled={locked||!!editingLive||slides.length>=30} onClick={()=>addSlide()}>+ Add slide</button>
+        <span className={styles.slidesOnlySpacer}/>
+        <small role="status">{editingLive?'Editing live':selectedLive?'Current slide · private draft':'Private draft'} · {currentWorkspaceStatus||'Draft'}</small>
+        {!editingLive&&<button type="button" disabled={locked||!selectedLive||!prompt||!canEditCurrentSlide(prompt.body)||room.status!=='active'||!online||process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED!=='true'} onClick={openCurrentSlide}>Edit live</button>}
+        {!editingLive&&<button type="button" className={styles.primary} disabled={locked||!canNavigateSlides||!slideText} onClick={()=>presentSlide(slideIndex)}>Show to class</button>}
+      </div>
+      <div className={styles.slidesOnlyGrid} data-collapsed={slideRailCollapsed}>
+        {!slideRailCollapsed&&<nav className={styles.slidesOnlyRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>setSlideIndex(i)}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
+        <section className={styles.slidesOnlyCanvas} aria-label="Slide canvas">
+          {editingLive&&prompt?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} allowActivities={false} onChange={editSlide}/>}
+        </section>
+      </div>
+      <footer className={styles.slidesOnlyFooter}>
+        <div className={styles.voiceSlot}><LiveVoice compact key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={classId} teacher={teacher} status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/></div>
+        <span className={styles.slidesOnlySpacer}/>
+        <button type="button" aria-label="Previous slide" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>‹</button>
+        <small>{slideIndex+1} / {slides.length}</small>
+        <button type="button" aria-label="Next slide" disabled={locked||!!editingLive||slideIndex>=slides.length-1} onClick={()=>setSlideIndex(i=>i+1)}>›</button>
+      </footer>
+      {executiveInvite&&!endConfirm&&<ExecutiveDialog title="Invite learners" onClose={()=>setExecutiveInvite(false)}><label>Lesson link<input readOnly value={shareLink} onFocus={e=>e.target.select()}/></label><button type="button" onClick={()=>{void navigator.clipboard.writeText(shareLink).then(()=>setInviteFeedback('Link copied')).catch(()=>setInviteFeedback('Copy the link from the field above.'))}}>Copy link</button><small role="status">{inviteFeedback}</small></ExecutiveDialog>}
+      {endConfirm&&<ExecutiveDialog title="End class?" onClose={()=>setEndConfirm(false)}><p>This ends the current live session for all participants.</p>{error&&<p role="alert">{error}</p>}<div className={styles.executiveDialogActions}><button type="button" onClick={()=>setEndConfirm(false)}>Keep teaching</button><button type="button" className={styles.danger} disabled={busy||!online} onClick={()=>void act('end').then(next=>{if(next?.status==='ended')setEndConfirm(false)})}>End class</button></div></ExecutiveDialog>}
+    </main>
+    return createPortal(stage,document.body)
+  }
   if(immersive&&room){
     const stage=<main ref={immersiveRef} tabIndex={-1} className={instantEntry&&teacher?styles.immersive+" "+styles.premium:styles.immersive} role="dialog" aria-modal="true" aria-label="Live classroom" onKeyDown={e=>{if((e.target as HTMLElement).closest('dialog'))return;if(instantEntry&&teacher&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!endConfirm&&!executiveInvite){e.preventDefault();setPremiumMenu(null);setCommandOpen(true);return}if(e.key==='Escape'){if(endConfirm)setEndConfirm(false);else if(premiumMenu)setPremiumMenu(null);else if(contentTab){if(!photoPreparing)setContentTab(null)}else if(rehearsalOpen)setRehearsalOpen(false);else if(panel)setPanel(null);else if(focusMode)toggleFocus()}if(e.key==='Tab'&&immersiveRef.current){const controls=Array.from(immersiveRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===immersiveRef.current)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}}>
     <header className={styles.liveTop}><button type="button" onClick={leave} disabled={busy} aria-label="Leave classroom"><X size={19}/></button><div className={styles.liveTitle}><strong>{room.title}</strong><small><span className={styles.liveDot} data-paused={room.status==='paused'}/>{!online||error?<WifiOff size={13} aria-hidden="true"/>:<Wifi size={13} aria-hidden="true"/>}{room.status==='active'?'LIVE':'PAUSED'} · {classroomLabels[room.mode]} · {phaseLabels[teachingPhase]} · {!online?'Offline':error?'Reconnecting':lastSync?'Connected':'Syncing'}</small></div>{instantEntry&&teacher&&(!focusMode||focusDock)&&<nav aria-label="Classroom menus" className={styles.premiumMenu}>
