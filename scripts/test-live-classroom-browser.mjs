@@ -840,6 +840,22 @@ try{
  await dragSlideTools.press('ArrowDown')
  const afterMove=await dragSlideTools.boundingBox()
  assert.ok(afterMove&&afterMove.y>beforeMove.y,'Keyboard moves the shared canvas popup')
+ await lp.evaluate(y=>{
+  const viewport=window.visualViewport
+  Object.defineProperty(viewport,'offsetTop',{configurable:true,value:y})
+  Object.defineProperty(viewport,'height',{configurable:true,value:window.innerHeight-y})
+  viewport.dispatchEvent(new Event('resize'))
+ },afterMove.y+12)
+ const shiftedTools=await dragSlideTools.boundingBox()
+ assert.ok(shiftedTools&&shiftedTools.y>afterMove.y,'The popup follows the visible viewport intersection')
+ assert.deepEqual(await slideBounds(),initialSlideBounds,'A visual viewport change leaves canvas geometry unchanged')
+ await lp.evaluate(()=>{
+  const viewport=window.visualViewport
+  delete viewport.offsetTop
+  delete viewport.height
+  viewport.dispatchEvent(new Event('resize'))
+ })
+ assert.deepEqual(await dragSlideTools.boundingBox(),afterMove,'The popup returns to its chosen position when space returns')
  assert.deepEqual(await slideBounds(),initialSlideBounds,'Moving the popup cannot move the slide')
  await minimal.getByRole('button',{name:'Move tools to left'}).click()
  const dockedTools=await dragSlideTools.boundingBox()

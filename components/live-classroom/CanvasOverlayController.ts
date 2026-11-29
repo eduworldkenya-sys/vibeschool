@@ -17,11 +17,27 @@ export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, 
   const r=workspace.getBoundingClientRect()
   return {x:x-r.left-workspace.clientLeft+workspace.scrollLeft,y:y-r.top-workspace.clientTop+workspace.scrollTop}
  }
- const current=():OverlayPoint=>position??{x:overlay.offsetLeft,y:overlay.offsetTop}
- function apply(next:OverlayPoint){
+ const current=():OverlayPoint=>({x:overlay.offsetLeft,y:overlay.offsetTop})
+ function reflow(){
   if(disposed)return
-  const d=dimensions();position=clampOverlayPosition(next,d.workspace,d.overlay)
-  overlay.style.left=`${position.x}px`;overlay.style.top=`${position.y}px`;overlay.style.right='auto';overlay.style.bottom='auto'
+  if(!position)Object.assign(overlay.style,initial)
+  const viewport=view.visualViewport
+  const {workspace:bounds,overlay:size}=dimensions()
+  const origin=viewport?local(viewport.offsetLeft,viewport.offsetTop):{x:0,y:0}
+  const left=Math.max(0,origin.x),top=Math.max(0,origin.y)
+  const right=Math.min(bounds.width,origin.x+(viewport?.width??bounds.width))
+  const bottom=Math.min(bounds.height,origin.y+(viewport?.height??bounds.height))
+  if(right<=left||bottom<=top)return
+  const preferred=position??current()
+  const visible=clampOverlayPosition({x:preferred.x-left,y:preferred.y-top},{width:right-left,height:bottom-top},size)
+  const x=visible.x+left,y=visible.y+top
+  if(!position&&x===preferred.x&&y===preferred.y)return
+  overlay.style.left=`${x}px`;overlay.style.top=`${y}px`;overlay.style.right='auto';overlay.style.bottom='auto'
+ }
+ function apply(next:OverlayPoint){
+  const d=dimensions()
+  position=clampOverlayPosition(next,d.workspace,d.overlay)
+  reflow()
  }
  function release(){
   const id=drag?.id;drag=null
@@ -51,14 +67,13 @@ export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, 
   if(!next)return
   e.preventDefault();e.stopPropagation();apply(next)
  }
- function reflow(){if(position)apply(position)}
  const observer=new ResizeObserver(reflow);observer.observe(workspace);observer.observe(overlay)
  handle.addEventListener('pointerdown',down);handle.addEventListener('pointermove',move)
  handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',cancel);handle.addEventListener('lostpointercapture',cancel)
  handle.addEventListener('keydown',keyboard)
- view.addEventListener('resize',reflow);view.visualViewport?.addEventListener('resize',reflow)
+ view.addEventListener('resize',reflow);view.visualViewport?.addEventListener('resize',reflow);view.visualViewport?.addEventListener('scroll',reflow)
  return {
-  reset(){release();position=null;Object.assign(overlay.style,initial)},
-  dispose(){if(disposed)return;release();disposed=true;observer.disconnect();view.removeEventListener('resize',reflow);view.visualViewport?.removeEventListener('resize',reflow);handle.removeEventListener('pointerdown',down);handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',cancel);handle.removeEventListener('lostpointercapture',cancel);handle.removeEventListener('keydown',keyboard);Object.assign(overlay.style,initial)}
+  reset(){release();position=null;reflow()},
+  dispose(){if(disposed)return;release();disposed=true;observer.disconnect();view.removeEventListener('resize',reflow);view.visualViewport?.removeEventListener('resize',reflow);view.visualViewport?.removeEventListener('scroll',reflow);handle.removeEventListener('pointerdown',down);handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',cancel);handle.removeEventListener('lostpointercapture',cancel);handle.removeEventListener('keydown',keyboard);Object.assign(overlay.style,initial)}
  }
 }
