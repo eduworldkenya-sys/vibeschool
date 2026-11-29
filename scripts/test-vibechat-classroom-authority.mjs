@@ -210,6 +210,9 @@ try {
  const incomingGroup=(await inbox(b)).find(g=>g.kind==='group'&&g.room_id===group)
  assert.equal(incomingGroup.latest_incoming_id,message)
  assert.equal(incomingGroup.unread,1)
+ assert.equal((await rpc(b,'get',r.id)).chatUnread,1)
+ assert.equal((await rpc(teacher,'get',r.id)).chatUnread,1)
+ assert.equal((await rpc(a,'get',r.id)).chatUnread,0)
  assert.ok(incomingGroup.latest_incoming_at)
  assert.ok(!(await inbox(outsider)).some(g=>g.room_id===group))
  assert.equal((await inbox(a)).find(g=>g.room_id===group).unread,0)
@@ -236,6 +239,7 @@ try {
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
  assert.equal((await db.query('select public.vibechat_group_list() groups')).rows[0].groups.find(g=>g.id===group).unread,0)
  assert.equal((await inbox(b)).find(g=>g.room_id===group).unread,0)
+ assert.equal((await rpc(b,'get',r.id)).chatUnread,0)
  assert.ok(liveList.messages.some(m=>m.body==='Legacy before binding'))
  await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
  assert.equal((await messages(a,group)).length,1,'legacy receipt replay cannot duplicate into canonical store')
@@ -294,6 +298,7 @@ try {
  // Departure does not revoke lesson attendance, but must never fork chat.
  assert.ok((await rpc(b,'get',r.id)).id===r.id)
  assert.deepEqual(await rpc(b,'chat_list',r.id),{enabled:false,scopeDenied:true,messages:[]})
+ assert.equal((await rpc(b,'get',r.id)).chatUnread,0)
  await assert.rejects(rpc(b,'chat_send',r.id,null,{body:'Forbidden split chat',requestId:crypto.randomUUID()}),/live_chat_scope_unavailable/)
  await assert.rejects(rpc(b,'chat_report',r.id,null,{messageId:legacy.id,reason:'Unsafe'}),/live_chat_scope_unavailable/)
  assert.equal((await db.query("select count(*)::int n from vibe_live.class_messages where session_id=$1",[r.id])).rows[0].n,1)
@@ -710,11 +715,13 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   await rpc(teacher,'chat_toggle',room,null,{enabled:true})
   await rpc(teacher,'chat_send',room,null,{body:'Group notification while reading private chat',requestId:crypto.randomUUID()})
   const groupBadge=privateLearner.getByRole('button',{name:/Groups/}).locator('[aria-label$="unread group messages"]')
+  assert.ok((await rpc(a,'get',room)).chatUnread>0)
   await groupBadge.waitFor({state:'visible'})
   await privateLearner.getByRole('button',{name:/Groups/}).click()
   await privateLearner.getByRole('button',{name:new RegExp(groupRow.title)}).click()
   await see(privateLearner,'Group notification while reading private chat')
   await groupBadge.waitFor({state:'hidden'})
+  assert.equal((await rpc(a,'get',room)).chatUnread,0)
   await privateLearner.getByRole('button',{name:'Chats',exact:true}).click()
   await see(privateLearner,'Private browser initial message')
 
@@ -758,6 +765,14 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   // Live view must remove previously rendered history when membership is lost.
   const liveLearner=await open('learner',390,'?live=1')
   await see(liveLearner,'Group notification while reading private chat')
+  await rpc(teacher,'chat_send',room,null,{body:'Live read clears shared unread',requestId:crypto.randomUUID()})
+  await liveLearner.bringToFront()
+  await see(liveLearner,'Live read clears shared unread')
+  await liveLearner.waitForFunction(async roomId=>{
+    const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'vibe_live_command',params:{action:'get',id:roomId,version:null,payload:{}}})})
+    return (await r.json()).data?.chatUnread===0
+  },room)
+
   await db.query('update public.vc_participants set left_at=now() where thread_id=$1 and profile_id=$2',[group,a])
   await see(liveLearner,'Class chat is unavailable for this account.')
   assert.equal(await liveLearner.getByText('Group notification while reading private chat',{exact:true}).count(),0)

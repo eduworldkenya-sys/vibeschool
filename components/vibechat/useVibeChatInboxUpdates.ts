@@ -22,6 +22,7 @@ export function useVibeChatInboxUpdates(uid:string,onRefresh:()=>void) {
       .subscribe(status=>{if(status==='SUBSCRIBED') refresh()})
     const visible=()=>{if(document.visibilityState==='visible') refresh()}
     window.addEventListener('focus',refresh)
+    window.addEventListener('online',refresh)
     document.addEventListener('visibilitychange',visible)
     const poll=window.setInterval(visible,15000)
     return ()=>{
@@ -29,6 +30,7 @@ export function useVibeChatInboxUpdates(uid:string,onRefresh:()=>void) {
       if(timer) clearTimeout(timer)
       window.clearInterval(poll)
       window.removeEventListener('focus',refresh)
+      window.removeEventListener('online',refresh)
       document.removeEventListener('visibilitychange',visible)
       void db.removeChannel(channel)
     }

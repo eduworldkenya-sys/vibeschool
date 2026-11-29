@@ -374,6 +374,19 @@ begin
  return i.group_id;
 end;$respond$;
 
+-- One unread calculation for the persistent inbox and the live room projection.
+create function private.vibechat_group_unread(p_room uuid)
+returns bigint language sql stable security definer set search_path='' as $unread$
+ select count(*) from public.vc_participants p
+ join public.vc_messages m on m.thread_id=p.thread_id
+ where p.thread_id=p_room and p.profile_id=auth.uid() and p.left_at is null
+ and private.vibechat_group_joined(p_room) is not null
+ and m.sender_id<>auth.uid() and m.deleted_at is null
+ and m.created_at>coalesce(p.last_read_at,p.joined_at)
+ and private.vibechat_group_visible_message(p_room,m.sender_id,m.created_at)
+$unread$;
+revoke all on function private.vibechat_group_unread(uuid) from public,anon,authenticated;
+
 create or replace function public.vibechat_group_list()
 returns jsonb language sql stable security definer set search_path='' as $list$
  select coalesce(jsonb_agg(jsonb_build_object('id',t.id,'name',t.subject,'owner',t.created_by=auth.uid(),
@@ -381,7 +394,7 @@ returns jsonb language sql stable security definer set search_path='' as $list$
  'reuse_tuition_group_id',case when t.created_by=auth.uid() and origin.mode='tuition' then origin.group_id end,
  'can_invite',t.created_by=auth.uid() and private.vibechat_presence_eligible(auth.uid()) and not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id),
  'members',(select count(*) from public.vc_participants x where x.thread_id=t.id and x.left_at is null and (not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id) or private.vibechat_classroom_member(t.id,x.profile_id))),
- 'updated',coalesce(last_msg.created_at,t.created_at),'preview',coalesce(last_msg.body,''),'unread',(select count(*) from public.vc_messages m where m.thread_id=t.id and m.sender_id<>auth.uid() and m.deleted_at is null and m.created_at>coalesce(p.last_read_at,p.joined_at) and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at)),
+ 'updated',coalesce(last_msg.created_at,t.created_at),'preview',coalesce(last_msg.body,''),'unread',private.vibechat_group_unread(t.id),
  'latest_incoming_id',incoming.id,'latest_incoming_at',incoming.created_at,
  'pinned',coalesce(pref.pinned,false),'archived',coalesce(pref.archived,false),'muted',coalesce(pref.muted,false))
  order by coalesce(pref.pinned,false) desc,coalesce(last_msg.created_at,t.created_at) desc),'[]'::jsonb)
@@ -663,6 +676,11 @@ $a$||old;
    end if;
 $a$||old;
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message list anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$'chatEnabled',room.chat_enabled,'expiresAt'$a$;
+ replacement:=$a$'chatEnabled',room.chat_enabled,'chatUnread',private.vibechat_group_unread(room.vibechat_thread_id),'expiresAt'$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom unread projection';end if;
  src:=replace(src,old,replacement);
 
  old:=$a$(select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=p.student_id and m.sender_role='learner' and m.read_at is null)$a$;
