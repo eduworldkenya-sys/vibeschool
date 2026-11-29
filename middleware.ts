@@ -8,6 +8,26 @@ const HQ_PUBLIC_AUTH_ROUTES = new Set(['/hq/login', '/hq/reset-password'])
 const PUBLIC_AUTH_ROUTES = new Set(['/login', '/reset-password', '/auth/forgot-password', '/auth/reset-password', '/auth/error'])
 type OnboardingState = { state?: unknown; destination?: unknown }
 
+const ONLINE_TEACHER = '/onlineteacherv1'
+const ONLINE_TEACHER_PATHS = new Set([
+  ONLINE_TEACHER, `${ONLINE_TEACHER}/live`, `${ONLINE_TEACHER}/schedule`,
+  '/student/live', '/student/claim',
+  '/login', '/login/teacher', '/login/student',
+  '/auth/callback', '/auth/logout', '/auth/error',
+  '/auth/forgot-password', '/auth/reset-password', '/reset-password',
+  '/join', '/signup/student', '/signup/student/independent',
+  '/account/setup', '/teacher/onboarding/school', '/teacher/onboarding/class', '/teacher/onboarding/students',
+  '/legal/terms', '/legal/privacy',
+  '/api/teacher-onboarding', '/api/create-student-account', '/api/identity/me',
+  '/api/learner/independent/home', '/api/learner/independent/grade',
+  '/manifest.webmanifest', '/sw.js', '/offline.html', '/apple-icon', '/robots.txt',
+])
+
+const ONLINE_TEACHER_RESOURCE = /^\/(?:tuition\/lessons|api\/live\/voice|api\/vibetutor\/video)\/[^/]+$/
+const ONLINE_TEACHER_STATIC = /^\/(?:pwa-icons\/v[23]\/\d+|fonts\/.+\.woff2?)$/
+const ONLINE_TEACHER_PUBLIC_ASSET = /^\/(?:(?:brand|icons|illustrations|images)\/.+\.(?:svg|png|jpe?g|gif|webp)|sounds\/.+\.(?:mp3|ogg|wav))$/i
+
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -17,6 +37,26 @@ export async function middleware(request: NextRequest) {
     canonical.protocol = 'https:'
     canonical.port = ''
     return NextResponse.redirect(canonical, 308)
+  }
+
+  // Keep the teaching entry point and its dependencies available during the site pause.
+  const route = pathname.replace(/\/$/, '') || '/'
+  if (route === '/' || route === '/teacher/pulse') {
+    const target = request.nextUrl.clone()
+    target.pathname = ONLINE_TEACHER
+    target.search = ''
+    return NextResponse.redirect(target, { status: 307, headers: { 'Cache-Control': 'private, no-store' } })
+  }
+  if (ONLINE_TEACHER_PUBLIC_ASSET.test(route)) return NextResponse.next({ request })
+  if (!ONLINE_TEACHER_PATHS.has(route) && !ONLINE_TEACHER_RESOURCE.test(route) && !ONLINE_TEACHER_STATIC.test(route)) {
+    const headers = { 'Cache-Control': 'private, no-store' }
+    if (route.startsWith('/api/')) {
+      return NextResponse.json({ error: 'Not found' }, { status: 404, headers })
+    }
+    return new NextResponse(
+      '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>VibeSchool</title><main><h1>This page is currently unavailable</h1><p><a href="/onlineteacherv1">Open Online Teacher</a></p></main></html>',
+      { status: 503, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' } },
+    )
   }
 
   // Owner-directed global VibeTwin pause: block even bookmarked routes and API calls.
@@ -294,6 +334,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico).*)',
   ],
 }
