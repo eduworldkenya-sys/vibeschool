@@ -1,5 +1,5 @@
 'use client'
-import {ArrowUpRight, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
+import {ArrowUpRight, Combine, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
 import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
@@ -81,12 +81,12 @@ function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(text?:s
    }}/>
  </foreignObject>
 }
-function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thumbnail=false,onDemoCommit,textEditor}:{doc:BoardDocument;selected?:string|null;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean;onDemoCommit?:(demo:SlideDemo)=>void;textEditor?:{id:string;content:ReactNode}}){
+function DrawObjects({doc,selected,selection,resizable=false,roomId,ownerPreview=false,thumbnail=false,onDemoCommit,textEditor}:{doc:BoardDocument;selected?:string|null;selection?:ReadonlySet<string>;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean;onDemoCommit?:(demo:SlideDemo)=>void;textEditor?:{id:string;content:ReactNode}}){
  return <><rect width="100%" height="100%" fill="#fff"/>
  {doc.background!=='plain'&&Array.from({length:34},(_,i)=><g key={i} stroke="#d5e3ed" strokeWidth=".6"><path d={`M-320 ${i*20-220}H640`}/>{doc.background==='grid'&&<path d={`M${i*20-320} -220V440`}/>}</g>)}
  {doc.objects.map(o=><g key={o.id} data-object={o.id} transform={`translate(${o.x} ${o.y}) rotate(${o.angle} ${o.w/2} ${o.h/2})`}>
   <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{textEditor?.id===o.id?textEditor.content:objectContent(o,roomId,ownerPreview,thumbnail,selected===o.id&&!o.locked&&(o.demo?.kind==='ruler'||o.demo?.kind==='protractor')?onDemoCommit:undefined)}
-  {selected===o.id&&<rect x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
+  {selection?.has(o.id)&&<rect data-selection-outline="" x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
   {resizable&&selected===o.id&&!o.locked&&textEditor?.id!==o.id&&<>
    <path d={`M${o.w/2} -3V-18`} stroke="#077e72" pointerEvents="none" data-rotation-control=""/>
    <circle data-rotation-control="" data-rotate-handle="" cx={o.w/2} cy="-22" r="6" fill="white" stroke="#077e72" strokeWidth="1.5" className={styles.boardRotateHandle}/>
@@ -112,6 +112,12 @@ const shapeTools = [
  ['ellipse', 'Ellipse', Circle], ['arrow', 'Arrow', ArrowUpRight],
 ] as const
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(n)))
+function moveObjects(doc:BoardDocument,objects:BoardObject[],dx:number,dy:number):BoardDocument{
+ const moving=new Set(objects.map(object=>object.id))
+ const x=clamp(dx,Math.max(...objects.map(object=>-320-object.x)),Math.min(...objects.map(object=>640-object.x)))
+ const y=clamp(dy,Math.max(...objects.map(object=>-220-object.y)),Math.min(...objects.map(object=>440-object.y)))
+ return {...doc,objects:doc.objects.map(object=>moving.has(object.id)?{...object,x:object.x+x,y:object.y+y}:object)}
+}
 const box=(points:Point[])=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(1,...points.map(p=>p.x-x)),h=Math.max(1,...points.map(p=>p.y-y));return {x,y,w,h,points:points.flatMap(p=>[clamp((p.x-x)*1000/w,0,1000),clamp((p.y-y)*1000/h,0,1000)])}}
 function BoardTextEditor({value,disabled,multiline,onChange}:{value:string;disabled:boolean;multiline:boolean;onChange:(value:string)=>void}){
  const [draft,setDraft]=useState<string|null>(null)
@@ -158,7 +164,7 @@ export function ObjectBoard(props:ObjectBoardProps){
  return <EditableObjectBoard {...props} doc={doc}/>
 }
 function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
- const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
+ const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const toolOptions=useRef<HTMLDetailsElement>(null)
  const shapesMenu=useRef<HTMLDetailsElement>(null)
  const textInput=useRef<HTMLInputElement>(null)
@@ -169,10 +175,15 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
- const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
+ const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
- const selectedObject=doc.objects.find(o=>o.id===selected)
+ const [extendSelection,setExtendSelection]=useState(false)
+ const selection=new Set(selectionIds)
+ const selectedObjects=doc.objects.filter(object=>selection.has(object.id))
+ const selectedObject=selectedObjects.length===1?selectedObjects[0]:undefined
+ const selected=selectedObject?.id
+ function setSelected(id:string|null){setSelectionIds(id?[id]:[])}
  const [textEditing,setTextEditing]=useState<string|null>(null)
  const inlineTextObject=!disabled?doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked):undefined
 
@@ -186,6 +197,25 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   const textStyle=text.includes('\n')||object.textStyle?{...object.textStyle,size}:undefined
   const h=textStyle?Math.min(440,Math.max(object.h,Math.ceil(text.split(/\r?\n/).length*size*1.25))):object.h
   commit({...doc,objects:doc.objects.map(item=>item.id===id?{...item,text,h,textStyle}:item)})
+ }
+ function alignSelection(axis:'x'|'y'){
+  if(disabled||selectedObjects.length<2||selectedObjects.some(object=>object.locked))return
+  const offsets=new Map(selectedObjects.map(object=>{
+   const radians=object.angle*Math.PI/180
+   const cos=Math.abs(Math.cos(radians)),sin=Math.abs(Math.sin(radians))
+   const offset=axis==='x'?(object.w-object.w*cos-object.h*sin)/2:(object.h-object.w*sin-object.h*cos)/2
+   return [object.id,offset]
+  }))
+  const edge=Math.min(...selectedObjects.map(object=>object[axis]+(offsets.get(object.id)??0)))
+  const min=axis==='x'?-320:-220,max=axis==='x'?640:440
+  if(selectedObjects.some(object=>edge-(offsets.get(object.id)??0)<min)){
+   setMessage('Move the selection away from the canvas edge before aligning.')
+   return
+  }
+  commit({...doc,objects:doc.objects.map(object=>{
+   const offset=offsets.get(object.id)
+   return offset===undefined?object:{...object,[axis]:clamp(edge-offset,min,max)}
+  })})
  }
  function layer(dir:number){if(!selectedObject||selectedObject.locked||disabled)return;const a=doc.objects.findIndex(o=>o.id===selected),b=a+dir;if(b<0||b>=doc.objects.length)return;const next=[...doc.objects];[next[a],next[b]]=[next[b],next[a]];commit({...doc,objects:next})}
  function createObject(kind:BoardKind,xy:Point):BoardObject{return {id:crypto.randomUUID().replaceAll('-',''),kind,x:xy.x,y:xy.y,w:1,h:1,angle:0,color,stroke:kind==='highlighter'?Math.max(7,width):width}}
@@ -232,11 +262,22 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
   if(tool==='text'||tool==='diagram'||tool==='image')return
-  if(tool==='select'){setSelected(o?.id??null);if(!o||o.locked)return}
-  if(tool!=='select')setSelected(null)
+  let moving:BoardObject[]=[]
+  if(tool==='select'&&o){
+   if(e.shiftKey||extendSelection){
+    setSelectionIds(ids=>ids.includes(o.id)?ids.filter(id=>id!==o.id):[...ids,o.id])
+    return
+   }
+   if(!selection.has(o.id))setSelected(o.id)
+   moving=selection.has(o.id)?selectedObjects:[o]
+   if(moving.some(object=>object.locked))return
+  }else{
+   setSelected(null)
+   if(tool==='select')return
+  }
   e.currentTarget.setPointerCapture(e.pointerId)
   const scale=e.currentTarget.getScreenCTM()?.a
-  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,transform:tool==='select'?((e.target as Element).hasAttribute('data-rotate-handle')?'rotate':(e.target as Element).hasAttribute('data-resize-handle')?'resize':undefined):undefined,pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
+  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,moving,transform:tool==='select'?((e.target as Element).hasAttribute('data-rotate-handle')?'rotate':(e.target as Element).hasAttribute('data-resize-handle')?'resize':undefined):undefined,pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
  }
  function move(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
@@ -257,7 +298,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(tool==='select'&&g.object){
    const o=g.object
    const dx=xy.x-g.start.x,dy=xy.y-g.start.y
-   let updated:BoardObject
+   let updated=o
    if(g.transform==='rotate'){
     const center={x:o.x+o.w/2,y:o.y+o.h/2}
     const startAngle=Math.atan2(g.start.y-center.y,g.start.x-center.x)
@@ -276,10 +317,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
      x:clamp(o.x+(dw*cos-dh*sin-dw)/2,-320,640),
      y:clamp(o.y+(dw*sin+dh*cos-dh)/2,-220,440),
     }
-   }else{
-    updated={...o,x:clamp(o.x+dx,-320,640),y:clamp(o.y+dy,-220,440)}
    }
-   next={...g.source,objects:g.source.objects.map(item=>item.id===o.id?updated:item)}
+   next=g.transform?{...g.source,objects:g.source.objects.map(item=>item.id===o.id?updated:item)}:moveObjects(g.source,g.moving,dx,dy)
   }
   else if(tool!=='select'&&tool!=='erase'&&tool!=='pan'&&tool!=='text'&&tool!=='diagram'&&tool!=='image'){
    const free=tool==='pen'||tool==='highlighter'
@@ -304,21 +343,22 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  }
  function exportCurrent(format:'svg'|'png'){
   if(!svg.current||doc.objects.some(object=>object.kind==='image'))return
-  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle], [data-rotation-control], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
+  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-selection-outline], [data-resize-handle], [data-rotation-control], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}))
   const save=(u:string,ext:string)=>{const link=document.createElement('a');link.href=u;link.download='vibeschool-board-'+page+'.'+ext;link.click()}
   if(format==='svg'){save(url,'svg');setTimeout(()=>URL.revokeObjectURL(url),1000);return}
   const image=new Image();image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=960;canvas.height=660;canvas.getContext('2d')?.drawImage(image,0,0);URL.revokeObjectURL(url);canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob);save(u,'png');setTimeout(()=>URL.revokeObjectURL(u),1000)})};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Could not export this page.')};image.src=url
  }
  const toolbar=<div className={styles.boardTools+' '+styles.boardIconToolbar} role="group" aria-label="Canvas tools">
-  {primaryTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select')setSelected(null)}}><Icon aria-hidden="true"/></button>)}
+  {primaryTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select'){setSelected(null);setExtendSelection(false)}}}><Icon aria-hidden="true"/></button>)}
+  {tool==='select'&&<button type="button" aria-label="Multi-select" title="Multi-select" aria-pressed={extendSelection} disabled={disabled} onClick={()=>setExtendSelection(value=>!value)}><Combine aria-hidden="true"/></button>}
   {!disabled&&<details ref={shapesMenu} className={styles.boardShapesMenu} onKeyDown={event=>{
    if(event.key==='Escape'&&shapesMenu.current){shapesMenu.current.open=false;shapesMenu.current.querySelector('summary')?.focus()}
   }}>
    <summary title="Shapes" aria-label="Shapes" data-active={shapeTools.some(([value])=>value===tool)}><Shapes aria-hidden="true"/></summary>
    <div className={styles.boardTools} role="group" aria-label="Drawing shapes">
     {shapeTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} aria-pressed={tool===value} onClick={()=>{
-     setTool(value);setSelected(null)
+     setTool(value);setSelected(null);setExtendSelection(false)
      if(shapesMenu.current){shapesMenu.current.open=false;shapesMenu.current.querySelector('summary')?.focus()}
     }}><Icon aria-hidden="true"/></button>)}
    </div>
@@ -362,27 +402,39 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&selectedObject.kind!=='text'&&<label>Object stroke width<select value={selectedObject.stroke} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({stroke:Number(e.target.value)})}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n}>{n}</option>)}</select></label>}
    <button disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.max(1,Math.round(selectedObject.w*.85)),h:Math.max(1,Math.round(selectedObject.h*.85))})}>Smaller</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.min(640,Math.round(selectedObject.w*1.15)),h:Math.min(440,Math.round(selectedObject.h*1.15))})}>Larger</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button><button disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};commit({...doc,objects:[...doc.objects,o]});setSelected(o.id)}}>Duplicate</button><button disabled={disabled||selectedObject.locked} onClick={()=>{commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)});setSelected(null)}}>Delete</button></div>
  </div>
+ const multiple=selectedObjects.length>1&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected objects">
+  <small>{selectedObjects.length} selected</small>
+  <div className={styles.boardTools}>
+   <button type="button" onClick={()=>{setSelected(null);setExtendSelection(false)}}>Clear selection</button>
+   <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>alignSelection('x')}>Align left</button>
+   <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>alignSelection('y')}>Align top</button>
+   <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>{
+    commit({...doc,objects:doc.objects.filter(object=>!selection.has(object.id))})
+    setSelected(null)
+   }}>Delete selected</button>
+  </div>
+ </div>
  const options=<details ref={toolOptions} className={styles.boardToolOptions}>
    <summary>Insert and canvas settings</summary>
    {controls}
   </details>
- const popupContents=<>{toolbar}{options}{context}</>
+ const popupContents=<>{toolbar}{options}{context}{multiple}</>
  return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
   {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
   <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} tabIndex={disabled?undefined:0} onKeyDown={event=>{
-   if(event.target!==event.currentTarget||tool!=='select'||gesture.current||disabled||!selectedObject||selectedObject.locked||event.altKey||event.ctrlKey||event.metaKey)return
+   if(event.target!==event.currentTarget||tool!=='select'||gesture.current||disabled||!selectedObjects.length||selectedObjects.some(object=>object.locked)||event.altKey||event.ctrlKey||event.metaKey)return
    const direction=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]} as Record<string,number[]>)[event.key]
    if(!direction||!event.key.startsWith('Arrow'))return
    event.preventDefault()
    event.stopPropagation()
    const step=event.shiftKey?10:1
-   patchObject({x:clamp(selectedObject.x+direction[0]*step,-320,640),y:clamp(selectedObject.y+direction[1]*step,-220,440)})
+   commit(moveObjects(doc,selectedObjects,direction[0]*step,direction[1]*step))
   }} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={text=>finishInlineText(inlineTextObject.id,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
-  {!floatingTools&&context}
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={text=>finishInlineText(inlineTextObject.id,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  {!floatingTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}
  </div>
