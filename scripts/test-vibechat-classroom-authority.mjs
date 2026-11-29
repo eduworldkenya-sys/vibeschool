@@ -711,6 +711,54 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   const privateTeacher=await open('teacher',1024,'?private=1')
   const privateLearner=await open('learner',390,'?private=1&thread='+kind+':'+directRoom)
   await see(privateLearner,'Private browser initial message')
+  // Check real viewport geometry rather than relying on CSS source strings.
+  for(const width of [320,390,768,1024,1440]){
+   await privateLearner.setViewportSize({width,height:780})
+   const result=await privateLearner.evaluate(()=>{
+    const button=document.querySelector('button[aria-label="Send message"]')
+    const textarea=document.querySelector('textarea[aria-label="Message"]')
+    const tab=document.querySelector('nav[aria-label="VibeChat sections"]')
+    const bounds=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}}
+    return {width:innerWidth,documentWidth:document.documentElement.scrollWidth,send:bounds(button),composer:bounds(textarea),tabs:[...tab.querySelectorAll('button')].map(bounds),font:parseFloat(getComputedStyle(textarea).fontSize)}
+   })
+   assert.ok(result.documentWidth<=width+1,'No horizontal page overflow at '+width+': '+JSON.stringify(result))
+   assert.ok(result.send.width>=44&&result.send.height>=44,'Accessible send target at '+width)
+   assert.ok(result.composer.left>=0&&result.composer.right<=width&&result.composer.bottom<=780,'Composer remains visible at '+width)
+   assert.ok(result.tabs.every(tab=>tab.left>=0&&tab.right<=width&&tab.height>=44),'Navigation fits with 44px targets at '+width)
+   assert.ok(result.font>=(width<768?16:14),'Composer font size at '+width)
+
+  }
+  await privateLearner.setViewportSize({width:390,height:780})
+
+  const composer=privateLearner.getByRole('textbox',{name:'Message',exact:true})
+  await composer.focus()
+  const focus=await composer.evaluate(e=>({style:getComputedStyle(e).outlineStyle,width:parseFloat(getComputedStyle(e).outlineWidth)}))
+  assert.notEqual(focus.style,'none')
+  assert.ok(focus.width>=2)
+  const typingLatency=[]
+  for(let i=0;i<30;i++){
+   const start=performance.now()
+   await composer.fill('Typing responsiveness '+i)
+   assert.equal(await composer.inputValue(),'Typing responsiveness '+i)
+   typingLatency.push(performance.now()-start)
+  }
+  typingLatency.sort((a,b)=>a-b)
+  const typingP95=typingLatency[Math.ceil(typingLatency.length*.95)-1]
+  console.log('Local composer typing p95 (30 Playwright fill/read trials, no network profile): '+typingP95.toFixed(1)+'ms')
+  assert.ok(typingP95<=200,'Local composer responsiveness exceeds 200ms')
+  await composer.fill('Mobile keyboard')
+  await composer.press('Enter')
+  assert.equal(await composer.inputValue(),'Mobile keyboard\n','Mobile Enter must not send')
+  await composer.fill('')
+  await privateLearner.setViewportSize({width:1024,height:780})
+  await composer.fill('Desktop multiline')
+  await composer.press('Shift+Enter')
+  assert.equal(await composer.inputValue(),'Desktop multiline\n','Shift+Enter must preserve a newline')
+  await composer.evaluate(e=>e.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true,isComposing:true})))
+  assert.equal(await composer.inputValue(),'Desktop multiline\n','IME composition must not submit')
+  await composer.fill('')
+  await privateLearner.setViewportSize({width:390,height:780})
+
   // Observe group notifications while the full standalone app is on Chats.
   await rpc(teacher,'chat_toggle',room,null,{enabled:true})
   await rpc(teacher,'chat_send',room,null,{body:'Group notification while reading private chat',requestId:crypto.randomUUID()})

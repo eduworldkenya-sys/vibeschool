@@ -159,3 +159,29 @@
 .embedded form.compose textarea{flex:1;min-width:0;width:0;min-height:44px;max-height:100px;resize:none;background:var(--vc-shell);color:var(--vc-ink);border-color:var(--vc-border);font-size:16px}
 .embedded form.compose button{flex:none;width:44px;height:44px;background:var(--vc-primary);color:#fff;border:0;display:grid;place-items:center}
 .embedded form.compose button:disabled{opacity:.5}
+
+
+/* Keep navigation and composition within the viewport, including narrow/zoomed screens. */
+.shell .main,.layout,.sidebar,.conversation,.tabs{min-width:0}
+.tabs .tab{min-height:44px;box-sizing:border-box;justify-content:center}
+.moreMenu{left:auto;right:0;max-width:calc(100vw - 28px)}
+.filters{flex-wrap:wrap}
+.shell :is(button,a,input,textarea,select):focus-visible,
+.embedded :is(button,a,input,textarea,select):focus-visible{
+ outline:2px solid var(--vc-primary-ink,#1d4ed8);outline-offset:2px
+}
+@media(max-width:767px),(pointer:coarse){
+ .shell :is(.back,.filter,.newChat,.messageOptions,.messageActions button,.actionPanel button,.reactions button,.moreMenu button),
+ .embedded button{min-height:44px;min-width:44px;box-sizing:border-box}
+ .shell .bubble{font-size:16px}
+ .tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .tab{width:100%;min-width:0;gap:3px;padding:6px 4px}
+ .moreWrap{min-width:0}
+ .tabs .unreadDot{margin-left:0;flex-shrink:0;padding:0 3px}
+}
+@media(max-width:420px){
+ .tabs .tab svg{display:none}
+ .tabs .tab{font-size:12px}
+ .conversationHeader{flex-wrap:wrap}
+ .conversationHeader .contactRow{flex-shrink:0}
+}
