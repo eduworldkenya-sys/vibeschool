@@ -522,6 +522,9 @@ begin
      dm_kind:='tuition';
      dm_room:=private.vibechat_live_tuition_room(room.id,dm_student);
    end if;
+   if p_action='dm_send' and p_payload ? 'queueOwner' and p_payload->>'queueOwner' is distinct from caller::text then
+     raise exception 'live_not_authorized' using errcode='42501';
+   end if;
    if p_action in ('dm_send','dm_typing') and (
      (dm_room is not null and private.vibechat_room_blocked(dm_kind,dm_room))
      or (room.mode in ('school','open') and exists(
@@ -647,6 +650,9 @@ $a$||old;
 
  old:=$a$     chat_request:=(p_payload->>'requestId')::uuid;$a$;
  replacement:=old||$a$
+     if p_payload ? 'queueOwner' and p_payload->>'queueOwner' is distinct from caller::text then
+       raise exception 'live_not_authorized' using errcode='42501';
+     end if;
      -- Existing session-local retry receipts stay authoritative after binding.
      if not exists(select 1 from vibe_live.class_messages m where m.session_id=room.id and m.sender_profile_id=caller and m.request_id=chat_request)
        and private.vibechat_classroom_member(room.vibechat_thread_id,caller) then

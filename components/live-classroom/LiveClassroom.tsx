@@ -413,8 +413,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       ?await supabase.rpc('vibe_live_tuition_booking',{p_booking:scheduledId,p_action:'start'})
       :await supabase.rpc('vibe_live_command',{p_action:action,p_class_id:classId,p_session_id:id,p_version:version,p_payload:{...payload,host:teacher}})
     if(failure) {
-      if(failure.code==='42501') throw new Error('LIVE_ACCESS_REVOKED')
-      throw new Error(failure.message||'Could not sync the classroom.')
+      throw Object.assign(new Error(failure.code==='42501'?'LIVE_ACCESS_REVOKED':failure.message||'Could not sync the classroom.'),{code:failure.code,details:failure.details})
     }
     if(data===null||typeof data!=='object') throw new Error('Invalid classroom response.')
     if(bookingStart){if(typeof data.id!=='string'||data.teacher!==true)throw Error('Invalid scheduled room.');bookedRoomRef.current=data.id}

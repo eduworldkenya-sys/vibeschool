@@ -8,6 +8,7 @@ import VibeChatComposer from '../vibechat/VibeChatComposer'
 import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
 import chatStyles from '../vibechat/VibeChat.module.css'
 import {LiveBreakoutDiscussion} from './LiveBreakoutDiscussion'
+import {useLiveChatOutbox} from '../vibechat/useVibeChatOutbox'
 
 type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number;canonical?:boolean}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
@@ -35,7 +36,6 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const [reported,setReported]=useState<string[]>([])
- const pending=useRef<{body:string;requestId:string}|null>(null)
  const inFlight=useRef(false)
  const alive=useRef(true)
 
@@ -91,19 +91,12 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
    return()=>{cancelled=true;window.removeEventListener('focus',ack);window.removeEventListener('online',ack);document.removeEventListener('visibilitychange',ack)}
  },[conversation,messages,roomId])
 
- async function send(){
+ const outbox=useLiveChatOutbox(roomId,'group',null,command,()=>void refresh())
+ function send(){
    const body=draft.trim()
-   if(!body||!enabled||busy||status!=='active'||!navigator.onLine)return
-   if(pending.current?.body!==body)pending.current={body,requestId:crypto.randomUUID()}
-   setBusy(true);setError('')
-   try{
-     await command('chat_send',roomId,null,{body,requestId:pending.current.requestId})
-     pending.current=null;setDraft('')
-     await refresh()
-   }catch(e){
-     const msg=e instanceof Error?e.message:''
-     setError(msg.includes('rate_limit')?'Send less often. Try again shortly.':msg.includes('limit')?'This class chat has reached its message limit.':'Message not sent. Retry when connected.')
-   }finally{setBusy(false)}
+   if(!body||!enabled||busy||status!=='active')return
+   if(outbox.enqueue(body)){setDraft('');setError('')}
+   else setError('Could not queue message. Your draft is preserved.')
  }
  async function toggle(){
    if(!teacher||status==='ended'||busy)return
@@ -148,10 +141,16 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
          :!m.own&&!reported.includes(m.id)&&<button type="button" disabled={busy} onClick={()=>void report(m.id)}><Flag size={13}/> Report</button>}
        {!teacher&&reported.includes(m.id)&&<small role="status">Reported to teacher</small>}
      </VibeChatMessageBubble>)}
+     {outbox.items.map(item=><VibeChatMessageBubble key={item.id} mine>
+       <p>{item.body}</p><small>{item.failed?'Needs attention':!outbox.online?'Queued offline':item.attempts?'Retrying…':'Sending…'}</small>
+       {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={!enabled||status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
+     </VibeChatMessageBubble>)}
    </div>
+   {!outbox.online&&<small role="status">Offline · messages will send when you reconnect.</small>}
+   {!outbox.storageAvailable&&outbox.items.length>0&&<p role="alert">Messages are queued in memory only. Keep this tab open until they send.</p>}
    {error&&<p role="alert">{error}</p>}
    {enabled&&status==='active'&&<VibeChatComposer label="Message the class" sendLabel="Send to class" maxLength={500} body={draft}
-     disabled={busy} sending={busy} onChange={setDraft} placeholder="Message the class…"
+     disabled={busy} sending={busy||!outbox.ready} onChange={setDraft} placeholder="Message the class…"
      onSubmit={e=>{e.preventDefault();void send()}}/>}
    {status==='paused'&&<small>Sending is paused until the teacher resumes the session.</small>}
    {status==='ended'&&<small>The class has ended. Chat is read-only.</small>}
