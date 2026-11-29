@@ -382,6 +382,7 @@ returns jsonb language sql stable security definer set search_path='' as $list$
  'can_invite',t.created_by=auth.uid() and private.vibechat_presence_eligible(auth.uid()) and not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id),
  'members',(select count(*) from public.vc_participants x where x.thread_id=t.id and x.left_at is null and (not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id) or private.vibechat_classroom_member(t.id,x.profile_id))),
  'updated',coalesce(last_msg.created_at,t.created_at),'preview',coalesce(last_msg.body,''),'unread',(select count(*) from public.vc_messages m where m.thread_id=t.id and m.sender_id<>auth.uid() and m.deleted_at is null and m.created_at>coalesce(p.last_read_at,p.joined_at) and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at)),
+ 'latest_incoming_id',incoming.id,'latest_incoming_at',incoming.created_at,
  'pinned',coalesce(pref.pinned,false),'archived',coalesce(pref.archived,false),'muted',coalesce(pref.muted,false))
  order by coalesce(pref.pinned,false) desc,coalesce(last_msg.created_at,t.created_at) desc),'[]'::jsonb)
  from public.vc_participants p join public.vc_threads t on t.id=p.thread_id and t.type='group'
@@ -389,8 +390,67 @@ returns jsonb language sql stable security definer set search_path='' as $list$
  left join vibe_live.sessions origin on origin.id=class_group.origin_session_id
  left join private.vibechat_conversation_preferences pref on pref.profile_id=auth.uid() and pref.kind='vc' and pref.room_id=t.id
  left join lateral(select left(m.body,80) as body,m.created_at from public.vc_messages m where m.thread_id=t.id and m.deleted_at is null and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at) order by m.created_at desc,m.id desc limit 1) last_msg on true
+ left join lateral(select m.id,m.created_at from public.vc_messages m
+ where m.thread_id=t.id and m.sender_id<>auth.uid() and m.deleted_at is null
+ and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at)
+ order by m.created_at desc,m.id desc limit 1) incoming on true
  where p.profile_id=auth.uid() and p.left_at is null and private.vibechat_group_joined(t.id) is not null
 $list$;
+
+-- Canonical notification/unread snapshot includes groups even when their tab is closed.
+create or replace function public.vibechat_my_inbox_state()
+returns jsonb language sql stable security definer set search_path='' as $state$
+  with rooms as (
+    select 'vc'::text as kind,t.id as room_id,p.last_read_at as legacy_read
+    from public.vc_participants p join public.vc_threads t on t.id=p.thread_id and t.type='direct'
+    where p.profile_id=auth.uid() and p.left_at is null and private.vc_user_is_thread_participant(t.id)
+    union all
+    select 'tuition',i.id,null::timestamptz from public.vibetutor_student_invitations i
+      join lateral public.vibetutor_private_access(i.id) a on true where i.status='accepted'
+  ), scoped as (
+    select r.*,private.vibechat_room_peer(r.kind,r.room_id) as peer from rooms r
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('kind',r.kind,'room_id',r.room_id,
+    'updated',last_message.created_at,'preview',left(last_message.body,80),
+    'unread',coalesce(unread.n,0),
+    'latest_incoming_id',incoming.id,'latest_incoming_at',incoming.created_at,
+    'muted',coalesce(pref.muted,false) or private.vibechat_pair_blocked(auth.uid(),r.peer),
+    'peer_online',case when r.kind='vc' and not private.vibechat_pair_blocked(auth.uid(),r.peer)
+      and private.vibechat_presence_eligible(auth.uid()) and private.vibechat_presence_eligible(r.peer)
+      and coalesce(my_presence.enabled,false) and coalesce(peer_presence.enabled,false)
+      then coalesce(peer_presence.seen_at>now()-interval '60 seconds',false) else false end,
+    'peer_delivered_at',case when not private.vibechat_pair_blocked(auth.uid(),r.peer) then theirs.delivered_at end,
+    'peer_read_at',case when not private.vibechat_pair_blocked(auth.uid(),r.peer) then theirs.read_at end)), '[]'::jsonb) || (select coalesce(jsonb_agg(jsonb_build_object(
+    'kind','group','room_id',g->'id','updated',g->'updated','preview',g->'preview','unread',g->'unread',
+    'latest_incoming_id',g->'latest_incoming_id','latest_incoming_at',g->'latest_incoming_at','muted',g->'muted',
+    'peer_online',false,'peer_delivered_at',null,'peer_read_at',null)), '[]'::jsonb)
+    from jsonb_array_elements(public.vibechat_group_list()) g)
+  from scoped r
+  left join private.vibechat_conversation_preferences pref on pref.profile_id=auth.uid() and pref.kind=r.kind and pref.room_id=r.room_id
+  left join private.vibechat_presence my_presence on my_presence.profile_id=auth.uid()
+  left join private.vibechat_presence peer_presence on peer_presence.profile_id=r.peer
+  left join private.vibechat_receipts mine on mine.kind=r.kind and mine.room_id=r.room_id and mine.profile_id=auth.uid()
+  left join private.vibechat_receipts theirs on theirs.kind=r.kind and theirs.room_id=r.room_id and theirs.profile_id=r.peer
+  left join lateral (
+    select x.id,x.created_at,x.body from (
+      select m.id,m.created_at,m.body from public.vc_messages m where r.kind='vc' and m.thread_id=r.room_id and m.deleted_at is null
+      union all select m.id,m.created_at,m.body from public.vibetutor_lesson_messages m where r.kind='tuition' and m.invitation_id=r.room_id and m.deleted_at is null
+    ) x order by x.created_at desc,x.id desc limit 1
+  ) last_message on true
+  left join lateral (
+    select x.id,x.created_at from (
+      select m.id,m.created_at from public.vc_messages m where r.kind='vc' and m.thread_id=r.room_id and m.deleted_at is null and m.sender_id=r.peer
+      union all select m.id,m.created_at from public.vibetutor_lesson_messages m where r.kind='tuition' and m.invitation_id=r.room_id and m.deleted_at is null and m.sender_id=r.peer
+    ) x order by x.created_at desc,x.id desc limit 1
+  ) incoming on true
+  left join lateral (
+    select count(*) as n from (
+      select m.created_at from public.vc_messages m where r.kind='vc' and m.thread_id=r.room_id and m.deleted_at is null and m.sender_id=r.peer
+      union all select m.created_at from public.vibetutor_lesson_messages m where r.kind='tuition' and m.invitation_id=r.room_id and m.deleted_at is null and m.sender_id=r.peer
+    ) x where x.created_at>coalesce(greatest(mine.read_at,r.legacy_read),'-infinity'::timestamptz)
+  ) unread on true
+  where auth.uid() is not null and r.peer is not null and exists(select 1 from public.profiles p where p.id=auth.uid() and p.account_status::text='active' and not coalesce(p.is_anonymized,false));
+$state$;
 
 create or replace function private.vibechat_push_member(p_user uuid,p_kind text,p_room uuid)
 returns boolean language sql stable security definer set search_path='' as $member$

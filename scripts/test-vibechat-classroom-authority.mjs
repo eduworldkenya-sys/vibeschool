@@ -58,6 +58,9 @@ try {
  await db.exec(section(rich,'create table private.vibechat_reactions(','create or replace function private.vibechat_rich_peer('))
  await db.exec('alter table public.vc_messages add column edited_at timestamptz, add column reply_to_id uuid; alter table public.vibetutor_lesson_messages add column edited_at timestamptz, add column reply_to_id uuid;')
  await db.exec(fn(rich,'private.vibechat_rich_peer'))
+ await db.exec(section(receipts,'create table if not exists private.vibechat_presence(','create or replace function private.vibechat_presence_eligible('))
+ await db.exec(fn(rich,'public.vibechat_my_inbox_state'))
+ await db.exec('revoke all on function public.vibechat_my_inbox_state() from public,anon; grant execute on function public.vibechat_my_inbox_state() to authenticated;')
  await db.exec(fn(rich,'public.vibechat_rich_messages'))
  await db.exec(fn(rich,'public.vibechat_send_rich'))
  await db.exec(fn(discovery,'public.vibechat_thread_safety'))
@@ -183,8 +186,27 @@ try {
  await db.query("update vibe_live.sessions set chat_enabled=false where id=$1",[r.id])
  await assert.rejects(send(a,group,id(90),'closed'),/Group unavailable/)
  await db.query("update vibe_live.sessions set chat_enabled=true where id=$1",[r.id])
+ await db.exec(fn(receipts,'private.vibechat_invalidate_trigger'))
+ await db.exec("create trigger vibechat_notify_messages after insert or update of deleted_at on public.vc_messages for each row execute function private.vibechat_invalidate_trigger()")
+ await db.exec('truncate private.fixture_inbox_events')
  const message=await send(a,group,id(90),'shared text')
  assert.equal(await send(a,group,id(90),'shared text'),message)
+ const events=(await db.query('select profile_id from private.fixture_inbox_events order by profile_id')).rows.map(x=>x.profile_id)
+ assert.deepEqual(events,[teacher,a,b].sort(),'One invalidation per member on insert; no duplicate on retry')
+ const inbox=async(who)=>{
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[who])
+  await db.exec('set role authenticated')
+  try{return (await db.query('select public.vibechat_my_inbox_state() as rows')).rows[0].rows}
+  finally{await db.exec('reset role')}
+ }
+ const incomingGroup=(await inbox(b)).find(g=>g.kind==='group'&&g.room_id===group)
+ assert.equal(incomingGroup.latest_incoming_id,message)
+ assert.equal(incomingGroup.unread,1)
+ assert.ok(incomingGroup.latest_incoming_at)
+ assert.ok(!(await inbox(outsider)).some(g=>g.room_id===group))
+ assert.equal((await inbox(a)).find(g=>g.room_id===group).unread,0)
+ await db.exec('truncate private.fixture_inbox_events')
+
  await assert.rejects(send(a,group,id(90),'different text'),/Operation key already used/)
  assert.equal((await messages(b,group))[0].id,message)
  const liveList=await rpc(b,'chat_list',r.id)
@@ -205,12 +227,14 @@ try {
  assert.deepEqual((await db.query('select profile_id from private.fixture_inbox_events')).rows,[{profile_id:b}])
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
  assert.equal((await db.query('select public.vibechat_group_list() groups')).rows[0].groups.find(g=>g.id===group).unread,0)
+ assert.equal((await inbox(b)).find(g=>g.room_id===group).unread,0)
  assert.ok(liveList.messages.some(m=>m.body==='Legacy before binding'))
  await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
  assert.equal((await messages(a,group)).length,1,'legacy receipt replay cannot duplicate into canonical store')
  const liveSent=await rpc(b,'chat_send',r.id,null,{body:'live to VibeChat',requestId:id(95)})
  assert.equal(liveSent.conversationId,group)
  assert.ok((await messages(a,group)).some(m=>m.id===liveSent.messageId))
+ assert.equal((await inbox(a)).find(g=>g.room_id===group).latest_incoming_id,liveSent.messageId)
  assert.equal((await rpc(b,'chat_send',r.id,null,{body:'live to VibeChat',requestId:id(95)})).messageId,liveSent.messageId)
  assert.equal((await db.query('select count(*)::int n from vibe_live.class_messages where session_id=$1',[r.id])).rows[0].n,1)
  await assert.rejects(rpc(a,'chat_hide',r.id,null,{messageId:liveSent.messageId}),/teacher_required/)
@@ -231,6 +255,7 @@ try {
  assert.equal(await pushMember(outsider,group),false)
  await db.query('update public.student_classes set is_current=false where student_id=$1',[id(31)])
  assert.equal(await pushMember(b,group),false)
+ assert.ok(!(await inbox(b)).some(g=>g.room_id===group),'Revoked member receives no group notification state')
  await db.exec('truncate private.fixture_inbox_events')
  await db.query("select private.vibechat_notify_room('vc',$1)",[group])
  assert.deepEqual(new Set((await db.query('select profile_id from private.fixture_inbox_events')).rows.map(row=>row.profile_id)),new Set([teacher,a]))
@@ -508,10 +533,11 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
     }else if(name==='get_my_auth_access_state')data={role:actor===teacher?'teacher':'student',account_status:'active',is_anonymized:false}
     else if(name==='vibechat_presence_settings')data={eligible:false,enabled:false}
     else if(name==='vibechat_notification_preferences')data=false
-    else if(['vibetutor_my_student_invites','vibetutor_student_inbox','vibechat_my_chat_peers','vibechat_my_tuition_peers','vibechat_my_inbox_state','vibechat_my_conversation_preferences'].includes(name))data=[]
+    else if(['vibetutor_my_student_invites','vibetutor_student_inbox','vibechat_my_chat_peers','vibechat_my_tuition_peers','vibechat_my_conversation_preferences'].includes(name))data=[]
     else{
      const args={
       vibechat_group_list:['select public.vibechat_group_list() as result',[]],
+      vibechat_my_inbox_state:['select public.vibechat_my_inbox_state() as result',[]],
       vibechat_group_messages:['select public.vibechat_group_messages($1,$2,$3,$4) as result',[p.p_room,p.p_before,p.p_before_id,p.p_query]],
       vibechat_group_ack:['select public.vibechat_group_ack($1,$2) as result',[p.p_room,p.p_message]],
       vibechat_group_send:['select public.vibechat_group_send($1,$2,$3,$4) as result',[p.p_owner,p.p_room,p.p_operation,p.p_body]],
@@ -653,9 +679,22 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Browser blocked by moderation'",[group])).rows[0].n,0)
   const outside=await open('outsider',390)
   await see(outside,'No groups yet.')
+  await l.context().close() // No other focused group view may acknowledge the new notification.
   const privateTeacher=await open('teacher',1024,'?private=1')
   const privateLearner=await open('learner',390,'?private=1&thread=vc:'+directRoom)
   await see(privateLearner,'Private browser initial message')
+  // Observe group notifications while the full standalone app is on Chats.
+  await rpc(teacher,'chat_toggle',room,null,{enabled:true})
+  await rpc(teacher,'chat_send',room,null,{body:'Group notification while reading private chat',requestId:crypto.randomUUID()})
+  const groupBadge=privateLearner.getByRole('button',{name:/Groups/}).locator('[aria-label$="unread group messages"]')
+  await groupBadge.waitFor({state:'visible'})
+  await privateLearner.getByRole('button',{name:/Groups/}).click()
+  await privateLearner.getByRole('button',{name:new RegExp(groupRow.title)}).click()
+  await see(privateLearner,'Group notification while reading private chat')
+  await groupBadge.waitFor({state:'hidden'})
+  await privateLearner.getByRole('button',{name:'Chats',exact:true}).click()
+  await see(privateLearner,'Private browser initial message')
+
   await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('Typing from standalone')
   await see(privateTeacher,'Fixture learner is typing…')
   await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('')

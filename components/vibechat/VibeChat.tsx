@@ -69,6 +69,7 @@ export default function VibeChat() {
   const [onlineTeacherOnly, setOnlineTeacherOnly] = useState(false)
   const [schoolMessagingAvailable, setSchoolMessagingAvailable] = useState(false)
   const [chats, setChats] = useState<Chat[]>([])
+  const [inboxSnapshot,setInboxSnapshot]=useState<{owner:string;rows:{key:string;unread:number;latestIncomingId?:string|null;latestIncomingAt?:string|null;muted?:boolean}[]}|null>(null)
   const [notices, setNotices] = useState<Notice[]>([])
   const [active, setActive] = useState<string | null>(requestedChat)
   const [messages, setMessages] = useState<Message[]>([])
@@ -117,7 +118,7 @@ export default function VibeChat() {
       if (authError) throw authError
       const user = auth.user
       setOnlineTeacherOnly(user?.app_metadata.teacher_workspace === 'online_only')
-      if (!user) { setUid('');setSignedIn(false);setChats([]);setNotices([]);setMessages([]);return }
+      if (!user) { setUid('');setSignedIn(false);setInboxSnapshot(null);setChats([]);setNotices([]);setMessages([]);return }
       setUid(user.id)
       setSignedIn(true)
 
@@ -186,6 +187,7 @@ export default function VibeChat() {
         updated: null, schoolId: null,
       }))
       if(inboxResult.error && !background) setError('Inbox synchronization is unavailable. The server may need an update.')
+      setInboxSnapshot(!inboxResult.error&&Array.isArray(inboxResult.data)?{owner:user.id,rows:inboxResult.data.map(item=>({key:item.kind+':'+item.room_id,unread:item.unread,latestIncomingId:item.latest_incoming_id,latestIncomingAt:item.latest_incoming_at,muted:item.muted}))}:null)
       const inboxMap = new Map((inboxResult.data ?? []).map(item=>[item.kind+':'+item.room_id,item] as const))
       const next: Chat[] = [...schoolChats,...tuitionChats].map(chat=>{
         const state=inboxMap.get(chat.key)
@@ -249,8 +251,13 @@ export default function VibeChat() {
     const p=preferences.preferences.find(item=>item.room_id===chat.id&&item.kind===(chat.kind==='school'?'vc':'tuition'))
     return {...chat,pinned:p?.pinned??false,archived:p?.archived??false,muted:p?.muted??false}
   }),[chats,preferences.preferences])
-  const incoming=useMemo(()=>decoratedChats.map(chat=>({key:chat.key,unread:chat.unreadCount??0,latestIncomingId:chat.latestIncomingId,muted:chat.muted})),[decoratedChats])
-  useVibeChatOpenAppNotifications(uid,preferences.enabled&&!webPush.registered,incoming,preferences.ready)
+  const incoming=useMemo(()=>inboxSnapshot?.owner===uid?inboxSnapshot.rows.map(row=>{
+    const kind=row.key.startsWith('group:')?'vc':row.key.split(':')[0]
+    const p=preferences.preferences.find(item=>item.kind===kind&&item.room_id===row.key.split(':')[1])
+    return {...row,muted:row.muted||p?.muted}
+  }):[],[inboxSnapshot,uid,preferences.preferences])
+  const groupUnread=incoming.filter(row=>row.key.startsWith('group:')).reduce((n,row)=>n+row.unread,0)
+  useVibeChatOpenAppNotifications(uid,preferences.enabled&&!webPush.registered,incoming,preferences.ready&&inboxSnapshot?.owner===uid)
   const selected = tab==='chats' ? (decoratedChats.find(chat => chat.key === active) ?? null) : null
   const body=drafts.read(selected?.key??null)
   const setBody=(value:string)=>drafts.write(selected?.key??null,value)
@@ -486,7 +493,7 @@ export default function VibeChat() {
       <nav className={styles.tabs} aria-label="VibeChat sections">
         <button type="button" className={styles.tab + (tab==='chats'?' '+styles.active:'')} onClick={()=>setTab('chats')}><MessageCircle size={16} aria-hidden/> Chats</button>
         <button type="button" className={styles.tab + (tab==='contacts'?' '+styles.active:'')} onClick={()=>setTab('contacts')}><UserPlus size={16} aria-hidden/> Contacts</button>
-        <button type="button" className={styles.tab+(tab==='groups'?' '+styles.active:'')} onClick={()=>setTab('groups')}><Users size={16} aria-hidden/> Groups</button>
+        <button type="button" className={styles.tab+(tab==='groups'?' '+styles.active:'')} onClick={()=>setTab('groups')}><Users size={16} aria-hidden/> Groups{groupUnread>0&&<span className={styles.unreadDot} aria-label={groupUnread+' unread group messages'}>{groupUnread}</span>}</button>
         <div className={styles.moreWrap}>
           <button type="button" className={styles.tab + (['school','enquiries','notices'].includes(tab)?' '+styles.active:'')} aria-expanded={moreOpen} aria-haspopup="true" onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={16} aria-hidden/> More {notices.some(n=>n.requiresAck&&!n.acked)?'· New':''}</button>
           {moreOpen&&<div className={styles.moreMenu}>
