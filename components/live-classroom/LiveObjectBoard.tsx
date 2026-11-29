@@ -87,10 +87,14 @@ function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thu
  {doc.objects.map(o=><g key={o.id} data-object={o.id} transform={`translate(${o.x} ${o.y}) rotate(${o.angle} ${o.w/2} ${o.h/2})`}>
   <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{textEditor?.id===o.id?textEditor.content:objectContent(o,roomId,ownerPreview,thumbnail,selected===o.id&&!o.locked&&(o.demo?.kind==='ruler'||o.demo?.kind==='protractor')?onDemoCommit:undefined)}
   {selected===o.id&&<rect x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
-  {resizable&&selected===o.id&&!o.locked&&textEditor?.id!==o.id&&<rect
+  {resizable&&selected===o.id&&!o.locked&&textEditor?.id!==o.id&&<>
+   <path d={`M${o.w/2} -3V-18`} stroke="#077e72" pointerEvents="none" data-rotation-control=""/>
+   <circle data-rotation-control="" data-rotate-handle="" cx={o.w/2} cy="-22" r="6" fill="white" stroke="#077e72" strokeWidth="1.5" className={styles.boardRotateHandle}/>
+   <rect
    data-resize-handle="" x={o.w-8} y={o.h-8} width="16" height="16" rx="2"
    fill="white" stroke="#077e72" strokeWidth="1.5" className={styles.boardResizeHandle}
-  />}
+   />
+  </>}
  </g>)}</>
 }
 export function SharedObjectBoard({value,animate=false,roomId,ownerPreview=false,thumbnail=false}:{value:string;animate?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean}){
@@ -165,7 +169,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
- const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
+ const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const selectedObject=doc.objects.find(o=>o.id===selected)
@@ -232,7 +236,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(tool!=='select')setSelected(null)
   e.currentTarget.setPointerCapture(e.pointerId)
   const scale=e.currentTarget.getScreenCTM()?.a
-  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,resize:tool==='select'&&(e.target as Element).hasAttribute('data-resize-handle'),pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
+  gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,transform:tool==='select'?((e.target as Element).hasAttribute('data-rotate-handle')?'rotate':(e.target as Element).hasAttribute('data-resize-handle')?'resize':undefined):undefined,pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
  }
  function move(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
@@ -254,7 +258,14 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const o=g.object
    const dx=xy.x-g.start.x,dy=xy.y-g.start.y
    let updated:BoardObject
-   if(g.resize){
+   if(g.transform==='rotate'){
+    const center={x:o.x+o.w/2,y:o.y+o.h/2}
+    const startAngle=Math.atan2(g.start.y-center.y,g.start.x-center.x)
+    const endAngle=Math.atan2(xy.y-center.y,xy.x-center.x)
+    if(Math.hypot(xy.x-center.x,xy.y-center.y)<1)return
+    const angle=Math.round(o.angle+(endAngle-startAngle)*180/Math.PI)
+    updated={...o,angle:(angle%360+360)%360}
+   }else if(g.transform==='resize'){
     const radians=o.angle*Math.PI/180
     const cos=Math.cos(radians),sin=Math.sin(radians)
     const w=clamp(o.w+dx*cos+dy*sin,1,640)
@@ -293,7 +304,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  }
  function exportCurrent(format:'svg'|'png'){
   if(!svg.current||doc.objects.some(object=>object.kind==='image'))return
-  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
+  const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-resize-handle], [data-rotation-control], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}))
   const save=(u:string,ext:string)=>{const link=document.createElement('a');link.href=u;link.download='vibeschool-board-'+page+'.'+ext;link.click()}
   if(format==='svg'){save(url,'svg');setTimeout(()=>URL.revokeObjectURL(url),1000);return}

@@ -833,6 +833,8 @@
  margin-block:6px;
 }
 .boardResizeHandle{cursor:nwse-resize}
+.boardRotateHandle{cursor:grab}
+.boardRotateHandle:active{cursor:grabbing}
 
 .studioEditorGrid>.slideStrip[hidden],
 .studioPage .studioSection[data-studio-editor=true]>.studioThumbRail[hidden],

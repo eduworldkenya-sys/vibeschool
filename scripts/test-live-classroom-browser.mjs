@@ -954,6 +954,27 @@ try{
  assert.match(await ruler.getAttribute('aria-label'),/4 to 7 cm/,'Moving the object preserves the ruler measurement')
  await boardWorkspace.getByRole('button',{name:'Undo',exact:true}).click()
  assert.equal(await rulerObject.getAttribute('transform'),beforeNudge,'Undo restores the object position')
+ await boardTools.click()
+ const rotationHandle=rulerObject.locator('[data-rotate-handle]')
+ const rotation=await rotationHandle.evaluate(handle=>{
+   const object=handle.parentElement
+   const matrix=object.getScreenCTM()
+   const x=Number(handle.getAttribute('cx')),y=Number(handle.getAttribute('cy'))
+   const centerY=Number(object.firstElementChild.getAttribute('height'))/2
+   const start=new DOMPoint(x,y).matrixTransform(matrix)
+   const end=new DOMPoint(x+centerY-y,centerY).matrixTransform(matrix)
+   return {start:{x:start.x,y:start.y},end:{x:end.x,y:end.y}}
+ })
+ assert.equal(await rotationHandle.evaluate((handle,point)=>document.elementFromPoint(point.x,point.y)===handle,rotation.start),true,'Rotation handle is reachable')
+ await lp.mouse.move(rotation.start.x,rotation.start.y)
+ await lp.mouse.down()
+ await lp.mouse.move(rotation.end.x,rotation.end.y,{steps:5})
+ await lp.mouse.up()
+ assert.match(await rulerObject.getAttribute('transform'),/rotate\(90 /,'A quarter turn rotates the object around its center')
+ assert.match(await ruler.getAttribute('aria-label'),/4 to 7 cm/,'Rotating preserves instrument measurements')
+ await boardTools.click()
+ await boardWorkspace.getByRole('button',{name:'Undo',exact:true}).click()
+ assert.equal(await rulerObject.getAttribute('transform'),beforeNudge,'One undo restores the full rotation gesture')
  await minimal.getByRole('button',{name:'Slides',exact:true}).click()
  await noPageOverflow(lp)
  for(const name of ['Prepare','Produce','Tools','Board','Add content','Settings','Find a teaching action']) assert.equal(await minimal.getByRole('button',{name,exact:true}).count(),0,name+' must remain hidden')
