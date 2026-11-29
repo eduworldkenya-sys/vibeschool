@@ -28,10 +28,10 @@
     {
       "route": "/evidence",
       "owner": "Evidence",
-      "review_by": "2026-11-26",
+      "review_by": "2026-12-29",
       "basis": "Fail-closed public evidence manifest, claim-strength ladder, measurement lineage, verification and explicit publication permission",
-      "reviewed_at": "2026-10-27",
-      "review_evidence": "docs/success-wishes/PUBLIC-NOTICE-REVIEW-20261027.md"
+      "reviewed_at": "2026-11-29",
+      "review_evidence": "docs/PUBLIC-NOTICE-REVIEW-20261129.md"
     },
     {
       "route": "/about",
@@ -84,26 +84,26 @@
     {
       "route": "/legal/privacy",
       "owner": "Legal/Privacy",
-      "review_by": "2026-11-26",
+      "review_by": "2026-12-29",
       "basis": "Current data practices and Kenyan privacy obligations",
-      "reviewed_at": "2026-10-27",
-      "review_evidence": "docs/success-wishes/PUBLIC-NOTICE-REVIEW-20261027.md"
+      "reviewed_at": "2026-11-29",
+      "review_evidence": "docs/PUBLIC-NOTICE-REVIEW-20261129.md"
     },
     {
       "route": "/legal/terms",
       "owner": "Legal",
-      "review_by": "2026-11-26",
+      "review_by": "2026-12-29",
       "basis": "Current product/account/commercial terms",
-      "reviewed_at": "2026-10-27",
-      "review_evidence": "docs/success-wishes/PUBLIC-NOTICE-REVIEW-20261027.md"
+      "reviewed_at": "2026-11-29",
+      "review_evidence": "docs/PUBLIC-NOTICE-REVIEW-20261129.md"
     },
     {
       "route": "/legal/aup",
       "owner": "Trust",
-      "review_by": "2026-11-26",
+      "review_by": "2026-12-29",
       "basis": "Current user roles and prohibited-use rules",
-      "reviewed_at": "2026-10-27",
-      "review_evidence": "docs/success-wishes/PUBLIC-NOTICE-REVIEW-20261027.md"
+      "reviewed_at": "2026-11-29",
+      "review_evidence": "docs/PUBLIC-NOTICE-REVIEW-20261129.md"
     },
     {
       "route": "/pathways",
@@ -114,10 +114,10 @@
     {
       "route": "/pathways/schools",
       "owner": "School Data",
-      "review_by": "2026-11-26",
+      "review_by": "2026-12-29",
       "basis": "School discovery and evidence-boundary UX",
-      "reviewed_at": "2026-10-27",
-      "review_evidence": "docs/success-wishes/PUBLIC-NOTICE-REVIEW-20261027.md"
+      "reviewed_at": "2026-11-29",
+      "review_evidence": "docs/PUBLIC-NOTICE-REVIEW-20261129.md"
     }
   ]
 }
