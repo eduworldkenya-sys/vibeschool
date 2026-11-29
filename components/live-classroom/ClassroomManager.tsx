@@ -4,54 +4,70 @@ import {useState} from 'react'
 import {Hand, MessageSquare, Shuffle, Users, CheckCircle2, UserRound} from 'lucide-react'
 import styles from './LiveClassroom.module.css'
 
-type Learner={studentId:string;name:string;needsHelp:boolean;answer:string|null;unreadDm?:number}
-type Props={participants:Learner[];waitingCount:number;pendingQuestions:number;busy:boolean;stale:boolean;onMessage:(learner:Learner)=>void;onAcknowledge:(id:string)=>void}
+export type ClassroomViber={studentId:string;name:string;needsHelp:boolean;answer:string|null;unreadDm?:number}
+type Props={participants:ClassroomViber[];waitingCount:number;pendingQuestions:number;busy:boolean;stale:boolean;activityActive:boolean;onMessage:(learner:ClassroomViber)=>void;onAcknowledge:(id:string)=>void}
 
-export default function ClassroomManager({participants,waitingCount,pendingQuestions,busy,stale,onMessage,onAcknowledge}:Props){
+export default function ClassroomManager({participants,waitingCount,pendingQuestions,busy,stale,activityActive,onMessage,onAcknowledge}:Props){
+ const [view,setView]=useState<'roster'|'heatmap'>('roster')
+ const [mode,setMode]=useState<'connection'|'response'>('connection')
  const [filter,setFilter]=useState<'all'|'help'|'answered'>('all')
  const [selectedId,setSelectedId]=useState<string|null>(null)
  const [picked,setPicked]=useState<string[]>([])
  const selected=participants.find(p=>p.studentId===selectedId)
  const raised=participants.filter(p=>p.needsHelp).length
- const answered=participants.filter(p=>p.answer!==null).length
- const visible=participants.filter(p=>filter==='all'||(filter==='help'?p.needsHelp:p.answer!==null))
+ const answered=activityActive?participants.filter(p=>p.answer!==null).length:null
+ const effectiveFilter=!activityActive&&filter==='answered'?'all':filter
+ const visible=participants.filter(p=>effectiveFilter==='all'||(effectiveFilter==='help'?p.needsHelp:p.answer!==null))
  function pick(){
    const remaining=participants.filter(p=>!picked.includes(p.studentId))
    if(!remaining.length)return
-   const learner=remaining[Math.floor(Math.random()*remaining.length)]
-   setFilter('all');setSelectedId(learner.studentId);setPicked(old=>[...old,learner.studentId])
+   const viber=remaining[Math.floor(Math.random()*remaining.length)]
+   setFilter('all');setSelectedId(viber.studentId);setPicked(old=>[...old,viber.studentId])
  }
- return <section className={styles.manager} aria-label="Classroom Manager">
-   <div className={styles.managerHead}><h3>Classroom Manager</h3><span role="status">{stale?'Reconnecting':'Session roster'}</span></div>
+ function response(p:ClassroomViber){return !activityActive?'No current activity':p.answer!==null?'Submitted':'No recorded response'}
+ function status(p:ClassroomViber){return mode==='response'?response(p):'Connection unknown'}
+ return <section className={styles.manager} aria-label="Vibers">
    {stale&&<p role="status">Last available roster. Updates may be delayed.</p>}
+   {selected?<div className={styles.managerDetail} aria-label="Selected Viber">
+     <div className={styles.managerHead}><strong>{selected.name}</strong><button type="button" onClick={()=>setSelectedId(null)}>Back to Vibers</button></div>
+     <dl><dt>Participation</dt><dd>Joined session roster</dd><dt>Connection</dt><dd>Unknown — roster is not presence</dd><dt>Attendance intervals</dt><dd>Unavailable in current session data</dd><dt>Hand request</dt><dd>{selected.needsHelp?'Raised':'No current request'}</dd><dt>Current activity</dt><dd>{response(selected)}</dd><dt>Marked results</dt><dd>Unavailable in current roster data</dd></dl>
+     {activityActive&&selected.answer!==null&&<p>{selected.answer}</p>}
+     <button type="button" disabled={busy||stale} onClick={()=>onMessage(selected)}><MessageSquare size={16}/> Message privately</button>
+     {selected.needsHelp&&<button type="button" disabled={busy||stale} onClick={()=>onAcknowledge(selected.studentId)}><Hand size={16}/> Acknowledge hand</button>}
+   </div>:<>
+   <div className={styles.managerFilters} role="group" aria-label="Viber views">
+     <button type="button" aria-pressed={view==='roster'} onClick={()=>setView('roster')}>Vibers</button>
+     <button type="button" aria-pressed={view==='heatmap'} onClick={()=>setView('heatmap')}>Heatmap</button>
+   </div>
    <div className={styles.managerStats}>
      <div><small>Joined</small><strong>{participants.length}</strong></div>
      <div><small>Hands raised</small><strong>{raised}</strong></div>
-     <div><small>Answered</small><strong>{answered}</strong></div>
+     <div><small>Submitted</small><strong>{answered??'N/A'}</strong></div>
    </div>
    <div className={styles.managerMeta}><span>{waitingCount} waiting</span><span>{pendingQuestions} private questions</span></div>
-   <div className={styles.managerHead}><h3>Class heatmap</h3></div>
-   <div className={styles.managerFilters} role="group" aria-label="Filter learners">
-     {(['all','help','answered'] as const).map(f=><button key={f} type="button" aria-pressed={filter===f} onClick={()=>setFilter(f)}>{f==='all'?'All':f==='help'?'Hands up':'Answered'}</button>)}
+   {view==='heatmap'&&<><div className={styles.managerHead}><h3>Class heatmap</h3></div>
+   <div className={styles.managerFilters} role="group" aria-label="Heatmap view">
+     <button type="button" aria-pressed={mode==='connection'} onClick={()=>setMode('connection')}>Connection</button>
+     <button type="button" aria-pressed={mode==='response'} onClick={()=>setMode('response')}>Responses</button>
    </div>
-   <div className={styles.managerGrid}>
-     {visible.map(p=><button key={p.studentId} type="button" className={styles.managerTile} data-state={p.needsHelp?'help':p.answer!==null?'answered':'joined'} aria-pressed={selectedId===p.studentId} onClick={()=>setSelectedId(p.studentId)}>
-       {p.needsHelp?<Hand size={21}/>:p.answer!==null?<CheckCircle2 size={21}/>:<UserRound size={21}/>}
-       <strong>{p.name}</strong><small>{p.needsHelp?'Hand up':p.answer!==null?'Answered':'Joined'}</small>
+   <small>{mode==='connection'?'Connection unknown: no authoritative per-Viber presence in this roster. Hand raised is a separate signal.':activityActive?'Submitted / No recorded response. Marks and eligibility are not available in this roster.':'No current activity.'}</small></>}
+   <div className={styles.managerFilters} role="group" aria-label="Filter Vibers">
+     {(['all','help','answered'] as const).map(f=><button key={f} type="button" disabled={f==='answered'&&!activityActive} aria-pressed={effectiveFilter===f} onClick={()=>setFilter(f)}>{f==='all'?'All':f==='help'?'Hands up':'Answered'}</button>)}
+   </div>
+   <div className={view==='heatmap'?styles.managerGrid:styles.managerRoster}>
+     {visible.map(p=><button key={p.studentId} type="button" className={styles.managerTile} data-state={view==='heatmap'&&mode==='response'&&activityActive&&p.answer!==null?'answered':'joined'} onClick={()=>setSelectedId(p.studentId)}>
+       {view==='heatmap'&&mode==='response'&&activityActive&&p.answer!==null?<CheckCircle2 size={21}/>:<UserRound size={21}/>}
+       <strong>{p.name}</strong><small>{view==='heatmap'?status(p):'Joined · connection unknown'}</small>
+       {p.needsHelp&&<small><Hand size={14}/> Hand up</small>}
        {!!p.unreadDm&&<small>{p.unreadDm} new messages</small>}
      </button>)}
    </div>
-   {!visible.length&&<p>{participants.length?'No learners match this filter.':'No learners have joined yet.'}</p>}
-   <small>Joined does not establish current connectivity or official attendance. Hand up is a learner help request.</small>
-   {selected&&<div className={styles.managerDetail} aria-label="Selected learner">
-     <div className={styles.managerHead}><strong>{selected.name}</strong><button type="button" onClick={()=>setSelectedId(null)}>Close</button></div>
-     <p>{selected.answer??'No answer for the current activity.'}</p>
-     <button type="button" disabled={busy||stale} onClick={()=>onMessage(selected)}><MessageSquare size={16}/> Message privately</button>
-     {selected.needsHelp&&<button type="button" disabled={busy||stale} onClick={()=>onAcknowledge(selected.studentId)}><Hand size={16}/> Acknowledge hand</button>}
-   </div>}
+   {!visible.length&&<p>{participants.length?'No Vibers match this filter.':'No Vibers have joined yet.'}</p>}
+   <small>Joined does not establish current connectivity or official attendance.</small>
    <div className={styles.managerFilters}>
-     <button type="button" disabled={busy||stale||!participants.some(p=>!picked.includes(p.studentId))} onClick={pick}><Shuffle size={17}/> Pick learner</button>
+     <button type="button" disabled={busy||stale||!participants.some(p=>!picked.includes(p.studentId))} onClick={pick}><Shuffle size={17}/> Pick Viber</button>
      <button type="button" disabled={!picked.length} onClick={()=>setPicked([])}><Users size={17}/> Reset round</button>
    </div>
+   </>}
  </section>
 }

@@ -936,3 +936,5 @@
 .vibeWhiteboard .boardTools button{min-height:32px;padding:4px 6px;border:1px solid #dce3ee;border-radius:4px;background:#fff;color:#172033}
 .vibeWhiteboard .boardTools button[aria-pressed=true]{background:#eaf1ff;color:#0b5cff;border-color:#0b5cff}
 .vibeWhiteboard .boardTools button:disabled{opacity:.5}
+
+.managerRoster{display:grid;gap:6px}.managerRoster>.managerTile{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px;min-width:0}.managerDetail dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:12px}.managerDetail dd{margin:0;overflow-wrap:anywhere}.managerTile strong{overflow-wrap:anywhere}
