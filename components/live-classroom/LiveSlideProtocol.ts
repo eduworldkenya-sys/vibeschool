@@ -18,14 +18,14 @@ export function validSlide(s:unknown):s is LiveSlide {
 export function encodeSlide(s:LiveSlide,number:number,total:number):string {
  if(!validSlide(s)||!Number.isInteger(number)||!Number.isInteger(total)||number<1||number>total||total>30||(!s.title.trim()&&!s.body.trim()&&(!s.diagram||s.diagram==='none')))return ''
  // Construct an explicit public projection. Private presenter notes never enter the RPC.
- const body=prefix+JSON.stringify({title:s.title.trim(),body:s.body.trim(),diagram:s.diagram??'none',theme:s.theme??'paper',layout:s.layout??'wide',font:s.font??'normal',number,total})
+ const body=prefix+JSON.stringify({title:s.title.trim(),body:publicSlideBody(s.body.trim()),diagram:s.diagram??'none',theme:s.theme??'paper',layout:s.layout??'wide',font:s.font??'normal',number,total})
  return body.length<=4000?body:''
 }
 export function decodeSlide(body:string):PublishedSlide|null {
  if(!body.startsWith(prefix)||body.length>4000)return null
  try{
   const raw:unknown=JSON.parse(body.slice(prefix.length))
-  if(!validSlide(raw)||raw.notes!==undefined)return null
+  if(!validSlide(raw)||raw.notes!==undefined||publicSlideBody(raw.body)!==raw.body)return null
   const x=raw as PublishedSlide
   if(!Number.isInteger(x.number)||!Number.isInteger(x.total)||x.number<1||x.total>30||x.number>x.total)return null
   return {title:x.title,body:x.body,diagram:x.diagram,theme:x.theme,layout:x.layout,font:x.font,number:x.number,total:x.total}
@@ -64,7 +64,7 @@ function checkedDeck(title:unknown,slides:unknown,includeNotes:boolean):Portable
  if(!Array.isArray(slides)||slides.length<1||slides.length>30)throw Error('A presentation must contain 1–30 slides.')
  const cleaned=slides.map((slide:unknown,i:number)=>{
   if(!validSlide(slide)||Object.keys(slide).some(k=>!allowed.has(k)))throw Error('Invalid slide '+(i+1)+'.')
-  if(isPhotoBody(slide.body))throw Error('Room-specific photos cannot be transferred to another presentation. Remove photo slides first.')
+  if(hasRoomPhotoReferences(slide.body))throw Error('Room-specific photos cannot be transferred to another presentation. Remove photo slides first.')
   return projectSlide(slide,includeNotes)
  })
  // Match the server deck budget conservatively and reject content that
@@ -100,6 +100,30 @@ export function visualSlidePayload(body:string):string|null{
 export function visualSlideBody(board:string):string{
  return VISUAL_SLIDE_PREFIX+board
 }
+// Private Studio references are materialized before sharing. Defense in depth
+// keeps them out of public payloads even when callers encode a draft directly.
+function publicSlideBody(body:string):string{
+ const payload=visualSlidePayload(body)
+ if(!payload?.startsWith('VBOARD1:'))return body
+ try{
+  const board=JSON.parse(payload.slice('VBOARD1:'.length))
+  if(!Array.isArray(board?.objects))return ''
+  const publicObjects=board.objects.filter((object:unknown)=>!object||typeof object!=='object'||!Object.prototype.hasOwnProperty.call(object,'preparedImage'))
+  if(publicObjects.length===board.objects.length)return body
+  board.objects=publicObjects
+  return visualSlideBody('VBOARD1:'+JSON.stringify(board))
+ }catch{return ''}
+}
+export function hasRoomPhotoReferences(body:string):boolean{
+ if(isPhotoBody(body))return true
+ const board=visualSlidePayload(body)
+ if(!board?.startsWith('VBOARD1:')||board.length>3500)return false
+ try{
+  const objects=JSON.parse(board.slice('VBOARD1:'.length))?.objects
+  return Array.isArray(objects)&&objects.some(object=>object?.kind==='image')
+ }catch{return false}
+}
+
 
 export type DemoKind=keyof typeof TEACHING_TOOL_MODELS|'clock'|'fraction-circle'|'fraction-bars'|'number-line'|'ruler'|'coordinate-grid'|'protractor'|'electric-circuit'|'lever-balance'|'map-scale'
 export type SlideDemo={kind:DemoKind;a:number;b:number}
@@ -203,7 +227,7 @@ export type StudioResourceRef={id:string;version:string;page:number}
 export const STUDIO_FILE_TYPES=['application/pdf','image/jpeg','image/png','image/webp'] as const
 export type StudioFileRef={hash:string;mime:typeof STUDIO_FILE_TYPES[number]}
 export function validStudioFile(value:unknown):value is StudioFileRef{if(!value||typeof value!=='object')return false;const f=value as StudioFileRef;return typeof f.hash==='string'&&/^[0-9a-f]{64}$/.test(f.hash)&&STUDIO_FILE_TYPES.includes(f.mime)}
-type PrivateSlideNotes={text:string;assessment?:{body:string;option:number;explanation:string};minutes?:number;resource?:StudioResourceRef;file?:StudioFileRef}
+type PrivateSlideNotes={text:string;activity?:string;assessment?:{body:string;option:number;explanation:string};minutes?:number;resource?:StudioResourceRef;file?:StudioFileRef}
 const validMinutes=(n:unknown):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=120
 const uuid=(s:unknown):s is string=>typeof s==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)
 function validStudioResource(r:unknown):r is StudioResourceRef{if(!r||typeof r!=='object')return false;const v=r as StudioResourceRef;return uuid(v.id)&&uuid(v.version)&&Number.isInteger(v.page)&&v.page>=0&&v.page<30}
@@ -216,6 +240,7 @@ function unpackNotes(notes:string|undefined):PrivateSlideNotes{
   const obj=n as PrivateSlideNotes
   if(typeof obj.text!=='string')return {text:value}
   const base:PrivateSlideNotes={text:obj.text,...(validStudioFile(obj.file)?{file:{hash:obj.file.hash,mime:obj.file.mime}}:{}),...(validMinutes(obj.minutes)?{minutes:obj.minutes}:{}),...(validStudioResource(obj.resource)?{resource:{id:obj.resource.id,version:obj.resource.version,page:obj.resource.page}}:{})}
+  if(typeof obj.activity==='string'&&decodeAssessment(obj.activity))base.activity=obj.activity
   const a=obj.assessment
   const question=a&&typeof a.body==='string'?decodeAssessment(a.body):null
   if(!a||!question||question.kind!=='quiz'||!Number.isInteger(a.option)||a.option<0||a.option>=question.options.length||typeof a.explanation!=='string')return base
@@ -223,7 +248,7 @@ function unpackNotes(notes:string|undefined):PrivateSlideNotes{
  }catch{return {text:value}}
 }
 function packNotes(value:PrivateSlideNotes):string|null{
- const n=value.assessment||value.minutes||value.resource||value.file?PRIVATE_ASSESSMENT_PREFIX+JSON.stringify(value):value.text
+ const n=value.activity||value.assessment||value.minutes||value.resource||value.file?PRIVATE_ASSESSMENT_PREFIX+JSON.stringify(value):value.text
  return n.length<=2000?n:null
 }
 export function presenterNotes(notes:string|undefined):string{return unpackNotes(notes).text}
@@ -234,17 +259,31 @@ export function setStudioMinutes(slide:LiveSlide,minutes:number):string|null{if(
 export function studioResource(slide:LiveSlide):StudioResourceRef|undefined{return unpackNotes(slide.notes).resource}
 export function setStudioResource(slide:LiveSlide,resource:StudioResourceRef):string|null{return validStudioResource(resource)?packNotes({...unpackNotes(slide.notes),resource}):null}
 export function setPresenterNotes(notes:string|undefined,text:string):string|null{return packNotes({...unpackNotes(notes),text})}
+export function slideAssessment(slide:LiveSlide):SlideAssessment|null{
+ const activity=unpackNotes(slide.notes).activity
+ return decodeAssessment(slide.body)??(activity?decodeAssessment(activity):null)
+}
+export function setSlideActivity(slide:LiveSlide,body:string|null):string|null{
+ if(isAssessmentBody(slide.body)||(body!==null&&!decodeAssessment(body)))return null
+ const notes=unpackNotes(slide.notes)
+ return packNotes({...notes,activity:body??undefined,assessment:notes.activity===body?notes.assessment:undefined})
+}
 export function preparedAssessment(slide:LiveSlide):{option:number;explanation:string;answer:string}|null{
- const a=unpackNotes(slide.notes).assessment,q=decodeAssessment(slide.body)
- if(!a||!q||q.kind!=='quiz'||a.body!==slide.body)return null
+ const notes=unpackNotes(slide.notes),a=notes.assessment
+ const body=isAssessmentBody(slide.body)?slide.body:notes.activity
+ const q=body?decodeAssessment(body):null
+ if(!a||!q||q.kind!=='quiz'||a.body!==body)return null
  const answer=String.fromCharCode(65+a.option)+'. '+q.options[a.option]
  return {option:a.option,explanation:a.explanation,answer:a.explanation.trim()?answer+'\n\nExplanation: '+a.explanation.trim():answer}
 }
 export function prepareAssessment(slide:LiveSlide,option:number|null,explanation:string):string|null{
- const notes=unpackNotes(slide.notes),q=decodeAssessment(slide.body)
+ const notes=unpackNotes(slide.notes)
  if(option===null)return packNotes({...notes,assessment:undefined})
+ const body=isAssessmentBody(slide.body)?slide.body:notes.activity
+ if(!body)return null
+ const q=decodeAssessment(body)
  if(!q||q.kind!=='quiz'||!Number.isInteger(option)||option<0||option>=q.options.length||explanation.length>800)return null
- return packNotes({...notes,assessment:{body:slide.body,option,explanation}})
+ return packNotes({...notes,assessment:{body,option,explanation}})
 }
 const MULTI_DEMO_PREFIX='VSLIDEMULTIDEMO1:'
 export type PositionedDemo={id:string;demo:SlideDemo}

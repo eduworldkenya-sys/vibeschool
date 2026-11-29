@@ -9,7 +9,7 @@ assert.equal(liveSyncDelay(null,0),4000)
 assert.equal(liveSyncDelay('paused',0),4000)
 assert.equal(liveSyncDelay('ended',0),15000)
 assert.deepEqual([1,2,3,4,100].map(n=>liveSyncDelay('active',n)),[5000,10000,20000,30000,30000])
-import {encodeSlide,decodeSlide,validSlide,SLIDE_DIAGRAMS,adjacentSlide,visualSlideBody,visualSlidePayload,studioMinutes,setStudioMinutes,studioResource,setStudioResource,studioFile,setStudioFile} from '../components/live-classroom/LiveSlideProtocol.ts'
+import {encodeSlide,decodeSlide,validSlide,SLIDE_DIAGRAMS,adjacentSlide,visualSlideBody,visualSlidePayload,studioMinutes,setStudioMinutes,studioResource,setStudioResource,studioFile,setStudioFile,slideAssessment,setSlideActivity} from '../components/live-classroom/LiveSlideProtocol.ts'
 import {emptyBoard,encodeBoard,decodeBoard,boardFromLegacy,BOARD_DIAGRAMS,revealBoard,boardRevealCount} from '../components/live-classroom/LiveBoardProtocol.ts'
 const shape={id:'fixture-rect',kind:'rectangle',x:20,y:25,w:90,h:60,angle:15,color:'#1865c0',stroke:3,locked:true}
 const drawnBoard={...emptyBoard(2,3),background:'grid',objects:[shape,{...shape,id:'fixture-note',kind:'text',text:'2 + 3 = 5'},{...shape,id:'fixture-diagram',kind:'diagram',diagram:'fraction-bars'},{...shape,id:'fixture-arrow',kind:'arrow',points:[0,0,1000,1000]}]}
@@ -101,6 +101,25 @@ assert.equal(prepareAssessment(quizDraft,99,''),null)
 const timed={...preparedQuiz,notes:setStudioMinutes(preparedQuiz,7)}
 assert.equal(studioMinutes(timed),7)
 assert.equal(preparedAssessment(timed).option,0)
+const mixedActivitySlide={title:'Equivalent fractions',body:visualSlideBody(encodeBoard(drawnBoard)),notes:'Private prompts'}
+const attachedQuestion=encodeAssessment(activity)
+const attached={...mixedActivitySlide,notes:setSlideActivity(mixedActivitySlide,attachedQuestion)}
+assert.deepEqual(slideAssessment(attached),decodeAssessment(attachedQuestion))
+const attachedWithKey={...attached,notes:prepareAssessment(attached,0,'Because two quarters equal one half')}
+assert.equal(preparedAssessment(attachedWithKey).option,0)
+assert.equal(presenterNotes(attachedWithKey.notes),'Private prompts')
+const savedAttached=importDeck(exportDeck('Grade 4 fractions',[attachedWithKey],true)).slides[0]
+assert.deepEqual(savedAttached,attachedWithKey)
+const publicAttached=encodeSlide(savedAttached,1,1)
+assert.equal(decodeSlide(publicAttached).body,mixedActivitySlide.body)
+assert.equal(slideAssessment(decodeSlide(publicAttached)),null)
+assert.ok(!publicAttached.includes('Because two quarters'))
+assert.equal(exportDeck('Grade 4 fractions',[attachedWithKey]).includes('VSLIDEASK1:'),false)
+const replaced={...attachedWithKey,notes:setSlideActivity(attachedWithKey,encodeAssessment({...activity,question:'Which fraction equals one half?'}))}
+assert.equal(preparedAssessment(replaced),null)
+assert.equal(slideAssessment({...attachedWithKey,notes:setSlideActivity(attachedWithKey,null)}),null)
+assert.equal(setSlideActivity(mixedActivitySlide,'invalid'),null)
+
 assert.equal(studioMinutes({...timed,notes:setPresenterNotes(timed.notes,'Changed notes')}),7)
 assert.equal(setStudioMinutes(timed,121),null)
 assert.equal(studioMinutes({...timed,notes:setStudioMinutes(timed,0)}),0)
@@ -789,6 +808,7 @@ await import('./test-live-stage-ink.mjs')
   try{
    if(learning)await f.db.exec(readFileSync(new URL('../supabase/migrations/20261125000200_live_breakout_discussions.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
+   await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
    let room=await f.rpc(f.teacher,'start',null,null,{title:'Current slide editing'})
    const sid=room.id
    await f.rpc(f.a,'join',sid)
@@ -830,6 +850,47 @@ await import('./test-live-stage-ink.mjs')
      assert.equal(result.rows[0].ok,Boolean(encodeDemo(demo)),kind)
     }
    }
+   const formatted={...shape,id:'fraction-explanation',kind:'text',text:'Two quarters\nOne half',textStyle:{bold:true,italic:true,underline:true,size:16,font:'serif',align:'center',list:'number'}}
+   const formatBody=visualSlideBody(encodeBoard({...emptyBoard(),objects:[formatted]}))
+   const reopened=importDeck(exportDeck('Fractions',[{title:'Equivalent fractions',body:formatBody}])).slides[0]
+   assert.deepEqual(decodeBoard(visualSlidePayload(reopened.body)).objects[0],formatted)
+   const malformed={...formatted,textStyle:{...formatted.textStyle,size:41}}
+   assert.equal(encodeBoard({...emptyBoard(),objects:[malformed]}),'')
+   for(const [body,expected] of [[formatBody,true],[visualSlideBody('VBOARD1:'+JSON.stringify({...emptyBoard(),objects:[malformed]})),false]]){
+    const {rows}=await f.db.query('select vibe_live.valid_editable_slide_content($1) as ok',[body])
+    assert.equal(rows[0].ok,expected)
+   }
+   const image={...shape,id:'fractions-photo',kind:'image',image:{roomId:sid,fileId:f.id(997),fit:'contain'}}
+   const imageBoard={...emptyBoard(),objects:[image,shape]}
+   const imageBody=visualSlideBody(encodeBoard(imageBoard))
+   const {image:roomImage,...geometry}=image
+   const sourceHash='a'.repeat(64)
+   const draftImage={...geometry,preparedImage:{hash:sourceHash,mime:'image/png',fit:'cover'}}
+   const photoDraft=visualSlideBody(encodeBoard({...emptyBoard(),objects:[draftImage,shape]}))
+   assert.deepEqual(decodeBoard(visualSlidePayload(photoDraft)).objects[0],draftImage)
+   const projected=encodeSlide({title:'Private prepared photo',body:photoDraft},1,1)
+   assert.ok(!projected.includes(sourceHash))
+   assert.deepEqual(decodeBoard(visualSlidePayload(decodeSlide(projected).body)).objects,[shape])
+   assert.equal(decodeSlide('VSLIDE1:'+JSON.stringify({...decodeSlide(projected),body:photoDraft})),null)
+   assert.throws(()=>exportDeck('Private prepared photo',[{title:'Photo',body:photoDraft}]),/Room-specific photos/)
+
+   assert.throws(()=>exportDeck("Room photos",[{title:"Photo",body:imageBody}]),/Room-specific photos/)
+   assert.deepEqual(decodeBoard(visualSlidePayload(imageBody)).objects,[image,shape])
+   assert.equal(encodeBoard({...imageBoard,objects:[{...image,image:{...image.image,fileId:'https://example.invalid/a.png'}}]}),'')
+   const invalidImage=visualSlideBody('VBOARD1:'+JSON.stringify({...imageBoard,objects:[{...image,image:{...image.image,roomId:'bad'}}]}))
+   for(const [body,expected] of [[imageBody,true],[invalidImage,false]]){
+    const {rows}=await f.db.query('select vibe_live.valid_editable_slide_content($1) as ok',[body])
+    assert.equal(rows[0].ok,expected)
+   }
+   const publishedImage=encodeSlide({title:'Fraction photo',body:imageBody},1,2)
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'teach',body:publishedImage})
+   const movedImage=encodeSlide({title:'Fraction photo',body:visualSlideBody(encodeBoard({...imageBoard,objects:[{...image,x:32,w:110},shape]}))},1,2)
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:room.prompt.id,expectedBody:publishedImage,body:movedImage})
+   assert.equal((await f.rpc(f.a,'get',sid)).prompt.body,movedImage)
+   // Restore the original prompt for the existing mixed-model checks.
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'teach',body:after})
+   const mixedPromptId=room.prompt.id
+   const mixedHistoryLength=room.history.length
    const makeMixed=(angle)=>visualSlideBody('VBOARD1:'+JSON.stringify({background:'plain',page:1,total:1,objects:[
     {id:'writing',kind:'text',x:10,y:10,w:280,h:20,angle:0,color:'#182b3a',stroke:3,text:'Measure the angle.'},
     {id:'ruler',kind:'diagram',x:5,y:40,w:150,h:85,angle:0,color:'#182b3a',stroke:3,demo:{kind:'ruler',a:2,b:7}},
@@ -842,11 +903,11 @@ await import('./test-live-stage-ink.mjs')
    const mixed=encodeSlide(original,1,2)
    const changed=encodeSlide({title:'Measuring angles',body:makeMixed(90)},1,2)
    const invalid=encodeSlide({title:'Measuring angles',body:makeMixed(181)},1,2)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:after,body:invalid}),/live_slide_format_not_supported/)
-   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:after,body:mixed})
-   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:mixed,body:changed})
-   assert.equal(room.prompt.id,pid)
-   assert.equal(room.history.length,length)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:after,body:invalid}),/live_slide_format_not_supported/)
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:after,body:mixed})
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:mixed,body:changed})
+   assert.equal(room.prompt.id,mixedPromptId)
+   assert.equal(room.history.length,mixedHistoryLength)
    for(const learner of [f.a,f.b]){
     const view=await f.rpc(learner,'get',sid)
     assert.equal(view.prompt.body,changed)
@@ -858,9 +919,9 @@ await import('./test-live-stage-ink.mjs')
    const corrupted=JSON.parse(makeMixed(90).slice('VSLIDEVIS1:VBOARD1:'.length))
    corrupted.objects[2].privateNotes='must not be accepted'
    const hidden=encodeSlide({title:'Measuring angles',body:visualSlideBody('VBOARD1:'+JSON.stringify(corrupted))},1,2)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:changed,body:hidden}),/live_slide_format_not_supported/)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:hidden}),/live_slide_format_not_supported/)
    room=await f.rpc(f.teacher,'pause',sid,room.version)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:changed,body:before}),/live_paused/)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:before}),/live_paused/)
    console.log('PASS: in-place current slide update preserves identity, two learners see update, stale and unauthorized changes fail, paused room denied; learning='+learning)
   }finally{await f.db.close()}
  }

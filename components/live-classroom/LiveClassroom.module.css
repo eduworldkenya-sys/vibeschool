@@ -813,3 +813,82 @@
 .canvasToolRail:empty{display:none}
 .studioCanvas:has(>.canvasToolRail){flex-direction:column;overflow:auto;container-type:inline-size}
 .premium .studioCanvas:has(>.canvasToolRail)>.presentationCanvas{width:100%;max-height:none}
+
+.boardTools button[aria-pressed=true]{
+ background:#d7efe8;
+ color:#12493e;
+ border-color:#4b8f7e;
+}
+.boardSelectionControls,.boardToolOptions{
+ padding:6px 8px;
+ border:1px solid #c6d7d1;
+ background:var(--vs-surface,Canvas);
+ color:var(--vs-text,CanvasText);
+}
+.boardToolOptions summary{
+ cursor:pointer;
+ min-height:32px;
+ align-content:center;
+}
+.boardToolOptions[open]>.boardTools{
+ margin-block:6px;
+}
+.boardResizeHandle{cursor:nwse-resize}
+
+.studioEditorGrid>.slideStrip[hidden],
+.studioPage .studioSection[data-studio-editor=true]>.studioThumbRail[hidden],
+.studioThumbRail[hidden]{display:none}
+@media(min-width:761px){
+ .studioEditorGrid[data-slide-rail-collapsed=true]{
+  grid-template-columns:0 minmax(0,1fr) minmax(200px,300px);
+  column-gap:0;
+ }
+}
+@media(min-width:800px){
+ .studioPage .studioSection[data-studio-editor=true][data-slide-rail-collapsed=true]{
+  grid-template-columns:0 minmax(0,1fr);
+  column-gap:0;
+ }
+}
+
+.boardIconToolbar button,.boardShapesMenu summary{
+ display:inline-grid;
+ place-items:center;
+ box-sizing:border-box;
+ min-width:40px;
+ min-height:40px;
+}
+.boardIconToolbar svg{width:19px;height:19px;flex:none}
+.boardShapesMenu{position:relative}
+.boardShapesMenu summary{
+ list-style:none;
+ border:1px solid #a9c7bc;
+ border-radius:6px;
+ background:#e2efea;
+ color:#173c35;
+ cursor:pointer;
+}
+.boardShapesMenu summary::-webkit-details-marker{display:none}
+.boardShapesMenu summary[data-active=true]{background:#087e72;color:white}
+.boardShapesMenu>div{
+ position:absolute;
+ z-index:6;
+ inset-inline-start:0;
+ top:calc(100% + 4px);
+ width:132px;
+ padding:4px;
+ border:1px solid #a9c7bc;
+ border-radius:6px;
+ background:var(--vs-surface,Canvas);
+}
+.boardTextEditor{display:grid;gap:4px;margin-bottom:6px}
+.boardTextEditor input,.boardTextEditor textarea{box-sizing:border-box;width:100%;max-width:100%;min-height:40px;font:inherit}
+.canvasBodyEditor textarea{
+ box-sizing:border-box;
+ min-height:7lh;
+ padding:8px 10px;
+ font:inherit;
+ line-height:1.5;
+ color:inherit;
+ background:transparent;
+}

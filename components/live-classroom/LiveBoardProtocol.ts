@@ -1,11 +1,23 @@
-import {validDemo,decodeDemo,decodeMultiDemo,visualSlidePayload,visualSlideBody,type SlideDiagram,type SlideDemo} from './LiveSlideProtocol.ts'
+import {validDemo,validStudioFile,type StudioFileRef,decodeDemo,decodeMultiDemo,visualSlidePayload,visualSlideBody,type SlideDiagram,type SlideDemo} from './LiveSlideProtocol.ts'
 export const BOARD_DIAGRAMS:readonly SlideDiagram[]=['fraction-circle','fraction-bars','number-line','ruler','protractor','coordinate-grid','counters','base-ten','clock','money','solids','handwriting','music']
 export const BOARD_LIMIT=3500
 export const BOARD_COLORS=['#182b3a','#1865c0','#bf3038','#167d58','#a06a05','#7e41b6'] as const
-export const BOARD_KINDS=['pen','highlighter','line','rectangle','triangle','ellipse','arrow','text','diagram'] as const
+export const BOARD_KINDS=['pen','highlighter','line','rectangle','triangle','ellipse','arrow','text','diagram','image'] as const
 export type BoardKind=typeof BOARD_KINDS[number]
 export type BoardColor=typeof BOARD_COLORS[number]
-export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo}
+export type PreparedBoardImage=StudioFileRef & {fit:'contain'|'cover'}
+export type BoardImage={roomId:string;fileId:string;fit:'contain'|'cover'}
+const assetUuid=/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
+export const BOARD_TEXT_FONTS=['sans-serif','serif','monospace'] as const
+export const BOARD_TEXT_ALIGNMENTS=['left','center','right'] as const
+export const BOARD_TEXT_LISTS=['none','bullet','number'] as const
+export type BoardTextStyle={
+ bold?:boolean;italic?:boolean;underline?:boolean;size?:number
+ font?:typeof BOARD_TEXT_FONTS[number]
+ align?:typeof BOARD_TEXT_ALIGNMENTS[number]
+ list?:typeof BOARD_TEXT_LISTS[number]
+}
+export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle}
 export type BoardDocument={background:'plain'|'grid'|'ruled';objects:BoardObject[];page:number;total:number}
 const PREFIX='VBOARD1:'
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=min&&n<=max
@@ -18,10 +30,25 @@ export function validBoardObject(o:unknown):o is BoardObject {
  if(path){if(!Array.isArray(x.points)||x.points.length<2||x.points.length>480||x.points.length%2!==0||!x.points.every(n=>integer(n,0,1000)))return false}
  else if(x.points!==undefined)return false
  if(x.kind==='text'){if(typeof x.text!=='string'||!x.text.trim()||x.text.length>180)return false}else if(x.text!==undefined)return false
+ if(x.textStyle!==undefined){
+  const style=x.textStyle
+  if(x.kind!=='text'||!style||typeof style!=='object'||Array.isArray(style))return false
+  if(!Object.keys(style).every(key=>['bold','italic','underline','size','font','align','list'].includes(key)))return false
+  if([style.bold,style.italic,style.underline].some(flag=>flag!==undefined&&typeof flag!=='boolean'))return false
+  if(style.size!==undefined&&!integer(style.size,10,40))return false
+  if(style.font!==undefined&&!BOARD_TEXT_FONTS.includes(style.font))return false
+  if(style.align!==undefined&&!BOARD_TEXT_ALIGNMENTS.includes(style.align))return false
+  if(style.list!==undefined&&!BOARD_TEXT_LISTS.includes(style.list))return false
+ }
  if(x.kind==='diagram'){
   if(x.demo!==undefined){if(!validDemo(x.demo)||x.diagram!==undefined)return false}
   else if(!x.diagram||x.diagram==='none'||!BOARD_DIAGRAMS.includes(x.diagram))return false
  }else if(x.diagram!==undefined||x.demo!==undefined)return false
+ if(x.kind==='image'){
+  const image=x.image,prepared=x.preparedImage
+  if(prepared!==undefined)return image===undefined&&validStudioFile(prepared)&&prepared.mime!=='application/pdf'&&(prepared.fit==='contain'||prepared.fit==='cover')
+  if(!image||typeof image.roomId!=='string'||!assetUuid.test(image.roomId)||typeof image.fileId!=='string'||!assetUuid.test(image.fileId)||(image.fit!=='contain'&&image.fit!=='cover'))return false
+ }else if(x.image!==undefined||x.preparedImage!==undefined)return false
  return true
 }
 export function validBoard(d:unknown):d is BoardDocument{
@@ -31,7 +58,7 @@ export function validBoard(d:unknown):d is BoardDocument{
 }
 export function encodeBoard(d:BoardDocument):string{
  if(!validBoard(d))return ''
- const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,points:o.points,text:o.text,diagram:o.diagram,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
+ const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,points:o.points,text:o.text,textStyle:o.textStyle,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
  const body=PREFIX+JSON.stringify({background:d.background,objects,page:d.page,total:d.total})
  return body.length<=BOARD_LIMIT?body:''
 }
@@ -93,4 +120,14 @@ export function composeVisualSlide(body:string,extra:SlideDemo|undefined,makeId:
  if(extra){if(!validDemo(extra))return null;add(extra)}
  const encoded=encodeBoard({...doc,page:1,total:1,objects})
  return encoded?visualSlideBody(encoded):null
+}
+
+export function slideBoardImages(body:string):BoardImage[]{
+ const payload=visualSlidePayload(body)
+ return payload===null?[]:decodeBoard(payload)?.objects.flatMap(object=>object.image?[object.image]:[])??[]
+}
+
+export function slidePreparedImages(body:string):PreparedBoardImage[]{
+ const payload=visualSlidePayload(body)
+ return payload===null?[]:decodeBoard(payload)?.objects.flatMap(object=>object.preparedImage?[object.preparedImage]:[])??[]
 }

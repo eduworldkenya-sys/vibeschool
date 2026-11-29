@@ -3,6 +3,7 @@ import {useEffect,useState} from 'react'
 import {supabase} from '@/lib/supabase'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
+import {slidePreparedImages} from './LiveBoardProtocol'
 import styles from './LiveClassFiles.module.css'
 
 const sourceBucket='vibe-live-studio-private',roomBucket='vibe-live-private',limit=8*1024*1024
@@ -31,7 +32,7 @@ export async function uploadStudioFile(file:File):Promise<StudioFileRef>{
  return ref
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){
- const refs=slides.flatMap(s=>{const f=studioFile(s);return f?[f]:[]})
+ const refs=slides.flatMap(s=>{const f=studioFile(s);return [...(f?[f]:[]),...slidePreparedImages(s.body)]})
  if(!refs.length)return
  const ownerId=await owner()
  for(const ref of new Map(refs.map(f=>[f.hash+':'+f.mime,f])).values()){
@@ -49,6 +50,10 @@ async function destinationId(roomId:string,ref:StudioFileRef){
  * destination and verify actual bytes. The original remains private. */
 export async function presentStudioFile(slide:LiveSlide,roomId:string,stillActive:()=>boolean):Promise<string>{
  const ref=studioFile(slide);if(!ref)throw Error('No prepared file.')
+ const id=await copyStudioFileToRoom(ref,slide.title,roomId,stillActive,true)
+ return encodeLiveFileRef(id)
+}
+export async function copyStudioFileToRoom(ref:StudioFileRef,title:string,roomId:string,stillActive:()=>boolean,share=false):Promise<string>{
  const ownerId=await owner(),blob=await read(ref,ownerId),id=await destinationId(roomId,ref)
  const check=()=>{if(!stillActive())throw Error('Classroom changed. File preparation stopped.')}
  const query=()=>supabase.from('live_classroom_assets').select('id,object_path,mime_type,byte_size,shared_at').eq('id',id).eq('session_id',roomId).eq('uploader_id',ownerId).maybeSingle()
@@ -59,7 +64,7 @@ export async function presentStudioFile(slide:LiveSlide,roomId:string,stillActiv
   const count=await supabase.from('live_classroom_assets').select('id',{count:'exact',head:true}).eq('session_id',roomId)
   if(count.error||count.count===null||count.count>=20)throw Error('This classroom has reached its file limit.')
   check()
-  const created=await supabase.from('live_classroom_assets').insert({id,session_id:roomId,title:slide.title.trim().slice(0,120)||'Prepared file',mime_type:ref.mime,byte_size:blob.size}).select('id,object_path,mime_type,byte_size,shared_at').single()
+  const created=await supabase.from('live_classroom_assets').insert({id,session_id:roomId,title:title.trim().slice(0,120)||'Prepared file',mime_type:ref.mime,byte_size:blob.size}).select('id,object_path,mime_type,byte_size,shared_at').single()
   q=created.error?await query():created
  }
  const asset=q.data as RoomAsset|null
@@ -75,18 +80,19 @@ export async function presentStudioFile(slide:LiveSlide,roomId:string,stillActiv
   }
  }else if(await digest(stored.data)!==ref.hash)throw Error('Classroom file differs from the original. It will not be shared.')
  check()
- if(!asset.shared_at){
+ if(share&&!asset.shared_at){
   const shared=await supabase.from('live_classroom_assets').update({shared_at:new Date().toISOString()}).eq('id',id).eq('session_id',roomId).select('id').single()
   if(shared.error||!shared.data)throw Error('Could not share the prepared file.')
  }
  check()
- return encodeLiveFileRef(id)
+ return id
 }
-export function StudioFilePreview({reference,title}:{reference:StudioFileRef;title:string}){
+export function StudioFilePreview({reference,title,fit}:{reference:StudioFileRef;title:string;fit?:'contain'|'cover'}){
  const [url,setUrl]=useState(''),[error,setError]=useState('')
  useEffect(()=>{let alive=true,local='';setUrl('');setError('')
   void owner().then(id=>read(reference,id)).then(blob=>{if(alive){local=URL.createObjectURL(blob);setUrl(local)}}).catch(e=>{if(alive)setError(e instanceof Error?e.message:'File unavailable.')})
   return()=>{alive=false;if(local)URL.revokeObjectURL(local)}
  },[reference.hash,reference.mime])
+ if(fit)return error?<small role="alert">{error}</small>:url?<img src={url} alt={title||'Prepared photo'} referrerPolicy="no-referrer" draggable={false} style={{width:'100%',height:'100%',objectFit:fit}}/>:<small role="status">Opening private photo…</small>
  return <section className={styles.preview} aria-label="Private prepared file preview">{error?<p role="alert">{error}</p>:!url?<p role="status">Opening private file…</p>:reference.mime==='application/pdf'?<iframe title={'Preview: '+title} src={url} sandbox="allow-same-origin" referrerPolicy="no-referrer"/>:<img src={url} alt={title||'Prepared photo'} referrerPolicy="no-referrer"/>}<small>Private preview. Learners receive only an explicitly shared classroom copy.</small></section>
 }
