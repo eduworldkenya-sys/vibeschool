@@ -1,5 +1,6 @@
 'use client'
 import {ArrowUpRight, Combine, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
+import {supabase} from '@/lib/supabase'
 import {createPortal} from 'react-dom'
 import {useEffect,useImperativeHandle,useRef,useState,type Ref,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
@@ -166,6 +167,7 @@ type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
 type Pinch={ids:[number,number];distance:number;zoom:number;cameraCenter:Point;anchor:Point;screenToWorld:DOMMatrix}
 const midpoint=(a:Point,b:Point)=>new DOMPoint((a.x+b.x)/2,(a.y+b.y)/2)
+let roomPhotoCopy:{token:string;roomId:string;expires:number;objects:BoardObject[]}|undefined
 const privatePhotoClipboardType='application/x-vibeschool-canvas-local'
 const canvasClipboardType='application/x-vibeschool-canvas'
 const primaryTools = [
@@ -222,20 +224,20 @@ function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:Board
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
+type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
 export function ObjectBoard(props:ObjectBoardProps){
  const doc=boardFromLegacy(props.value,props.page,props.total)
  if(!doc)return <p role="alert">This saved board could not be opened. Its contents have been preserved.</p>
  return <EditableObjectBoard {...props} doc={doc}/>
 }
-function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
+function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const toolOptions=useRef<HTMLDetailsElement>(null)
  const shapesMenu=useRef<HTMLDetailsElement>(null)
  const textInput=useRef<HTMLInputElement>(null)
  const alive=useRef(false)
- const uploadState=useRef({doc,disabled,onChange})
- uploadState.current={doc,disabled,onChange}
+ const uploadState=useRef({doc,disabled,onChange,value})
+ uploadState.current={doc,disabled,onChange,value}
  const [uploading,setUploading]=useState(false)
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
@@ -269,6 +271,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(selectedObjects.some(object=>object.kind==='image')){
    const token=crypto.randomUUID()
    photoClipboard.current={token,objects:selectedObjects}
+   roomPhotoCopy=roomId&&selectedObjects.every(object=>object.kind!=='image'||object.image?.roomId===roomId)
+    ?{token,roomId,expires:Date.now()+120000,objects:selectedObjects}:undefined
    event.preventDefault()
    event.clipboardData.setData(privatePhotoClipboardType,token)
    return
@@ -278,13 +282,25 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   event.preventDefault()
   event.clipboardData.setData(canvasClipboardType,encoded)
  }
- function pasteObjects(event:ClipboardEvent<SVGSVGElement>){
+ async function pasteObjects(event:ClipboardEvent<SVGSVGElement>){
   if(event.target!==event.currentTarget||disabled||tool!=='select'||gesture.current)return
   const token=event.clipboardData.getData(privatePhotoClipboardType)
   const local=photoClipboard.current
   let objects:BoardObject[]|undefined
   if(token){
-   if(!local||local.token!==token)return
+   if(!local||local.token!==token){
+    const transfer=roomPhotoCopy
+    if(!transfer||transfer.token!==token||transfer.expires<=Date.now()||transfer.roomId!==roomId||!allowRoomPhotos||roomStatus!=='active')return
+    event.preventDefault()
+    const snapshot=uploadState.current
+    const fileIds=[...new Set(transfer.objects.flatMap(object=>object.image?[object.image.fileId]:[]))]
+    const {data,error}=await supabase.from('live_classroom_assets').select('id')
+     .eq('session_id',roomId).in('id',fileIds).in('mime_type',['image/jpeg','image/png','image/webp'])
+    if(!alive.current||uploadState.current.disabled||uploadState.current.value!==snapshot.value||gesture.current||roomPhotoCopy!==transfer||transfer.expires<=Date.now())return
+    if(error||data?.length!==fileIds.length){setMessage('One or more photos are unavailable in this classroom.');return}
+    pasteSelection(transfer.objects)
+    return
+   }
    // Keep private photos inside the same authorized canvas. The clipboard carries only a token.
    const assets=local.objects.filter(object=>object.kind==='image')
    if(assets.some(photo=>!doc.objects.some(current=>current.id===photo.id&&
@@ -297,6 +313,9 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   }
   if(!objects?.length)return
   event.preventDefault()
+  pasteSelection(objects)
+ }
+ function pasteSelection(objects:BoardObject[]){
   const groups=new Map<string,string>()
   const copies=objects.map(object=>{
    if(object.groupId&&!groups.has(object.groupId))groups.set(object.groupId,crypto.randomUUID().replaceAll('-',''))
@@ -534,7 +553,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    }}/>
    {uploading&&<small role="status">Uploading private photo…</small>}
   </label>}
-  {allowAdjustable&&roomId&&roomStatus==='active'&&<div className={styles.boardTools}><button type="button" disabled={disabled} aria-expanded={photoPicker} onClick={()=>setPhotoPicker(open=>!open)}>Insert photo</button></div>}
+  {allowRoomPhotos&&roomId&&roomStatus==='active'&&<div className={styles.boardTools}><button type="button" disabled={disabled} aria-expanded={photoPicker} onClick={()=>setPhotoPicker(open=>!open)}>Insert photo</button></div>}
   {photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:addImage}/>}
   {settings}
   <div className={styles.boardTools}><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page? Published history remains.'))commit({...doc,objects:[]})}}>Clear</button></div>
@@ -595,7 +614,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable||allowRoomPhotos} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}

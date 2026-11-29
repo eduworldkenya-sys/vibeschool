@@ -1,5 +1,5 @@
 -- Accept the same formatted text and adjustable instruments already rendered by Whiteboard.
-CREATE OR REPLACE FUNCTION vibe_live.valid_object_board(p_body text) RETURNS boolean
+CREATE OR REPLACE FUNCTION vibe_live.valid_object_board(p_body text,p_allow_images boolean) RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $validator$
 DECLARE d jsonb; o jsonb; text_style jsonb; run jsonb; previous_end integer; k text; v jsonb; seen text[]:=ARRAY[]::text[]; object_id text;
 BEGIN
@@ -14,12 +14,19 @@ BEGIN
  OR EXISTS(SELECT 1 FROM jsonb_object_keys(d) AS keys(key) WHERE key NOT IN ('background','page','total','objects')) THEN RETURN false; END IF;
  FOR o IN SELECT value FROM jsonb_array_elements(d->'objects') LOOP
   IF jsonb_typeof(o) IS DISTINCT FROM 'object' THEN RETURN false; END IF;
-  IF EXISTS(SELECT 1 FROM jsonb_object_keys(o) AS keys(key) WHERE key NOT IN ('id','kind','x','y','w','h','angle','color','stroke','locked','groupId','points','text','diagram','demo','textStyle','textRuns')) THEN RETURN false; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_object_keys(o) AS keys(key) WHERE key NOT IN ('id','kind','x','y','w','h','angle','color','stroke','locked','groupId','points','text','diagram','demo','textStyle','textRuns','image')) THEN RETURN false; END IF;
   object_id:=o->>'id';
   IF jsonb_typeof(o->'id') IS DISTINCT FROM 'string' OR coalesce(object_id,'') !~ '^[-a-zA-Z0-9]{1,40}$' OR object_id=ANY(seen)
-   OR coalesce(o->>'kind','') NOT IN ('pen','highlighter','line','rectangle','triangle','ellipse','arrow','text','diagram')
+   OR coalesce(o->>'kind','') NOT IN ('pen','highlighter','line','rectangle','triangle','ellipse','arrow','text','diagram','image')
    OR coalesce(o->>'color','') NOT IN ('#182b3a','#1865c0','#bf3038','#167d58','#a06a05','#7e41b6')
    OR (o?'locked' AND jsonb_typeof(o->'locked') IS DISTINCT FROM 'boolean') THEN RETURN false; END IF;
+  IF o->>'kind'='image' THEN
+   IF p_allow_images IS DISTINCT FROM true OR jsonb_typeof(o->'image') IS DISTINCT FROM 'object' THEN RETURN false; END IF;
+   IF EXISTS(SELECT 1 FROM jsonb_object_keys(o->'image') k(key) WHERE key NOT IN ('roomId','fileId','fit'))
+    OR coalesce(o->'image'->>'roomId','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    OR coalesce(o->'image'->>'fileId','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+    OR coalesce(o->'image'->>'fit','') NOT IN ('contain','cover') THEN RETURN false; END IF;
+  ELSIF o?'image' THEN RETURN false; END IF;
   IF o?'groupId' AND (jsonb_typeof(o->'groupId') IS DISTINCT FROM 'string' OR (o->>'groupId') !~ '^[-a-zA-Z0-9]{1,40}$') THEN RETURN false; END IF;
   seen:=array_append(seen,object_id);
   FOREACH k IN ARRAY ARRAY['x','y','w','h','angle','stroke'] LOOP
@@ -75,4 +82,53 @@ BEGIN
 EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN RETURN false;
 END;
 $validator$;
+REVOKE ALL ON FUNCTION vibe_live.valid_object_board(text,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION vibe_live.valid_object_board(p_body text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path='' AS $$
+ SELECT vibe_live.valid_object_board(p_body,false);
+$$;
 REVOKE ALL ON FUNCTION vibe_live.valid_object_board(text) FROM PUBLIC,anon,authenticated,service_role;
+
+
+CREATE FUNCTION vibe_live.board_photos_allowed(body text,room_id uuid,require_shared boolean)
+RETURNS boolean LANGUAGE plpgsql STABLE SET search_path='' AS $$
+DECLARE image jsonb;
+BEGIN
+ IF left(body,8) IS DISTINCT FROM 'VBOARD1:' THEN RETURN true; END IF;
+ IF NOT vibe_live.valid_object_board(body,true) THEN RETURN false; END IF;
+ FOR image IN SELECT obj->'image' FROM jsonb_array_elements((substr(body,9)::jsonb)->'objects') obj WHERE obj->>'kind'='image' LOOP
+  IF (image->>'roomId')::uuid<>room_id OR NOT EXISTS(
+   SELECT 1 FROM public.live_classroom_assets a
+    WHERE a.id=(image->>'fileId')::uuid AND a.session_id=room_id
+     AND a.mime_type IN ('image/jpeg','image/png','image/webp')
+     AND ((require_shared AND a.shared_at IS NOT NULL) OR
+          (NOT require_shared AND (a.shared_at IS NOT NULL OR a.uploader_id=auth.uid())))
+  ) THEN RETURN false; END IF;
+ END LOOP;
+ RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION vibe_live.board_photos_allowed(text,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+
+DO $migration$
+DECLARE src text; token text;
+BEGIN
+ src:=pg_get_functiondef('vibe_live.valid_teacher_workspace(jsonb)'::regprocedure);
+ token:='vibe_live.valid_object_board(val)';
+ IF (length(src)-length(replace(src,token,'')))<>length(token) THEN RAISE EXCEPTION 'Unexpected workspace validator'; END IF;
+ EXECUTE replace(src,token,'vibe_live.valid_object_board(val,true)');
+
+ src:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure);
+ token:='vibe_live.valid_object_board(body)';
+ IF (length(src)-length(replace(src,token,'')))<>length(token) THEN RAISE EXCEPTION 'Unexpected board publish validator'; END IF;
+ src:=replace(src,token,'vibe_live.board_photos_allowed(body,room.id,true)');
+ token:='insert into vibe_live.teacher_workspace(session_id,revision,draft)';
+ IF (length(src)-length(replace(src,token,'')))<>length(token) THEN RAISE EXCEPTION 'Unexpected workspace save validator'; END IF;
+ src:=replace(src,token,$guard$
+   if exists(select 1 from jsonb_array_elements_text((p_payload->'draft'->'boardPages')||jsonb_build_array(p_payload->'draft'->'board')) as page(body)
+    where not vibe_live.board_photos_allowed(page.body,room.id,false)) then raise exception 'live_invalid_workspace'; end if;
+   insert into vibe_live.teacher_workspace(session_id,revision,draft)$guard$);
+ EXECUTE src;
+END;
+$migration$;
