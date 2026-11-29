@@ -326,6 +326,15 @@ $a$||old;
 
  old:=$a$       if (select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student)>=120$a$;
  replacement:=$a$       if dm_invitation is not null then
+         if not exists(select 1 from private.vibechat_send_operations o where o.sender_id=caller and o.operation_id=dm_request) then
+           if (select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student)
+             +(select count(*) from public.vibetutor_lesson_messages m where m.invitation_id=dm_invitation and m.created_at>=room.created_at)>=120
+             or (select count(*) from vibe_live.private_messages m where m.session_id=room.id)
+             +(select count(*) from public.vibetutor_lesson_messages m
+               join public.vibetutor_student_invitations i on i.id=m.invitation_id and i.tutor_id=room.teacher_id
+               where m.created_at>=room.created_at and exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=i.student_id))>=2400
+             then raise exception 'live_message_limit';end if;
+         end if;
          dm_message_id:=public.vibechat_send_once(caller,'tuition',dm_invitation,dm_request,body);
        else
 $a$||old;
@@ -393,14 +402,14 @@ $a$||old;
      return jsonb_build_object('enabled',room.chat_enabled,'conversationId',room.vibechat_thread_id,'messages',coalesce((
        select jsonb_agg(to_jsonb(q) order by q."sentAt",q.id) from (
          select m.id,m.body,case when m.sender_role='teacher' then 'Teacher' else coalesce(s.name,'Learner') end as author,
-           m.sender_profile_id=caller as own,m.hidden_at is not null as hidden,m.created_at as "sentAt",
+           m.sender_profile_id=caller as own,m.hidden_at is not null as hidden,m.created_at as "sentAt",false as canonical,
            case when is_teacher then (select count(*) from vibe_live.class_reports rep where rep.message_id=m.id) else 0 end as reports
          from vibe_live.class_messages m left join public.students s on s.id=m.sender_student_id and s.deleted_at is null
          where m.session_id=room.id and (is_teacher or m.hidden_at is null)
          union all
          select m.id,case when m.deleted_at is null then m.body else '' end,
            case when m.sender_id=room.teacher_id then 'Teacher' else coalesce(p.full_name,'Viber') end,
-           m.sender_id=caller,m.deleted_at is not null,m.created_at,
+           m.sender_id=caller,m.deleted_at is not null,m.created_at,true,
            case when is_teacher then (select count(*) from public.vibechat_reports rep where rep.message_id=m.id and rep.room_id=m.thread_id) else 0 end
          from public.vc_messages m left join public.profiles p on p.id=m.sender_id
          where m.thread_id=room.vibechat_thread_id and (is_teacher or m.deleted_at is null)
@@ -455,6 +464,18 @@ $a$||old;
  src:=replace(src,old,replacement);
  execute src;
 end;$routing$;
+
+create or replace function public.vibechat_group_ack(p_room uuid,p_message uuid)
+returns boolean language plpgsql volatile security definer set search_path='' as $ack$
+declare at_time timestamptz;
+begin
+ if private.vibechat_group_joined(p_room) is null then return false;end if;
+ select m.created_at into at_time from public.vc_messages m where m.id=p_message and m.thread_id=p_room and m.deleted_at is null and private.vibechat_group_visible_message(p_room,m.sender_id,m.created_at);
+ if not found then return false;end if;
+ update public.vc_participants p set last_read_at=greatest(p.last_read_at,at_time) where p.thread_id=p_room and p.profile_id=auth.uid() and p.left_at is null and (p.last_read_at is null or p.last_read_at<at_time);
+ if found then perform private.vibechat_notify_inbox(auth.uid());end if;
+ return true;
+end;$ack$;
 
 -- CREATE OR REPLACE preserves the existing function grants. No public helper grants.
 notify pgrst,'reload schema';

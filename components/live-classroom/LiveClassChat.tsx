@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Flag, ShieldCheck, X } from 'lucide-react'
+import {getSupabaseClient} from '@/lib/supabase'
 import styles from './LiveClassroom.module.css'
 import VibeChatComposer from '../vibechat/VibeChatComposer'
 import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
 import chatStyles from '../vibechat/VibeChat.module.css'
 import {LiveBreakoutDiscussion} from './LiveBreakoutDiscussion'
 
-type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number}
+type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number;canonical?:boolean}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
-type ChatResponse={enabled?:boolean;messages?:unknown}
+type ChatResponse={enabled?:boolean;messages?:unknown;conversationId?:string}
 
 function isMessage(m:unknown):m is Message {
  const v=m as Partial<Message>|null
@@ -27,6 +28,8 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
  onClose:()=>void
 }) {
  const [messages,setMessages]=useState<Message[]>([])
+ const [conversation,setConversation]=useState<{room:string;id:string}|null>(null)
+ const acknowledged=useRef('')
  const [enabled,setEnabled]=useState(false)
  const [draft,setDraft]=useState('')
  const [busy,setBusy]=useState(false)
@@ -45,6 +48,7 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
      if(!alive.current)return
      setEnabled(result.enabled)
      setMessages(result.messages.filter(isMessage))
+     setConversation(typeof result.conversationId==='string'?{room:roomId,id:result.conversationId}:null)
      setError('')
    }catch(e){
      if(alive.current)setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'
@@ -62,6 +66,30 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
    return()=>{alive.current=false;window.clearInterval(timer);window.removeEventListener('online',wake);document.removeEventListener('visibilitychange',wake)}
  },[refresh])
  useEffect(()=>{void refresh()},[version,refresh])
+
+ // Only acknowledge canonical messages actually rendered in a visible, focused
+ // classroom chat. Legacy message IDs never enter the VibeChat acknowledgement RPC.
+ useEffect(()=>{
+   if(conversation?.room!==roomId)return
+   const latest=messages.filter(m=>m.canonical===true&&!m.hidden).at(-1)
+   if(!latest)return
+   const key=conversation.id+':'+latest.id
+   let cancelled=false, busy=false
+   const ack=async()=>{
+     if(cancelled||busy||acknowledged.current===key||document.visibilityState!=='visible'||!document.hasFocus()||!navigator.onLine)return
+     busy=true
+     try{
+       const {data,error}=await getSupabaseClient().rpc('vibechat_group_ack',{p_room:conversation.id,p_message:latest.id})
+       if(!cancelled&&!error&&data===true)acknowledged.current=key
+     }catch{/* A later refresh/focus event retries the existing watermark. */}
+     finally{busy=false}
+   }
+   void ack()
+   window.addEventListener('focus',ack)
+   window.addEventListener('online',ack)
+   document.addEventListener('visibilitychange',ack)
+   return()=>{cancelled=true;window.removeEventListener('focus',ack);window.removeEventListener('online',ack);document.removeEventListener('visibilitychange',ack)}
+ },[conversation,messages,roomId])
 
  async function send(){
    const body=draft.trim()

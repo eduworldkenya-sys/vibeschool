@@ -67,3 +67,11 @@ test('live common and private chat share the canonical presentation but preserve
  assert.match(roomCss,/\.popup\[data-panel=chat\]\{width:min\(360px/)
  assert.match(roomCss,/overflow:hidden;display:flex;flex-direction:column/)
 })
+
+test('live class group read acknowledgement uses canonical IDs and focused visible state',()=>{
+ const common=read('components/live-classroom/LiveClassChat.tsx')
+ assert.match(common,/m.canonical===true&&!m.hidden/)
+ assert.match(common,/document.visibilityState!=='visible'\|\|!document.hasFocus\(\)/)
+ assert.match(common,/rpc\('vibechat_group_ack',\{p_room:conversation.id,p_message:latest.id\}\)/)
+ assert.match(common,/acknowledged.current===key/)
+})

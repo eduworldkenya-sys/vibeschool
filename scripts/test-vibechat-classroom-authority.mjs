@@ -49,6 +49,10 @@ try {
  await db.exec(section(receipts,'create table if not exists private.vibechat_receipts(','create index if not exists vibechat_vc_message_recent'))
  await db.exec(fn(rich,'public.vibechat_ack_message'))
  await db.exec('revoke all on function public.vibechat_send_once(uuid,text,uuid,uuid,text) from public,anon; grant execute on function public.vibechat_send_once(uuid,text,uuid,uuid,text) to authenticated;')
+ // Record inbox invalidations in the disposable fixture; no external realtime service.
+ await db.exec("create table private.fixture_inbox_events(profile_id uuid); create function private.vibechat_notify_inbox(p_user uuid) returns void language sql as $$insert into private.fixture_inbox_events values(p_user)$$;")
+ await db.exec(fn(groups,'public.vibechat_group_ack'))
+ await db.exec('revoke all on function public.vibechat_group_ack(uuid,uuid) from public,anon; grant execute on function public.vibechat_group_ack(uuid,uuid) to authenticated;')
  await db.exec(migration('20261129201115_vibechat_classroom_scope_authority.sql'))
 
  const run=async(who,fn,room)=>{
@@ -108,7 +112,22 @@ try {
  assert.equal((await messages(b,group))[0].id,message)
  const liveList=await rpc(b,'chat_list',r.id)
  assert.equal(liveList.conversationId,group)
- assert.ok(liveList.messages.some(m=>m.id===message))
+ assert.ok(liveList.messages.some(m=>m.id===message&&m.canonical===true))
+ const legacy=liveList.messages.find(m=>m.body==='Legacy before binding')
+ assert.equal(legacy.canonical,false)
+ const ack=async(who,room,msg)=>{
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[who])
+  await db.exec('set role authenticated')
+  try{return (await db.query('select public.vibechat_group_ack($1,$2) ok',[room,msg])).rows[0].ok}
+  finally{await db.exec('reset role')}
+ }
+ assert.equal(await ack(outsider,group,message),false)
+ assert.equal(await ack(b,group,legacy.id),false)
+ assert.equal(await ack(b,group,message),true)
+ assert.equal(await ack(b,group,message),true)
+ assert.deepEqual((await db.query('select profile_id from private.fixture_inbox_events')).rows,[{profile_id:b}])
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
+ assert.equal((await db.query('select public.vibechat_group_list() groups')).rows[0].groups.find(g=>g.id===group).unread,0)
  assert.ok(liveList.messages.some(m=>m.body==='Legacy before binding'))
  await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
  assert.equal((await messages(a,group)).length,1,'legacy receipt replay cannot duplicate into canonical store')
@@ -122,6 +141,7 @@ try {
  await rpc(a,'chat_report',r.id,null,{messageId:liveSent.messageId,reason:'Unsafe'})
  assert.equal((await rpc(teacher,'chat_list',r.id)).messages.find(m=>m.id===liveSent.messageId).reports,1)
  await rpc(teacher,'chat_hide',r.id,null,{messageId:liveSent.messageId})
+ assert.equal(await ack(a,group,liveSent.messageId),false)
  assert.ok(!(await messages(a,group)).some(m=>m.id===liveSent.messageId))
  assert.ok(!(await rpc(a,'chat_list',r.id)).messages.some(m=>m.id===liveSent.messageId))
  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
@@ -199,6 +219,10 @@ try {
  try{reply=(await db.query("select public.vibechat_send_once($1,'tuition',$2,$3,$4) id",[a,id(40),id(102),'Standalone reply'])).rows[0].id}
  finally{await db.exec('reset role')}
  assert.ok((await unscoped(teacher,'dm_list',tuition.id,null,{studentId:id(30)})).messages.some(m=>m.id===reply))
+ await db.query("insert into public.vibetutor_lesson_messages(invitation_id,sender_id,body) select $1,$2,'quota fixture' from generate_series(1,118)",[id(40),teacher])
+ await assert.rejects(unscoped(teacher,'dm_send',tuition.id,null,{studentId:id(30),body:'At quota',requestId:id(104)}),/live_message_limit/)
+ assert.equal((await unscoped(teacher,'dm_send',tuition.id,null,{studentId:id(30),body:'Private tuition message',requestId:id(101)})).messageId,directSend.messageId)
+ await db.query("delete from public.vibetutor_lesson_messages where invitation_id=$1 and body='quota fixture'",[id(40)])
  await db.query("update public.vibetutor_student_invitations set status='revoked' where id=$1",[id(40)])
  await assert.rejects(unscoped(a,'dm_list',tuition.id),/live_not_authorized/)
  await db.query("update public.vibetutor_student_invitations set status='accepted' where id=$1",[id(40)])
