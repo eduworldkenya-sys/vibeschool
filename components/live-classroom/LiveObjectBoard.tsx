@@ -1,7 +1,7 @@
 'use client'
 import {ArrowUpRight, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
-import {useEffect,useRef,useState,type PointerEvent} from 'react'
+import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
@@ -54,13 +54,40 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
  return null
 }
-function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thumbnail=false,onDemoCommit}:{doc:BoardDocument;selected?:string|null;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean;onDemoCommit?:(demo:SlideDemo)=>void}){
+function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(text?:string)=>void}){
+ const field=useRef<HTMLTextAreaElement>(null)
+ const finished=useRef(false)
+ useEffect(()=>{field.current?.focus({preventScroll:true})},[])
+ function finish(text?:string){
+  if(finished.current)return
+  finished.current=true
+  onFinish(text)
+ }
+ const style=object.textStyle
+ return <foreignObject width={Math.max(70,object.w)} height={Math.max(34,object.h)}>
+  <textarea ref={field} aria-label="Edit text on canvas" className={styles.inlineBoardText}
+   defaultValue={object.text??''} maxLength={180} spellCheck={false}
+   style={{color:object.color,fontFamily:style?.font,fontSize:style?.size??Math.max(11,Math.min(32,object.h)),
+    fontWeight:style?.bold?'bold':undefined,fontStyle:style?.italic?'italic':undefined,
+    textDecoration:style?.underline?'underline':undefined,textAlign:style?.align}}
+   onPointerDown={event=>event.stopPropagation()}
+   onDoubleClick={event=>event.stopPropagation()}
+   onBlur={event=>finish(event.currentTarget.value)}
+   onKeyDown={event=>{
+    event.stopPropagation()
+    if(event.nativeEvent.isComposing)return
+    if(event.key==='Escape'){event.preventDefault();finish()}
+    if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();finish(event.currentTarget.value)}
+   }}/>
+ </foreignObject>
+}
+function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thumbnail=false,onDemoCommit,textEditor}:{doc:BoardDocument;selected?:string|null;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean;onDemoCommit?:(demo:SlideDemo)=>void;textEditor?:{id:string;content:ReactNode}}){
  return <><rect width="100%" height="100%" fill="#fff"/>
  {doc.background!=='plain'&&Array.from({length:34},(_,i)=><g key={i} stroke="#d5e3ed" strokeWidth=".6"><path d={`M-320 ${i*20-220}H640`}/>{doc.background==='grid'&&<path d={`M${i*20-320} -220V440`}/>}</g>)}
  {doc.objects.map(o=><g key={o.id} data-object={o.id} transform={`translate(${o.x} ${o.y}) rotate(${o.angle} ${o.w/2} ${o.h/2})`}>
-  <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{objectContent(o,roomId,ownerPreview,thumbnail,selected===o.id&&!o.locked&&(o.demo?.kind==='ruler'||o.demo?.kind==='protractor')?onDemoCommit:undefined)}
+  <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{textEditor?.id===o.id?textEditor.content:objectContent(o,roomId,ownerPreview,thumbnail,selected===o.id&&!o.locked&&(o.demo?.kind==='ruler'||o.demo?.kind==='protractor')?onDemoCommit:undefined)}
   {selected===o.id&&<rect x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
-  {resizable&&selected===o.id&&!o.locked&&<rect
+  {resizable&&selected===o.id&&!o.locked&&textEditor?.id!==o.id&&<rect
    data-resize-handle="" x={o.w-8} y={o.h-8} width="16" height="16" rx="2"
    fill="white" stroke="#077e72" strokeWidth="1.5" className={styles.boardResizeHandle}
   />}
@@ -137,8 +164,20 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const selectedObject=doc.objects.find(o=>o.id===selected)
+ const [textEditing,setTextEditing]=useState<string|null>(null)
+ const inlineTextObject=!disabled?doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked):undefined
+
  const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return}setMessage('');if(encoded!==value)onChange(encoded)}
  function patchObject(p:Partial<BoardObject>,allowLocked=false){if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return;commit({...doc,objects:doc.objects.map(o=>o.id===selected?{...o,...p}:o)})}
+ function finishInlineText(id:string,text?:string){
+  setTextEditing(null)
+  const object=doc.objects.find(item=>item.id===id)
+  if(disabled||!object||object.locked||text===undefined||!text.trim()||text===object.text)return
+  const size=object.textStyle?.size??Math.max(11,Math.min(32,object.h))
+  const textStyle=text.includes('\n')||object.textStyle?{...object.textStyle,size}:undefined
+  const h=textStyle?Math.min(440,Math.max(object.h,Math.ceil(text.split(/\r?\n/).length*size*1.25))):object.h
+  commit({...doc,objects:doc.objects.map(item=>item.id===id?{...item,text,h,textStyle}:item)})
+ }
  function layer(dir:number){if(!selectedObject||selectedObject.locked||disabled)return;const a=doc.objects.findIndex(o=>o.id===selected),b=a+dir;if(b<0||b>=doc.objects.length)return;const next=[...doc.objects];[next[a],next[b]]=[next[b],next[a]];commit({...doc,objects:next})}
  function createObject(kind:BoardKind,xy:Point):BoardObject{return {id:crypto.randomUUID().replaceAll('-',''),kind,x:xy.x,y:xy.y,w:1,h:1,angle:0,color,stroke:kind==='highlighter'?Math.max(7,width):width}}
  function add(kind:'text'|'diagram'){
@@ -288,12 +327,13 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowInstruments&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
-  {selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} multiline={allowAdjustable} onChange={text=>{
+  {floatingTools&&selectedObject.kind==='text'&&<button type="button" disabled={disabled||selectedObject.locked} onClick={()=>setTextEditing(selectedObject.id)}>Edit text on canvas</button>}
+  {!floatingTools&&selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} multiline={allowAdjustable} onChange={text=>{
    if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text});return}
    const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
    patchObject({text,textStyle,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
   }}/>}
-  {allowAdjustable&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
+  {(allowAdjustable||floatingTools)&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
   <div className={styles.boardTools}>
    {selectedObject.preparedImage&&<label>Image fit<select value={selectedObject.preparedImage.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({preparedImage:{...selectedObject.preparedImage!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
@@ -308,7 +348,11 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  const popupContents=<>{toolbar}{options}{context}</>
  return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
   {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} onDemoCommit={allowInstruments&&!disabled&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
+   const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
+   const object=doc.objects.find(item=>item.id===id)
+   if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={text=>finishInlineText(inlineTextObject.id,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&context}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}
