@@ -824,6 +824,7 @@ try{
  assert.equal(await minimal.getByRole('navigation').count(),0,'Slide thumbnails are hidden by default')
  const slideCanvas=minimal.getByRole('region',{name:'Slide canvas',exact:true})
  const slideBounds=async()=>{const r=await slideCanvas.boundingBox();assert.ok(r);return {x:r.x,y:r.y,width:r.width,height:r.height}}
+ await minimal.getByText(/Private draft · Draft saved$/).waitFor()
  const initialSlideBounds=await slideBounds()
  const slideTools=minimal.getByRole('button',{name:'Slide tools',exact:true})
  await slideTools.waitFor()
