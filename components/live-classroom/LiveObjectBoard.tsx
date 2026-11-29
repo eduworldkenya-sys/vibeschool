@@ -6,7 +6,7 @@ import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
 import {TeachingModelOptions} from './TeachingModelPicker'
-import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,emptyBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
+import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,type BoardTextRun,boardTextEmphasis,boardTextMarks,boardTextRuns,boardFromLegacy,encodeBoard,decodeBoard,emptyBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
 import {LiveFilePresentation} from './LiveFilePresentation'
 import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
 import {CanvasToolPopup} from './CanvasToolPopup'
@@ -34,18 +34,32 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='rectangle')return <rect width={o.w} height={o.h} {...common}/>
  if(o.kind==='ellipse')return <ellipse cx={o.w/2} cy={o.h/2} rx={o.w/2} ry={o.h/2} {...common}/>
  if(o.kind==='triangle')return <path d={`M${o.w/2} 0L${o.w} ${o.h}H0Z`} {...common}/>
- if(o.kind==='text'&&o.textStyle){
-  const style=o.textStyle
+ if(o.kind==='text'&&(o.textStyle||o.textRuns)){
+  const style=o.textStyle??{}
+  const marks=o.textRuns&&boardTextMarks(o.text??'',style,o.textRuns)
+  let offset=0
   const size=style.size??Math.max(11,Math.min(32,o.h))
   const anchor=style.align==='center'?'middle':style.align==='right'?'end':'start'
   const x=anchor==='middle'?o.w/2:anchor==='end'?o.w:0
   return <svg width={o.w} height={o.h} overflow="hidden">
    <text x={x} y={size} fill={o.color} fontSize={size} fontFamily={style.font} textAnchor={anchor}
     fontWeight={style.bold?'bold':undefined} fontStyle={style.italic?'italic':undefined}
-    textDecoration={style.underline?'underline':undefined} xmlSpace="preserve">
-    {(o.text??'').split(/\r?\n/).map((line,index)=><tspan key={index} x={x} dy={index?size*1.25:0}>
-     {style.list==='bullet'?'• ':style.list==='number'?(index+1)+'. ':''}{line}
-    </tspan>)}
+    textDecoration={!marks&&style.underline?'underline':undefined} xmlSpace="preserve">
+    {(o.text??'').split('\n').map((line,index)=>{
+     const chars=Array.from(line)
+     const spans=[]
+     if(marks)for(let start=0;start<chars.length;){
+      const mark=marks[offset+start]
+      let end=start+1
+      while(end<chars.length&&marks[offset+end]===mark)end++
+      spans.push(<tspan key={start} fontWeight={mark&1?'bold':'normal'} fontStyle={mark&2?'italic':'normal'} textDecoration={mark&4?'underline':'none'}>{chars.slice(start,end).join('').replace(/\r$/,'')}</tspan>)
+      start=end
+     }
+     offset+=chars.length+1
+     return <tspan key={index} x={x} dy={index?size*1.25:0}>
+      {style.list==='bullet'?'• ':style.list==='number'?(index+1)+'. ':''}{marks?spans:line.replace(/\r$/,'')}
+     </tspan>
+    })}
    </text>
   </svg>
  }
@@ -54,30 +68,48 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
  return null
 }
-function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(originalText:string,text?:string)=>void}){
+function marksAfterTextChange(before:string,after:string,marks:number[],base:number):number[]{
+ if(before===after)return marks
+ const from=Array.from(before),to=Array.from(after)
+ let start=0,tail=0
+ while(start<from.length&&start<to.length&&from[start]===to[start])start++
+ while(tail<from.length-start&&tail<to.length-start&&from[from.length-tail-1]===to[to.length-tail-1])tail++
+ return [...marks.slice(0,start),...to.slice(start,to.length-tail).map(()=>base),...marks.slice(from.length-tail)]
+}
+function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(original:BoardObject,text?:string,runs?:BoardTextRun[])=>void}){
  const field=useRef<HTMLTextAreaElement>(null)
  const finished=useRef(false)
- const originalText=useRef(object.text??'')
+ const original=useRef(object)
+ const base=boardTextEmphasis(original.current.textStyle)
+ const markedText=useRef(original.current.text??'')
+ const marks=useRef(boardTextMarks(markedText.current,original.current.textStyle,original.current.textRuns))
+ function reconcile(text:string){
+  marks.current=marksAfterTextChange(markedText.current,text,marks.current,base)
+  markedText.current=text
+ }
  const composing=useRef(false)
  const blurredDuringComposition=useRef(false)
  useEffect(()=>{field.current?.focus({preventScroll:true})},[])
  function finish(text?:string){
   if(finished.current)return
   finished.current=true
-  onFinish(originalText.current,text)
+  if(text!==undefined)reconcile(text)
+  onFinish(original.current,text,boardTextRuns(marks.current,base))
  }
  const style=object.textStyle
  return <foreignObject width={Math.max(70,object.w)} height={Math.max(34,object.h)}>
-  <textarea ref={field} aria-label="Edit text on canvas" className={styles.inlineBoardText}
+  <textarea ref={field} aria-label="Edit text on canvas" aria-keyshortcuts="Control+B Control+I Control+U Meta+B Meta+I Meta+U" title="Select text, then use Ctrl or Command with B, I, or U" className={styles.inlineBoardText}
    defaultValue={object.text??''} maxLength={180} spellCheck={false}
    style={{color:object.color,fontFamily:style?.font,fontSize:style?.size??Math.max(11,Math.min(32,object.h)),
     fontWeight:style?.bold?'bold':undefined,fontStyle:style?.italic?'italic':undefined,
     textDecoration:style?.underline?'underline':undefined,textAlign:style?.align}}
    onPointerDown={event=>event.stopPropagation()}
    onDoubleClick={event=>event.stopPropagation()}
+   onChange={event=>{if(!composing.current)reconcile(event.currentTarget.value)}}
    onCompositionStart={()=>{composing.current=true}}
    onCompositionEnd={event=>{
     composing.current=false
+    reconcile(event.currentTarget.value)
     if(blurredDuringComposition.current)finish(event.currentTarget.value)
    }}
    onFocus={()=>{blurredDuringComposition.current=false}}
@@ -89,7 +121,18 @@ function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(origina
     event.stopPropagation()
     if(composing.current||event.nativeEvent.isComposing)return
     if(event.key==='Escape'){event.preventDefault();finish()}
-    if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();finish(event.currentTarget.value)}
+    if(!event.ctrlKey&&!event.metaKey)return
+    const input=event.currentTarget
+    if(event.key==='Enter'){event.preventDefault();finish(input.value);return}
+    const key=event.key.toLowerCase()
+    const bit=key==='b'?1:key==='i'?2:key==='u'?4:0
+    if(!bit||input.selectionStart===input.selectionEnd||event.altKey)return
+    event.preventDefault()
+    reconcile(input.value)
+    const start=Array.from(input.value.slice(0,input.selectionStart)).length
+    const end=Array.from(input.value.slice(0,input.selectionEnd)).length
+    const remove=marks.current.slice(start,end).every(mark=>(mark&bit)!==0)
+    for(let i=start;i<end;i++)marks.current[i]=remove?marks.current[i]&~bit:marks.current[i]|bit
    }}/>
  </foreignObject>
 }
@@ -236,18 +279,20 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   const moved=moveObjects({...emptyBoard(),objects:copies},copies,8,8)
   if(commit({...doc,objects:[...doc.objects,...moved.objects]}))setSelectionIds(copies.map(object=>object.id))
  }
- function finishInlineText(id:string,originalText:string,text?:string){
+ function finishInlineText(original:BoardObject,text?:string,textRuns?:BoardTextRun[]){
   setTextEditing(null)
-  const object=doc.objects.find(item=>item.id===id)
-  if(disabled||!object||object.locked||text===undefined||!text.trim()||text===object.text)return
-  if(object.text!==originalText){
+  const object=doc.objects.find(item=>item.id===original.id)
+  if(disabled||!object||object.locked||text===undefined||!text.trim())return
+  const sameRuns=JSON.stringify(textRuns)===JSON.stringify(object.textRuns)
+  if(text===object.text&&sameRuns)return
+  if(object.text!==original.text||JSON.stringify(object.textRuns)!==JSON.stringify(original.textRuns)){
    setMessage('The text changed during this edit. Open it again to edit the latest text.')
    return
   }
   const size=object.textStyle?.size??Math.max(11,Math.min(32,object.h))
   const textStyle=text.includes('\n')||object.textStyle?{...object.textStyle,size}:undefined
   const h=textStyle?Math.min(440,Math.max(object.h,Math.ceil(text.split(/\r?\n/).length*size*1.25))):object.h
-  commit({...doc,objects:doc.objects.map(item=>item.id===id?{...item,text,h,textStyle}:item)})
+  commit({...doc,objects:doc.objects.map(item=>item.id===original.id?{...item,text,h,textStyle,textRuns}:item)})
  }
  function alignSelection(axis:'x'|'y'){
   if(disabled||selectedObjects.length<2||selectedObjects.some(object=>object.locked))return
@@ -472,9 +517,12 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   {allowInstruments&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
   {floatingTools&&selectedObject.kind==='text'&&<button type="button" disabled={disabled||selectedObject.locked} onClick={()=>setTextEditing(selectedObject.id)}>Edit text on canvas</button>}
   {!floatingTools&&selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} multiline={allowAdjustable} onChange={text=>{
-   if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text});return}
+   const originalText=selectedObject.text??''
+   const base=boardTextEmphasis(selectedObject.textStyle)
+   const textRuns=selectedObject.textRuns?boardTextRuns(marksAfterTextChange(originalText,text,boardTextMarks(originalText,selectedObject.textStyle,selectedObject.textRuns),base),base):undefined
+   if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text,textRuns});return}
    const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
-   patchObject({text,textStyle,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
+   patchObject({text,textStyle,textRuns,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
   }}/>}
   {(allowAdjustable||floatingTools)&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
   <div className={styles.boardTools}>
@@ -517,7 +565,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={(originalText,text)=>finishInlineText(inlineTextObject.id,originalText,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}

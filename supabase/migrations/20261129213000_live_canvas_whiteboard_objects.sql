@@ -1,7 +1,7 @@
 -- Accept the same formatted text and adjustable instruments already rendered by Whiteboard.
 CREATE OR REPLACE FUNCTION vibe_live.valid_object_board(p_body text) RETURNS boolean
 LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $validator$
-DECLARE d jsonb; o jsonb; text_style jsonb; k text; v jsonb; seen text[]:=ARRAY[]::text[]; object_id text;
+DECLARE d jsonb; o jsonb; text_style jsonb; run jsonb; previous_end integer; k text; v jsonb; seen text[]:=ARRAY[]::text[]; object_id text;
 BEGIN
  IF p_body IS NULL OR char_length(p_body)>3500 OR left(p_body,8)<>'VBOARD1:' THEN RETURN false; END IF;
  d:=substr(p_body,9)::jsonb;
@@ -14,7 +14,7 @@ BEGIN
  OR EXISTS(SELECT 1 FROM jsonb_object_keys(d) AS keys(key) WHERE key NOT IN ('background','page','total','objects')) THEN RETURN false; END IF;
  FOR o IN SELECT value FROM jsonb_array_elements(d->'objects') LOOP
   IF jsonb_typeof(o) IS DISTINCT FROM 'object' THEN RETURN false; END IF;
-  IF EXISTS(SELECT 1 FROM jsonb_object_keys(o) AS keys(key) WHERE key NOT IN ('id','kind','x','y','w','h','angle','color','stroke','locked','groupId','points','text','diagram','demo','textStyle')) THEN RETURN false; END IF;
+  IF EXISTS(SELECT 1 FROM jsonb_object_keys(o) AS keys(key) WHERE key NOT IN ('id','kind','x','y','w','h','angle','color','stroke','locked','groupId','points','text','diagram','demo','textStyle','textRuns')) THEN RETURN false; END IF;
   object_id:=o->>'id';
   IF jsonb_typeof(o->'id') IS DISTINCT FROM 'string' OR coalesce(object_id,'') !~ '^[-a-zA-Z0-9]{1,40}$' OR object_id=ANY(seen)
    OR coalesce(o->>'kind','') NOT IN ('pen','highlighter','line','rectangle','triangle','ellipse','arrow','text','diagram')
@@ -38,6 +38,20 @@ BEGIN
   IF o->>'kind'='text' THEN
    IF jsonb_typeof(o->'text') IS DISTINCT FROM 'string' OR char_length(btrim(coalesce(o->>'text',''))) NOT BETWEEN 1 AND 180 OR char_length(o->>'text')>180 THEN RETURN false; END IF;
   ELSIF o?'text' THEN RETURN false; END IF;
+  IF o?'textRuns' THEN
+   IF o->>'kind'<>'text' OR jsonb_typeof(o->'textRuns') IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+   IF jsonb_array_length(o->'textRuns') NOT BETWEEN 1 AND 180 THEN RETURN false; END IF;
+   previous_end:=0;
+   FOR run IN SELECT value FROM jsonb_array_elements(o->'textRuns') LOOP
+    IF jsonb_typeof(run) IS DISTINCT FROM 'array' THEN RETURN false; END IF;
+    IF jsonb_array_length(run)<>3 THEN RETURN false; END IF;
+    IF EXISTS (SELECT 1 FROM jsonb_array_elements(run) entry(value)
+     WHERE jsonb_typeof(value) IS DISTINCT FROM 'number' OR value::text !~ '^[0-9]{1,3}$') THEN RETURN false; END IF;
+    IF (run->>0)::integer<previous_end OR (run->>1)::integer<=(run->>0)::integer
+     OR (run->>1)::integer>char_length(o->>'text') OR (run->>2)::integer NOT BETWEEN 0 AND 7 THEN RETURN false; END IF;
+    previous_end:=(run->>1)::integer;
+   END LOOP;
+  END IF;
    IF o?'textStyle' THEN
     text_style:=o->'textStyle';
     IF o->>'kind' IS DISTINCT FROM 'text' OR jsonb_typeof(text_style) IS DISTINCT FROM 'object' THEN RETURN false; END IF;

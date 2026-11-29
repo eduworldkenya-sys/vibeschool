@@ -17,7 +17,26 @@ export type BoardTextStyle={
  align?:typeof BOARD_TEXT_ALIGNMENTS[number]
  list?:typeof BOARD_TEXT_LISTS[number]
 }
-export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;groupId?:string;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle}
+export type BoardTextRun=[start:number,end:number,emphasis:number]
+export function boardTextEmphasis(style?:BoardTextStyle):number{
+ return Number(!!style?.bold)|Number(!!style?.italic)<<1|Number(!!style?.underline)<<2
+}
+export function boardTextMarks(text:string,style?:BoardTextStyle,runs?:BoardTextRun[]):number[]{
+ const marks=Array.from(text,()=>boardTextEmphasis(style))
+ for(const [start,end,emphasis] of runs??[])marks.fill(emphasis,start,end)
+ return marks
+}
+export function boardTextRuns(marks:number[],base:number):BoardTextRun[]|undefined{
+ const runs:BoardTextRun[]=[]
+ for(let start=0;start<marks.length;){
+  let end=start+1
+  while(end<marks.length&&marks[end]===marks[start])end++
+  if(marks[start]!==base)runs.push([start,end,marks[start]])
+  start=end
+ }
+ return runs.length?runs:undefined
+}
+export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;groupId?:string;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle;textRuns?:BoardTextRun[]}
 export type BoardDocument={background:'plain'|'grid'|'ruled';objects:BoardObject[];page:number;total:number}
 const PREFIX='VBOARD1:'
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=min&&n<=max
@@ -31,6 +50,15 @@ export function validBoardObject(o:unknown):o is BoardObject {
  if(path){if(!Array.isArray(x.points)||x.points.length<2||x.points.length>480||x.points.length%2!==0||!x.points.every(n=>integer(n,0,1000)))return false}
  else if(x.points!==undefined)return false
  if(x.kind==='text'){if(typeof x.text!=='string'||!x.text.trim()||x.text.length>180)return false}else if(x.text!==undefined)return false
+ if(x.textRuns!==undefined){
+  if(x.kind!=='text'||!x.text||!Array.isArray(x.textRuns)||!x.textRuns.length||x.textRuns.length>180)return false
+  const size=Array.from(x.text).length
+  let previous=0
+  for(const run of x.textRuns){
+   if(!Array.isArray(run)||run.length!==3||!integer(run[0],previous,size-1)||!integer(run[1],run[0]+1,size)||!integer(run[2],0,7))return false
+   previous=run[1]
+  }
+ }
  if(x.textStyle!==undefined){
   const style=x.textStyle
   if(x.kind!=='text'||!style||typeof style!=='object'||Array.isArray(style))return false
@@ -59,7 +87,7 @@ export function validBoard(d:unknown):d is BoardDocument{
 }
 export function encodeBoard(d:BoardDocument):string{
  if(!validBoard(d))return ''
- const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,groupId:o.groupId,points:o.points,text:o.text,textStyle:o.textStyle,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
+ const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,groupId:o.groupId,points:o.points,text:o.text,textStyle:o.textStyle,textRuns:o.textRuns,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
  const body=PREFIX+JSON.stringify({background:d.background,objects,page:d.page,total:d.total})
  return body.length<=BOARD_LIMIT?body:''
 }

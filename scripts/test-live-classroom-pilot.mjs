@@ -821,7 +821,7 @@ await import('./test-live-stage-ink.mjs')
    room=await f.rpc(f.teacher,'get',sid)
    const mixedObjects=[
     {...shape,id:'adjustable-ruler',groupId:'measurement-group',kind:'diagram',demo:defaultDemo('ruler')},
-    {...shape,id:'board-instruction',groupId:'measurement-group',kind:'text',text:'Measure the line\nWrite the length',textStyle:{bold:true,size:16}},
+    {...shape,id:'board-instruction',groupId:'measurement-group',kind:'text',text:'Measure the line\nWrite the length',textStyle:{bold:true,size:16},textRuns:[[8,12,2]]},
    ]
    const mixedBoard={...emptyBoard(),objects:mixedObjects}
    const capacityObjects=Array.from({length:18},(_,i)=>({...shape,id:'capacity-'+i,kind:'text',text:'x'}))
@@ -854,6 +854,9 @@ await import('./test-live-stage-ink.mjs')
     {...mixedObjects[0],demo:{kind:'ruler',a:11,b:4}},
     {...mixedObjects[0],diagram:'ruler'},
     {...mixedObjects[1],textStyle:{size:41}},
+    {...mixedObjects[1],textRuns:[[1,8,1],[7,10,2]]},
+    {...mixedObjects[1],textRuns:[[0,100,1]]},
+    {...mixedObjects[1],textRuns:[[0,3,8]]},
     {...mixedObjects[1],groupId:'invalid group'},
    ]){
     const body='VBOARD1:'+JSON.stringify({...mixedBoard,objects:[malformed]})
@@ -895,7 +898,7 @@ await import('./test-live-stage-ink.mjs')
      assert.equal(result.rows[0].ok,Boolean(encodeDemo(demo)),kind)
     }
    }
-   const formatted={...shape,id:'fraction-explanation',kind:'text',text:'Two quarters\nOne half',textStyle:{bold:true,italic:true,underline:true,size:16,font:'serif',align:'center',list:'number'}}
+   const formatted={...shape,id:'fraction-explanation',kind:'text',text:'Two quarters\nOne half',textStyle:{bold:true,italic:true,underline:true,size:16,font:'serif',align:'center',list:'number'},textRuns:[[0,3,0],[4,12,7]]}
    const formatBody=visualSlideBody(encodeBoard({...emptyBoard(),objects:[formatted]}))
    const reopened=importDeck(exportDeck('Fractions',[{title:'Equivalent fractions',body:formatBody}])).slides[0]
    assert.deepEqual(decodeBoard(visualSlidePayload(reopened.body)).objects[0],formatted)
