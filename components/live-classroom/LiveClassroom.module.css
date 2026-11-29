@@ -942,3 +942,5 @@
 .managerRoster{display:grid;gap:6px}.managerRoster>.managerTile{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px;min-width:0}.managerDetail dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:12px}.managerDetail dd{margin:0;overflow-wrap:anywhere}.managerTile strong{overflow-wrap:anywhere}
 
 .viberActivityHistory{display:grid;gap:6px;list-style:none;padding:0;margin:0}.viberActivityHistory li{display:grid;gap:3px;border:1px solid #cbd5e1;padding:8px;overflow-wrap:anywhere}.viberActivityHistory time{font-size:11px;color:inherit}.viberActivityHistory [data-outcome=correct]{color:#15803d}.viberActivityHistory [data-outcome=incorrect]{color:#b91c1c}
+
+.managerGrid .managerTile[data-state=recent]{background:#dcfce7;border-color:#16a34a}.managerGrid .managerTile[data-state=interrupted]{background:#fef3c7;border-color:#d97706}

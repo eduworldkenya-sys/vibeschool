@@ -58,7 +58,7 @@ type TeachingPhase = 'teaching' | 'activity' | 'discussion'
 const phaseLabels:Record<TeachingPhase,string>={teaching:'Teach',activity:'Activity',discussion:'Discuss'}
 type Prompt = { id: string; kind: Mode; body: string; answerKey: string | null; revealed: boolean }
 type HistoryPrompt = Prompt & { position: number; createdAt: string }
-type Participant = { studentId: string; name: string; needsHelp: boolean; answer: string | null; unreadDm?: number; joinedAt?:string }
+type Participant = { studentId: string; name: string; needsHelp: boolean; answer: string | null; unreadDm?: number; joinedAt?:string; lastSeenAt?:string|null; connection?:'recent'|'interrupted'|'unknown'|'ended' }
 type PresenterPosition = {roomId:string;promptId:string;currentPromptId:string;ratio:number}
 type WaitingRequest = {studentId:string;name:string;requestedAt:string}
 type LiveQuestion = {id:string;body:string;reply:string|null;name?:string}
@@ -465,13 +465,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     try {
       const current=active.current
       if(current&&current.status!=='ended') {
-        const next=await call('get',current.id) as Room
+        const next=await call('get',current.id,null,teacher?{}:{observePresence:true}) as Room
         if(mounted.current&&generation.current===stamp) accept(next)
       } else if(!current) {
         const resumeId=recoverRoomId()
         if(resumeId&&scheduledId&&resumeId!==bookedRoomRef.current)roomUrl(null)
         if(resumeId&&(!scheduledId||resumeId===bookedRoomRef.current)){
-          const next=await call('get',resumeId) as Room
+          const next=await call('get',resumeId,null,teacher?{}:{observePresence:true}) as Room
           if(mounted.current&&generation.current===stamp){accept(next);setError('')}
           return true
         }

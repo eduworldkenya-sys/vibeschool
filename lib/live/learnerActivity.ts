@@ -45,7 +45,7 @@ export const liveResponseLabel:Record<LiveResponseOutcome,string>={
   submitted:'Submitted · unscored',correct:'Correct',incorrect:'Incorrect',
 }
 export type ViberActivityEvidence={promptId:string;answer:string|null;submittedAt:string|null;workbookStatus:'submitted'|'returned'|'accepted'|null}
-export type ViberEvidence={studentId:string;activities:ViberActivityEvidence[]}
+export type ViberEvidence={studentId:string;activities:ViberActivityEvidence[];presenceIntervals?:{from:string;to:string}[]}
 export function readViberEvidence(input:unknown,expectedId:string):ViberEvidence{
   if(!input||typeof input!=='object')throw Error('Viber history unavailable')
   const value=input as Partial<ViberEvidence>
@@ -60,5 +60,7 @@ export function readViberEvidence(input:unknown,expectedId:string):ViberEvidence
       (item.answer===null)!==(item.submittedAt===null))throw Error('Invalid Viber activity evidence')
     ids.add(item.promptId)
   }
-  return {studentId:expectedId,activities:value.activities}
+  const intervals=value.presenceIntervals
+  if(intervals!==undefined&&(!Array.isArray(intervals)||intervals.some((i,index)=>!i||typeof i.from!=='string'||typeof i.to!=='string'||!Number.isFinite(Date.parse(i.from))||!Number.isFinite(Date.parse(i.to))||Date.parse(i.from)>Date.parse(i.to)||(index>0&&Date.parse(intervals[index-1].to)>=Date.parse(i.from)))))throw Error('Invalid Viber presence evidence')
+  return {studentId:expectedId,activities:value.activities,...(intervals===undefined?{}:{presenceIntervals:intervals})}
 }
