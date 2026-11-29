@@ -17,7 +17,26 @@ export type BoardTextStyle={
  align?:typeof BOARD_TEXT_ALIGNMENTS[number]
  list?:typeof BOARD_TEXT_LISTS[number]
 }
-export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle}
+export type BoardTextRun=[start:number,end:number,emphasis:number]
+export function boardTextEmphasis(style?:BoardTextStyle):number{
+ return Number(!!style?.bold)|Number(!!style?.italic)<<1|Number(!!style?.underline)<<2
+}
+export function boardTextMarks(text:string,style?:BoardTextStyle,runs?:BoardTextRun[]):number[]{
+ const marks=Array.from(text,()=>boardTextEmphasis(style))
+ for(const [start,end,emphasis] of runs??[])marks.fill(emphasis,start,end)
+ return marks
+}
+export function boardTextRuns(marks:number[],base:number):BoardTextRun[]|undefined{
+ const runs:BoardTextRun[]=[]
+ for(let start=0;start<marks.length;){
+  let end=start+1
+  while(end<marks.length&&marks[end]===marks[start])end++
+  if(marks[start]!==base)runs.push([start,end,marks[start]])
+  start=end
+ }
+ return runs.length?runs:undefined
+}
+export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;groupId?:string;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle;textRuns?:BoardTextRun[]}
 export type BoardDocument={background:'plain'|'grid'|'ruled';objects:BoardObject[];page:number;total:number}
 const PREFIX='VBOARD1:'
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=min&&n<=max
@@ -26,10 +45,20 @@ export function validBoardObject(o:unknown):o is BoardObject {
  if(!o||typeof o!=='object')return false
  const x=o as BoardObject
  if(typeof x.id!=='string'||!/^[-a-zA-Z0-9]{1,40}$/.test(x.id)||!BOARD_KINDS.includes(x.kind)||!integer(x.x,-320,640)||!integer(x.y,-220,440)||!integer(x.w,1,640)||!integer(x.h,1,440)||!integer(x.angle,0,359)||!BOARD_COLORS.includes(x.color)||!integer(x.stroke,1,12)||(x.locked!==undefined&&typeof x.locked!=='boolean'))return false
+ if(x.groupId!==undefined&&(typeof x.groupId!=='string'||!/^[-a-zA-Z0-9]{1,40}$/.test(x.groupId)))return false
  const path=['pen','highlighter','line','arrow'].includes(x.kind)
  if(path){if(!Array.isArray(x.points)||x.points.length<2||x.points.length>480||x.points.length%2!==0||!x.points.every(n=>integer(n,0,1000)))return false}
  else if(x.points!==undefined)return false
  if(x.kind==='text'){if(typeof x.text!=='string'||!x.text.trim()||x.text.length>180)return false}else if(x.text!==undefined)return false
+ if(x.textRuns!==undefined){
+  if(x.kind!=='text'||!x.text||!Array.isArray(x.textRuns)||!x.textRuns.length||x.textRuns.length>180)return false
+  const size=Array.from(x.text).length
+  let previous=0
+  for(const run of x.textRuns){
+   if(!Array.isArray(run)||run.length!==3||!integer(run[0],previous,size-1)||!integer(run[1],run[0]+1,size)||!integer(run[2],0,7))return false
+   previous=run[1]
+  }
+ }
  if(x.textStyle!==undefined){
   const style=x.textStyle
   if(x.kind!=='text'||!style||typeof style!=='object'||Array.isArray(style))return false
@@ -58,7 +87,7 @@ export function validBoard(d:unknown):d is BoardDocument{
 }
 export function encodeBoard(d:BoardDocument):string{
  if(!validBoard(d))return ''
- const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,points:o.points,text:o.text,textStyle:o.textStyle,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
+ const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,groupId:o.groupId,points:o.points,text:o.text,textStyle:o.textStyle,textRuns:o.textRuns,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
  const body=PREFIX+JSON.stringify({background:d.background,objects,page:d.page,total:d.total})
  return body.length<=BOARD_LIMIT?body:''
 }
@@ -66,16 +95,20 @@ export function decodeBoard(value:string):BoardDocument|null{
  if(!value.startsWith(PREFIX)||value.length>BOARD_LIMIT)return null
  try{const d:unknown=JSON.parse(value.slice(PREFIX.length));if(!validBoard(d))return null;return {background:d.background,objects:d.objects,page:d.page,total:d.total}}catch{return null}
 }
-export function boardFromLegacy(value:string,page=1,total=1):BoardDocument{
+export function boardFromLegacy(value:string,page=1,total=1):BoardDocument|null{
  const d=decodeBoard(value);if(d)return {...d,page,total}
+ if(!value.trim())return emptyBoard(page,total)
  const objects:BoardObject[]=[]
- for(const [i,line] of value.split('|').slice(0,40).entries()){
-  const points=line.split(';').filter(p=>/^\d{1,3},\d{1,3}$/.test(p)).slice(0,240).map(p=>p.split(',').map(Number)).filter(([x,y])=>x<=320&&y<=220)
-  if(!points.length)continue
+ for(const [i,line] of value.split('|').entries()){
+  const samples=line.split(';').map(sample=>sample.trim()).filter(Boolean)
+  if(!samples.length)continue
+  if(objects.length>=40||samples.length>240||samples.some(sample=>!/^\d{1,3},\d{1,3}$/.test(sample)))return null
+  const points=samples.map(sample=>sample.split(',').map(Number))
+  if(points.some(([x,y])=>x>320||y>220))return null
   const x=Math.min(...points.map(p=>p[0])),y=Math.min(...points.map(p=>p[1])),w=Math.max(1,...points.map(p=>p[0]-x)),h=Math.max(1,...points.map(p=>p[1]-y))
   objects.push({id:'legacy-'+i,kind:'pen',x,y,w,h,angle:0,color:BOARD_COLORS[0],stroke:3,points:points.flatMap(p=>[Math.round((p[0]-x)*1000/w),Math.round((p[1]-y)*1000/h)])})
  }
- return {background:'plain',objects,page,total}
+ return objects.length?{background:'plain',objects,page,total}:null
 }
 
 /** A live reveal publishes only the visible object prefix. Hidden objects are

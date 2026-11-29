@@ -1,11 +1,11 @@
 'use client'
-import {useRef,useState,type ReactNode} from 'react'
-import {PanelTop,SlidersHorizontal,X} from 'lucide-react'
+import {useState,type ReactNode} from 'react'
 import {decodeAssessment,decodeDemo,isDemoBody,decodeMultiDemo,decodePhotoSlide,visualSlidePayload,slideAssessment,setSlideActivity} from './LiveSlideProtocol'
 import styles from './LiveClassroom.module.css'
 import {SlideCanvas, type LiveSlide} from './LiveSlideCanvas'
 import {SlideBodyEditor} from './LiveSlideBodyEditor'
 import {AssessmentEditor} from './LiveSlideAssessmentEditor'
+import {CanvasToolPopup} from './CanvasToolPopup'
 
 type Props = {
  slide: LiveSlide
@@ -23,10 +23,6 @@ type Props = {
 
 export function EditableSlideCanvas({slide, number, total, disabled, titleLabel='Title', roomId, roomStatus, preview, allowActivities, floatingTools=false, onChange}: Props) {
  const [toolsHost,setToolsHost]=useState<HTMLDivElement|null>(null)
- const [toolsOpen,setToolsOpen]=useState(false)
- const [toolSide,setToolSide]=useState<'left'|'right'>('right')
- const toolButton=useRef<HTMLButtonElement>(null)
- function hideTools(){setToolsOpen(false);toolButton.current?.focus()}
  const [activityOpen,setActivityOpen]=useState(false)
  const [activityError,setActivityError]=useState('')
  const visual=visualSlidePayload(slide.body)!==null
@@ -39,15 +35,9 @@ export function EditableSlideCanvas({slide, number, total, disabled, titleLabel=
   setActivityError('')
   setActivityOpen(false)
  }
- const editor=toolsHost&&<SlideBodyEditor slide={slide} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={allowActivities} toolsHost={toolsHost} inlineText={text} onChange={body=>onChange({body})}/>
+ const editor=toolsHost&&<SlideBodyEditor slide={slide} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={allowActivities} toolsHost={toolsHost} floatingTools={floatingTools} inlineText={text} onChange={body=>onChange({body})}/>
  return <>
-  {floatingTools?<div className={styles.floatingCanvasTools} data-side={toolSide} onKeyDown={e=>{if(e.key==='Escape'&&toolsOpen){e.stopPropagation();hideTools()}}}>
-   <button ref={toolButton} type="button" aria-expanded={toolsOpen} aria-label="Slide tools" title={toolsOpen?'Hide slide tools':'Show slide tools'} onClick={()=>setToolsOpen(v=>!v)}>{toolsOpen?<X size={18}/>:<SlidersHorizontal size={18}/>}</button>
-   <div className={styles.floatingToolPanel} hidden={!toolsOpen}>
-    <button type="button" onClick={()=>setToolSide(v=>v==='left'?'right':'left')} aria-label={toolSide==='right'?'Move tools to left':'Move tools to right'} title="Move tools"><PanelTop size={16}/></button>
-    <div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/>
-   </div>
-  </div>:<div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/>}
+  {floatingTools?<CanvasToolPopup label="Slide tools"><div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/></CanvasToolPopup>:<div ref={setToolsHost} className={styles.canvasToolRail} role="group" aria-label="Slide tools"/>}
   <SlideCanvas slide={slide} number={number} total={total} roomId={roomId} ownerPhotoPreview edit={{
    title: <input className={styles.canvasTitleInput} aria-label={titleLabel} placeholder="Slide title" value={slide.title} maxLength={120} disabled={disabled} onChange={event=>onChange({title:event.target.value})}/>,
    body: preview||text||visual?<div className={styles.canvasBodyEditor}>{preview}{text&&<textarea aria-label="Content" placeholder="Type slide content" value={slide.body} maxLength={3878} disabled={disabled} onChange={event=>onChange({body:event.target.value})}/>} {visual&&editor}</div>:undefined,
