@@ -124,12 +124,12 @@
 .actionPanel textarea{width:100%;min-height:60px;color:inherit;background:transparent;border:1px solid rgba(127,127,127,.35);border-radius:6px;padding:8px;resize:vertical}
 
 /* V3 canonical conversation tokens: both direct and group surfaces. */
-.shell,.layout{
+.shell,.layout,.embedded{
  --vc-primary:#2563eb;--vc-primary-ink:#1d4ed8;--vc-selected:#dbeafe;
  --vc-shell:#fff;--vc-viewport:#f1f5f9;--vc-incoming:#fff;--vc-outgoing:#dbeafe;
  --vc-ink:#14263d;--vc-muted:#475569;--vc-border:#e2e8f0
 }
-:global([data-vs-theme="dark"]) .shell,:global([data-vs-theme="dark"]) .layout{
+:global([data-vs-theme="dark"]) .shell,:global([data-vs-theme="dark"]) .layout,:global([data-vs-theme="dark"]) .embedded{
  --vc-primary:#2563eb;--vc-primary-ink:#93c5fd;--vc-selected:#243b58;
  --vc-shell:#111827;--vc-viewport:#0f172a;--vc-incoming:#1e293b;--vc-outgoing:#1e3a5f;
  --vc-ink:#f8fafc;--vc-muted:#cbd5e1;--vc-border:#334155
@@ -151,3 +151,11 @@
  .layout:has(.conversation[data-open="true"]) .sidebar{display:none}
  .layout:has(.conversation[data-open="false"]) .conversation{display:none}
 }
+
+.embedded .messages{flex:1 1 0;min-height:64px;max-height:none;overflow:auto;padding:8px;border-radius:6px;gap:8px}
+.embedded .bubble{flex:none;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;display:grid;gap:4px}
+.embedded .bubble p,.embedded .bubble small{color:var(--vc-ink);margin:0}
+.embedded form.compose{display:flex;align-items:flex-end;gap:6px;padding:6px 0;flex-shrink:0}
+.embedded form.compose textarea{flex:1;min-width:0;width:0;min-height:44px;max-height:100px;resize:none;background:var(--vc-shell);color:var(--vc-ink);border-color:var(--vc-border);font-size:16px}
+.embedded form.compose button{flex:none;width:44px;height:44px;background:var(--vc-primary);color:#fff;border:0;display:grid;place-items:center}
+.embedded form.compose button:disabled{opacity:.5}

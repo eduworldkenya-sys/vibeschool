@@ -48,3 +48,22 @@ test('existing direct and group messages reuse the canonical bubble without chan
  assert.match(css,/--vc-outgoing:#1e3a5f/)
  assert.match(css,/max-width:min\(78%,550px\)/)
 })
+
+test('live common and private chat share the canonical presentation but preserve existing server gates',()=>{
+ const common=read('components/live-classroom/LiveClassChat.tsx')
+ const direct=read('components/live-classroom/LivePrivateChat.tsx')
+ const composer=read('components/vibechat/VibeChatComposer.tsx')
+ const roomCss=read('components/live-classroom/VibeClassRoom.module.css')
+ for(const surface of [common,direct]){
+   assert.match(surface,/<VibeChatComposer/)
+   assert.match(surface,/<VibeChatMessageBubble/)
+   assert.match(surface,/status!=='active'/)
+ }
+ assert.match(common,/maxLength=\{500\}/)
+ assert.match(direct,/maxLength=\{1000\}/)
+ assert.match(composer,/maxLength=\{maxLength\}/)
+ for(const action of ['chat_send','chat_hide','chat_report','chat_toggle'])assert.ok(common.includes("command('"+action+"'"))
+ for(const action of ['dm_send','dm_read','dm_typing'])assert.ok(direct.includes("command('"+action+"'"))
+ assert.match(roomCss,/\.popup\[data-panel=chat\]\{width:min\(360px/)
+ assert.match(roomCss,/overflow:hidden;display:flex;flex-direction:column/)
+})

@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Flag, ShieldCheck, X } from 'lucide-react'
 import styles from './LiveClassroom.module.css'
+import VibeChatComposer from '../vibechat/VibeChatComposer'
+import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
+import chatStyles from '../vibechat/VibeChat.module.css'
 import {LiveBreakoutDiscussion} from './LiveBreakoutDiscussion'
 
 type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number}
@@ -100,29 +103,28 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
    finally{setBusy(false)}
  }
 
- return <section className={styles.sheet} role="dialog" aria-label="Class chat" aria-modal="false">
+ return <section className={styles.sheet+" "+styles.chatSheet+" "+chatStyles.embedded} role="dialog" aria-label="Class chat" aria-modal="false">
    <div className={styles.sheetTitle}><strong><ShieldCheck size={17} aria-hidden="true"/> Class chat</strong>
      <button type="button" aria-label="Close class chat" onClick={onClose}><X size={18}/></button></div>
    <small>Only learners admitted to this Live class can participate. The teacher can close chat or hide messages.</small>
    {teacher&&<button type="button" disabled={busy||status==='ended'} onClick={()=>void toggle()}>{enabled?'Close learner chat':'Enable class chat'}</button>}
    <LiveBreakoutDiscussion roomId={roomId} teacher={teacher} status={status} command={command}/>
    {!enabled&&<p role="status">Class chat is closed by the teacher.</p>}
-   <div className={styles.chatMessages} role="log" aria-live="polite" aria-relevant="additions text">
+   <div className={chatStyles.messages} role="log" aria-live="polite" aria-relevant="additions text">
      {enabled&&!messages.length&&<p>There are no class messages yet.</p>}
-     {messages.map(m=><div key={m.id} className={styles.classChatEntry}>
+     {messages.map(m=><VibeChatMessageBubble key={m.id} mine={m.own}>
        <div className={styles.classChatHeader}><strong>{m.author}{m.own?' · You':''}</strong>
          <small>{Number.isFinite(Date.parse(m.sentAt))?new Date(m.sentAt).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):''}</small></div>
        <p>{m.hidden?<em>Hidden by teacher</em>:m.body}</p>
        {teacher?<div className={styles.classChatActions}>{m.reports>0&&<small>{m.reports} reported</small>}{!m.hidden&&<button type="button" disabled={busy} onClick={()=>void hide(m.id)}>Hide message</button>}</div>
          :!m.own&&!reported.includes(m.id)&&<button type="button" disabled={busy} onClick={()=>void report(m.id)}><Flag size={13}/> Report</button>}
        {!teacher&&reported.includes(m.id)&&<small role="status">Reported to teacher</small>}
-     </div>)}
+     </VibeChatMessageBubble>)}
    </div>
    {error&&<p role="alert">{error}</p>}
-   {enabled&&status==='active'&&<form onSubmit={e=>{e.preventDefault();void send()}}>
-     <label>Message the class<textarea maxLength={500} required value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)} placeholder="Ask or share with your class…"/></label>
-     <button type="submit" className={styles.primary} disabled={busy||!draft.trim()}>{busy?'Sending…':'Send to class'}</button>
-   </form>}
+   {enabled&&status==='active'&&<VibeChatComposer label="Message the class" sendLabel="Send to class" maxLength={500} body={draft}
+     disabled={busy} sending={busy} onChange={setDraft} placeholder="Message the class…"
+     onSubmit={e=>{e.preventDefault();void send()}}/>}
    {status==='paused'&&<small>Sending is paused until the teacher resumes the session.</small>}
    {status==='ended'&&<small>The class has ended. Chat is read-only.</small>}
  </section>

@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, MessageSquareLock } from 'lucide-react'
 import styles from './LiveClassroom.module.css'
+import VibeChatComposer from '../vibechat/VibeChatComposer'
+import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
+import chatStyles from '../vibechat/VibeChat.module.css'
 
 type Message = {
   id:string
@@ -122,27 +125,29 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   }
 
   const myRole=teacher?'teacher':'learner'
-  return <section className={styles.sheet} role="dialog" aria-label="Private conversation" aria-modal="false">
+  return <section className={styles.sheet+" "+styles.chatSheet+" "+chatStyles.embedded} role="dialog" aria-label="Private conversation" aria-modal="false">
     <div className={styles.sheetTitle}>
       <strong><MessageSquareLock size={17} aria-hidden="true"/> {teacher?recipient?.name??'Learner':'Teacher'} · Private</strong>
       <button type="button" aria-label="Close private conversation" onClick={onClose}><X size={18}/></button>
     </div>
     <small>Only you and the {teacher?'selected learner':'teacher'} can see these saved messages. Other learners cannot access them.</small>
-    <div className={styles.chatMessages} role="log" aria-live="polite" aria-relevant="additions text">
+    <div className={chatStyles.messages} role="log" aria-live="polite" aria-relevant="additions text">
       {!messages.length&&<p>No messages yet. {teacher?'Send the learner a private message.':'You can ask your teacher directly.'}</p>}
-      {messages.map(m=><div key={m.id} className={styles.messageBubble} data-own={m.sender===myRole}>
+      {messages.map(m=><VibeChatMessageBubble key={m.id} mine={m.sender===myRole}>
         <small>{m.sender===myRole?'You':teacher?recipient?.name??'Learner':'Teacher'}</small>
         <span>{m.body}</span>
         {m.sender===myRole&&<small>{m.readAt?'Read':m.deliveredAt?'Delivered':'Sent'}</small>}
-      </div>)}
+      </VibeChatMessageBubble>)}
     </div>
     {peerTyping&&<small role="status">{teacher?recipient?.name??'Learner':'Teacher'} is typing…</small>}
     {error&&<p role="alert">{error}</p>}
     {status==='ended'?<small>This class has ended. Messages are available for review only.</small>:
-      <form onSubmit={e=>{e.preventDefault();void send()}}>
-        <label>Private message<textarea maxLength={1000} required value={draft} disabled={sending||!online||status!=='active'} onChange={e=>{setDraft(e.target.value);announceTyping(e.target.value)}} placeholder="Write a private message…"/></label>
-        <button className={styles.primary} disabled={sending||!online||status!=='active'||!draft.trim()}>{sending?'Sending…':'Send privately'}</button>
+      <>
+        <VibeChatComposer label="Private message" sendLabel="Send privately" maxLength={1000} body={draft}
+          disabled={sending||!online||status!=='active'} sending={sending}
+          onChange={value=>{setDraft(value);announceTyping(value)}} placeholder="Write a private message…"
+          onSubmit={e=>{e.preventDefault();void send()}}/>
         {status==='paused'&&<small>Messages can be sent when the class resumes.</small>}
-      </form>}
+      </>}
   </section>
 }
