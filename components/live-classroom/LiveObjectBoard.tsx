@@ -54,14 +54,17 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
  return null
 }
-function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(text?:string)=>void}){
+function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(originalText:string,text?:string)=>void}){
  const field=useRef<HTMLTextAreaElement>(null)
  const finished=useRef(false)
+ const originalText=useRef(object.text??'')
+ const composing=useRef(false)
+ const blurredDuringComposition=useRef(false)
  useEffect(()=>{field.current?.focus({preventScroll:true})},[])
  function finish(text?:string){
   if(finished.current)return
   finished.current=true
-  onFinish(text)
+  onFinish(originalText.current,text)
  }
  const style=object.textStyle
  return <foreignObject width={Math.max(70,object.w)} height={Math.max(34,object.h)}>
@@ -72,10 +75,19 @@ function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(text?:s
     textDecoration:style?.underline?'underline':undefined,textAlign:style?.align}}
    onPointerDown={event=>event.stopPropagation()}
    onDoubleClick={event=>event.stopPropagation()}
-   onBlur={event=>finish(event.currentTarget.value)}
+   onCompositionStart={()=>{composing.current=true}}
+   onCompositionEnd={event=>{
+    composing.current=false
+    if(blurredDuringComposition.current)finish(event.currentTarget.value)
+   }}
+   onFocus={()=>{blurredDuringComposition.current=false}}
+   onBlur={event=>{
+    if(composing.current){blurredDuringComposition.current=true;return}
+    finish(event.currentTarget.value)
+   }}
    onKeyDown={event=>{
     event.stopPropagation()
-    if(event.nativeEvent.isComposing)return
+    if(composing.current||event.nativeEvent.isComposing)return
     if(event.key==='Escape'){event.preventDefault();finish()}
     if(event.key==='Enter'&&(event.ctrlKey||event.metaKey)){event.preventDefault();finish(event.currentTarget.value)}
    }}/>
@@ -189,10 +201,14 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
 
  const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return}setMessage('');if(encoded!==value)onChange(encoded)}
  function patchObject(p:Partial<BoardObject>,allowLocked=false){if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return;commit({...doc,objects:doc.objects.map(o=>o.id===selected?{...o,...p}:o)})}
- function finishInlineText(id:string,text?:string){
+ function finishInlineText(id:string,originalText:string,text?:string){
   setTextEditing(null)
   const object=doc.objects.find(item=>item.id===id)
   if(disabled||!object||object.locked||text===undefined||!text.trim()||text===object.text)return
+  if(object.text!==originalText){
+   setMessage('The text changed during this edit. Open it again to edit the latest text.')
+   return
+  }
   const size=object.textStyle?.size??Math.max(11,Math.min(32,object.h))
   const textStyle=text.includes('\n')||object.textStyle?{...object.textStyle,size}:undefined
   const h=textStyle?Math.min(440,Math.max(object.h,Math.ceil(text.split(/\r?\n/).length*size*1.25))):object.h
@@ -433,7 +449,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={text=>finishInlineText(inlineTextObject.id,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={(originalText,text)=>finishInlineText(inlineTextObject.id,originalText,text)}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}
