@@ -999,7 +999,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const draft:DraftState={board,boardPages:boardPages.map((p,i)=>i===boardPage?board:p),boardPage,slides,slideIndex,mode,body,key:'',clock,composers:Object.fromEntries(Object.entries(composerDrafts.current).map(([m,d])=>[m,{...d,key:''}]))}
     const fingerprint=stableDraftFingerprint(draft)
     if(conflictDraft)return
-    try {sessionStorage.setItem(binding.key,JSON.stringify({...draft,serverRevision:workspaceRevision??undefined}))}catch{setDraftWarning(true)}
+    try {
+      const serverRevision=workspaceRevision??readDraft(binding.key)?.serverRevision
+      sessionStorage.setItem(binding.key,JSON.stringify({...draft,serverRevision}))
+    }catch{setDraftWarning(true)}
     if(workspaceRevision===null||!online||fingerprint===workspaceSaved.current)return
     const timer=window.setTimeout(()=>{
       if(workspaceSaving.current!==null||draftKey.current!==binding.key)return

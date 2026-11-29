@@ -22,8 +22,20 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026112919420
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129200004_live_classroom_viber_presence.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
 const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
+const canvasPartFixture = `
+import {CanvasToolPopup} from './components/live-classroom/CanvasToolPopup';
+import {ObjectBoard} from './components/live-classroom/LiveObjectBoard';
+function CanvasPartFixture(){
+ const [value,setValue]=React.useState('VBOARD1:'+JSON.stringify({background:'plain',page:1,total:1,objects:[
+  {id:'photo',kind:'image',x:30,y:30,w:90,h:70,angle:0,color:'#182b3a',stroke:1,preparedImage:{fit:'contain',mime:'image/png',hash:'a'.repeat(64)}}
+ ]}));
+ return <>
+  <div style={{position:'relative',height:180}}><CanvasToolPopup label="First tool palette"><p>First tool content</p></CanvasToolPopup><CanvasToolPopup label="Second tool palette"><p>Second tool content</p></CanvasToolPopup></div>
+  <ObjectBoard value={value} page={1} total={1} onChange={setValue} disabled={false} onUndo={()=>{}} onRedo={()=>{}} canUndo={false} canRedo={false}/>
+ </>;
+}`;
 const result=await build({
-  stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
@@ -87,6 +99,19 @@ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0
 const origin='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({headless:true,executablePath:process.env.LIVE_TEST_CHROMIUM||undefined})
 const contexts=[],errors=[]
+const measureCanvas=process.env.CANVAS_MEASURE==='1'
+const publicationTimes=[]
+function percentiles(samples){
+ const sorted=[...samples].sort((a,b)=>a-b)
+ const at=p=>Number(sorted[Math.ceil(sorted.length*p)-1].toFixed(1))
+ return {samples:sorted.length,p50:at(.5),p95:at(.95)}
+}
+async function measurePresentation(buttonLocator,viewer,title){
+ const started=performance.now()
+ await buttonLocator.click()
+ await see(viewer,title)
+ if(measureCanvas)publicationTimes.push(performance.now()-started)
+}
 async function open(role,width=360,height=780,resume=''){
   const context=await browser.newContext({viewport:{width,height}})
   contexts.push(context);const page=await context.newPage()
@@ -301,10 +326,9 @@ try{
  await t.getByRole('button',{name:'Add slide'}).click()
  await t.getByLabel('Title',{exact:true}).fill('Three quarters')
  await t.getByLabel('Content',{exact:true}).fill('Three of four equal parts.')
- await button(t,'Present slide').click()
- await see(l,'Three quarters')
- await button(t,'Previous slide').click();await see(l,'Equivalent fractions')
- await button(t,'Next slide').click();await see(l,'Three quarters')
+ await measurePresentation(button(t,'Present slide'),l,'Three quarters')
+ await measurePresentation(button(t,'Previous slide'),l,'Equivalent fractions')
+ await measurePresentation(button(t,'Next slide'),l,'Three quarters')
  await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
  const sid=new URL(t.url()).searchParams.get('resumeRoom')
  assert.ok(sid)
@@ -313,6 +337,36 @@ try{
  assert.equal(saved.draft.slides.length,2,'Server must save both slides')
  assert.equal(saved.draft.slides[0].body,'Two quarters equal one half. Revised.')
  assert.equal(saved.draft.slides[1].title,'Three quarters')
+ await teacherTool(t,'Slides')
+ const draftTitle=t.getByLabel('Title',{exact:true})
+ await draftTitle.waitFor()
+ let failedWrite=false
+ const failDraftSave=async route=>{
+  if(!failedWrite&&route.request().postDataJSON()?.params?.p_action==='workspace_save'){
+   failedWrite=true
+   await route.abort('connectionfailed')
+   return
+  }
+  await route.continue()
+ }
+ await t.route('**/rpc',failDraftSave)
+ try{
+  await draftTitle.fill('Private draft after a failed save')
+  await button(t,'Retry draft sync').waitFor()
+  assert.equal(await draftTitle.inputValue(),'Private draft after a failed save')
+  const afterFailure=await fixture.rpc(fixture.teacher,'workspace_get',sid)
+  assert.equal(afterFailure.draft.slides[1].title,'Three quarters','A failed write leaves the acknowledged draft intact')
+  await see(l,'Three quarters')
+ }finally{
+  await t.unroute('**/rpc',failDraftSave)
+ }
+ await button(t,'Retry draft sync').click()
+ await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
+ const retrySaved=await fixture.rpc(fixture.teacher,'workspace_get',sid)
+ assert.equal(retrySaved.draft.slides[1].title,'Private draft after a failed save','Retry saves the retained local draft')
+ await draftTitle.fill('Three quarters')
+ await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
+ await t.getByText('Prepare slides',{exact:true}).locator('xpath=../..').getByRole('button',{name:'Close',exact:true}).click()
  const recovered=await open('teacher',360,780,'?resumeRoom='+sid)
  await dialog(recovered.page).waitFor()
  await assertStageUsesViewport(recovered.page,0.62)
@@ -881,6 +935,9 @@ try{
  await slideTools.click()
  assert.equal(await dragSlideTools.evaluate(element=>element===document.activeElement),true,'Restore returns focus to the drag handle')
  assert.deepEqual(await dragSlideTools.boundingBox(),afterMove,'Restore retains the preferred position')
+ const savedPopup=await lp.evaluate(()=>JSON.parse(sessionStorage.getItem('vibeschool.canvas.tools.Slide tools')??'null'))
+ assert.equal(savedPopup.side,'right')
+ assert.ok(savedPopup.position&&Number.isFinite(savedPopup.position.y),'The preferred position is saved in the tab')
  await minimal.getByRole('button',{name:'Move tools to left'}).click()
  const dockedTools=await dragSlideTools.boundingBox()
  await minimal.getByRole('button',{name:'Reset tools position'}).click()
@@ -934,9 +991,13 @@ try{
  await slideCanvas.getByRole('button',{name:'Edit text on canvas',exact:true}).click()
  await inlineText.evaluate(input=>input.setSelectionRange(7,13))
  await inlineText.press('Control+b')
+ const tapItalic=slideCanvas.getByRole('button',{name:'Italic selected text',exact:true})
+ await tapItalic.click()
+ assert.deepEqual(await inlineText.evaluate(input=>[input.selectionStart,input.selectionEnd,input===document.activeElement]),[7,13,true],'The formatting button keeps selection and focus')
  await inlineText.press('Control+Enter')
  await slideDrawing.locator('tspan[font-weight="bold"]').getByText('canvas',{exact:true}).waitFor()
  assert.equal(await slideDrawing.locator('tspan[font-weight="bold"]').count(),1,'Only the selected range is formatted')
+ assert.equal(await slideDrawing.locator('tspan[font-style="italic"]').filter({hasText:/^canvas$/}).count(),1,'The tap control formats only the selected word')
  await slideCanvas.getByRole('button',{name:'Undo',exact:true}).click()
  assert.equal(await slideDrawing.locator('tspan[font-weight="bold"]').count(),0,'Undo removes only the range formatting')
  await slideDrawing.getByText('Before canvas edit',{exact:true}).waitFor()
@@ -1119,6 +1180,36 @@ try{
  await boardWorkspace.getByRole('button',{name:'Fit canvas',exact:true}).click()
  assert.equal(await drawing.getAttribute('viewBox'),beforePinch,'Fit restores the full page')
  assert.deepEqual(await readPositions(),fixedObjects,'Fit leaves the document unchanged')
+ const svgDownload=lp.waitForEvent('download')
+ await boardWorkspace.getByRole('button',{name:'Export SVG',exact:true}).click()
+ const exported=readFileSync(await (await svgDownload).path(),'utf8')
+ const exportScene=await lp.evaluate(svg=>{
+  const root=new DOMParser().parseFromString(svg,'image/svg+xml')
+  return {viewBox:root.documentElement.getAttribute('viewBox'),geometry:[...root.querySelectorAll('[data-object]')].map(object=>object.getAttribute('transform')),privateControls:root.querySelectorAll('[data-selection-outline], [data-rotation-control], [data-resize-handle]').length}
+ },exported)
+ assert.deepEqual(exportScene,{viewBox:'0 0 320 220',geometry:fixedObjects,privateControls:0},'SVG export preserves committed geometry and excludes editor controls')
+ if(measureCanvas){
+  await boardTools.click()
+  await drawing.focus()
+  const times=[]
+  const object=drawing.locator('[data-selection-outline]').locator('..')
+  for(let i=0;i<20;i++){
+   const old=await object.getAttribute('transform')
+   const begin=performance.now()
+   await drawing.press(i%2?'ArrowLeft':'ArrowRight')
+   await object.evaluate(async(element,old)=>{
+    await new Promise(requestAnimationFrame)
+    if(element.getAttribute('transform')===old)throw Error('Measurement did not move the object')
+   },old)
+   times.push(performance.now()-begin)
+  }
+  assert.deepEqual(await readPositions(),fixedObjects)
+  console.log('Canvas loopback Chromium timings (ms)',JSON.stringify({
+   viewport:'360x780',boardObjects:fixedObjects.length,
+   keyDispatchToNextFrame:percentiles(times),teacherClickToViberVisible:percentiles(publicationTimes),
+  }))
+  await boardTools.click()
+ }
  await boardTools.click()
 
 
@@ -1321,6 +1412,50 @@ try{
  await bl.bringToFront()
  await bl.getByText('This session has ended.').waitFor()
  await bookedTeacher.context.close();await bookedLearner.context.close()
+
+ const parts=await open('teacher',980,780,'?canvasParts=1')
+ const partsPage=parts.page
+ await partsPage.evaluate(()=>sessionStorage.setItem('vibeschool.canvas.tools.First tool palette',JSON.stringify({side:'left',position:null})))
+ await partsPage.reload()
+ const firstTools=button(partsPage,'First tool palette'),secondTools=button(partsPage,'Second tool palette')
+ await firstTools.click()
+ await secondTools.click()
+ const firstHandle=button(partsPage,'Drag First tool palette or move with arrow keys')
+ await firstHandle.press('Escape')
+ assert.equal(await secondTools.getAttribute('aria-expanded'),'false','Escape dismisses the top popup even when another popup has focus')
+ assert.equal(await firstTools.getAttribute('aria-expanded'),'true')
+ assert.equal(await secondTools.evaluate(element=>document.activeElement===element),true)
+ await firstHandle.press('ArrowDown')
+ const preferred=await firstHandle.boundingBox()
+ await partsPage.reload()
+ await firstTools.click()
+ assert.deepEqual(await firstHandle.boundingBox(),preferred,'The preferred position survives remounting in the same tab')
+ await button(partsPage,'Select').click()
+ const privateCanvas=partsPage.getByRole('img',{name:'Editable drawing board'})
+ await privateCanvas.locator('[data-object="photo"]').click()
+ const privateCopy=await privateCanvas.evaluate(canvas=>{
+  canvas.focus()
+  const clipboardData=new DataTransfer()
+  canvas.dispatchEvent(new ClipboardEvent('copy',{bubbles:true,cancelable:true,clipboardData}))
+  return [...clipboardData.types].map(type=>[type,clipboardData.getData(type)])
+ })
+ assert.deepEqual(privateCopy.map(([type])=>type),['application/x-vibeschool-canvas-local'],'Photo copy must not place its asset reference on the system clipboard')
+ async function pastePrivate(entries){
+  await privateCanvas.evaluate((canvas,entries)=>{
+   const clipboardData=new DataTransfer()
+   for(const [type,value] of entries)clipboardData.setData(type,value)
+   canvas.dispatchEvent(new ClipboardEvent('paste',{bubbles:true,cancelable:true,clipboardData}))
+  },entries)
+ }
+ await pastePrivate([[privateCopy[0][0],'wrong-token']])
+ assert.equal(await privateCanvas.locator('[data-object]').count(),1,'Unknown photo tokens are ignored')
+ await pastePrivate(privateCopy)
+ assert.equal(await privateCanvas.locator('[data-object]').count(),2,'A valid photo token copies within the original canvas')
+ await partsPage.reload()
+ await button(partsPage,'Select').click()
+ await pastePrivate(privateCopy)
+ assert.equal(await privateCanvas.locator('[data-object]').count(),1,'A photo token expires when its editor is replaced')
+ await parts.context.close()
  assert.deepEqual(errors,[],'Browser runtime errors')
  console.log('PASS: actual responsive classroom UI with synthetic authenticated RPC transport, separate learner views, library reuse, draft recovery, slide navigation, board, private workpad, one-tap polls, hand acknowledgement, quiz reveal, offline/reconnect, outsider denial and ended history')
 }catch(e){

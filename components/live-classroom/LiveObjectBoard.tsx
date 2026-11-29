@@ -1,7 +1,7 @@
 'use client'
 import {ArrowUpRight, Combine, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
-import {useEffect,useRef,useState,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
+import {useEffect,useImperativeHandle,useRef,useState,type Ref,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
@@ -76,7 +76,7 @@ function marksAfterTextChange(before:string,after:string,marks:number[],base:num
  while(tail<from.length-start&&tail<to.length-start&&from[from.length-tail-1]===to[to.length-tail-1])tail++
  return [...marks.slice(0,start),...to.slice(start,to.length-tail).map(()=>base),...marks.slice(from.length-tail)]
 }
-function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(original:BoardObject,text?:string,runs?:BoardTextRun[])=>void}){
+function InlineBoardText({object,onFinish,emphasisControl}:{object:BoardObject;emphasisControl:Ref<(bit:number)=>void>;onFinish:(original:BoardObject,text?:string,runs?:BoardTextRun[])=>void}){
  const field=useRef<HTMLTextAreaElement>(null)
  const finished=useRef(false)
  const original=useRef(object)
@@ -96,6 +96,16 @@ function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(origina
   if(text!==undefined)reconcile(text)
   onFinish(original.current,text,boardTextRuns(marks.current,base))
  }
+ function applyEmphasis(bit:number){
+  const input=field.current
+  if(!input||composing.current||input.selectionStart===input.selectionEnd)return
+  reconcile(input.value)
+  const start=Array.from(input.value.slice(0,input.selectionStart)).length
+  const end=Array.from(input.value.slice(0,input.selectionEnd)).length
+  const remove=marks.current.slice(start,end).every(mark=>(mark&bit)!==0)
+  for(let i=start;i<end;i++)marks.current[i]=remove?marks.current[i]&~bit:marks.current[i]|bit
+ }
+ useImperativeHandle(emphasisControl,()=>applyEmphasis)
  const style=object.textStyle
  return <foreignObject width={Math.max(70,object.w)} height={Math.max(34,object.h)}>
   <textarea ref={field} aria-label="Edit text on canvas" aria-keyshortcuts="Control+B Control+I Control+U Meta+B Meta+I Meta+U" title="Select text, then use Ctrl or Command with B, I, or U" className={styles.inlineBoardText}
@@ -128,11 +138,7 @@ function InlineBoardText({object,onFinish}:{object:BoardObject;onFinish:(origina
     const bit=key==='b'?1:key==='i'?2:key==='u'?4:0
     if(!bit||input.selectionStart===input.selectionEnd||event.altKey)return
     event.preventDefault()
-    reconcile(input.value)
-    const start=Array.from(input.value.slice(0,input.selectionStart)).length
-    const end=Array.from(input.value.slice(0,input.selectionEnd)).length
-    const remove=marks.current.slice(start,end).every(mark=>(mark&bit)!==0)
-    for(let i=start;i<end;i++)marks.current[i]=remove?marks.current[i]&~bit:marks.current[i]|bit
+    applyEmphasis(bit)
    }}/>
  </foreignObject>
 }
@@ -160,6 +166,7 @@ type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
 type Pinch={ids:[number,number];distance:number;zoom:number;cameraCenter:Point;anchor:Point;screenToWorld:DOMMatrix}
 const midpoint=(a:Point,b:Point)=>new DOMPoint((a.x+b.x)/2,(a.y+b.y)/2)
+const privatePhotoClipboardType='application/x-vibeschool-canvas-local'
 const canvasClipboardType='application/x-vibeschool-canvas'
 const primaryTools = [
  ['select', 'Select', MousePointer2], ['pan', 'Hand', Hand], ['pen', 'Pen', Pen],
@@ -200,7 +207,7 @@ function BoardTextEditor({value,disabled,multiline,onChange}:{value:string;disab
  </label>
 }
 const textEmphasis=[['bold','Bold',Bold],['italic','Italic',Italic],['underline','Underline',Underline]] as const
-function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:boolean;onChange:(patch:Partial<BoardObject>)=>void}){
+function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:BoardObject;disabled:boolean;onRangeEmphasis?:(bit:number)=>void;onChange:(patch:Partial<BoardObject>)=>void}){
  const style=object.textStyle??{}
  function format(patch:BoardTextStyle){
   const textStyle={...style,size:Math.max(11,Math.min(32,object.h)),...object.textStyle,...patch}
@@ -208,7 +215,7 @@ function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:
   onChange({textStyle,h:Math.min(440,Math.max(object.h,Math.ceil(lines*textStyle.size*1.25)))})
  }
  return <div className={styles.boardTools+' '+styles.boardIconToolbar} role="group" aria-label="Text formatting">
-  {textEmphasis.map(([key,label,Icon])=><button key={key} type="button" aria-label={label} title={label} aria-pressed={!!style[key]} disabled={disabled} onClick={()=>format({[key]:!style[key]})}><Icon aria-hidden="true"/></button>)}
+  {textEmphasis.map(([key,label,Icon],index)=><button key={key} type="button" aria-label={onRangeEmphasis?label+" selected text":label} title={onRangeEmphasis?label+" selected text":label} aria-pressed={onRangeEmphasis?undefined:!!style[key]} disabled={disabled} onPointerDown={event=>{if(onRangeEmphasis)event.preventDefault()}} onClick={()=>onRangeEmphasis?onRangeEmphasis(1<<index):format({[key]:!style[key]})}><Icon aria-hidden="true"/></button>)}
   <label>Font<select value={style.font??'sans-serif'} disabled={disabled} onChange={event=>format({font:event.target.value as BoardTextStyle['font']})}>{BOARD_TEXT_FONTS.map(font=><option key={font} value={font}>{font}</option>)}</select></label>
   <label>Size<select value={style.size??''} disabled={disabled} onChange={event=>format({size:Number(event.target.value)})}><option value="" disabled>Auto</option>{Array.from({length:31},(_,index)=>index+10).map(size=><option key={size}>{size}</option>)}</select></label>
   <label>Alignment<select value={style.align??'left'} disabled={disabled} onChange={event=>format({align:event.target.value as BoardTextStyle['align']})}>{BOARD_TEXT_ALIGNMENTS.map(align=><option key={align}>{align}</option>)}</select></label>
@@ -236,6 +243,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<Pinch|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
+ const photoClipboard=useRef<{token:string;objects:BoardObject[]}|null>(null)
  const [extendSelection,setExtendSelection]=useState(false)
  const directlySelected=new Set(selectionIds)
  const selectedGroups=new Set(doc.objects.filter(object=>directlySelected.has(object.id)&&object.groupId).map(object=>object.groupId))
@@ -245,6 +253,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const selected=selectedObject?.id
  function setSelected(id:string|null){setSelectionIds(id?[id]:[])}
  const [textEditing,setTextEditing]=useState<string|null>(null)
+ const inlineEmphasis=useRef<((bit:number)=>void)|null>(null)
  const inlineTextObject=!disabled?doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked):undefined
 
  const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return false}setMessage('');if(encoded!==value)onChange(encoded);return true}
@@ -258,7 +267,10 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  function copyObjects(event:ClipboardEvent<SVGSVGElement>){
   if(event.target!==event.currentTarget||disabled||tool!=='select'||!selectedObjects.length)return
   if(selectedObjects.some(object=>object.kind==='image')){
-   setMessage('Copy is unavailable for selections that include photos.')
+   const token=crypto.randomUUID()
+   photoClipboard.current={token,objects:selectedObjects}
+   event.preventDefault()
+   event.clipboardData.setData(privatePhotoClipboardType,token)
    return
   }
   const encoded=encodeBoard({...emptyBoard(),objects:selectedObjects})
@@ -268,11 +280,25 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  }
  function pasteObjects(event:ClipboardEvent<SVGSVGElement>){
   if(event.target!==event.currentTarget||disabled||tool!=='select'||gesture.current)return
-  const copied=decodeBoard(event.clipboardData.getData(canvasClipboardType))
-  if(!copied?.objects.length||copied.objects.some(object=>object.kind==='image'))return
+  const token=event.clipboardData.getData(privatePhotoClipboardType)
+  const local=photoClipboard.current
+  let objects:BoardObject[]|undefined
+  if(token){
+   if(!local||local.token!==token)return
+   // Keep private photos inside the same authorized canvas. The clipboard carries only a token.
+   const assets=local.objects.filter(object=>object.kind==='image')
+   if(assets.some(photo=>!doc.objects.some(current=>current.id===photo.id&&
+    JSON.stringify(current.image)===JSON.stringify(photo.image)&&
+    JSON.stringify(current.preparedImage)===JSON.stringify(photo.preparedImage))))return
+   objects=local.objects
+  }else{
+   objects=decodeBoard(event.clipboardData.getData(canvasClipboardType))?.objects
+   if(objects?.some(object=>object.kind==='image'))return
+  }
+  if(!objects?.length)return
   event.preventDefault()
   const groups=new Map<string,string>()
-  const copies=copied.objects.map(object=>{
+  const copies=objects.map(object=>{
    if(object.groupId&&!groups.has(object.groupId))groups.set(object.groupId,crypto.randomUUID().replaceAll('-',''))
    return {...object,id:crypto.randomUUID().replaceAll('-',''),groupId:object.groupId?groups.get(object.groupId):undefined}
   })
@@ -469,7 +495,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   gesture.current=null;latest.current=null;setPreview(null)
  }
  function exportCurrent(format:'svg'|'png'){
-  if(!svg.current||doc.objects.some(object=>object.kind==='image'))return
+  if(!svg.current||gesture.current||inlineTextObject||doc.objects.some(object=>object.kind==='image'))return
   const clone=svg.current.cloneNode(true) as SVGSVGElement;clone.querySelectorAll('[data-selection-outline], [data-resize-handle], [data-rotation-control], foreignObject').forEach(handle=>handle.remove());clone.setAttribute('xmlns','http://www.w3.org/2000/svg');clone.setAttribute('viewBox','0 0 320 220');clone.setAttribute('width','960');clone.setAttribute('height','660')
   const url=URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)],{type:'image/svg+xml'}))
   const save=(u:string,ext:string)=>{const link=document.createElement('a');link.href=u;link.download='vibeschool-board-'+page+'.'+ext;link.click()}
@@ -480,7 +506,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   {primaryTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select'){setSelected(null);setExtendSelection(false)}}}><Icon aria-hidden="true"/></button>)}
   {tool==='select'&&<button type="button" aria-label="Multi-select" title="Multi-select" aria-pressed={extendSelection} disabled={disabled} onClick={()=>setExtendSelection(value=>!value)}><Combine aria-hidden="true"/></button>}
   {!disabled&&<details ref={shapesMenu} className={styles.boardShapesMenu} onKeyDown={event=>{
-   if(event.key==='Escape'&&shapesMenu.current){shapesMenu.current.open=false;shapesMenu.current.querySelector('summary')?.focus()}
+   if(event.key==='Escape'&&shapesMenu.current?.open){
+    event.preventDefault();event.stopPropagation()
+    shapesMenu.current.open=false
+    shapesMenu.current.querySelector('summary')?.focus()
+   }
   }}>
    <summary title="Shapes" aria-label="Shapes" data-active={shapeTools.some(([value])=>value===tool)}><Shapes aria-hidden="true"/></summary>
    <div className={styles.boardTools} role="group" aria-label="Drawing shapes">
@@ -511,7 +541,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   <div className={styles.boardTools}><input ref={textInput} aria-label="Board text" onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();add('text')}}} placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
   <div className={styles.boardTools}><select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button disabled={disabled} onClick={()=>add('diagram')}>Insert diagram</button></div>
   {allowInstruments&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
-  <div className={styles.boardTools}>{doc.objects.some(object=>object.kind==='image')?<small>Board export is unavailable for classroom photos.</small>:<><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
+  <div className={styles.boardTools}>{doc.objects.some(object=>object.kind==='image')?<small>Board export is unavailable for classroom photos.</small>:<><button disabled={!!inlineTextObject} onClick={()=>exportCurrent('svg')}>Export SVG</button><button disabled={!!inlineTextObject} onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowInstruments&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
@@ -524,7 +554,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
    patchObject({text,textStyle,textRuns,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
   }}/>}
-  {(allowAdjustable||floatingTools)&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject}/>}
+  {(allowAdjustable||floatingTools)&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject} onRangeEmphasis={inlineTextObject?.id===selectedObject.id?bit=>inlineEmphasis.current?.(bit):undefined}/>}
   <div className={styles.boardTools}>
    {selectedObject.preparedImage&&<label>Image fit<select value={selectedObject.preparedImage.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({preparedImage:{...selectedObject.preparedImage!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
@@ -565,7 +595,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}

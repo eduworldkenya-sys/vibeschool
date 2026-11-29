@@ -4,12 +4,12 @@ import {clampOverlayPosition,overlayDragPosition,overlayKeyboardPosition,type Ov
  * Consumers own open/close, content, focus return and business actions. No document writes.
  * The drag handle must be a dedicated focusable control, not a text field or action button.
  */
-export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, handle:HTMLElement){
+export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, handle:HTMLElement,preferred:OverlayPoint|null=null,onPositionChange?:(position:OverlayPoint|null)=>void){
  const view=workspace.ownerDocument.defaultView
  if(!view)throw new Error('Canvas overlay requires a mounted workspace')
  const viewport=view.visualViewport
- let position:OverlayPoint|null=null
- let drag:{id:number;grab:OverlayPoint;origin:OverlayPoint}|null=null
+ let position=preferred
+ let drag:{id:number;grab:OverlayPoint;original:OverlayPoint|null}|null=null
  let disposed=false
  const initial={left:overlay.style.left,top:overlay.style.top,right:overlay.style.right,bottom:overlay.style.bottom}
  const dimensions=()=>({workspace:{width:workspace.clientWidth,height:workspace.clientHeight},overlay:{width:overlay.offsetWidth,height:overlay.offsetHeight}})
@@ -47,7 +47,7 @@ export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, 
   if(disposed||drag||!e.isPrimary||e.button!==0)return
   const p=local(e.clientX,e.clientY),at=current()
   try{handle.setPointerCapture(e.pointerId)}catch{return}
-  drag={id:e.pointerId,grab:{x:p.x-at.x,y:p.y-at.y},origin:at}
+  drag={id:e.pointerId,grab:{x:p.x-at.x,y:p.y-at.y},original:position}
   e.preventDefault();e.stopPropagation();handle.focus({preventScroll:true})
  }
  function move(e:PointerEvent){
@@ -55,25 +55,25 @@ export function attachCanvasOverlay(workspace:HTMLElement, overlay:HTMLElement, 
   const d=dimensions();apply(overlayDragPosition(local(e.clientX,e.clientY),drag.grab,d.workspace,d.overlay))
   e.preventDefault();e.stopPropagation()
  }
- function end(e:PointerEvent){if(drag?.id===e.pointerId){release();e.stopPropagation()}}
+ function end(e:PointerEvent){if(drag?.id===e.pointerId){release();onPositionChange?.(position);e.stopPropagation()}}
  function cancel(e:PointerEvent){
   if(drag?.id!==e.pointerId)return
-  const origin=drag.origin;release();apply(origin);e.stopPropagation()
+  position=drag.original;release();reflow();e.stopPropagation()
  }
  function keyboard(e:KeyboardEvent){
   if(e.target!==handle||e.altKey||e.ctrlKey||e.metaKey)return
-  if(e.key==='Escape'&&drag){const origin=drag.origin;release();apply(origin);e.preventDefault();e.stopPropagation();return}
+  if(e.key==='Escape'&&drag){position=drag.original;release();reflow();e.preventDefault();e.stopPropagation();return}
   const d=dimensions(),next=overlayKeyboardPosition(current(),e.key,d.workspace,d.overlay,e.shiftKey?4:16)
   if(!next)return
-  e.preventDefault();e.stopPropagation();apply(next)
+  e.preventDefault();e.stopPropagation();apply(next);onPositionChange?.(position)
  }
  const observer=new ResizeObserver(reflow);observer.observe(workspace);observer.observe(overlay)
  handle.addEventListener('pointerdown',down);handle.addEventListener('pointermove',move)
  handle.addEventListener('pointerup',end);handle.addEventListener('pointercancel',cancel);handle.addEventListener('lostpointercapture',cancel)
- handle.addEventListener('keydown',keyboard)
+ handle.addEventListener('keydown',keyboard);reflow()
  view.addEventListener('resize',reflow);viewport?.addEventListener('resize',reflow);viewport?.addEventListener('scroll',reflow)
  return {
-  reset(){release();position=null;reflow()},
+  reset(){release();position=null;reflow();onPositionChange?.(null)},
   dispose(){if(disposed)return;release();disposed=true;observer.disconnect();view.removeEventListener('resize',reflow);viewport?.removeEventListener('resize',reflow);viewport?.removeEventListener('scroll',reflow);handle.removeEventListener('pointerdown',down);handle.removeEventListener('pointermove',move);handle.removeEventListener('pointerup',end);handle.removeEventListener('pointercancel',cancel);handle.removeEventListener('lostpointercapture',cancel);handle.removeEventListener('keydown',keyboard);Object.assign(overlay.style,initial)}
  }
 }
