@@ -892,3 +892,22 @@
  color:inherit;
  background:transparent;
 }
+
+/* Focused slide content inside the existing VibeClassRoom shell. */
+.vibeSlides{display:flex;flex:1;flex-direction:column;min-width:0;min-height:0;width:100%;height:100%;overflow:hidden;background:#fff;color:#172033}
+.vibeSlideBar{display:flex;align-items:center;gap:5px;min-width:0;padding:4px 6px;flex-shrink:0;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+.vibeSlideSpacer{flex:1}
+.vibeSlides .vibeSlideBar button,.vibeSlides .vibeSlideRail>button{min-height:32px;padding:4px 6px;border:1px solid #dce3ee;border-radius:4px;background:#fff;color:#172033}
+.vibeSlides .vibeSlideBar .vibeSlideShow{background:#0b5cff;color:#fff;border-color:#0b5cff}
+.vibeSlideGrid{flex:1;min-height:0;display:grid;grid-template-columns:104px minmax(0,1fr);overflow:hidden}
+.vibeSlideGrid[data-collapsed=true]{grid-template-columns:minmax(0,1fr)}
+.vibeSlideRail{display:flex;flex-direction:column;gap:5px;padding:5px;background:#f1f5f9;overflow:auto;border-right:1px solid #e2e8f0}
+.vibeSlides .vibeSlideRail>button{padding:2px;min-width:0;flex-shrink:0}
+.vibeSlides .vibeSlideRail>button[aria-pressed=true]{border:2px solid #0b5cff}
+.vibeSlideCanvas{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto;background:#fff;padding:0;gap:0}
+.vibeSlideCanvas>.canvasToolRail{flex-shrink:0;padding:4px 6px;border-bottom:1px solid #e2e8f0}
+.vibeSlideCanvas .presentationCanvas:not([data-mini=true]){width:100%;max-width:none;min-height:0;margin:0;flex:1;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
+.vibeSlideCanvas>.slideWorkspace{min-height:0;flex:1;display:flex;flex-direction:column}
+.vibeSlides .canvasToolRail button{min-height:32px;padding:4px 6px;color:#172033;border-color:#dce3ee}
+.vibeSlides .canvasToolRail button[aria-pressed=true]{background:#eaf1ff;color:#0b5cff;border-color:#0b5cff}
+@media(max-width:640px){.vibeSlideGrid{grid-template-columns:64px minmax(0,1fr)}.vibeSlideBar{gap:4px;padding:3px 5px}.vibeSlideBar small{font-size:10px}.vibeSlideCanvas .canvasToolRail{flex-wrap:wrap}}
