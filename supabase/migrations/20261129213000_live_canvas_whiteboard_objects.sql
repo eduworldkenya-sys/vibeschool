@@ -93,18 +93,22 @@ REVOKE ALL ON FUNCTION vibe_live.valid_object_board(text) FROM PUBLIC,anon,authe
 
 CREATE FUNCTION vibe_live.board_photos_allowed(body text,room_id uuid,require_shared boolean)
 RETURNS boolean LANGUAGE plpgsql STABLE SET search_path='' AS $$
-DECLARE image jsonb;
+DECLARE image jsonb; asset_session uuid; asset_mime text; asset_shared timestamptz; asset_uploader uuid;
 BEGIN
  IF left(body,8) IS DISTINCT FROM 'VBOARD1:' THEN RETURN true; END IF;
  IF NOT vibe_live.valid_object_board(body,true) THEN RETURN false; END IF;
  FOR image IN SELECT obj->'image' FROM jsonb_array_elements((substr(body,9)::jsonb)->'objects') obj WHERE obj->>'kind'='image' LOOP
-  IF (image->>'roomId')::uuid<>room_id OR NOT EXISTS(
-   SELECT 1 FROM public.live_classroom_assets a
-    WHERE a.id=(image->>'fileId')::uuid AND a.session_id=room_id
-     AND a.mime_type IN ('image/jpeg','image/png','image/webp')
-     AND ((require_shared AND a.shared_at IS NOT NULL) OR
-          (NOT require_shared AND (a.shared_at IS NOT NULL OR a.uploader_id=auth.uid())))
-  ) THEN RETURN false; END IF;
+  IF (image->>'roomId')::uuid<>room_id THEN RETURN false; END IF;
+  SELECT a.session_id,a.mime_type,a.shared_at,a.uploader_id
+   INTO asset_session,asset_mime,asset_shared,asset_uploader
+   FROM public.live_classroom_assets a WHERE a.id=(image->>'fileId')::uuid;
+  IF NOT FOUND THEN
+   -- A draft can retain a placeholder after a file is deleted.
+   IF require_shared THEN RETURN false; END IF;
+   CONTINUE;
+  END IF;
+  IF asset_session<>room_id OR asset_mime NOT IN ('image/jpeg','image/png','image/webp')
+   OR (asset_shared IS NULL AND (require_shared OR asset_uploader IS DISTINCT FROM auth.uid())) THEN RETURN false; END IF;
  END LOOP;
  RETURN true;
 END;

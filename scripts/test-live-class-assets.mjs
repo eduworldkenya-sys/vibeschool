@@ -94,6 +94,15 @@ try {
   assert.equal((await rpc(a,'get',photoRoom.id)).prompt.body,body)
   assert.deepEqual((await rows(a,'select id from public.live_classroom_assets where session_id=$1',[photoRoom.id])).rows,[{id:photoId}])
   assert.deepEqual((await rows(outsider,'select id from public.live_classroom_assets where session_id=$1',[photoRoom.id])).rows,[])
+  await rows(teacher,'update public.live_classroom_assets set shared_at=null where id=$1',[photoId])
+  await rows(teacher,"delete from storage.objects where bucket_id='vibe-live-private' and name=$1",[photo.object_path])
+  await rows(teacher,'delete from public.live_classroom_assets where id=$1',[photoId])
+  const secondPage='VBOARD1:'+JSON.stringify({page:2,total:2,background:'grid',objects:[]})
+  const edited={...draft,board:secondPage,boardPages:[body,secondPage],boardPage:1}
+  assert.equal((await rpc(teacher,'workspace_save',photoRoom.id,null,{revision:1,draft:edited})).revision,2)
+  assert.deepEqual((await rpc(teacher,'workspace_get',photoRoom.id)).draft.boardPages,[body,secondPage])
+  const afterDelete=await rpc(teacher,'get',photoRoom.id)
+  await assert.rejects(rpc(teacher,'publish',photoRoom.id,afterDelete.version,{kind:'board',body}),/live_invalid_board/)
   const policies=(await db.query("select policyname from pg_policies where schemaname='storage' and tablename='objects' and policyname like 'live_file_%'")).rows
   assert.equal(policies.length,3)
   console.log('PASS: private PDF/photo bucket, sharing, joined-only learners, revocation, ended read and storage RLS')

@@ -236,8 +236,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const shapesMenu=useRef<HTMLDetailsElement>(null)
  const textInput=useRef<HTMLInputElement>(null)
  const alive=useRef(false)
- const uploadState=useRef({doc,disabled,onChange,value})
- uploadState.current={doc,disabled,onChange,value}
+ const uploadState=useRef({doc,disabled,onChange,value,tool,roomId,roomStatus,allowRoomPhotos})
+ uploadState.current={doc,disabled,onChange,value,tool,roomId,roomStatus,allowRoomPhotos}
  const [uploading,setUploading]=useState(false)
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
@@ -296,7 +296,10 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
     const fileIds=[...new Set(transfer.objects.flatMap(object=>object.image?[object.image.fileId]:[]))]
     const {data,error}=await supabase.from('live_classroom_assets').select('id')
      .eq('session_id',roomId).in('id',fileIds).in('mime_type',['image/jpeg','image/png','image/webp'])
-    if(!alive.current||uploadState.current.disabled||uploadState.current.value!==snapshot.value||gesture.current||roomPhotoCopy!==transfer||transfer.expires<=Date.now())return
+    const current=uploadState.current
+    if(!alive.current||current.disabled||current.value!==snapshot.value||current.tool!=='select'||
+     current.roomId!==transfer.roomId||current.roomStatus!=='active'||!current.allowRoomPhotos||
+     gesture.current||roomPhotoCopy!==transfer||transfer.expires<=Date.now())return
     if(error||data?.length!==fileIds.length){setMessage('One or more photos are unavailable in this classroom.');return}
     pasteSelection(transfer.objects)
     return
