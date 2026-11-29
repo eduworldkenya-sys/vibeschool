@@ -200,3 +200,7 @@ The initial scope is closed to speculative additions. Implementation findings ma
 Document completeness means the required behavior, boundaries, ownership, failure handling and acceptance tests are defined. It does not mean code is implemented, tested, certified, merged or deployed. Those claims require current repository and runtime evidence.
 
 Decision rule: if a change does not simplify classroom participation, help the teacher understand real classroom evidence, or resolve a demonstrated reliability or safety gap, it is not part of this update.
+
+### Release scope decision — 29 November 2026
+
+Assessment remains in scope: expose recorded live responses and existing workbook review status, including after class. Compute correctness only for exact explicitly keyed choices; polls, free-text responses and written-work review are not automatically scored. A response that is not recorded is not an incorrect answer. No new assessment, identity or attendance store. The existing first-join timestamp is evidence of joining; continuous attendance intervals and connection status require an authoritative lifecycle source and must remain unavailable until verified. Do not mislabel joining as continuous attendance. Formal exams, report cards and advanced analytics remain separate. This supersedes the earlier proposed deferral of assessment in PR #2200; it does not waive release gates.

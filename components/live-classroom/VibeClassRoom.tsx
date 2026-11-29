@@ -2,13 +2,14 @@
 import {useEffect,useRef,useState,type ReactNode,type Ref} from 'react'
 import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp} from 'lucide-react'
 import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
+import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
 
 type Waiting={studentId:string;name:string}
-type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
-export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,onOpenWorkspace}:Props){
+export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|null>(null)
   const [privateId,setPrivateId]=useState<string|null>(null)
   const privateViber=participants.find(p=>p.studentId===privateId)
@@ -88,7 +89,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
       {dialog&&dialog!=='end'&&<div ref={popupRef} className={styles.popup} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
         {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><strong>{dialog==='learners'?'Vibers':dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':'More tools'}</strong><button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
         {dialog==='learners'&&<>{privateViber?privateChat(privateViber,()=>setPrivateId(null)):<>
-          <ClassroomManager participants={participants} activityActive={activityActive} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>
+          <ClassroomManager participants={participants} activityActive={activityActive} currentPrompt={currentPrompt} history={history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>
           {waitingError&&<p role="alert">{waitingError}</p>}{waiting.length>0&&<><h3>Waiting room</h3><ul className={styles.roster}>{waiting.map(p=><li key={p.studentId}><span>{p.name}</span><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,true)}>Admit</button><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,false)}>Decline</button></li>)}</ul></>}<button type="button" onClick={()=>toggle('invite')}>Invite Vibers</button>
         </>}</>}
         {dialog==='hands'&&<>{!online&&<p role="status">Last available roster. Reconnect for updates.</p>}{participants.some(p=>p.needsHelp)?<ul className={styles.roster}>{participants.filter(p=>p.needsHelp).map(p=><li key={p.studentId}><span>{p.name}</span><button type="button" disabled={busy||!online} onClick={()=>onAcknowledge(p.studentId)}><Hand size={16}/> Acknowledge hand</button></li>)}</ul>:<p>No raised hands.</p>}</>}

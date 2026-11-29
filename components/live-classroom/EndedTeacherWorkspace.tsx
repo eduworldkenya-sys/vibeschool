@@ -4,14 +4,14 @@ import {useState,type ReactNode} from 'react'
 import {ArrowLeft,ArrowRight,BookOpen,CheckCircle2,ChevronLeft,ChevronRight,ClipboardList,FileText,FolderOpen,Users} from 'lucide-react'
 import styles from './EndedTeacherWorkspace.module.css'
 
-type Section='overview'|'materials'|'work'|'files'|'followup'
+type Section='overview'|'materials'|'work'|'vibers'|'files'|'followup'
 type Item={id:string;title:string;category:string;activity:boolean}
 type Props={
  title:string;audience:string;joined:number;items:Item[];onBack:()=>void;busy:boolean;error?:string;
- renderItem:(id:string)=>ReactNode;work:ReactNode;files:ReactNode;followup?:ReactNode
+ renderItem:(id:string)=>ReactNode;work:ReactNode;vibers?:ReactNode;files:ReactNode;followup?:ReactNode
 }
 
-export default function EndedTeacherWorkspace({title,audience,joined,items,onBack,busy,error,renderItem,work,files,followup}:Props){
+export default function EndedTeacherWorkspace({title,audience,joined,items,onBack,busy,error,renderItem,work,vibers,files,followup}:Props){
  const [section,setSection]=useState<Section>('overview')
  const [selected,setSelected]=useState<string|null>(null)
  const materials=items.filter(item=>!item.activity)
@@ -19,7 +19,7 @@ export default function EndedTeacherWorkspace({title,audience,joined,items,onBac
  const pages=section==='work'?activities:materials
  const current=pages.find(item=>item.id===selected)??pages[0]
  const index=current?pages.findIndex(item=>item.id===current.id):-1
- const tabs=[{id:'overview',name:'Overview',icon:CheckCircle2},{id:'materials',name:'Materials',icon:BookOpen},{id:'work',name:'Learner work',icon:ClipboardList},{id:'files',name:'Files',icon:FolderOpen},...(followup?[{id:'followup',name:'Follow-up',icon:FileText}]:[])] as {id:Section;name:string;icon:typeof BookOpen}[]
+ const tabs=[{id:'overview',name:'Overview',icon:CheckCircle2},{id:'materials',name:'Materials',icon:BookOpen},{id:'work',name:'Learner work',icon:ClipboardList},...(vibers?[{id:'vibers',name:'Vibers',icon:Users}]:[]),{id:'files',name:'Files',icon:FolderOpen},...(followup?[{id:'followup',name:'Follow-up',icon:FileText}]:[])] as {id:Section;name:string;icon:typeof BookOpen}[]
  function open(id:Section){setSection(id);setSelected(null)}
  const tasks=[{id:'materials' as const,name:'Review teaching materials',description:materials.length+' presented pages and demonstrations',icon:BookOpen},{id:'work' as const,name:'Review learner work',description:activities.length?'Questions and written submissions':'No exercises or quizzes recorded',icon:ClipboardList},{id:'files' as const,name:'Manage shared files',description:'Photos and PDFs from this lesson',icon:FolderOpen},...(followup?[{id:'followup' as const,name:'Assign follow-up learning',description:'Give the lesson audience a saved presentation',icon:FileText}]:[])]
  return <main className={styles.root} aria-label="Completed lesson review">
@@ -35,6 +35,7 @@ export default function EndedTeacherWorkspace({title,audience,joined,items,onBac
    </div>}
    {section==='work'&&activities.length>0&&<div className={styles.subpanel}>{work}</div>}
   </section>}
+  {section==='vibers'&&vibers&&<section className={styles.panel} aria-label="Viber lesson evidence"><h2>Vibers</h2>{vibers}</section>}
   {section==='files'&&<section className={styles.panel} aria-label="Lesson files"><h2>Files</h2><p className={styles.muted}>Review saved photos and PDFs. Unsharing removes learner access.</p>{files}</section>}
   {section==='followup'&&followup&&<section className={styles.panel} aria-label="Follow-up learning"><h2>Follow-up learning</h2><p className={styles.muted}>Assign a saved presentation to this lesson’s eligible audience.</p>{followup}</section>}
  </main>
