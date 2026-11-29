@@ -1,4 +1,5 @@
 'use client'
+import {ArrowUpRight, Circle, Eraser, Hand, Highlighter, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
 import {useRef,useState,type PointerEvent} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
@@ -52,18 +53,42 @@ export function SharedObjectBoard({value,animate=false,roomId,ownerPreview=false
 type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
 const primaryTools = [
- ['select', 'Select'], ['pan', 'Hand'], ['pen', 'Pen'],
- ['highlighter', 'Highlighter'], ['erase', 'Eraser'],
+ ['select', 'Select', MousePointer2], ['pan', 'Hand', Hand], ['pen', 'Pen', Pen],
+ ['highlighter', 'Highlighter', Highlighter], ['erase', 'Eraser', Eraser],
 ] as const
 const shapeTools = [
- ['line', 'Line'], ['rectangle', 'Rectangle'], ['triangle', 'Triangle'],
- ['ellipse', 'Ellipse'], ['arrow', 'Arrow'],
+ ['line', 'Line', Minus], ['rectangle', 'Rectangle', Square], ['triangle', 'Triangle', Triangle],
+ ['ellipse', 'Ellipse', Circle], ['arrow', 'Arrow', ArrowUpRight],
 ] as const
 const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,Math.round(n)))
 const box=(points:Point[])=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(1,...points.map(p=>p.x-x)),h=Math.max(1,...points.map(p=>p.y-y));return {x,y,w,h,points:points.flatMap(p=>[clamp((p.x-x)*1000/w,0,1000),clamp((p.y-y)*1000/h,0,1000)])}}
+function BoardTextEditor({value,disabled,onChange}:{value:string;disabled:boolean;onChange:(value:string)=>void}){
+ const [draft,setDraft]=useState<string|null>(null)
+ const composing=useRef(false)
+ function update(text:string){
+  setDraft(text)
+  if(text.trim())onChange(text)
+ }
+ return <label className={styles.boardTextEditor}>Edit selected text
+  <input aria-label="Edit selected text" value={draft??value} maxLength={180} disabled={disabled}
+   onChange={event=>{
+    const text=event.target.value
+    if(composing.current)setDraft(text)
+    else update(text)
+   }}
+   onCompositionStart={()=>{composing.current=true}}
+   onCompositionEnd={event=>{composing.current=false;update(event.currentTarget.value)}}
+   onBlur={()=>setDraft(null)}
+   onKeyDown={event=>{if(event.key==='Enter'&&!composing.current&&!event.nativeEvent.isComposing){event.preventDefault();event.currentTarget.blur()}}}
+  />
+ </label>
+}
 export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
  const doc=boardFromLegacy(value,page,total)
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
+ const toolOptions=useRef<HTMLDetailsElement>(null)
+ const shapesMenu=useRef<HTMLDetailsElement>(null)
+ const textInput=useRef<HTMLInputElement>(null)
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;object?:BoardObject;resize?:boolean;pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
@@ -167,14 +192,22 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   if(format==='svg'){save(url,'svg');setTimeout(()=>URL.revokeObjectURL(url),1000);return}
   const image=new Image();image.onload=()=>{const canvas=document.createElement('canvas');canvas.width=960;canvas.height=660;canvas.getContext('2d')?.drawImage(image,0,0);URL.revokeObjectURL(url);canvas.toBlob(blob=>{if(!blob)return;const u=URL.createObjectURL(blob);save(u,'png');setTimeout(()=>URL.revokeObjectURL(u),1000)})};image.onerror=()=>{URL.revokeObjectURL(url);setMessage('Could not export this page.')};image.src=url
  }
- const toolbar=<div className={styles.boardTools} role="group" aria-label="Canvas tools">
-  {primaryTools.map(([value,label])=><button type="button" key={value} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select')setSelected(null)}}>{label}</button>)}
-  <select aria-label="Shapes" value={shapeTools.some(([value])=>value===tool)?tool:''} disabled={disabled} onChange={e=>{setTool(e.target.value as Tool);setSelected(null)}}>
-   <option value="" disabled>Shapes</option>
-   {shapeTools.map(([value,label])=><option key={value} value={value}>{label}</option>)}
-  </select>
-  <button type="button" disabled={disabled||!canUndo} onClick={onUndo}>Undo</button>
-  <button type="button" disabled={disabled||!canRedo} onClick={onRedo}>Redo</button>
+ const toolbar=<div className={styles.boardTools+' '+styles.boardIconToolbar} role="group" aria-label="Canvas tools">
+  {primaryTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} disabled={disabled} aria-pressed={tool===value} onClick={()=>{setTool(value);if(value!=='select')setSelected(null)}}><Icon aria-hidden="true"/></button>)}
+  {!disabled&&<details ref={shapesMenu} className={styles.boardShapesMenu} onKeyDown={event=>{
+   if(event.key==='Escape'&&shapesMenu.current){shapesMenu.current.open=false;shapesMenu.current.querySelector('summary')?.focus()}
+  }}>
+   <summary title="Shapes" aria-label="Shapes" data-active={shapeTools.some(([value])=>value===tool)}><Shapes aria-hidden="true"/></summary>
+   <div className={styles.boardTools} role="group" aria-label="Drawing shapes">
+    {shapeTools.map(([value,label,Icon])=><button type="button" key={value} title={label} aria-label={label} aria-pressed={tool===value} onClick={()=>{
+     setTool(value);setSelected(null)
+     if(shapesMenu.current){shapesMenu.current.open=false;shapesMenu.current.querySelector('summary')?.focus()}
+    }}><Icon aria-hidden="true"/></button>)}
+   </div>
+  </details>}
+  <button type="button" title="Text" aria-label="Text" disabled={disabled} onClick={()=>{if(toolOptions.current)toolOptions.current.open=true;textInput.current?.focus()}}><Type aria-hidden="true"/></button>
+  <button type="button" title="Undo" aria-label="Undo" disabled={disabled||!canUndo} onClick={onUndo}><Undo2 aria-hidden="true"/></button>
+  <button type="button" title="Redo" aria-label="Redo" disabled={disabled||!canRedo} onClick={onRedo}><Redo2 aria-hidden="true"/></button>
  </div>
  const settings=<div className={styles.boardTools}><label>Colour<select aria-label="Colour" disabled={disabled} value={color} onChange={e=>{const c=e.target.value as BoardColor;setColor(c)}}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><label>Width<select aria-label="Width" disabled={disabled} value={width} onChange={e=>{setWidth(+e.target.value)}}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label><label>Background<select aria-label="Background" value={doc.background} disabled={disabled} onChange={e=>commit({...doc,background:e.target.value as BoardDocument['background']})}><option value="plain">Plain</option><option value="grid">Grid</option><option value="ruled">Ruled</option></select></label></div>
  const controls=<>
@@ -182,14 +215,14 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   {photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:addImage}/>}
   {settings}
   <div className={styles.boardTools}><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page? Published history remains.'))commit({...doc,objects:[]})}}>Clear</button></div>
-  <div className={styles.boardTools}><input aria-label="Board text" placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
+  <div className={styles.boardTools}><input ref={textInput} aria-label="Board text" onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();add('text')}}} placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
   <div className={styles.boardTools}><select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button disabled={disabled} onClick={()=>add('diagram')}>Insert diagram</button></div>
   {allowAdjustable&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
   <div className={styles.boardTools}>{doc.objects.some(object=>object.image)?<small>Board export is unavailable for classroom photos.</small>:<><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowAdjustable&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
-  {selectedObject?.kind==='text'&&<label>Edit selected text<input aria-label="Edit selected text" value={selectedObject.text??''} maxLength={180} disabled={disabled||!!selectedObject.locked} onChange={e=>{if(e.target.value.trim())patchObject({text:e.target.value})}}/></label>}
+  {selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} onChange={text=>patchObject({text})}/>}
   <div className={styles.boardTools}>
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&<label>Object colour<select value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label>}
@@ -201,7 +234,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable}/></svg>
   {context}
   {message&&<small role="status">{message}</small>}
-  <details className={styles.boardToolOptions}>
+  <details ref={toolOptions} className={styles.boardToolOptions}>
    <summary>Insert and canvas settings</summary>
    {controls}
   </details>
