@@ -17,7 +17,7 @@ export type BoardTextStyle={
  align?:typeof BOARD_TEXT_ALIGNMENTS[number]
  list?:typeof BOARD_TEXT_LISTS[number]
 }
-export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle}
+export type BoardObject={id:string;kind:BoardKind;x:number;y:number;w:number;h:number;angle:number;color:BoardColor;stroke:number;locked?:boolean;groupId?:string;points?:number[];text?:string;diagram?:SlideDiagram;demo?:SlideDemo;image?:BoardImage;preparedImage?:PreparedBoardImage;textStyle?:BoardTextStyle}
 export type BoardDocument={background:'plain'|'grid'|'ruled';objects:BoardObject[];page:number;total:number}
 const PREFIX='VBOARD1:'
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isInteger(n)&&n>=min&&n<=max
@@ -26,6 +26,7 @@ export function validBoardObject(o:unknown):o is BoardObject {
  if(!o||typeof o!=='object')return false
  const x=o as BoardObject
  if(typeof x.id!=='string'||!/^[-a-zA-Z0-9]{1,40}$/.test(x.id)||!BOARD_KINDS.includes(x.kind)||!integer(x.x,-320,640)||!integer(x.y,-220,440)||!integer(x.w,1,640)||!integer(x.h,1,440)||!integer(x.angle,0,359)||!BOARD_COLORS.includes(x.color)||!integer(x.stroke,1,12)||(x.locked!==undefined&&typeof x.locked!=='boolean'))return false
+ if(x.groupId!==undefined&&(typeof x.groupId!=='string'||!/^[-a-zA-Z0-9]{1,40}$/.test(x.groupId)))return false
  const path=['pen','highlighter','line','arrow'].includes(x.kind)
  if(path){if(!Array.isArray(x.points)||x.points.length<2||x.points.length>480||x.points.length%2!==0||!x.points.every(n=>integer(n,0,1000)))return false}
  else if(x.points!==undefined)return false
@@ -58,7 +59,7 @@ export function validBoard(d:unknown):d is BoardDocument{
 }
 export function encodeBoard(d:BoardDocument):string{
  if(!validBoard(d))return ''
- const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,points:o.points,text:o.text,textStyle:o.textStyle,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
+ const objects=d.objects.map(o=>({id:o.id,kind:o.kind,x:o.x,y:o.y,w:o.w,h:o.h,angle:o.angle,color:o.color,stroke:o.stroke,locked:o.locked===true||undefined,groupId:o.groupId,points:o.points,text:o.text,textStyle:o.textStyle,diagram:o.diagram,preparedImage:o.preparedImage?{hash:o.preparedImage.hash,mime:o.preparedImage.mime,fit:o.preparedImage.fit}:undefined,image:o.image?{roomId:o.image.roomId,fileId:o.image.fileId,fit:o.image.fit}:undefined,demo:o.demo?{kind:o.demo.kind,a:o.demo.a,b:o.demo.b}:undefined}))
  const body=PREFIX+JSON.stringify({background:d.background,objects,page:d.page,total:d.total})
  return body.length<=BOARD_LIMIT?body:''
 }

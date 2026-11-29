@@ -1,12 +1,12 @@
 'use client'
 import {ArrowUpRight, Combine, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {createPortal} from 'react-dom'
-import {useEffect,useRef,useState,type PointerEvent,type ReactNode} from 'react'
+import {useEffect,useRef,useState,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
 import {TeachingModelOptions} from './TeachingModelPicker'
-import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
+import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,emptyBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
 import {LiveFilePresentation} from './LiveFilePresentation'
 import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
 import {CanvasToolPopup} from './CanvasToolPopup'
@@ -115,6 +115,7 @@ export function SharedObjectBoard({value,animate=false,roomId,ownerPreview=false
 }
 type Tool=BoardKind|'select'|'erase'|'pan'
 type Point={x:number;y:number}
+const canvasClipboardType='application/x-vibeschool-canvas'
 const primaryTools = [
  ['select', 'Select', MousePointer2], ['pan', 'Hand', Hand], ['pen', 'Pen', Pen],
  ['highlighter', 'Highlighter', Highlighter], ['erase', 'Eraser', Eraser],
@@ -191,16 +192,48 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const touches=useRef(new Map<number,Point>()),pinch=useRef<{distance:number;zoom:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const [extendSelection,setExtendSelection]=useState(false)
- const selection=new Set(selectionIds)
- const selectedObjects=doc.objects.filter(object=>selection.has(object.id))
+ const directlySelected=new Set(selectionIds)
+ const selectedGroups=new Set(doc.objects.filter(object=>directlySelected.has(object.id)&&object.groupId).map(object=>object.groupId))
+ const selectedObjects=doc.objects.filter(object=>directlySelected.has(object.id)||selectedGroups.has(object.groupId))
+ const selection=new Set(selectedObjects.map(object=>object.id))
  const selectedObject=selectedObjects.length===1?selectedObjects[0]:undefined
  const selected=selectedObject?.id
  function setSelected(id:string|null){setSelectionIds(id?[id]:[])}
  const [textEditing,setTextEditing]=useState<string|null>(null)
  const inlineTextObject=!disabled?doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked):undefined
 
- const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return}setMessage('');if(encoded!==value)onChange(encoded)}
+ const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return false}setMessage('');if(encoded!==value)onChange(encoded);return true}
  function patchObject(p:Partial<BoardObject>,allowLocked=false){if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return;commit({...doc,objects:doc.objects.map(o=>o.id===selected?{...o,...p}:o)})}
+ function setGroup(group:boolean){
+  if(disabled||selectedObjects.some(object=>object.locked))return
+  const groupId=group?crypto.randomUUID().replaceAll('-',''):undefined
+  const next={...doc,objects:doc.objects.map(object=>selection.has(object.id)?{...object,groupId}:object)}
+  if(commit(next))setSelectionIds(selectedObjects.map(object=>object.id))
+ }
+ function copyObjects(event:ClipboardEvent<SVGSVGElement>){
+  if(event.target!==event.currentTarget||disabled||tool!=='select'||!selectedObjects.length)return
+  if(selectedObjects.some(object=>object.kind==='image')){
+   setMessage('Copy is unavailable for selections that include photos.')
+   return
+  }
+  const encoded=encodeBoard({...emptyBoard(),objects:selectedObjects})
+  if(!encoded)return
+  event.preventDefault()
+  event.clipboardData.setData(canvasClipboardType,encoded)
+ }
+ function pasteObjects(event:ClipboardEvent<SVGSVGElement>){
+  if(event.target!==event.currentTarget||disabled||tool!=='select'||gesture.current)return
+  const copied=decodeBoard(event.clipboardData.getData(canvasClipboardType))
+  if(!copied?.objects.length||copied.objects.some(object=>object.kind==='image'))return
+  event.preventDefault()
+  const groups=new Map<string,string>()
+  const copies=copied.objects.map(object=>{
+   if(object.groupId&&!groups.has(object.groupId))groups.set(object.groupId,crypto.randomUUID().replaceAll('-',''))
+   return {...object,id:crypto.randomUUID().replaceAll('-',''),groupId:object.groupId?groups.get(object.groupId):undefined}
+  })
+  const moved=moveObjects({...emptyBoard(),objects:copies},copies,8,8)
+  if(commit({...doc,objects:[...doc.objects,...moved.objects]}))setSelectionIds(copies.map(object=>object.id))
+ }
  function finishInlineText(id:string,originalText:string,text?:string){
   setTextEditing(null)
   const object=doc.objects.find(item=>item.id===id)
@@ -280,12 +313,14 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(tool==='text'||tool==='diagram'||tool==='image')return
   let moving:BoardObject[]=[]
   if(tool==='select'&&o){
+   const members=o.groupId?doc.objects.filter(object=>object.groupId===o.groupId):[o]
    if(e.shiftKey||extendSelection){
-    setSelectionIds(ids=>ids.includes(o.id)?ids.filter(id=>id!==o.id):[...ids,o.id])
+    const memberIds=new Set(members.map(object=>object.id))
+    setSelectionIds(selection.has(o.id)?selectedObjects.filter(object=>!memberIds.has(object.id)).map(object=>object.id):[...selection,o.id])
     return
    }
    if(!selection.has(o.id))setSelected(o.id)
-   moving=selection.has(o.id)?selectedObjects:[o]
+   moving=selection.has(o.id)?selectedObjects:members
    if(moving.some(object=>object.locked))return
   }else{
    setSelected(null)
@@ -418,10 +453,12 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    {selectedObject.kind!=='image'&&selectedObject.kind!=='diagram'&&selectedObject.kind!=='text'&&<label>Object stroke width<select value={selectedObject.stroke} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({stroke:Number(e.target.value)})}>{Array.from({length:12},(_,i)=>i+1).map(n=><option key={n}>{n}</option>)}</select></label>}
    <button disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.max(1,Math.round(selectedObject.w*.85)),h:Math.max(1,Math.round(selectedObject.h*.85))})}>Smaller</button><button disabled={disabled||selectedObject.locked} onClick={()=>patchObject({w:Math.min(640,Math.round(selectedObject.w*1.15)),h:Math.min(440,Math.round(selectedObject.h*1.15))})}>Larger</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button><button disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};commit({...doc,objects:[...doc.objects,o]});setSelected(o.id)}}>Duplicate</button><button disabled={disabled||selectedObject.locked} onClick={()=>{commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)});setSelected(null)}}>Delete</button></div>
  </div>
- const multiple=selectedObjects.length>1&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected objects">
+ const multiple=(selectedObjects.length>1||!!selectedObject?.groupId)&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected objects">
   <small>{selectedObjects.length} selected</small>
   <div className={styles.boardTools}>
    <button type="button" onClick={()=>{setSelected(null);setExtendSelection(false)}}>Clear selection</button>
+   {selectedObjects.length>1&&!selectedObjects.every(object=>object.groupId&&object.groupId===selectedObjects[0].groupId)&&<button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>setGroup(true)}>Group selected</button>}
+   {selectedObjects.some(object=>object.groupId)&&<button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>setGroup(false)}>Ungroup selected</button>}
    <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>alignSelection('x')}>Align left</button>
    <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>alignSelection('y')}>Align top</button>
    <button type="button" disabled={disabled||selectedObjects.some(object=>object.locked)} onClick={()=>{
@@ -445,7 +482,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    event.stopPropagation()
    const step=event.shiftKey?10:1
    commit(moveObjects(doc,selectedObjects,direction[0]*step,direction[1]*step))
-  }} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
+  }} onCopy={copyObjects} onPaste={pasteObjects} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}

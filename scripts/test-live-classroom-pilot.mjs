@@ -10,7 +10,7 @@ assert.equal(liveSyncDelay('paused',0),4000)
 assert.equal(liveSyncDelay('ended',0),15000)
 assert.deepEqual([1,2,3,4,100].map(n=>liveSyncDelay('active',n)),[5000,10000,20000,30000,30000])
 import {encodeSlide,decodeSlide,validSlide,SLIDE_DIAGRAMS,adjacentSlide,visualSlideBody,visualSlidePayload,studioMinutes,setStudioMinutes,studioResource,setStudioResource,studioFile,setStudioFile,slideAssessment,setSlideActivity} from '../components/live-classroom/LiveSlideProtocol.ts'
-import {emptyBoard,encodeBoard,decodeBoard,boardFromLegacy,BOARD_DIAGRAMS,revealBoard,boardRevealCount} from '../components/live-classroom/LiveBoardProtocol.ts'
+import {emptyBoard,encodeBoard,decodeBoard,boardFromLegacy,BOARD_LIMIT,BOARD_DIAGRAMS,revealBoard,boardRevealCount} from '../components/live-classroom/LiveBoardProtocol.ts'
 const shape={id:'fixture-rect',kind:'rectangle',x:20,y:25,w:90,h:60,angle:15,color:'#1865c0',stroke:3,locked:true}
 const drawnBoard={...emptyBoard(2,3),background:'grid',objects:[shape,{...shape,id:'fixture-note',kind:'text',text:'2 + 3 = 5'},{...shape,id:'fixture-diagram',kind:'diagram',diagram:'fraction-bars'},{...shape,id:'fixture-arrow',kind:'arrow',points:[0,0,1000,1000]}]}
 const objectBoard=encodeBoard(drawnBoard)
@@ -812,11 +812,52 @@ await import('./test-live-stage-ink.mjs')
    if(learning)await f.db.exec(readFileSync(new URL('../supabase/migrations/20261125000200_live_breakout_discussions.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
+   await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
    let room=await f.rpc(f.teacher,'start',null,null,{title:'Current slide editing'})
    const sid=room.id
    await f.rpc(f.a,'join',sid)
    await f.rpc(f.b,'join',sid)
    room=await f.rpc(f.teacher,'get',sid)
+   const mixedObjects=[
+    {...shape,id:'adjustable-ruler',groupId:'measurement-group',kind:'diagram',demo:defaultDemo('ruler')},
+    {...shape,id:'board-instruction',groupId:'measurement-group',kind:'text',text:'Measure the line\nWrite the length',textStyle:{bold:true,size:16}},
+   ]
+   const mixedBoard={...emptyBoard(),objects:mixedObjects}
+   const capacityObjects=Array.from({length:18},(_,i)=>({...shape,id:'capacity-'+i,kind:'text',text:'x'}))
+   const capacityBase={...emptyBoard(),objects:capacityObjects}
+   const capacityBaseSize=encodeBoard(capacityBase).length
+   assert.ok(capacityBaseSize>0)
+   for(const target of [BOARD_LIMIT-1,BOARD_LIMIT,BOARD_LIMIT+1]){
+    let remaining=target-capacityBaseSize
+    const doc={...capacityBase,objects:capacityObjects.map(object=>{
+     const additional=Math.min(179,remaining)
+     remaining-=additional
+     return {...object,text:'x'.repeat(1+additional)}
+    })}
+    const body='VBOARD1:'+JSON.stringify(doc)
+    assert.equal(body.length,target,'Capacity fixture must reach the exact wire boundary')
+    assert.equal(Boolean(encodeBoard(doc)),target<=BOARD_LIMIT)
+    assert.equal((await f.db.query('select vibe_live.valid_object_board($1) as ok',[body])).rows[0].ok,target<=BOARD_LIMIT)
+   }
+   const mixedBody=encodeBoard(mixedBoard)
+   assert.ok(mixedBody)
+   const privateDraft={...draftFixture,board:mixedBody,boardPages:[mixedBody],boardPage:0}
+   assert.equal((await f.rpc(f.teacher,'workspace_save',sid,null,{revision:0,draft:privateDraft})).revision,1)
+   assert.deepEqual((await f.rpc(f.teacher,'workspace_get',sid)).draft,privateDraft)
+   assert.ok(!(await f.rpc(f.a,'get',sid)).prompt,'An adjustable board stays private until explicitly shared')
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'board',body:mixedBody})
+   for(const learner of [f.a,f.b]){
+    assert.deepEqual(decodeBoard((await f.rpc(learner,'get',sid)).prompt.body),mixedBoard)
+   }
+   for(const malformed of [
+    {...mixedObjects[0],demo:{kind:'ruler',a:11,b:4}},
+    {...mixedObjects[0],diagram:'ruler'},
+    {...mixedObjects[1],textStyle:{size:41}},
+    {...mixedObjects[1],groupId:'invalid group'},
+   ]){
+    const body='VBOARD1:'+JSON.stringify({...mixedBoard,objects:[malformed]})
+    await assert.rejects(f.rpc(f.teacher,'publish',sid,room.version,{kind:'board',body}),/live_invalid_board/)
+   }
    const before=encodeSlide({title:'Measuring angles',body:'Measure angle ABC.'},1,2)
    const after=encodeSlide({title:'Measuring angles',body:'Angle ABC is 60 degrees.'},1,2)
    room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'teach',body:before})
