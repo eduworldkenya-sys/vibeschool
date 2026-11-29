@@ -50,6 +50,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   const [messages,setMessages]=useState<Message[]>([])
   const [draft,setDraft]=useState('')
   const [error,setError]=useState('')
+  const [accessDenied,setAccessDenied]=useState(false)
   const [online,setOnline]=useState(true)
   const [peerTyping,setPeerTyping]=useState(false)
   const [route,setRoute]=useState<TypingRoute|null>(null)
@@ -71,7 +72,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   useEffect(()=>{
     let cancelled=false
     refreshing.current=false
-    setMessages([]);setDraft('');setError('');setPeerTyping(false);setRoute(null);lastTyping.current=0;typingIntent.current=false
+    setMessages([]);setDraft('');setError('');setAccessDenied(false);setPeerTyping(false);setRoute(null);lastTyping.current=0;typingIntent.current=false
     const payload:Record<string,unknown>=teacher?{studentId}:{}
     const refresh=async()=>{
       if(cancelled||refreshing.current||document.visibilityState==='hidden'||!navigator.onLine)return
@@ -81,6 +82,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
         if(!Array.isArray(result.messages))throw new Error('Private messages are unavailable.')
         let items=result.messages.filter(validMessage)
         if(cancelled)return
+        setAccessDenied(false)
         setMessages(items)
         const nextRoute=typingRoute(result,scope)
         setRoute(nextRoute)
@@ -93,7 +95,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
         }
         if(!cancelled)setError('')
       }catch(e){
-        if(!cancelled){setRoute(null);setPeerTyping(false);if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')setMessages([]);setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'?'Classroom access is no longer available.':'Private conversation could not sync. Retry when connected.')}
+        if(!cancelled){setRoute(null);setPeerTyping(false);if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'){setAccessDenied(true);setMessages([]);setDraft('');typingIntent.current=false;}setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'?'Classroom access is no longer available.':'Private conversation could not sync. Retry when connected.')}
       }finally{refreshing.current=false}
     }
     refreshRef.current=()=>void refresh()
@@ -112,7 +114,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   const outbox=useLiveChatOutbox(roomId,'vc',studentId,command,()=>refreshRef.current())
   function send(){
     const body=draft.trim()
-    if(!body||status!=='active')return
+    if(!body||accessDenied||status!=='active')return
     if(outbox.enqueue(body)){setDraft('');setError('');announceTyping('')}
     else setError('Could not queue message. Your draft is preserved.')
   }
@@ -153,14 +155,14 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
       </VibeChatMessageBubble>)}
       {outbox.items.map(item=><VibeChatMessageBubble key={item.id} mine>
         <span>{item.body}</span><small>{item.failed?'Needs attention':!outbox.online?'Queued offline':item.attempts?'Retrying…':'Sending…'}</small>
-        {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
+        {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={accessDenied||status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
       </VibeChatMessageBubble>)}
     </div>
     {!outbox.online&&<small role="status">Offline · messages will send when you reconnect.</small>}
     {!outbox.storageAvailable&&outbox.items.length>0&&<p role="alert">Messages are queued in memory only. Keep this tab open until they send.</p>}
     {status==='active'&&online&&(activeRoute?.key?otherTyping:activeRoute?.local&&peerTyping)&&<small role="status">{teacher?recipient?.name??'Learner':'Teacher'} is typing…</small>}
     {error&&<p role="alert">{error}</p>}
-    {status==='ended'?<small>This class has ended. Messages are available for review only.</small>:
+    {accessDenied?null:status==='ended'?<small>This class has ended. Messages are available for review only.</small>:
       <>
         <VibeChatComposer label="Private message" sendLabel="Send privately" maxLength={1000} body={draft}
           disabled={status!=='active'} sending={!outbox.ready}

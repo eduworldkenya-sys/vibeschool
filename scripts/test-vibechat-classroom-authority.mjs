@@ -121,6 +121,14 @@ try {
  assert.equal(await member(group,b),true)
  if(process.env.TEST_VIBECHAT_CROSS_SURFACE==='1'){
   await exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room:r.id,group,student:id(30)})
+ }else if(process.env.TEST_VIBECHAT_CROSS_SURFACE==='tuition'){
+  const unscoped=(who,action,room=null,version=null,payload={})=>rpc(who,action,room,version,payload,null)
+  const tuition=await unscoped(teacher,'start',null,null,{mode:'tuition',groupId:id(50),title:'Tuition browser group'})
+  await unscoped(a,'join',tuition.id);await unscoped(solo,'join',tuition.id)
+  const tuitionGroup=await bind(teacher,tuition.id)
+  assert.ok(tuitionGroup&&tuitionGroup!==group)
+  await unscoped(teacher,'chat_toggle',tuition.id,null,{enabled:true})
+  await exerciseCrossSurfaceBrowser({db,rpc:unscoped,teacher,a,outsider,room:tuition.id,group:tuitionGroup,student:id(30),kind:'tuition'})
  }else{
  const schoolDm=await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
  assert.ok(schoolDm.conversationId)
@@ -425,7 +433,7 @@ try {
  }
 } finally {await db.close()}
 
-async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group,student}){
+async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group,student,kind='vc'}){
  const {createRequire}=await import('node:module')
  const {createServer}=await import('node:http')
  const require=createRequire(import.meta.url)
@@ -436,6 +444,9 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
  const seeded=await rpc(teacher,'dm_send',room,null,{studentId:student,body:'Private browser initial message',requestId:crypto.randomUUID()})
  const directRoom=seeded.conversationId
  assert.ok(directRoom)
+ assert.equal(seeded.conversationKind,kind)
+ const directTable=kind==='tuition'?'public.vibetutor_lesson_messages':'public.vc_messages'
+ const directColumn=kind==='tuition'?'invitation_id':'thread_id'
  const entry=`
  import React,{useCallback,useEffect,useState} from 'react'
  import {createRoot} from 'react-dom/client'
@@ -457,7 +468,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   useEffect(()=>{const timer=setInterval(refresh,1500);return()=>clearInterval(timer)},[refresh])
   const command=useCallback(async(action,id,version,payload)=>{
    const {data,error}=await getSupabaseClient().rpc('vibe_live_command',{action,id,version,payload})
-   if(error)throw Error(error.message);return data
+   if(error)throw Object.assign(Error(error.code==='42501'?'LIVE_ACCESS_REVOKED':error.message),{code:error.code});return data
   },[])
   const privateMode=new URLSearchParams(location.search).has('private')
   if(privateMode)return role==='teacher'?<LivePrivateChat roomId={room} teacher recipient={{studentId:${JSON.stringify(student)},name:'Fixture learner'}} status="active" command={command} onClose={()=>{}}/>:<VibeChat/>
@@ -532,7 +543,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
      // Only the inbox discovery projection is a fixture adapter; real message reads,
      // sends, receipts and safety below use authenticated canonical SQL.
      await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
-     const access=(await db.query("select private.vibechat_room_peer('vc',$1) peer",[directRoom])).rows[0].peer
+     const access=kind==='vc'&&(await db.query("select private.vibechat_room_peer('vc',$1) peer",[directRoom])).rows[0].peer
      let rows=[]
      if(p.name==='profiles')rows=[{role:actor===teacher?'teacher':'student',school_id:null}]
      if(p.name==='vc_participants'&&access)rows=[{thread_id:directRoom,last_read_at:null}]
@@ -541,7 +552,11 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
     }else if(name==='get_my_auth_access_state')data={role:actor===teacher?'teacher':'student',account_status:'active',is_anonymized:false}
     else if(name==='vibechat_presence_settings')data={eligible:false,enabled:false}
     else if(name==='vibechat_notification_preferences')data=false
-    else if(['vibetutor_my_student_invites','vibetutor_student_inbox','vibechat_my_chat_peers','vibechat_my_tuition_peers','vibechat_my_conversation_preferences'].includes(name))data=[]
+    else if(kind==='tuition'&&['vibetutor_my_student_invites','vibetutor_student_inbox'].includes(name)){
+     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor])
+     const peer=(await db.query("select private.vibechat_room_peer('tuition',$1) peer",[directRoom])).rows[0].peer
+     data=peer&&((actor===teacher&&name==='vibetutor_my_student_invites')||(actor!==teacher&&name==='vibetutor_student_inbox'))?[{id:directRoom,status:'accepted',student:'Fixture learner',tutor:'Fixture tutor'}]:[]
+    }else if(['vibetutor_my_student_invites','vibetutor_student_inbox','vibechat_my_chat_peers','vibechat_my_tuition_peers','vibechat_my_conversation_preferences'].includes(name))data=[]
     else{
      const args={
       vibechat_group_list:['select public.vibechat_group_list() as result',[]],
@@ -689,7 +704,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   await see(outside,'No groups yet.')
   await l.context().close() // No other focused group view may acknowledge the new notification.
   const privateTeacher=await open('teacher',1024,'?private=1')
-  const privateLearner=await open('learner',390,'?private=1&thread=vc:'+directRoom)
+  const privateLearner=await open('learner',390,'?private=1&thread='+kind+':'+directRoom)
   await see(privateLearner,'Private browser initial message')
   // Observe group notifications while the full standalone app is on Chats.
   await rpc(teacher,'chat_toggle',room,null,{enabled:true})
@@ -711,8 +726,8 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   await privateLearner.getByText('Typing…',{exact:true}).filter({visible:true}).first().waitFor({state:'visible'})
   await privateTeacher.getByRole('textbox',{name:'Private message',exact:true}).fill('')
   await privateLearner.getByText('Typing…',{exact:true}).first().waitFor({state:'hidden'})
-  assert.ok(typingEvents.some(e=>e.actor===a&&e.topic==='vibechat:vc:'+directRoom&&e.active))
-  assert.ok(typingEvents.some(e=>e.actor===teacher&&e.topic==='vibechat:vc:'+directRoom&&e.active))
+  assert.ok(typingEvents.some(e=>e.actor===a&&e.topic==='vibechat:'+kind+':'+directRoom&&e.active))
+  assert.ok(typingEvents.some(e=>e.actor===teacher&&e.topic==='vibechat:'+kind+':'+directRoom&&e.active))
   assert.ok(!traces.some(e=>e.action==='dm_typing'),'Persistent conversation must not use session-local typing')
   await privateLearner.getByRole('textbox',{name:'Message',exact:true}).fill('Private browser standalone reply')
   await privateLearner.getByRole('button',{name:'Send message',exact:true}).click()
@@ -720,7 +735,7 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   await privateTeacher.getByRole('textbox',{name:'Private message',exact:true}).fill('Private browser teacher reply')
   await privateTeacher.getByRole('button',{name:'Send privately',exact:true}).click()
   await see(privateLearner,'Private browser teacher reply')
-  const privateRows=(await db.query("select id,body from public.vc_messages where thread_id=$1 and body like 'Private browser %'",[directRoom])).rows
+  const privateRows=(await db.query("select id,body from "+directTable+" where "+directColumn+"=$1 and body like 'Private browser %'",[directRoom])).rows
   assert.equal(privateRows.length,3)
   for(const row of privateRows){
    assert.ok(traces.some(x=>x.name==='vibe_live_command'&&['dm_list','dm_send','dm_read'].includes(x.action)&&x.data?.messages?.some(m=>m.id===row.id)),'Live private ID '+row.body)
@@ -733,12 +748,12 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   await privateTeacher.context().setOffline(false)
   await see(privateLearner,'Live private queued offline')
   await privateTeacher.getByText('Queued offline',{exact:true}).waitFor({state:'hidden'})
-  assert.equal((await db.query("select count(*)::int n from public.vc_messages where thread_id=$1 and body='Live private queued offline'",[directRoom])).rows[0].n,1)
+  assert.equal((await db.query("select count(*)::int n from "+directTable+" where "+directColumn+"=$1 and body='Live private queued offline'",[directRoom])).rows[0].n,1)
   await assert.rejects(rpc(teacher,'dm_send',room,null,{studentId:student,body:'Wrong private queue actor',requestId:crypto.randomUUID(),queueOwner:a}),/live_not_authorized/)
-  const privateOutsider=await open('outsider',1024,'?private=1&thread=vc:'+directRoom)
+  const privateOutsider=await open('outsider',1024,'?private=1&thread='+kind+':'+directRoom)
   await see(privateOutsider,'Select a conversation to read or send a message.')
   assert.equal(await privateOutsider.getByText('Private browser teacher reply',{exact:true}).count(),0)
-  const denied=await privateOutsider.evaluate(async topic=>(await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'fixture_typing_poll',params:{name:topic,cursor:0}})})).json(),'vibechat:vc:'+directRoom)
+  const denied=await privateOutsider.evaluate(async topic=>(await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'fixture_typing_poll',params:{name:topic,cursor:0}})})).json(),'vibechat:'+kind+':'+directRoom)
   assert.equal(denied.error?.code,'42501')
   // Live view must remove previously rendered history when membership is lost.
   const liveLearner=await open('learner',390,'?live=1')
@@ -749,7 +764,17 @@ async function exerciseCrossSurfaceBrowser({db,rpc,teacher,a,outsider,room,group
   assert.equal(await liveLearner.getByRole('textbox',{name:'Message the class'}).count(),0)
   await assert.rejects(rpc(a,'chat_send',room,null,{body:'Forbidden split browser chat',requestId:crypto.randomUUID()}),/live_chat_scope_unavailable/)
   assert.equal((await rpc(a,'get',room)).id,room)
+  if(kind==='tuition'){
+   await db.query("update public.vibetutor_student_invitations set status='revoked' where id=$1",[directRoom])
+   await privateTeacher.bringToFront()
+   await see(privateTeacher,'Classroom access is no longer available.')
+   assert.equal(await privateTeacher.getByText('Private browser teacher reply',{exact:true}).count(),0)
+   assert.equal(await privateTeacher.getByRole('textbox',{name:'Private message'}).count(),0)
+   await privateLearner.bringToFront()
+   await privateLearner.getByText('Private browser teacher reply',{exact:true}).waitFor({state:'hidden'})
+   assert.equal(await privateLearner.getByRole('textbox',{name:'Message',exact:true}).count(),0)
+  }
   assert.deepEqual(errors,[])
-  console.log('PASS: real LiveClassChat, LivePrivateChat, VibeChatGroups and VibeChat browser components, group and school private messaging both directions, same persisted IDs, offline retry, moderation and outsider isolation; loopback RPC and polling harness')
+  console.log('PASS: real LiveClassChat, LivePrivateChat, VibeChatGroups and VibeChat browser components, group and '+kind+' private messaging both directions, same persisted IDs, offline retry, moderation and outsider isolation; loopback RPC and polling harness')
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
 }

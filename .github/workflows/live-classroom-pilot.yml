@@ -113,6 +113,11 @@ jobs:
         env:
           TEST_VIBECHAT_CROSS_SURFACE: '1'
         run: node scripts/test-vibechat-classroom-authority.mjs
+      - name: Verify consent-backed tuition messaging in real browsers
+        timeout-minutes: 4
+        env:
+          TEST_VIBECHAT_CROSS_SURFACE: 'tuition'
+        run: node scripts/test-vibechat-classroom-authority.mjs
       - name: Exercise real classroom UI with disposable in-memory SQL fixtures
         timeout-minutes: 8
         run: node scripts/test-live-classroom-browser.mjs
