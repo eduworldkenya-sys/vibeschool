@@ -209,3 +209,9 @@ Until the shared foundation and slide integration pass their applicable acceptan
 Every future slide change must identify its canvas object, primary tool, contextual control or classroom-level responsibility. Extend the existing canonical component, document deviations and supply regression evidence. Changes to this contract require explicit review of the intended behavior, not silent drift through feature PRs.
 
 This document is a specification, not a deployment, feature flag, or technical freeze enforcement. Repository adoption and release must follow `AGENTS.md` and the existing Cyborg governance process.
+
+## Normative design acceptance amendment — 30 November 2026
+
+Inherit Foundation and Canvas design acceptance, including independent Text and direct in-page rich text editing. Slide editing must expose the approved standalone tool families and contextual formatting on the page itself; no old form beside/below the slide, no duplicated text management section, no mandatory inspector or grouped text tool. Reuse the engine rather than rejected markup. Slide list, deck settings and notes are separate contextual operations, never a substitute for object editing. Preserve slide identity, content bounds, undo and private/public separation.
+
+For every claimed text/tool completion, test the actual selected slide on desktop and phone: insert text at a point, edit existing text, format selection, dismiss toolbar, switch/reorder and return, save/reopen and present an authorized projection. Verify no private UI appears to Vibers, no editor remount or canvas shrink. Compare the real default/active states to the approved reference; a passing build with the rejected layout fails this gate. Reconcile Go Live with VibeClass's explicit single-action independent entry; opening private preparation does not start or publish a room.
