@@ -1,4 +1,4 @@
--- P0 classroom binding and scoped canonical group authority. No live entrypoint activation.
+-- P0 classroom binding, scoped canonical group authority and live group routing.
 begin;
 -- access: service-only private.vibechat_classroom_groups
 -- authorization-test: private.vibechat_classroom_groups; scripts/test-vibechat-classroom-authority.mjs
@@ -50,15 +50,17 @@ returns text language sql stable security definer set search_path='' as $scope$
 $scope$;
 revoke all on function private.vibechat_classroom_scope(uuid) from public,anon,authenticated;
 
--- Owner-only internal building block. Do not expose or invoke from a live RPC
--- until group read/send/invite/revocation, moderation and notification paths
--- understand the scoped classroom membership. No dual-written messages.
+-- Private binding; only a host or admitted learner in a stable class scope may invoke it.
+-- The live command calls it only after its existing join authorization.
 create function private.vibechat_bind_classroom_group(p_session uuid)
 returns uuid language plpgsql volatile security definer set search_path='' as $bind$
 declare r vibe_live.sessions%rowtype; scope text; group_thread uuid;
 begin
  select * into r from vibe_live.sessions where id=p_session for update;
- if not found or auth.uid() is distinct from r.teacher_id then
+ if not found or (auth.uid() is distinct from r.teacher_id and not (
+  (r.mode='school' or (r.mode='tuition' and r.group_id is not null))
+  and exists(select 1 from private.vibechat_classroom_admitted(r.id) m where m.profile_id=auth.uid())
+ )) then
   raise exception 'Classroom group unavailable' using errcode='42501';
  end if;
  scope:=private.vibechat_classroom_scope(p_session);
@@ -157,6 +159,15 @@ begin
   if old.kind<>'vc' or old.room_id<>p_room or old.body_digest<>digest_text then raise exception 'Operation key already used' using errcode='22023';end if;
   return old.message_id;
  end if;
+ if exists(select 1 from vibe_live.sessions r where r.vibechat_thread_id=p_room and r.status='active' and r.expires_at>now() and (
+   char_length(body_text)>500
+   or (select count(*) from public.vc_messages m where m.thread_id=p_room and m.created_at>=r.created_at)+(select count(*) from vibe_live.class_messages m where m.session_id=r.id)>=400
+   or (select count(*) from public.vc_messages m where m.thread_id=p_room and m.sender_id=actor and m.created_at>=r.created_at)+(select count(*) from vibe_live.class_messages m where m.session_id=r.id and m.sender_profile_id=actor)>=80
+ )) then raise exception 'live_chat_limit';end if;
+ if exists(select 1 from vibe_live.sessions r where r.vibechat_thread_id=p_room and r.status='active' and r.expires_at>now() and (
+   exists(select 1 from public.vc_messages m where m.thread_id=p_room and m.sender_id=actor and m.created_at>=r.created_at and m.created_at>clock_timestamp()-interval '2 seconds')
+   or exists(select 1 from vibe_live.class_messages m where m.session_id=r.id and m.sender_profile_id=actor and m.created_at>clock_timestamp()-interval '2 seconds')
+ )) then raise exception 'live_chat_rate_limit';end if;
  if (select count(*) from private.vibechat_send_operations o where o.sender_id=actor and o.created_at>now()-interval '1 minute')>=10 then raise exception 'Message rate limit reached' using errcode='P0001',detail='VIBECHAT_RATE_LIMIT';end if;
  insert into public.vc_messages(thread_id,school_id,sender_id,body) values(p_room,null,actor,body_text) returning id into message_id;
  insert into private.vibechat_send_operations(sender_id,operation_id,kind,room_id,message_id,body_digest) values(actor,p_operation,'vc',p_room,message_id,digest_text);
@@ -243,6 +254,97 @@ returns boolean language sql stable security definer set search_path='' as $memb
   where i.id=p_room and i.status='accepted' and p_user in (i.tutor_id,s.profile_id)
  ) else false end
 $member$;
+
+-- Message-specific classroom reports use the existing VibeChat report ledger.
+alter table public.vibechat_reports add column message_id uuid references public.vc_messages(id) on delete cascade;
+create unique index vibechat_report_message_once on public.vibechat_reports(reporter_id,message_id) where message_id is not null;
+
+-- Deleted classroom group text is not readable through raw PostgREST SELECT.
+-- Ordinary groups also must not expose deleted message bodies.
+alter policy vibechat_group_message_read on public.vc_messages
+ using(not private.vibechat_is_group(thread_id) or (deleted_at is null and private.vibechat_group_visible_message(thread_id,sender_id,created_at)));
+
+-- Patch the existing live command, preserving all existing admission,
+-- teacher-only checks, legacy messages and unrelated classroom actions.
+do $routing$
+declare src text:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure); old text; replacement text;
+begin
+ old:=$a$insert into vibe_live.participants(session_id,student_id) values(room.id,learner) on conflict do nothing;$a$;
+ replacement:=old||$a$
+   if room.mode='school' or (room.mode='tuition' and room.group_id is not null) then
+     perform private.vibechat_bind_classroom_group(room.id);
+     select * into room from vibe_live.sessions where id=room.id;
+   end if;$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom join anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$   if p_action='chat_list' then$a$;
+ replacement:=$a$   if p_action='chat_list' and private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
+     return jsonb_build_object('enabled',room.chat_enabled,'conversationId',room.vibechat_thread_id,'messages',coalesce((
+       select jsonb_agg(to_jsonb(q) order by q."sentAt",q.id) from (
+         select m.id,m.body,case when m.sender_role='teacher' then 'Teacher' else coalesce(s.name,'Learner') end as author,
+           m.sender_profile_id=caller as own,m.hidden_at is not null as hidden,m.created_at as "sentAt",
+           case when is_teacher then (select count(*) from vibe_live.class_reports rep where rep.message_id=m.id) else 0 end as reports
+         from vibe_live.class_messages m left join public.students s on s.id=m.sender_student_id and s.deleted_at is null
+         where m.session_id=room.id and (is_teacher or m.hidden_at is null)
+         union all
+         select m.id,case when m.deleted_at is null then m.body else '' end,
+           case when m.sender_id=room.teacher_id then 'Teacher' else coalesce(p.full_name,'Viber') end,
+           m.sender_id=caller,m.deleted_at is not null,m.created_at,
+           case when is_teacher then (select count(*) from public.vibechat_reports rep where rep.message_id=m.id and rep.room_id=m.thread_id) else 0 end
+         from public.vc_messages m left join public.profiles p on p.id=m.sender_id
+         where m.thread_id=room.vibechat_thread_id and (is_teacher or m.deleted_at is null)
+           and private.vibechat_group_visible_message(m.thread_id,m.sender_id,m.created_at)
+         order by "sentAt" desc,id desc limit 80
+       ) q
+     ),'[]'::jsonb));
+   end if;
+   if p_action='chat_list' then$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom list anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$     chat_request:=(p_payload->>'requestId')::uuid;$a$;
+ replacement:=old||$a$
+     -- Existing session-local retry receipts stay authoritative after binding.
+     if not exists(select 1 from vibe_live.class_messages m where m.session_id=room.id and m.sender_profile_id=caller and m.request_id=chat_request)
+       and private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
+       chat_message:=public.vibechat_group_send(caller,room.vibechat_thread_id,chat_request,chat_body);
+       return jsonb_build_object('sent',true,'messageId',chat_message,'conversationId',room.vibechat_thread_id);
+     end if;$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom send anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$     update vibe_live.class_messages m set hidden_at=clock_timestamp()$a$;
+ replacement:=$a$     if private.vibechat_classroom_member(room.vibechat_thread_id,caller) then
+       perform 1 from public.vc_threads t where t.id=room.vibechat_thread_id for update;
+       update public.vc_messages m set deleted_at=clock_timestamp()
+        where m.thread_id=room.vibechat_thread_id and m.id=chat_message and m.deleted_at is null;
+       if found then
+         update vibe_live.sessions set version=version+1 where id=room.id;
+         return jsonb_build_object('hidden',true);
+       end if;
+     end if;
+$a$||old;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom hide anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$     if not exists(select 1 from vibe_live.class_messages m where m.session_id=room.id and m.id=chat_message$a$;
+ replacement:=$a$     if private.vibechat_classroom_member(room.vibechat_thread_id,caller)
+       and exists(select 1 from public.vc_messages m where m.thread_id=room.vibechat_thread_id and m.id=chat_message
+         and m.deleted_at is null and m.sender_id<>caller and private.vibechat_group_visible_message(m.thread_id,m.sender_id,m.created_at)) then
+       if not exists(select 1 from public.vibechat_reports rep where rep.reporter_id=caller and rep.message_id=chat_message) then
+         if (select count(*) from public.vibechat_reports rep where rep.reporter_id=caller and rep.created_at>now()-interval '1 day')>=10 then raise exception 'live_report_limit';end if;
+         insert into public.vibechat_reports(reporter_id,room_kind,room_id,message_id,reason)
+          values(caller,'vc',room.vibechat_thread_id,chat_message,'safety')
+          on conflict(reporter_id,message_id) where message_id is not null do nothing;
+       end if;
+       return jsonb_build_object('reported',true);
+     end if;
+$a$||old;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom report anchor';end if;
+ src:=replace(src,old,replacement);
+ execute src;
+end;$routing$;
 
 -- CREATE OR REPLACE preserves the existing function grants. No public helper grants.
 notify pgrst,'reload schema';

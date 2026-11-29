@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
-const {db,rpc,id,teacher,a,b,outsider,otherTeacher,solo}=await createLiveFixture()
+const {db,rpc,id,teacher,a,b,outsider,otherTeacher,solo}=await createLiveFixture({learning:true})
 try {
  // Use the committed canonical table definitions in the disposable fixture.
  const baseline=readFileSync(new URL('../supabase/migrations/20260520000000_timetable_foundation_baseline.sql',import.meta.url),'utf8')
@@ -15,6 +15,9 @@ try {
  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
  const section=(sql,start,end)=>{const a=sql.indexOf(start),b=sql.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return sql.slice(a,b)}
  const fn=(sql,name)=>section(sql,'create or replace function '+name+'(','revoke all on function '+name+'(')
+ await db.exec(migration('20261125000200_live_breakout_discussions.sql'))
+ await db.exec(migration('20261127173000_live_classroom_slide_update.sql'))
+ await db.exec(migration('20261129142400_live_classroom_canvas_image_objects.sql'))
  const groups=migration('20261124235600_vibechat_groups.sql')
  const receipts=migration('20261124235100_vibechat_realtime_receipts.sql')
  const discovery=migration('20261123071500_vibechat_contact_discovery_typing.sql')
@@ -27,6 +30,12 @@ try {
  for(const name of ['private.vibechat_group_joined','private.vibechat_group_visible_message','public.vibechat_group_send','public.vibechat_group_invite','public.vibechat_group_respond','public.vibechat_group_list','public.vibechat_group_messages','private.vibechat_push_member'])await db.exec(fn(groups,name))
  // Mirror predecessor grants: CREATE OR REPLACE must retain them.
  await db.exec("revoke all on function private.vibechat_group_joined(uuid) from public,anon,authenticated; grant execute on function private.vibechat_group_joined(uuid) to authenticated; revoke all on function public.vibechat_group_send(uuid,uuid,uuid,text) from public,anon,authenticated; grant execute on function public.vibechat_group_send(uuid,uuid,uuid,text) to authenticated; revoke all on function private.vibechat_push_member(uuid,text,uuid) from public,anon,authenticated;")
+ await db.exec(section(discovery,'create table if not exists public.vibechat_reports (','create or replace function private.vibechat_room_peer('))
+ await db.exec(fn(groups,'private.vibechat_is_group'))
+ await db.exec('alter table public.vc_messages enable row level security; grant select on public.vc_messages to authenticated; grant usage on schema private to authenticated; grant execute on function private.vibechat_is_group(uuid),private.vibechat_group_visible_message(uuid,uuid,timestamptz) to authenticated;')
+ // A permissive fixture policy deliberately models a broad legacy grant; the real restrictive policy must win.
+ await db.exec('create policy fixture_broad_read on public.vc_messages for select to authenticated using(true);')
+ await db.exec(section(groups,'create policy vibechat_group_message_read on public.vc_messages','create policy vibechat_group_message_insert on public.vc_messages'))
  await db.exec(migration('20261129201115_vibechat_classroom_scope_authority.sql'))
 
  const run=async(who,fn,room)=>{
@@ -37,14 +46,18 @@ try {
  const bind=(who,room)=>run(who,'vibechat_bind_classroom_group',room)
  const r=await rpc(teacher,'start',null,null,{title:'Maths'})
  assert.equal(await bind(teacher,r.id),null,'rehearsal/empty session creates no group')
+ await rpc(teacher,'chat_toggle',r.id,null,{enabled:true})
+ const legacyOp=id(96)
+ await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
  await rpc(a,'join',r.id)
  assert.equal(await bind(teacher,r.id),null,'one learner does not create a group')
  await rpc(b,'join',r.id)
+ assert.ok((await db.query('select vibechat_thread_id from vibe_live.sessions where id=$1',[r.id])).rows[0].vibechat_thread_id)
  const key=await scope(teacher,r.id)
  assert.ok(key.startsWith('school:'))
  assert.equal(await scope(a,r.id),key)
  for(const who of [outsider,otherTeacher,null])assert.equal(await scope(who,r.id),null)
- await assert.rejects(bind(a,r.id),/Classroom group unavailable/)
+ assert.ok(await bind(a,r.id),'admitted learner can bind only inside stable class scope')
  await assert.rejects(bind(outsider,r.id),/Classroom group unavailable/)
  const member=async(room,who)=>(await db.query('select private.vibechat_classroom_member($1,$2) allowed',[room,who])).rows[0].allowed
  const send=async(who,room,op,body)=>{
@@ -80,6 +93,29 @@ try {
  assert.equal(await send(a,group,id(90),'shared text'),message)
  await assert.rejects(send(a,group,id(90),'different text'),/Operation key already used/)
  assert.equal((await messages(b,group))[0].id,message)
+ const liveList=await rpc(b,'chat_list',r.id)
+ assert.equal(liveList.conversationId,group)
+ assert.ok(liveList.messages.some(m=>m.id===message))
+ assert.ok(liveList.messages.some(m=>m.body==='Legacy before binding'))
+ await rpc(teacher,'chat_send',r.id,null,{body:'Legacy before binding',requestId:legacyOp})
+ assert.equal((await messages(a,group)).length,1,'legacy receipt replay cannot duplicate into canonical store')
+ const liveSent=await rpc(b,'chat_send',r.id,null,{body:'live to VibeChat',requestId:id(95)})
+ assert.equal(liveSent.conversationId,group)
+ assert.ok((await messages(a,group)).some(m=>m.id===liveSent.messageId))
+ assert.equal((await rpc(b,'chat_send',r.id,null,{body:'live to VibeChat',requestId:id(95)})).messageId,liveSent.messageId)
+ assert.equal((await db.query('select count(*)::int n from vibe_live.class_messages where session_id=$1',[r.id])).rows[0].n,1)
+ await assert.rejects(rpc(a,'chat_hide',r.id,null,{messageId:liveSent.messageId}),/teacher_required/)
+ await rpc(a,'chat_report',r.id,null,{messageId:liveSent.messageId,reason:'Unsafe'})
+ await rpc(a,'chat_report',r.id,null,{messageId:liveSent.messageId,reason:'Unsafe'})
+ assert.equal((await rpc(teacher,'chat_list',r.id)).messages.find(m=>m.id===liveSent.messageId).reports,1)
+ await rpc(teacher,'chat_hide',r.id,null,{messageId:liveSent.messageId})
+ assert.ok(!(await messages(a,group)).some(m=>m.id===liveSent.messageId))
+ assert.ok(!(await rpc(a,'chat_list',r.id)).messages.some(m=>m.id===liveSent.messageId))
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[a])
+ await db.exec('set role authenticated')
+ try{assert.equal((await db.query('select id from public.vc_messages where id=$1',[liveSent.messageId])).rows.length,0)}
+ finally{await db.exec('reset role')}
+
  const pushMember=async(who,room)=>(await db.query("select private.vibechat_push_member($1,'vc',$2) allowed",[who,room])).rows[0].allowed
  assert.equal(await pushMember(b,group),true)
  assert.equal(await pushMember(outsider,group),false)
@@ -142,6 +178,7 @@ try {
   await unscoped(teacher,'wait_decide',open.id,null,{host:true,studentId:student,admit:true})
   await unscoped(who,'join',open.id)
  }
+ assert.equal((await db.query('select vibechat_thread_id from vibe_live.sessions where id=$1',[open.id])).rows[0].vibechat_thread_id,null,'guest-capable open room remains session-local')
  const openKey=await scope(teacher,open.id)
  assert.equal(openKey,'session:'+open.id)
  assert.equal(await scope(outsider,open.id),null,'admitted guest is not a persistent chat member')
@@ -169,5 +206,5 @@ try {
   assert.equal((await db.query("select has_function_privilege($1,'private.vibechat_classroom_admitted(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false)
   assert.equal((await db.query("select has_table_privilege($1,'private.vibechat_classroom_groups','SELECT') allowed",[role])).rows[0].allowed,false)
  }
- console.log('PASS: canonical scoped group read/send, same-ID retry, teacher close/pause, persistent after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
+ console.log('PASS: live and standalone same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
 } finally {await db.close()}
