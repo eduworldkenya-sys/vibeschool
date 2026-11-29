@@ -1,0 +1,78 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+const {db,rpc,teacher,a,b,outsider,otherTeacher,cls,id}=await createLiveFixture({learning:true})
+try {
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261129194203_live_classroom_viber_evidence.sql',import.meta.url),'utf8'))
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261129200004_live_classroom_viber_presence.sql',import.meta.url),'utf8'))
+ let room=await rpc(teacher,'start',null,null,{title:'Viber evidence'},cls)
+ const sid=room.id
+ await rpc(a,'join',sid); await rpc(b,'join',sid)
+ room=await rpc(teacher,'get',sid)
+ const first=room.participants.find(p=>p.studentId===id(30))
+ assert.ok(first&&Number.isFinite(Date.parse(first.joinedAt)))
+ assert.equal(first.connection,'recent'); assert.ok(Number.isFinite(Date.parse(first.lastSeenAt))); assert.equal(first.observedAttendanceSeconds,0)
+ await rpc(a,'join',sid)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).joinedAt,first.joinedAt)
+ const evidence=(who,studentId)=>rpc(who,'get',sid,null,{viberEvidenceStudentId:studentId})
+ assert.deepEqual((await evidence(teacher,id(30))).viberEvidence.activities,[])
+ assert.equal((await evidence(teacher,id(30))).viberEvidence.presenceIntervals.length,1)
+ const shift=async(seconds)=>db.query("with sample as (select clock_timestamp()-($3*interval '1 second') as stamp) update vibe_live.participants set presence_last_seen_at=sample.stamp,presence_intervals=tstzmultirange(tstzrange(sample.stamp,sample.stamp,'[]')) from sample where session_id=$1 and student_id=$2",[sid,id(30),seconds])
+ await shift(6)
+ const countMessages=async()=>Number((await db.query('select count(*) as n from realtime.messages')).rows[0].n)
+ const before=await countMessages()
+ await rpc(a,'get',sid,null,{observePresence:true})
+ assert.equal(await countMessages(),before,'presence does not rebroadcast')
+ const connected=(await evidence(teacher,id(30))).viberEvidence.presenceIntervals
+ assert.equal(connected.length,1);assert.ok(Date.parse(connected[0].to)-Date.parse(connected[0].from)>=5000)
+ const observed=(await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds
+ assert.ok(observed>=5&&observed<=12,'shared roster duration advances without loading individual evidence')
+ await shift(30)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).connection,'interrupted')
+ await rpc(a,'get',sid,null,{observePresence:true})
+ const intervals=(await evidence(teacher,id(30))).viberEvidence.presenceIntervals
+ assert.equal(intervals.length,2);assert.ok(Date.parse(intervals[1].from)-Date.parse(intervals[0].to)>=12000)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds,0,'gap is excluded from the shared duration')
+ const unchanged=(await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).lastSeenAt
+ await rpc(a,'get',sid,null,{observePresence:true})
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).lastSeenAt,unchanged,'sample rate limited')
+ assert.equal((await rpc(a,'get',sid)).viberEvidence,undefined)
+ assert.equal((await rpc(a,'get',sid)).participants,undefined)
+ await assert.rejects(evidence(a,id(30)),/live_viber_evidence_not_authorized/)
+ await assert.rejects(evidence(a,id(31)),/live_viber_evidence_not_authorized/)
+ await assert.rejects(evidence(outsider,id(30)),/live_not_authorized/)
+ await assert.rejects(evidence(otherTeacher,id(30)),/live_not_authorized/)
+ await assert.rejects(evidence(teacher,id(888)),/live_viber_evidence_not_authorized/)
+ room=await rpc(teacher,'publish',sid,room.version,{kind:'quiz',body:'Choose two.\nA. One\nB. Two',answerKey:'B. Two'})
+ const quiz=room.prompt.id
+ await rpc(a,'answer',sid,room.version,{promptId:quiz,body:'B. Two'})
+ await rpc(b,'workbook_save',sid,null,{promptId:quiz,revision:0,body:'Private draft',drawing:''})
+ let record=(await evidence(teacher,id(30))).viberEvidence
+ assert.equal(record.studentId,id(30))
+ assert.equal(record.activities.length,1)
+ assert.equal(record.activities[0].promptId,quiz)
+ assert.equal(record.activities[0].answer,'B. Two')
+ assert.ok(Number.isFinite(Date.parse(record.activities[0].submittedAt)))
+ assert.deepEqual((await evidence(teacher,id(31))).viberEvidence.activities,[])
+ await rpc(b,'workbook_submit',sid,null,{promptId:quiz,revision:1,body:'My written work',drawing:''})
+ let written=(await evidence(teacher,id(31))).viberEvidence.activities
+ assert.equal(written.length,1);assert.equal(written[0].workbookStatus,'submitted')
+ assert.equal(written[0].answer,null)
+ assert.ok(!JSON.stringify(written).includes('My written work'))
+ room=await rpc(teacher,'get',sid)
+ room=await rpc(teacher,'publish',sid,room.version,{kind:'poll',body:'Ready?\nA. Yes\nB. Not yet'})
+ await rpc(a,'answer',sid,room.version,{promptId:room.prompt.id,body:'A. Yes'})
+ assert.equal((await evidence(teacher,id(30))).viberEvidence.activities.length,2)
+ room=await rpc(teacher,'get',sid)
+ await rpc(teacher,'end',sid,room.version)
+ const ended=(await evidence(teacher,id(30)))
+ assert.equal(ended.viberEvidence.activities.length,2)
+ assert.equal(ended.participants.find(p=>p.studentId===id(30)).connection,'ended')
+ const endedSeconds=ended.participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds
+ await rpc(a,'get',sid,null,{observePresence:true})
+ assert.deepEqual((await evidence(teacher,id(30))).viberEvidence.presenceIntervals,ended.viberEvidence.presenceIntervals)
+ assert.equal((await rpc(teacher,'get',sid)).participants.find(p=>p.studentId===id(30)).observedAttendanceSeconds,endedSeconds)
+ await db.exec("update student_classes set is_current=false where student_id='"+id(30)+"'")
+ await assert.rejects(evidence(teacher,id(30)),/live_viber_evidence_not_authorized/)
+ console.log('Viber evidence: actual join, idempotency, assessment history, private drafts, learner/outsider denial, revocation, ended session passed')
+} finally {await db.close()}
