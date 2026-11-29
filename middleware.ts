@@ -4,6 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly } from '@/lib/auth-routing'
 
+const ONLINE_TEACHER_HOME = '/onlineteacherv1'
 const HQ_PUBLIC_AUTH_ROUTES = new Set(['/hq/login', '/hq/reset-password'])
 const PUBLIC_AUTH_ROUTES = new Set(['/login', '/reset-password', '/auth/forgot-password', '/auth/reset-password', '/auth/error'])
 type OnboardingState = { state?: unknown; destination?: unknown }
@@ -165,6 +166,17 @@ export async function middleware(request: NextRequest) {
 
   const { data: { user } } = await supabase.auth.getUser()
   const requiredRole = requiredRoleForPath(pathname)
+  // Supabase app metadata is assigned by an administrator and cannot be edited by the teacher.
+  const onlineTeacherOnly = user?.app_metadata.teacher_workspace === 'online_only'
+  const teacherApi = pathname === '/api/teacher' || pathname.startsWith('/api/teacher/')
+  if (onlineTeacherOnly && (teacherApi || (
+    requiredRole === 'teacher' && pathname.startsWith('/teacher/') &&
+    !['GET', 'HEAD'].includes(request.method)
+  ))) {
+    const response = copyAuthState(NextResponse.json({ error: 'Teacher OS is unavailable for this account' }, { status: 403 }))
+    response.headers.set('Cache-Control', 'private, no-store')
+    return response
+  }
 
   // The education path is an account-scoped preference, not a new identity.
   // Enforce the selected post-secondary workspace before any school-grade
@@ -263,6 +275,21 @@ export async function middleware(request: NextRequest) {
       return supabaseResponse
     }
 
+    if (role === 'teacher' && onlineTeacherOnly && (
+      pathname === '/' || pathname === '/login' || pathname.startsWith('/teacher/')
+    )) {
+      const requested = safeInternalPath(request.nextUrl.searchParams.get('redirect'))
+      const requestedPath = requested ? pathnameOnly(requested) : ''
+      const requestedClassroom = /^\/tuition\/lessons\/[^/]+$/.test(requestedPath)
+      const target = request.nextUrl.clone()
+      const destination = (pathname === '/login' && requested &&
+        (requestedClassroom || requestedPath === ONLINE_TEACHER_HOME || requestedPath.startsWith(`${ONLINE_TEACHER_HOME}/`)))
+        ? requested : ONLINE_TEACHER_HOME
+      target.pathname = pathnameOnly(destination)
+      target.search = destination.includes('?') ? destination.slice(destination.indexOf('?')) : ''
+      return redirectWithAuth(target)
+    }
+
     if (requiredRole && requiredRole !== role) {
       const target = request.nextUrl.clone()
       target.pathname = AUTH_DASHBOARDS[role]
@@ -294,6 +321,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    '/teacher/:path*',
+    '/api/teacher/:path*',
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
