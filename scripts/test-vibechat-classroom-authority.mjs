@@ -10,6 +10,7 @@ try {
  assert.ok(start>=0&&stop>start)
  await db.exec('create schema private; create table public.schools(id uuid primary key);')
  await db.exec(baseline.slice(start,stop))
+ await db.exec('insert into public.schools select distinct school_id from public.classes;')
  await db.exec("alter table public.vc_threads drop constraint vc_threads_type_check; alter table public.vc_threads add constraint vc_threads_type_check check(type in ('direct','circular','group')); alter table public.vc_threads add column student_id uuid references public.students(id);")
  // Install the exact predecessor functions and table definitions used by the new migration.
  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
@@ -42,6 +43,7 @@ try {
  await db.exec(section(tuitionBase,'create table public.vibetutor_lesson_messages(','create or replace function public.vibetutor_private_access('))
  await db.exec('alter table public.vibetutor_lesson_messages add column deleted_at timestamptz;')
  await db.exec(fn(tuitionBase,'public.vibetutor_private_access'))
+ await db.exec(fn(discovery,'private.vc_user_is_thread_participant'))
  await db.exec(fn(discovery,'private.vibechat_room_peer'))
  await db.exec(fn(discovery,'private.vibechat_room_blocked'))
  await db.exec(fn(discovery,'public.vibetutor_send_lesson_message'))
@@ -98,8 +100,28 @@ try {
  assert.equal((await db.query('select count(*)::int n from public.vc_participants where thread_id=$1',[group])).rows[0].n,3)
  assert.equal(await member(group,a),true)
  assert.equal(await member(group,b),true)
- await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
- assert.equal((await rpc(b,'dm_list',r.id)).messages[0].body,'Private school feedback')
+ const schoolDm=await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
+ assert.ok(schoolDm.conversationId)
+ assert.equal((await rpc(b,'dm_list',r.id)).messages[0].id,schoolDm.messageId)
+ assert.equal((await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})).messageId,schoolDm.messageId)
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
+ assert.equal((await db.query("select private.vibechat_room_peer('vc',$1) peer",[schoolDm.conversationId])).rows[0].peer,teacher)
+ await db.exec('set role authenticated')
+ try{assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows[0].id,schoolDm.messageId)}
+ finally{await db.exec('reset role')}
+ let schoolReply
+ await db.exec('set role authenticated')
+ try{schoolReply=(await db.query("select public.vibechat_send_once($1,'vc',$2,$3,$4) id",[b,schoolDm.conversationId,id(119),'Standalone school reply'])).rows[0].id}
+ finally{await db.exec('reset role')}
+ assert.equal((await db.query('select count(*)::int n from vibe_live.private_messages where session_id=$1',[r.id])).rows[0].n,0)
+ for(const unauthorized of [a,outsider,otherTeacher]){
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)",[unauthorized])
+  assert.equal((await db.query("select private.vibechat_room_peer('vc',$1) peer",[schoolDm.conversationId])).rows[0].peer,null)
+ }
+
+ assert.ok((await rpc(teacher,'dm_list',r.id,null,{studentId:id(31)})).messages.some(message=>message.id===schoolReply))
+
+ assert.ok((await rpc(b,'dm_list',r.id)).messages.some(message=>message.id===schoolDm.messageId))
  assert.equal((await rpc(a,'dm_list',r.id)).messages.length,0)
  await db.query('insert into public.vibechat_blocks(blocker_id,blocked_id) values($1,$2)',[b,teacher])
  await assert.rejects(rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Blocked school message',requestId:id(115)}),/live_not_authorized/)
@@ -107,12 +129,23 @@ try {
  await db.query('delete from public.vibechat_blocks where blocker_id=$1 and blocked_id=$2',[b,teacher])
 
  const assignment=(await db.query('delete from public.teacher_classes where teacher_id=$1 returning *',[teacher])).rows[0]
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
+ await db.exec('set role authenticated')
+ try{await assert.rejects(db.query("select public.vibechat_send_once($1,'vc',$2,$3,$4)",[b,schoolDm.conversationId,id(120),'After assignment removal']),/Messaging unavailable/)}
+ finally{await db.exec('reset role')}
+
  await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/not_authorized/)
  await assert.rejects(rpc(b,'dm_list',r.id),/not_authorized/)
  await db.query('insert into public.teacher_classes(teacher_id,class_id,school_id) values($1,$2,$3)',[assignment.teacher_id,assignment.class_id,assignment.school_id])
 
  await db.query('update public.student_classes set is_current=false where student_id=$1',[id(31)])
  assert.equal(await member(group,b),false,'revoked enrollment invalidates a still-joined membership')
+ await db.query("select set_config('request.jwt.claim.sub',$1,false)",[b])
+ assert.equal((await db.query("select private.vibechat_room_peer('vc',$1) peer",[schoolDm.conversationId])).rows[0].peer,null)
+ await db.exec('set role authenticated')
+ try{assert.equal((await db.query('select id from public.vc_messages where thread_id=$1',[schoolDm.conversationId])).rows.length,0)}
+ finally{await db.exec('reset role')}
+
  await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/live_not_authorized/)
  await assert.rejects(rpc(b,'dm_list',r.id),/not_authorized/)
 
@@ -316,5 +349,5 @@ try {
   assert.equal((await db.query("select has_function_privilege($1,'private.vibechat_classroom_admitted(uuid)','EXECUTE') allowed",[role])).rows[0].allowed,false)
   assert.equal((await db.query("select has_table_privilege($1,'private.vibechat_classroom_groups','SELECT') allowed",[role])).rows[0].allowed,false)
  }
- console.log('PASS: private tuition routing, same-ID retries, shared unread/receipts, blocked and revoked access; live and standalone group same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
+ console.log('PASS: canonical school direct routing and revocation, private tuition routing, same-ID retries, shared unread/receipts, blocked and revoked access; live and standalone group same-message identity, legacy receipt preservation, teacher hide/report, raw-read denial, scoped group read/send, retry, close/pause, after-class history, enrollment and consent revocation, guest isolation, ordinary adult groups, push eligibility and private grants')
 } finally {await db.close()}

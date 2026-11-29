@@ -127,6 +127,114 @@ returns boolean language sql stable security definer set search_path='' as $elig
 $eligible$;
 revoke all on function private.vibechat_group_member_eligible(uuid,uuid) from public,anon,authenticated;
 
+-- Scope school direct conversations separately from existing guardian chats.
+-- The conversation and its messages still live in the canonical VibeChat tables.
+-- access: service-only private.vibechat_school_direct_scopes
+-- authorization-test: private.vibechat_school_direct_scopes; scripts/test-vibechat-classroom-authority.mjs
+create table private.vibechat_school_direct_scopes(
+ thread_id uuid primary key references public.vc_threads(id) on delete cascade,
+ teacher_id uuid not null,
+ student_id uuid not null,
+ class_id uuid not null,
+ school_id uuid not null,
+ unique(teacher_id,student_id,class_id,school_id)
+);
+alter table private.vibechat_school_direct_scopes enable row level security;
+revoke all on private.vibechat_school_direct_scopes from public,anon,authenticated;
+
+create function private.vibechat_school_direct_member(p_room uuid,p_actor uuid)
+returns boolean language sql stable security definer set search_path='' as $school_member$
+ select exists(
+  select 1 from private.vibechat_school_direct_scopes scope
+  join public.students s on s.id=scope.student_id
+  join public.vc_participants teacher on teacher.thread_id=scope.thread_id and teacher.profile_id=scope.teacher_id and teacher.left_at is null
+  join public.vc_participants learner on learner.thread_id=scope.thread_id and learner.profile_id=s.profile_id and learner.left_at is null
+  where scope.thread_id=p_room and p_actor in (scope.teacher_id,s.profile_id)
+  and (select count(*) from public.students candidate
+    where candidate.profile_id=s.profile_id and vibe_live.eligible_student(candidate.id))=1
+  and vibe_live.can_join(s.id,scope.teacher_id,'school',scope.class_id,scope.school_id,null)
+ )
+$school_member$;
+revoke all on function private.vibechat_school_direct_member(uuid,uuid) from public,anon,authenticated;
+
+do $school_access$
+declare src text:=pg_get_functiondef('private.vc_user_is_thread_participant(uuid)'::regprocedure);
+ anchor text:='thread.student_id is null';
+begin
+ if (length(src)-length(replace(src,anchor,'')))/length(anchor)<>1
+ then raise exception 'Unexpected canonical direct conversation authority';end if;
+ -- Scoped conversations must never fall through to the guardian/staff policy.
+ anchor:='and membership.left_at is null';
+ if (length(src)-length(replace(src,anchor,'')))/length(anchor)<>1
+ then raise exception 'Unexpected canonical direct membership anchor';end if;
+ src:=replace(src,anchor,anchor||$guard$
+  and (not exists(select 1 from private.vibechat_school_direct_scopes scope where scope.thread_id=thread.id)
+    or private.vibechat_school_direct_member(thread.id,auth.uid()))
+ $guard$);
+ src:=replace(src,'thread.student_id is null', $guard$thread.student_id is null
+  or private.vibechat_school_direct_member(thread.id,auth.uid())$guard$);
+ execute src;
+end;$school_access$;
+
+create function private.vibechat_school_direct_policy(p_room uuid,p_read boolean)
+returns boolean language sql stable security definer set search_path='' as $school_policy$
+ select not exists(select 1 from private.vibechat_school_direct_scopes scope where scope.thread_id=p_room)
+  or (p_read and private.vibechat_school_direct_member(p_room,auth.uid()))
+$school_policy$;
+revoke all on function private.vibechat_school_direct_policy(uuid,boolean) from public,anon,authenticated;
+grant execute on function private.vibechat_school_direct_policy(uuid,boolean) to authenticated;
+
+-- Legacy direct-table grants cannot expose or mutate a scoped school conversation.
+do $school_policies$
+declare relation text; room_column text;
+begin
+ foreach relation in array array['vc_threads','vc_participants','vc_messages'] loop
+  room_column:=case when relation='vc_threads' then 'id' else 'thread_id' end;
+  execute format('create policy school_direct_read on public.%I as restrictive for select to authenticated using (private.vibechat_school_direct_policy(%I,true))',relation,room_column);
+  execute format('create policy school_direct_insert on public.%I as restrictive for insert to authenticated with check (private.vibechat_school_direct_policy(%I,false))',relation,room_column);
+  execute format('create policy school_direct_update on public.%I as restrictive for update to authenticated using (private.vibechat_school_direct_policy(%I,false)) with check (private.vibechat_school_direct_policy(%I,false))',relation,room_column,room_column);
+  execute format('create policy school_direct_delete on public.%I as restrictive for delete to authenticated using (private.vibechat_school_direct_policy(%I,false))',relation,room_column);
+ end loop;
+end;$school_policies$;
+
+create function private.vibechat_live_school_direct(p_session uuid,p_student uuid,p_create boolean)
+returns uuid language plpgsql volatile security definer set search_path='' as $school_direct$
+declare r vibe_live.sessions%rowtype; learner uuid; thread uuid;
+begin
+ select * into r from vibe_live.sessions where id=p_session and mode='school';
+ if not found then return null;end if;
+ select s.profile_id into learner from public.students s where s.id=p_student;
+ if learner is null or learner=r.teacher_id or auth.uid() is null or auth.uid() not in (r.teacher_id,learner)
+ or not exists(select 1 from vibe_live.participants p where p.session_id=r.id and p.student_id=p_student)
+ or not vibe_live.can_join(p_student,r.teacher_id,'school',r.class_id,r.school_id,null)
+ or (select count(*) from public.students candidate where candidate.profile_id=learner and vibe_live.eligible_student(candidate.id))<>1
+ then raise exception 'live_not_authorized' using errcode='42501';end if;
+ if p_create then
+  perform pg_advisory_xact_lock(hashtextextended('vibechat-school-direct:'||r.teacher_id||':'||p_student||':'||r.class_id,0));
+ end if;
+ select scope.thread_id into thread from private.vibechat_school_direct_scopes scope
+ where scope.teacher_id=r.teacher_id and scope.student_id=p_student and scope.class_id=r.class_id and scope.school_id=r.school_id;
+ if thread is null and p_create then
+  if private.vibechat_pair_blocked(r.teacher_id,learner) then raise exception 'live_not_authorized' using errcode='42501';end if;
+  insert into public.vc_threads(school_id,student_id,type,created_by,context_tag,subject)
+   values(r.school_id,p_student,'direct',r.teacher_id,'live-school-direct','School private chat') returning id into thread;
+  insert into private.vibechat_school_direct_scopes(thread_id,teacher_id,student_id,class_id,school_id)
+   values(thread,r.teacher_id,p_student,r.class_id,r.school_id);
+  insert into public.vc_participants(thread_id,profile_id,school_id)
+   values(thread,r.teacher_id,r.school_id),(thread,learner,r.school_id);
+ end if;
+ if thread is not null and not private.vibechat_school_direct_member(thread,auth.uid())
+ then raise exception 'live_not_authorized' using errcode='42501';end if;
+ return thread;
+end;$school_direct$;
+revoke all on function private.vibechat_live_school_direct(uuid,uuid,boolean) from public,anon,authenticated;
+
+create view private.vibechat_live_direct_messages as
+ select 'tuition'::text as kind, invitation_id as room_id,id,sender_id,body,created_at,deleted_at from public.vibetutor_lesson_messages
+ union all
+ select 'vc'::text,thread_id,id,sender_id,body,created_at,deleted_at from public.vc_messages;
+revoke all on private.vibechat_live_direct_messages from public,anon,authenticated;
+
 -- A revoked class relationship can leave a historical participant row. It
 -- must not receive inbox invalidations when the class conversation changes.
 create or replace function private.vibechat_notify_room(p_kind text,p_room uuid)
@@ -139,6 +247,8 @@ begin
    where m.thread_id=p_room and m.left_at is null
      and (not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=p_room)
        or private.vibechat_classroom_member(p_room,m.profile_id))
+     and (not exists(select 1 from private.vibechat_school_direct_scopes scope where scope.thread_id=p_room)
+       or private.vibechat_school_direct_member(p_room,m.profile_id))
   loop perform private.vibechat_notify_inbox(recipient); end loop;
  elsif p_kind='tuition' then
   for recipient in
@@ -256,7 +366,10 @@ $list$;
 create or replace function private.vibechat_push_member(p_user uuid,p_kind text,p_room uuid)
 returns boolean language sql stable security definer set search_path='' as $member$
  select exists(select 1 from public.profiles p where p.id=p_user and p.account_status::text='active' and not coalesce(p.is_anonymized,false))
- and case when p_kind='vc' then exists(
+ and case when p_kind='vc' and exists(
+  select 1 from private.vibechat_school_direct_scopes scope where scope.thread_id=p_room
+ ) then private.vibechat_school_direct_member(p_room,p_user)
+ when p_kind='vc' then exists(
   select 1 from public.vc_threads t join public.vc_participants m on m.thread_id=t.id and m.profile_id=p_user and m.left_at is null
   where t.id=p_room and (t.type='direct' or (t.type='group' and private.vibechat_group_member_eligible(p_room,p_user)))
   and (t.type='group' or (select count(*) from public.vc_participants x where x.thread_id=t.id and x.left_at is null)=2)
@@ -316,42 +429,50 @@ begin
 end;$tuition$;
 revoke all on function private.vibechat_live_tuition_room(uuid,uuid) from public,anon,authenticated;
 
--- Canonical unread watermark, scoped to the admitted tuition pair. Room
--- projections must not fail when another participant has an invalid invitation.
-create function private.vibechat_live_tuition_unread(p_session uuid,p_student uuid)
-returns bigint language plpgsql stable security definer set search_path='' as $unread$
-declare invitation uuid; peer uuid;
+-- Read the canonical watermark for an admitted school or tuition pair.
+-- One revoked relationship must not break the room projection.
+create function private.vibechat_live_direct_unread(p_session uuid,p_student uuid)
+returns bigint language plpgsql volatile security definer set search_path='' as $unread$
+declare invitation uuid; peer uuid; room_kind text;
 begin
  begin
-  invitation:=private.vibechat_live_tuition_room(p_session,p_student);
+  if exists(select 1 from vibe_live.sessions r where r.id=p_session and r.mode='school') then
+   room_kind:='vc';
+   invitation:=private.vibechat_live_school_direct(p_session,p_student,false);
+  else
+   room_kind:='tuition';
+   invitation:=private.vibechat_live_tuition_room(p_session,p_student);
+  end if;
  exception when insufficient_privilege then return 0;
  end;
  if invitation is null then return 0;end if;
- peer:=private.vibechat_room_peer('tuition',invitation);
+ peer:=private.vibechat_room_peer(room_kind,invitation);
  if peer is null or private.vibechat_pair_blocked(auth.uid(),peer) then return 0;end if;
- return (select count(*) from public.vibetutor_lesson_messages m
-   left join private.vibechat_receipts rec on rec.kind='tuition' and rec.room_id=invitation and rec.profile_id=auth.uid()
-   where m.invitation_id=invitation and m.sender_id=peer and m.deleted_at is null
+ return (select count(*) from private.vibechat_live_direct_messages m
+   left join private.vibechat_receipts rec on rec.kind=room_kind and rec.room_id=invitation and rec.profile_id=auth.uid()
+   where m.kind=room_kind and m.room_id=invitation and m.sender_id=peer and m.deleted_at is null
    and m.created_at>coalesce(rec.read_at,'-infinity'::timestamptz));
 end;$unread$;
-revoke all on function private.vibechat_live_tuition_unread(uuid,uuid) from public,anon,authenticated;
+revoke all on function private.vibechat_live_direct_unread(uuid,uuid) from public,anon,authenticated;
 
 do $routing$
 declare src text:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure); old text; replacement text;
 begin
  old:=$a$dm_prior vibe_live.private_messages%rowtype;$a$;
- replacement:=old||' dm_invitation uuid; dm_message_id uuid; dm_receipt_id uuid;';
+ replacement:=old||' dm_room uuid; dm_kind text; dm_message_id uuid; dm_receipt_id uuid;';
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message declaration';end if;
  src:=replace(src,old,replacement);
 
  old:=$a$   if p_action='dm_typing' then$a$;
- replacement:=$a$   if room.mode='school' and (
-     not exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=dm_student)
-     or not vibe_live.can_join(dm_student,room.teacher_id,room.mode,room.class_id,room.school_id,room.group_id)
-   ) then raise exception 'live_not_authorized' using errcode='42501';end if;
-   dm_invitation:=private.vibechat_live_tuition_room(room.id,dm_student);
+ replacement:=$a$   if room.mode='school' then
+     dm_kind:='vc';
+     dm_room:=private.vibechat_live_school_direct(room.id,dm_student,false);
+   else
+     dm_kind:='tuition';
+     dm_room:=private.vibechat_live_tuition_room(room.id,dm_student);
+   end if;
    if p_action in ('dm_send','dm_typing') and (
-     (dm_invitation is not null and private.vibechat_room_blocked('tuition',dm_invitation))
+     (dm_room is not null and private.vibechat_room_blocked(dm_kind,dm_room))
      or (room.mode in ('school','open') and exists(
        select 1 from public.students s where s.id=dm_student
        and private.vibechat_pair_blocked(room.teacher_id,s.profile_id)
@@ -364,17 +485,24 @@ $a$||old;
  src:=replace(src,old,replacement);
 
  old:=$a$       if (select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student)>=120$a$;
- replacement:=$a$       if dm_invitation is not null then
+ replacement:=$a$       if dm_kind='vc' and dm_room is null then
+         dm_room:=private.vibechat_live_school_direct(room.id,dm_student,true);
+       end if;
+       if dm_room is not null then
          if not exists(select 1 from private.vibechat_send_operations o where o.sender_id=caller and o.operation_id=dm_request) then
            if (select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=dm_student)
-             +(select count(*) from public.vibetutor_lesson_messages m where m.invitation_id=dm_invitation and m.created_at>=room.created_at)>=120
+             +(select count(*) from private.vibechat_live_direct_messages m where m.kind=dm_kind and m.room_id=dm_room and m.created_at>=room.created_at)>=120
              or (select count(*) from vibe_live.private_messages m where m.session_id=room.id)
              +(select count(*) from public.vibetutor_lesson_messages m
                join public.vibetutor_student_invitations i on i.id=m.invitation_id and i.tutor_id=room.teacher_id
-               where m.created_at>=room.created_at and exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=i.student_id))>=2400
+               where m.created_at>=room.created_at and exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=i.student_id))
+             +(select count(*) from public.vc_messages m
+               join private.vibechat_school_direct_scopes scope on scope.thread_id=m.thread_id
+                 and scope.teacher_id=room.teacher_id and scope.class_id=room.class_id and scope.school_id=room.school_id
+               where m.created_at>=room.created_at and exists(select 1 from vibe_live.participants p where p.session_id=room.id and p.student_id=scope.student_id))>=2400
              then raise exception 'live_message_limit';end if;
          end if;
-         dm_message_id:=public.vibechat_send_once(caller,'tuition',dm_invitation,dm_request,body);
+         dm_message_id:=public.vibechat_send_once(caller,dm_kind,dm_room,dm_request,body);
        else
          -- A retry after losing persistent access must not write a second
          -- copy to the session-local chat.
@@ -393,16 +521,16 @@ $a$||old;
  src:=replace(src,old,replacement);
 
  old:=$a$   return jsonb_build_object('peerTyping',exists($a$;
- replacement:=$a$   if dm_invitation is not null then
+ replacement:=$a$   if dm_room is not null then
      if p_action in ('dm_list','dm_read') then
-       select m.id into dm_receipt_id from public.vibetutor_lesson_messages m
-       where m.invitation_id=dm_invitation and m.sender_id<>caller and m.deleted_at is null
+       select m.id into dm_receipt_id from private.vibechat_live_direct_messages m
+       where m.kind=dm_kind and m.room_id=dm_room and m.sender_id<>caller and m.deleted_at is null
        order by m.created_at desc,m.id desc limit 1;
        if dm_receipt_id is not null then
-         perform public.vibechat_ack_message('tuition',dm_invitation,dm_receipt_id,p_action='dm_read');
+         perform public.vibechat_ack_message(dm_kind,dm_room,dm_receipt_id,p_action='dm_read');
        end if;
      end if;
-     return jsonb_build_object('conversationId',dm_invitation,'messageId',dm_message_id,
+     return jsonb_build_object('conversationId',dm_room,'messageId',dm_message_id,
        'peerTyping',exists(select 1 from vibe_live.dm_typing t where t.session_id=room.id and t.student_id=dm_student
           and t.sender_role<>dm_sender and t.touched_at>clock_timestamp()-interval '7 seconds'),
        'messages',coalesce((select jsonb_agg(to_jsonb(q) order by q."createdAt",q.id) from (
@@ -412,10 +540,10 @@ $a$||old;
          select m.id,m.body,case when m.sender_id=room.teacher_id then 'teacher' else 'learner' end,m.created_at,
            case when rec.delivered_at>=m.created_at then m.created_at end,
            case when rec.read_at>=m.created_at then m.created_at end
-         from public.vibetutor_lesson_messages m
-         left join private.vibechat_receipts rec on rec.kind='tuition' and rec.room_id=dm_invitation
-           and rec.profile_id=case when m.sender_id=caller then private.vibechat_room_peer('tuition',dm_invitation) else caller end
-         where m.invitation_id=dm_invitation and m.deleted_at is null
+         from private.vibechat_live_direct_messages m
+         left join private.vibechat_receipts rec on rec.kind=dm_kind and rec.room_id=dm_room
+           and rec.profile_id=case when m.sender_id=caller then private.vibechat_room_peer(dm_kind,dm_room) else caller end
+         where m.kind=dm_kind and m.room_id=dm_room and m.deleted_at is null
          order by "createdAt" desc,id desc limit 120
        ) q),'[]'::jsonb));
    end if;
@@ -424,11 +552,11 @@ $a$||old;
  src:=replace(src,old,replacement);
 
  old:=$a$(select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=p.student_id and m.sender_role='learner' and m.read_at is null)$a$;
- replacement:=$a$($a$||old||$a$+private.vibechat_live_tuition_unread(room.id,p.student_id))$a$;
+ replacement:=$a$($a$||old||$a$+private.vibechat_live_direct_unread(room.id,p.student_id))$a$;
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected teacher unread projection';end if;
  src:=replace(src,old,replacement);
  old:=$a$(select count(*) from vibe_live.private_messages m where m.session_id=room.id and m.student_id=learner and m.sender_role='teacher' and m.read_at is null)$a$;
- replacement:=$a$($a$||old||$a$+private.vibechat_live_tuition_unread(room.id,learner))$a$;
+ replacement:=$a$($a$||old||$a$+private.vibechat_live_direct_unread(room.id,learner))$a$;
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected learner unread projection';end if;
  src:=replace(src,old,replacement);
 
