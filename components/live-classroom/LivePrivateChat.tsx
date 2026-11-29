@@ -54,6 +54,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   const [peerTyping,setPeerTyping]=useState(false)
   const [route,setRoute]=useState<TypingRoute|null>(null)
   const lastTyping=useRef(0)
+  const typingIntent=useRef(false)
   const pending=useRef<{body:string;requestId:string}|null>(null)
   const refreshing=useRef(false)
   const studentId=teacher?recipient?.studentId:null
@@ -71,7 +72,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
     let cancelled=false
     refreshing.current=false
     pending.current=null
-    setMessages([]);setDraft('');setError('');setPeerTyping(false);setRoute(null);lastTyping.current=0
+    setMessages([]);setDraft('');setError('');setPeerTyping(false);setRoute(null);lastTyping.current=0;typingIntent.current=false
     const payload:Record<string,unknown>=teacher?{studentId}:{}
     const refresh=async()=>{
       if(cancelled||refreshing.current||document.visibilityState==='hidden'||!navigator.onLine)return
@@ -127,6 +128,7 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
   }
 
   function announceTyping(value:string){
+    typingIntent.current=Boolean(value.trim())
     if(status!=='active'||!online||!activeRoute)return
     if(activeRoute.key){sendTyping(Boolean(value.trim()));return}
     if(!activeRoute.local)return
@@ -139,6 +141,11 @@ export function LivePrivateChat({roomId,teacher,recipient,status,command,onClose
       void command('dm_typing',roomId,null,teacher?{studentId,typing:false}:{typing:false}).catch(()=>{})
     }
   }
+
+  // Replay input entered while the initial server-authorized route was loading.
+  useEffect(()=>{
+    if(typingIntent.current&&activeRoute&&status==='active'&&online)announceTyping(draft)
+  },[activeRoute?.key,activeRoute?.local,status,online])
 
   const myRole=teacher?'teacher':'learner'
   return <section className={styles.sheet+" "+styles.chatSheet+" "+chatStyles.embedded} role="dialog" aria-label="Private conversation" aria-modal="false">
