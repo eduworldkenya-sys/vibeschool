@@ -147,8 +147,13 @@ function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
- const doc=boardFromLegacy(value,page,total)
+type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
+export function ObjectBoard(props:ObjectBoardProps){
+ const doc=boardFromLegacy(props.value,props.page,props.total)
+ if(!doc)return <p role="alert">This saved board could not be opened. Its contents have been preserved.</p>
+ return <EditableObjectBoard {...props} doc={doc}/>
+}
+function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const toolOptions=useRef<HTMLDetailsElement>(null)
  const shapesMenu=useRef<HTMLDetailsElement>(null)

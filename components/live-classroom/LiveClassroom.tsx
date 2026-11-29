@@ -33,7 +33,7 @@ import { LiveResourcePicker } from './LiveResourcePicker'
 import { LiveClassFiles } from './LiveClassFiles'
 import { LiveFilePresentation } from './LiveFilePresentation'
 import { decodeLiveFileRef } from '@/lib/live/filePresentation'
-import { BOARD_LIMIT, decodeBoard, encodeBoard, revealBoard, boardRevealCount } from './LiveBoardProtocol'
+import { BOARD_LIMIT, boardFromLegacy, decodeBoard, encodeBoard, revealBoard, boardRevealCount } from './LiveBoardProtocol'
 import { liveSyncDelay } from './LiveSyncPolicy'
 import { LivePrivateChat } from './LivePrivateChat'
 import { LiveClassChat } from './LiveClassChat'
@@ -1058,6 +1058,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   function publishBoard(){
     const data=decodeBoard(board)
+    if(!data&&!boardFromLegacy(board,boardPage+1,boardPages.length)){setError('This saved board could not be opened. Its contents have been preserved.');return}
     const shared=data?encodeBoard({...data,page:boardPage+1,total:boardPages.length}):board
     if(!shared||!online||busy||room?.status!=='active')return
     void act('publish',null,{kind:'board',body:shared,answerKey:null})

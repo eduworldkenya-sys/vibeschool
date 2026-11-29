@@ -66,8 +66,10 @@ export function decodeBoard(value:string):BoardDocument|null{
  if(!value.startsWith(PREFIX)||value.length>BOARD_LIMIT)return null
  try{const d:unknown=JSON.parse(value.slice(PREFIX.length));if(!validBoard(d))return null;return {background:d.background,objects:d.objects,page:d.page,total:d.total}}catch{return null}
 }
-export function boardFromLegacy(value:string,page=1,total=1):BoardDocument{
+export function boardFromLegacy(value:string,page=1,total=1):BoardDocument|null{
  const d=decodeBoard(value);if(d)return {...d,page,total}
+ if(!value.trim())return emptyBoard(page,total)
+ if(/^VBOARD\d+:/.test(value))return null
  const objects:BoardObject[]=[]
  for(const [i,line] of value.split('|').slice(0,40).entries()){
   const points=line.split(';').filter(p=>/^\d{1,3},\d{1,3}$/.test(p)).slice(0,240).map(p=>p.split(',').map(Number)).filter(([x,y])=>x<=320&&y<=220)
@@ -75,7 +77,7 @@ export function boardFromLegacy(value:string,page=1,total=1):BoardDocument{
   const x=Math.min(...points.map(p=>p[0])),y=Math.min(...points.map(p=>p[1])),w=Math.max(1,...points.map(p=>p[0]-x)),h=Math.max(1,...points.map(p=>p[1]-y))
   objects.push({id:'legacy-'+i,kind:'pen',x,y,w,h,angle:0,color:BOARD_COLORS[0],stroke:3,points:points.flatMap(p=>[Math.round((p[0]-x)*1000/w),Math.round((p[1]-y)*1000/h)])})
  }
- return {background:'plain',objects,page,total}
+ return objects.length?{background:'plain',objects,page,total}:null
 }
 
 /** A live reveal publishes only the visible object prefix. Hidden objects are
