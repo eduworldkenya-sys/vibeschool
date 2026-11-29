@@ -12,7 +12,7 @@ test('standalone routes share the launch-only canonical classroom',()=>{
 test('focused workspace retains the canonical room, slide and session actions without other teaching panels',()=>{
  for(const name of ['VibeClassRoom','EditableSlideCanvas','LiveCurrentSlideEditor','presentSlide(slideIndex)','syncCurrentSlide','LiveVoice compact simple','onAdmission','onResume'])assert.ok(focused.includes(name),name)
  assert.match(focused,/allowActivities=\{false\}/)
- for(const name of ['ExecutiveCommandPalette','TeachingLibrary','openContent(','chooseMode(','studioReturn','setCommandOpen','LiveResourcePicker'])assert.ok(!focused.includes(name),name)
+ for(const name of ['ExecutiveCommandPalette','TeachingLibrary','openContent(','studioReturn','setCommandOpen','LiveResourcePicker'])assert.ok(!focused.includes(name),name)
 })
 test('viewport layout reserves remaining space for slides',()=>{
  const css=readFileSync('components/live-classroom/LiveClassroom.module.css','utf8')
@@ -20,4 +20,15 @@ test('viewport layout reserves remaining space for slides',()=>{
  assert.match(css,/\.vibeSlides\{[^}]*height:100%[^}]*overflow:hidden/)
  assert.match(css,/\.vibeSlideGrid\{flex:1;min-height:0/)
  assert.match(room,/\.room\{height:100dvh/)
+})
+
+test('whiteboard is the only additional teaching workspace and uses canonical board state and sharing',()=>{
+ for(const name of ['Whiteboard workspace','ObjectBoard','changeBoard','switchBoardPage','publishBoard','undoBoard','redoBoard'])assert.ok(focused.includes(name),name)
+ assert.deepEqual([...focused.matchAll(/chooseMode\('([^']+)'\)/g)].map(match=>match[1]),['board','board'])
+ const room=readFileSync('components/live-classroom/VibeClassRoom.tsx','utf8')
+ assert.ok(room.includes("onOpenWorkspace('board')"))
+ assert.ok(room.includes("onOpenWorkspace('slides')"))
+ assert.match(focused,/!online\|\|room\.status!=='active'\|\|!board\.trim\(\)/)
+ const css=readFileSync('components/live-classroom/LiveClassroom.module.css','utf8')
+ assert.match(css,/\.vibeBoardCanvas \.objectBoard>\.board\{[^}]*max-height:none/)
 })

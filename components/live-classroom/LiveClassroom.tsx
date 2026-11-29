@@ -1364,12 +1364,28 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={<LiveVoice compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
+      onOpenWorkspace={workspace=>{if(workspace==='board'){setVibeSlideRailOpen(false);chooseMode('board')}else{setEditingBoard(false);setPanel(null)}}}
       chat={onClose=><LiveClassChat key={room.id} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
-      content={<div className={styles.vibeSlides} aria-label="Slides workspace">
+      content={editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
+        <div className={styles.vibeSlideBar}>
+          <button type="button" onClick={()=>{setEditingBoard(false);setPanel(null)}}><PanelTop size={17}/> Slides</button>
+          <strong>Whiteboard</strong>
+          <button type="button" aria-label="Previous board page" disabled={locked||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button>
+          <small aria-live="polite">{boardPage+1} / {boardPages.length}</small>
+          <button type="button" aria-label="Next board page" disabled={locked||boardPage===boardPages.length-1} onClick={()=>switchBoardPage(boardPage+1)}>›</button>
+          <button type="button" disabled={locked||boardPages.length>=30} onClick={()=>switchBoardPage(boardPages.length,true)}>+ Page</button>
+          <span className={styles.vibeSlideSpacer}/>
+          <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
+        </div>
+        <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
+          <ObjectBoard key={boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
+        </section>
+      </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
         <div className={styles.vibeSlideBar}>
           <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}><PanelTop size={17}/> Slides</button>
+          <button type="button" disabled={locked||!!editingLive} onClick={()=>{setVibeSlideRailOpen(false);chooseMode('board')}}><Pencil size={17}/> Whiteboard</button>
           <button type="button" disabled={locked||!!editingLive||slides.length>=30} onClick={()=>addSlide()}>+ Add slide</button>
           <button type="button" aria-label="Previous slide" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>‹</button>
           <small>{slideIndex+1} / {slides.length}</small>
