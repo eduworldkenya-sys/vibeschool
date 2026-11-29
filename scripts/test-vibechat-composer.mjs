@@ -32,3 +32,19 @@ test('both existing surfaces share one composer and do not clear drafts on conve
   assert.match(composer,/event.shiftKey/)
   assert.match(composer,/requestSubmit\(\)/)
 })
+
+test('existing direct and group messages reuse the canonical bubble without changing message actions',()=>{
+ const direct=read('components/vibechat/VibeChat.tsx')
+ const groups=read('components/vibechat/VibeChatGroups.tsx')
+ const bubble=read('components/vibechat/VibeChatMessageBubble.tsx')
+ const css=read('components/vibechat/VibeChat.module.css')
+ for(const surface of [direct,groups]){
+  assert.match(surface,/<VibeChatMessageBubble key=/)
+  assert.doesNotMatch(surface,/className=\{styles\.bubble/)
+  assert.match(surface,/outbox.retry/)
+ }
+ assert.match(bubble,/mine\?'outgoing':'incoming'/)
+ assert.match(css,/--vc-outgoing:#dbeafe/)
+ assert.match(css,/--vc-outgoing:#1e3a5f/)
+ assert.match(css,/max-width:min\(78%,550px\)/)
+})

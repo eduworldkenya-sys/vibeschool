@@ -5,6 +5,7 @@ import {getSupabaseClient} from '@/lib/supabase'
 import type {useVibeChatOutbox} from './useVibeChatOutbox'
 import type {useVibeChatDrafts} from './useVibeChatDrafts'
 import VibeChatComposer from './VibeChatComposer'
+import VibeChatMessageBubble from './VibeChatMessageBubble'
 import styles from './VibeChat.module.css'
 
 type Group={id:string;name:string;owner:boolean;members:number;updated:string;preview:string;unread:number;pinned:boolean;archived:boolean;muted:boolean}
@@ -131,8 +132,8 @@ export default function VibeChatGroups({owner,refreshVersion,refresh,outbox,draf
     <div className={styles.messages} aria-live="polite">
      {!done&&messages.length>0&&<button type="button" className={styles.back} disabled={pageBusy} onClick={()=>void loadMessages(group.id,appliedQuery,messages[0])}>{appliedQuery?'More results':'Load older messages'}</button>}
      {messages.length===0&&<p className={styles.empty}>{pageBusy?'Loading…':appliedQuery?'No results':'No messages yet.'}</p>}
-     {messages.map(m=><div key={m.id} className={styles.bubble+(m.mine?' '+styles.mine:'')}>{!m.mine&&<strong className={styles.subtitle}>{m.sender}</strong>}<div>{m.body}</div><time className={styles.time}>{stamp(m.created_at)}{m.mine?' · Sent':''}</time></div>)}
-     {!appliedQuery&&pending.map(m=><div key={m.id} className={styles.bubble+' '+styles.mine}>{m.body}<time className={styles.time}>{m.failed?'Needs attention':!outbox.online?'Queued offline':m.attempts?'Retrying…':'Sending…'}</time>{m.failed&&<div className={styles.actionRow}><button type="button" onClick={()=>outbox.retry(m.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(m.id)}>Remove</button></div>}</div>)}
+     {messages.map(m=><VibeChatMessageBubble key={m.id} mine={m.mine}>{!m.mine&&<strong className={styles.subtitle}>{m.sender}</strong>}<div>{m.body}</div><time className={styles.time}>{stamp(m.created_at)}{m.mine?' · Sent':''}</time></VibeChatMessageBubble>)}
+     {!appliedQuery&&pending.map(m=><VibeChatMessageBubble key={m.id} mine>{m.body}<time className={styles.time}>{m.failed?'Needs attention':!outbox.online?'Queued offline':m.attempts?'Retrying…':'Sending…'}</time>{m.failed&&<div className={styles.actionRow}><button type="button" onClick={()=>outbox.retry(m.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(m.id)}>Remove</button></div>}</VibeChatMessageBubble>)}
     </div>
     <VibeChatComposer label="Group message" body={body} onChange={setBody} onSubmit={e=>{e.preventDefault();if(outbox.enqueue('group',group.id,body)){setBody('');setError('')}else setError('Could not queue message. Your draft is preserved.')}}/>
    </>:<div className={styles.empty}>Select a group.</div>}

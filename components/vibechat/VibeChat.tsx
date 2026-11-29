@@ -12,6 +12,7 @@ import VibeChatUsernameSearch from './VibeChatUsernameSearch'
 import VibeChatSchool from './VibeChatSchool'
 import VibeChatGroups from './VibeChatGroups'
 import VibeChatComposer from './VibeChatComposer'
+import VibeChatMessageBubble from './VibeChatMessageBubble'
 import {useVibeChatDrafts} from './useVibeChatDrafts'
 import { useVibeChatTyping } from './useVibeChatTyping'
 import { useVibeChatInboxUpdates } from './useVibeChatInboxUpdates'
@@ -569,7 +570,7 @@ export default function VibeChat() {
               {searchResults&&searchResults.rows.length===0&&<p className={styles.empty}>No matching messages.</p>}
               {messagesLoading&&<p className={styles.empty} role="status">Loading messages…</p>}
               {!messagesLoading&&!searchResults&&allMessages.length===0&&pending.length===0&&<p className={styles.empty}>No messages yet. Start the conversation.</p>}
-              {displayedMessages.map(m=><div key={m.id} className={styles.bubble+(m.mine?' '+styles.mine:'')}>
+              {displayedMessages.map(m=><VibeChatMessageBubble key={m.id} mine={m.mine}>
                 {m.reply_excerpt&&!m.deleted_at&&<div className={styles.replyQuote}>{m.reply_excerpt}</div>}
                 <span className={m.deleted_at?styles.deletedMessage:undefined}>{m.body}</span>
                 <time className={styles.time} dateTime={m.created_at}>{stamp(m.created_at)}{m.edited_at&&!m.deleted_at?' · Edited':''}{m.mine&&!m.deleted_at && <span className={styles.receipt}> · {selected.peerReadAt && Date.parse(selected.peerReadAt)>=Date.parse(m.created_at)?'Read':selected.peerDeliveredAt && Date.parse(selected.peerDeliveredAt)>=Date.parse(m.created_at)?'Delivered':'Sent'}</span>}</time>
@@ -583,15 +584,15 @@ export default function VibeChat() {
                     <div className={styles.reactions}>{Object.entries(reactionLabels).map(([key,label])=><button type="button" key={key} aria-label={'React '+key} disabled={changing} aria-pressed={m.reactions?.some(rx=>rx.mine&&rx.reaction===key)??false} onClick={()=>void changeMessage(m,'react',m.reactions?.some(rx=>rx.mine&&rx.reaction===key)?null:key)}>{label}</button>)}</div>
                   </div>}
                 </>}
-              </div>)}
-              {!searchResults&&pending.map(item=><div key={item.id} className={styles.bubble+' '+styles.mine}>
+              </VibeChatMessageBubble>)}
+              {!searchResults&&pending.map(item=><VibeChatMessageBubble key={item.id} mine>
                 {item.replyTo&&<div className={styles.replyQuote}>Reply</div>}{item.body}
                 <time className={styles.time} dateTime={new Date(item.createdAt).toISOString()}>{stamp(new Date(item.createdAt).toISOString())} · {item.failed?'Needs attention':!outbox.online?'Queued offline':item.attempts>0?'Retrying…':'Sending…'}</time>
                 {item.failed&&<div className={styles.actionRow}>
                   <button type="button" className={styles.back} disabled={!safety||safety.blocked} onClick={()=>outbox.retry(item.id)}>Retry</button>
                   <button type="button" className={styles.back} onClick={()=>outbox.discard(item.id)}>Remove</button>
                 </div>}
-              </div>)}
+              </VibeChatMessageBubble>)}
             </div>
             {!outbox.online&&<p className={styles.subtitle} role="status">Offline · messages will send when you reconnect.</p>}
             {!outbox.storageAvailable&&pending.length>0&&<p className={styles.error} role="alert">Messages are queued in memory only. Keep this tab open until they send.</p>}
