@@ -9,7 +9,7 @@ assert.equal(liveSyncDelay(null,0),4000)
 assert.equal(liveSyncDelay('paused',0),4000)
 assert.equal(liveSyncDelay('ended',0),15000)
 assert.deepEqual([1,2,3,4,100].map(n=>liveSyncDelay('active',n)),[5000,10000,20000,30000,30000])
-import {encodeSlide,decodeSlide,validSlide,SLIDE_DIAGRAMS,adjacentSlide,visualSlideBody,visualSlidePayload,studioMinutes,setStudioMinutes,studioResource,setStudioResource,studioFile,setStudioFile} from '../components/live-classroom/LiveSlideProtocol.ts'
+import {encodeSlide,decodeSlide,validSlide,SLIDE_DIAGRAMS,adjacentSlide,visualSlideBody,visualSlidePayload,studioMinutes,setStudioMinutes,studioResource,setStudioResource,studioFile,setStudioFile,slideAssessment,setSlideActivity} from '../components/live-classroom/LiveSlideProtocol.ts'
 import {emptyBoard,encodeBoard,decodeBoard,boardFromLegacy,BOARD_DIAGRAMS,revealBoard,boardRevealCount} from '../components/live-classroom/LiveBoardProtocol.ts'
 const shape={id:'fixture-rect',kind:'rectangle',x:20,y:25,w:90,h:60,angle:15,color:'#1865c0',stroke:3,locked:true}
 const drawnBoard={...emptyBoard(2,3),background:'grid',objects:[shape,{...shape,id:'fixture-note',kind:'text',text:'2 + 3 = 5'},{...shape,id:'fixture-diagram',kind:'diagram',diagram:'fraction-bars'},{...shape,id:'fixture-arrow',kind:'arrow',points:[0,0,1000,1000]}]}
@@ -101,6 +101,25 @@ assert.equal(prepareAssessment(quizDraft,99,''),null)
 const timed={...preparedQuiz,notes:setStudioMinutes(preparedQuiz,7)}
 assert.equal(studioMinutes(timed),7)
 assert.equal(preparedAssessment(timed).option,0)
+const mixedActivitySlide={title:'Equivalent fractions',body:visualSlideBody(encodeBoard(drawnBoard)),notes:'Private prompts'}
+const attachedQuestion=encodeAssessment(activity)
+const attached={...mixedActivitySlide,notes:setSlideActivity(mixedActivitySlide,attachedQuestion)}
+assert.deepEqual(slideAssessment(attached),decodeAssessment(attachedQuestion))
+const attachedWithKey={...attached,notes:prepareAssessment(attached,0,'Because two quarters equal one half')}
+assert.equal(preparedAssessment(attachedWithKey).option,0)
+assert.equal(presenterNotes(attachedWithKey.notes),'Private prompts')
+const savedAttached=importDeck(exportDeck('Grade 4 fractions',[attachedWithKey],true)).slides[0]
+assert.deepEqual(savedAttached,attachedWithKey)
+const publicAttached=encodeSlide(savedAttached,1,1)
+assert.equal(decodeSlide(publicAttached).body,mixedActivitySlide.body)
+assert.equal(slideAssessment(decodeSlide(publicAttached)),null)
+assert.ok(!publicAttached.includes('Because two quarters'))
+assert.equal(exportDeck('Grade 4 fractions',[attachedWithKey]).includes('VSLIDEASK1:'),false)
+const replaced={...attachedWithKey,notes:setSlideActivity(attachedWithKey,encodeAssessment({...activity,question:'Which fraction equals one half?'}))}
+assert.equal(preparedAssessment(replaced),null)
+assert.equal(slideAssessment({...attachedWithKey,notes:setSlideActivity(attachedWithKey,null)}),null)
+assert.equal(setSlideActivity(mixedActivitySlide,'invalid'),null)
+
 assert.equal(studioMinutes({...timed,notes:setPresenterNotes(timed.notes,'Changed notes')}),7)
 assert.equal(setStudioMinutes(timed,121),null)
 assert.equal(studioMinutes({...timed,notes:setStudioMinutes(timed,0)}),0)
