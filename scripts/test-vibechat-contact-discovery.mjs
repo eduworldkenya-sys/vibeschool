@@ -10,11 +10,36 @@ const searchSQL = read('supabase/migrations/20261124075100_vibechat_username_sea
 const typing = read('components/vibechat/useVibeChatTyping.ts')
 const ui = read('components/vibechat/VibeChat.tsx')
 
+function sqlSection(input, start, end) {
+  const at=input.indexOf(start)
+  assert.ok(at>=0, 'Missing SQL section: '+start)
+  const stop=input.indexOf(end,at+start.length)
+  assert.ok(stop>at, 'Missing SQL section terminator: '+end)
+  return input.slice(at,stop)
+}
+
+function contactAllowed(input) {
+  return sqlSection(input,'create or replace function private.vibechat_contact_allowed(', 'revoke all on function private.vibechat_contact_allowed(')
+}
+
+function typingAuthority(input) {
+  return sqlSection(input,'create or replace function private.vibechat_can_use_typing_topic(', 'revoke all on function private.vibechat_can_use_typing_topic(')
+}
+
+function senderIntegrity(input) {
+  const policy=sqlSection(input,'create policy vibechat_member_sender_integrity on public.vc_messages','-- Production inspection')
+  assert.match(policy,/as restrictive for insert to authenticated/)
+  assert.match(policy,/with check \(sender_id=auth\.uid\(\) and exists \(/)
+  assert.match(policy,/member\.thread_id=vc_messages\.thread_id/)
+  assert.match(policy,/member\.profile_id=auth\.uid\(\) and member\.left_at is null/)
+  assert.match(policy,/not private\.vibechat_room_blocked\('vc',vc_messages\.thread_id\)/)
+}
+
 function checkSecurity(input) {
   assert.match(input,/alter table public\.vibechat_contact_requests enable row level security/i)
   assert.match(input,/revoke all on public\.vibechat_contact_requests from public, anon, authenticated/i)
-  assert.match(input,/sender\.role in \('teacher','parent','admin'\)/i)
-  assert.match(input,/target\.role in \('teacher','admin'\)/i)
+  assert.match(contactAllowed(input),/sender\.role in \('teacher','parent','admin'\)/i)
+  assert.match(contactAllowed(input),/target\.role in \('teacher','admin'\)/i)
   assert.match(input,/vt\.status = 'published'/i)
   assert.match(input,/first_member\.school_id/i)
   assert.match(input,/second_member\.school_id/i)
@@ -26,7 +51,7 @@ function checkSecurity(input) {
   assert.match(input,/create policy vibechat_typing_send on realtime\.messages for insert to authenticated/i)
   assert.match(input,/private\.vibechat_can_use_typing_topic\(realtime\.topic\(\)\)/i)
   assert.match(input,/public\.vibetutor_private_access\(v_id\)/i)
-  assert.match(input,/p\.left_at is null/i)
+  assert.match(typingAuthority(input),/p\.thread_id=v_id and p\.profile_id=auth\.uid\(\) and p\.left_at is null/i)
 }
 
 test('contact discovery is a server-gated exact username lookup, never a child directory',()=>{
@@ -37,7 +62,10 @@ test('contact discovery is a server-gated exact username lookup, never a child d
 })
 test('the authorization contract actually fails if adult-only or membership gates are removed',()=>{
   assert.throws(()=>checkSecurity(sql.replace("target.role in ('teacher','admin')","target.role in ('teacher','admin','student')")))
-  assert.throws(()=>checkSecurity(sql.replace('p.left_at is null','p.left_at is not null')))
+  const authority=typingAuthority(sql)
+  const mutant=authority.replace('p.left_at is null','p.left_at is not null')
+  assert.notEqual(mutant,authority)
+  assert.throws(()=>checkSecurity(sql.replace(authority,mutant)))
 })
 test('only an accepted request creates a new thread and both participants',()=>{
   assert.match(sql,/if not coalesce\(p_accept, false\) then/)
@@ -84,11 +112,18 @@ test('parent-child messaging only admits linked guardians and assigned teachers'
 })
 
 test('message insert never permits spoofed senders or departed participants', () => {
-  assert.match(sql,/create policy vibechat_member_sender_integrity on public\.vc_messages/)
-  assert.match(sql,/as restrictive for insert to authenticated/)
-  assert.match(sql,/sender_id=auth\.uid\(\)/)
-  assert.match(sql,/member\.left_at is null/)
-  assert.throws(() => assert.match(sql.replace('sender_id=auth.uid()','sender_id is not null'), /sender_id=auth\.uid\(\)/))
+  senderIntegrity(sql)
+  const policy=sqlSection(sql,'create policy vibechat_member_sender_integrity on public.vc_messages','-- Production inspection')
+  for(const [from,to] of [
+    ['sender_id=auth.uid()','sender_id is not null'],
+    ['member.left_at is null','member.left_at is not null'],
+    ['member.profile_id=auth.uid()','member.profile_id is not null'],
+    ["not private.vibechat_room_blocked('vc',vc_messages.thread_id)",'true'],
+  ]) {
+    const mutant=policy.replace(from,to)
+    assert.notEqual(mutant,policy)
+    assert.throws(()=>senderIntegrity(sql.replace(policy,mutant)))
+  }
 })
 
 test('revocation of child scope removes the right to read or type in that thread', () => {
