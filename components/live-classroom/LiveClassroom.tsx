@@ -33,7 +33,7 @@ import { LiveResourcePicker } from './LiveResourcePicker'
 import { LiveClassFiles } from './LiveClassFiles'
 import { LiveFilePresentation } from './LiveFilePresentation'
 import { decodeLiveFileRef } from '@/lib/live/filePresentation'
-import { BOARD_LIMIT, decodeBoard, encodeBoard, revealBoard, boardRevealCount } from './LiveBoardProtocol'
+import { BOARD_LIMIT, boardFromLegacy, decodeBoard, encodeBoard, revealBoard, boardRevealCount } from './LiveBoardProtocol'
 import { liveSyncDelay } from './LiveSyncPolicy'
 import { LivePrivateChat } from './LivePrivateChat'
 import { LiveClassChat } from './LiveClassChat'
@@ -98,8 +98,8 @@ function historyFor(room: Room): Prompt[] {
 }
 const labels: Record<Mode,string> = {teach:'Teach',quiz:'Quiz',exercise:'Exercise',poll:'Poll',clock:'Clock',board:'Board'}
 
-function BoardView({value}:{value:string}){
- if(decodeBoard(value))return <SharedObjectBoard value={value}/>
+function BoardView({value,roomId}:{value:string;roomId?:string}){
+ if(decodeBoard(value))return <SharedObjectBoard value={value} roomId={roomId}/>
  const lines=value.split('|').slice(0,100).map(line=>line.split(';').filter(point=>/^\d{1,3},\d{1,3}$/.test(point)).slice(0,500).join(' ')).filter(Boolean)
  return <svg className={styles.board} viewBox="0 0 320 220" role="img" aria-label="Shared drawing board">
   {lines.map((line,i)=>line.includes(' ')?<polyline key={i} points={line} stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/>:<circle key={i} cx={line.split(',')[0]} cy={line.split(',')[1]} r="1.25" fill="currentColor"/>)}
@@ -153,7 +153,7 @@ function SharedPrompt({prompt,roomId,learner=false,compact=false,onQuote}:{promp
  if(sharedFile)return roomId?<LiveFilePresentation roomId={roomId} fileId={sharedFile}/>:<p>Shared PDF or photo</p>
  const slide=prompt?.kind==='teach'?decodeSlide(prompt.body):null
  if(slide)return <SlideCanvas slide={slide} number={slide.number} total={slide.total} mini={compact} explore={learner&&!compact} roomId={roomId}/>
- return prompt?<><div className={styles.label}>{labels[prompt.kind]}</div>{prompt.kind==='clock'?(learner?<ClockExplorer value={prompt.body}/>:<ClockView value={prompt.body}/>):prompt.kind==='board'?<BoardView value={prompt.body}/>:prompt.kind==='teach'&&!compact?<LiveReadingSurface body={prompt.body} learner={learner} onQuote={onQuote}/>:<p className={styles.content}>{prompt.body}</p>}{prompt.revealed&&prompt.answerKey&&<div className={styles.solution}><strong>Answer</strong><p className={styles.content}>{prompt.answerKey}</p></div>}</>:<p className={styles.empty}>Choose a teaching tool to start.</p>
+ return prompt?<><div className={styles.label}>{labels[prompt.kind]}</div>{prompt.kind==='clock'?(learner?<ClockExplorer value={prompt.body}/>:<ClockView value={prompt.body}/>):prompt.kind==='board'?<BoardView value={prompt.body} roomId={roomId}/>:prompt.kind==='teach'&&!compact?<LiveReadingSurface body={prompt.body} learner={learner} onQuote={onQuote}/>:<p className={styles.content}>{prompt.body}</p>}{prompt.revealed&&prompt.answerKey&&<div className={styles.solution}><strong>Answer</strong><p className={styles.content}>{prompt.answerKey}</p></div>}</>:<p className={styles.empty}>Choose a teaching tool to start.</p>
 }
 
 // Local preview only: no camera stream is transmitted by the classroom pilot.
@@ -999,7 +999,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const draft:DraftState={board,boardPages:boardPages.map((p,i)=>i===boardPage?board:p),boardPage,slides,slideIndex,mode,body,key:'',clock,composers:Object.fromEntries(Object.entries(composerDrafts.current).map(([m,d])=>[m,{...d,key:''}]))}
     const fingerprint=stableDraftFingerprint(draft)
     if(conflictDraft)return
-    try {sessionStorage.setItem(binding.key,JSON.stringify({...draft,serverRevision:workspaceRevision??undefined}))}catch{setDraftWarning(true)}
+    try {
+      const serverRevision=workspaceRevision??readDraft(binding.key)?.serverRevision
+      sessionStorage.setItem(binding.key,JSON.stringify({...draft,serverRevision}))
+    }catch{setDraftWarning(true)}
     if(workspaceRevision===null||!online||fingerprint===workspaceSaved.current)return
     const timer=window.setTimeout(()=>{
       if(workspaceSaving.current!==null||draftKey.current!==binding.key)return
@@ -1065,6 +1068,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   function publishBoard(){
     const data=decodeBoard(board)
+    if(!data&&!boardFromLegacy(board,boardPage+1,boardPages.length)){setError('This saved board could not be opened. Its contents have been preserved.');return}
     const shared=data?encodeBoard({...data,page:boardPage+1,total:boardPages.length}):board
     if(!shared||!online||busy||room?.status!=='active')return
     void act('publish',null,{kind:'board',body:shared,answerKey:null})
@@ -1385,7 +1389,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
-          <ObjectBoard key={boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
+          <ObjectBoard floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </section>
       </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
@@ -1496,9 +1500,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
             <small>{workspaceStatus||'Draft'} · published slides remain in lesson history.</small>
           </div></div>
         </div>:editingBoard&&teacher?<>
-          <div className={styles.boardTools}><button aria-label="Previous board page" disabled={busy||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button><span aria-live="polite">Board {boardPage+1} / {boardPages.length}</span><button aria-label="Next board page" disabled={busy||boardPage===boardPages.length-1} onClick={()=>switchBoardPage(boardPage+1)}>›</button><button disabled={busy||boardPages.length>=30} onClick={()=>switchBoardPage(boardPages.length,true)}>+ Page</button></div>
-          <ObjectBoard key={boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={busy} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
-          <button className={styles.primary} disabled={busy||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
+          <div className={styles.boardTools+" "+styles.boardPageToolbar}><button className={styles.primary} disabled={busy||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button><button aria-label="Previous board page" disabled={busy||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button><span aria-live="polite">Board {boardPage+1} / {boardPages.length}</span><button aria-label="Next board page" disabled={busy||boardPage===boardPages.length-1} onClick={()=>switchBoardPage(boardPage+1)}>›</button><button disabled={busy||boardPages.length>=30} onClick={()=>switchBoardPage(boardPages.length,true)}>+ Page</button></div>
+          <ObjectBoard floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={busy} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </>:teacher&&!viewedPrompt?<section className={styles.startPanel} aria-label="Start teaching"><div className={styles.startEmblem}><BookOpen size={24} aria-hidden="true"/></div><h2>{instantEntry?(room.status==='paused'?'Class paused':'Class is live · ready to teach'):'Ready to teach'}</h2><p>{instantEntry?'Share your first teaching material to start the lesson timer.':'Choose a prepared lesson or share something with your class.'}</p><div className={styles.startActions}><button type="button" className={styles.primary} onClick={()=>{setReviewId(null);setEditingBoard(false);if(instantEntry)openContent(linkedPlan?'lesson':'resources');else setPanel(linkedPlan?'plan':'resources')}}>{instantEntry?'Start teaching · add content':linkedPlan?'Open lesson plan':'Open resources'}</button>{instantEntry&&slides.some((item,i)=>!!encodeSlide(item,i+1,slides.length))&&<button type="button" disabled={!canNavigateSlides||photoPreparing||!!conflictDraft} onClick={()=>{const first=slides.findIndex((item,i)=>!!encodeSlide(item,i+1,slides.length));if(first>=0)presentSlide(first)}}>Present first slide</button>}<button type="button" onClick={openSlides}>Prepare slides</button><button type="button" onClick={()=>setPanel('interactive')}>Interactive tools</button><button type="button" onClick={()=>setPanel('kit')}>Teaching Kit</button><button type="button" onClick={()=>chooseMode('board')}>Whiteboard</button></div>{linkedPlan&&<small>Prepared: {linkedPlan.title}</small>}</section>:viewedPrompt?<LiveStageInk key={room.id+":"+viewedPrompt.id+":"+teacher} roomId={room.id} promptId={viewedPrompt.id} currentId={prompt?.id} teacher={teacher} status={room.status} online={online} participants={participants} command={call} version={room.version}><SharedPrompt prompt={viewedPrompt} roomId={room.id} learner={!teacher} onQuote={!teacher ? quote=>{if(noteDraft.length+quote.length+4>8000){setError('Your private notes are full. Shorten them before adding this passage.');return}setNoteDraft(value=>value.trim()?value+'\n\n“'+quote+'”':'“'+quote+'”');noteDirty.current=true;setPrivateOpen(false);setClassChatOpen(false);setLearnerTool('notes')} : undefined}/></LiveStageInk>:<SharedPrompt prompt={null}/>}
       </section>
       {((teacher&&privateTarget&&panel===null)||(!teacher&&privateOpen&&!learnerTool))&&<LivePrivateChat key={room.id+':'+(privateTarget?.studentId??'self')} roomId={room.id} teacher={teacher} recipient={privateTarget} status={room.status} command={call} onClose={()=>{setPrivateOpen(false);setPrivateTarget(null)}}/>}
