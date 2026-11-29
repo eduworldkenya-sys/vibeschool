@@ -130,6 +130,29 @@ returns boolean language sql stable security definer set search_path='' as $elig
 $eligible$;
 revoke all on function private.vibechat_group_member_eligible(uuid,uuid) from public,anon,authenticated;
 
+-- A revoked class relationship can leave a historical participant row. It
+-- must not receive inbox invalidations when the class conversation changes.
+create or replace function private.vibechat_notify_room(p_kind text,p_room uuid)
+returns void language plpgsql security definer set search_path='' as $room$
+declare recipient uuid;
+begin
+ if p_kind='vc' then
+  for recipient in
+   select distinct m.profile_id from public.vc_participants m
+   where m.thread_id=p_room and m.left_at is null
+     and (not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=p_room)
+       or private.vibechat_classroom_member(p_room,m.profile_id))
+  loop perform private.vibechat_notify_inbox(recipient); end loop;
+ elsif p_kind='tuition' then
+  for recipient in
+   select i.tutor_id from public.vibetutor_student_invitations i where i.id=p_room
+   union select s.profile_id from public.vibetutor_student_invitations i join public.students s on s.id=i.student_id where i.id=p_room
+  loop perform private.vibechat_notify_inbox(recipient); end loop;
+ end if;
+end;
+$room$;
+revoke all on function private.vibechat_notify_room(text,uuid) from public,anon,authenticated;
+
 create or replace function private.vibechat_group_joined(p_room uuid)
 returns timestamptz language sql stable security definer set search_path='' as $joined$
  select p.joined_at from public.vc_participants p join public.vc_threads t on t.id=p.thread_id and t.type='group'

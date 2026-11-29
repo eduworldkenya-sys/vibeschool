@@ -154,6 +154,10 @@ try {
  assert.equal(await pushMember(outsider,group),false)
  await db.query('update public.student_classes set is_current=false where student_id=$1',[id(31)])
  assert.equal(await pushMember(b,group),false)
+ await db.exec('truncate private.fixture_inbox_events')
+ await db.query("select private.vibechat_notify_room('vc',$1)",[group])
+ assert.deepEqual(new Set((await db.query('select profile_id from private.fixture_inbox_events')).rows.map(row=>row.profile_id)),new Set([teacher,a]))
+
  await db.query('update public.student_classes set is_current=true where student_id=$1',[id(31)])
  // Unmapped general groups retain adult-only membership.
  const adultGroup=id(99)
