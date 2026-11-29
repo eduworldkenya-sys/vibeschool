@@ -3,7 +3,7 @@ import {ArrowUpRight, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, Mo
 import {createPortal} from 'react-dom'
 import {useEffect,useRef,useState,type PointerEvent} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
-import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind} from './LiveSlideProtocol'
+import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
 import {TeachingModelOptions} from './TeachingModelPicker'
 import {BOARD_COLORS,BOARD_DIAGRAMS,BOARD_LIMIT,BOARD_TEXT_ALIGNMENTS,BOARD_TEXT_FONTS,BOARD_TEXT_LISTS,type BoardTextStyle,boardFromLegacy,encodeBoard,decodeBoard,nextBoardDemoPosition,type BoardDocument,type BoardObject,type BoardKind,type BoardColor} from './LiveBoardProtocol'
@@ -13,7 +13,7 @@ import {CanvasToolPopup} from './CanvasToolPopup'
 import {LiveClassFiles} from './LiveClassFiles'
 import styles from './LiveClassroom.module.css'
 
-function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolean,thumbnail:boolean){
+function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolean,thumbnail:boolean,onDemoCommit?: (demo:SlideDemo)=>void){
  if(o.preparedImage)return <foreignObject width={o.w} height={o.h}>
   {ownerPreview&&!thumbnail?<StudioFilePreview reference={o.preparedImage} title="Prepared photo" fit={o.preparedImage.fit}/>:<span>Photo</span>}
  </foreignObject>
@@ -50,15 +50,15 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
   </svg>
  }
  if(o.kind==='text')return <text x="0" y={Math.max(11,Math.min(32,o.h))} fontSize={Math.max(11,Math.min(32,o.h))} fill={o.color} textLength={o.text&&o.text.length>4?o.w:undefined} lengthAdjust="spacingAndGlyphs">{o.text}</text>
- if(o.kind==='diagram'&&o.demo)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><DemoDrawing demo={o.demo}/></svg>
+ if(o.kind==='diagram'&&o.demo)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><DemoDrawing demo={o.demo} onCommit={onDemoCommit}/></svg>
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
  return null
 }
-function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thumbnail=false}:{doc:BoardDocument;selected?:string|null;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean}){
+function DrawObjects({doc,selected,resizable=false,roomId,ownerPreview=false,thumbnail=false,onDemoCommit}:{doc:BoardDocument;selected?:string|null;resizable?:boolean;roomId?:string;ownerPreview?:boolean;thumbnail?:boolean;onDemoCommit?:(demo:SlideDemo)=>void}){
  return <><rect width="100%" height="100%" fill="#fff"/>
  {doc.background!=='plain'&&Array.from({length:34},(_,i)=><g key={i} stroke="#d5e3ed" strokeWidth=".6"><path d={`M-320 ${i*20-220}H640`}/>{doc.background==='grid'&&<path d={`M${i*20-320} -220V440`}/>}</g>)}
  {doc.objects.map(o=><g key={o.id} data-object={o.id} transform={`translate(${o.x} ${o.y}) rotate(${o.angle} ${o.w/2} ${o.h/2})`}>
-  <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{objectContent(o,roomId,ownerPreview,thumbnail)}
+  <rect width={o.w} height={o.h} fill="transparent" stroke="none"/>{objectContent(o,roomId,ownerPreview,thumbnail,selected===o.id&&!o.locked&&(o.demo?.kind==='ruler'||o.demo?.kind==='protractor')?onDemoCommit:undefined)}
   {selected===o.id&&<rect x="-3" y="-3" width={o.w+6} height={o.h+6} stroke="#077e72" strokeDasharray="4 3" strokeWidth="1.5" fill="none" pointerEvents="none"/>}
   {resizable&&selected===o.id&&!o.locked&&<rect
    data-resize-handle="" x={o.w-8} y={o.h-8} width="16" height="16" rx="2"
@@ -120,7 +120,7 @@ function TextFormatting({object,disabled,onChange}:{object:BoardObject;disabled:
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,floatingTools=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
+export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus}:{value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}){
  const doc=boardFromLegacy(value,page,total)
  const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selected,setSelected]=useState<string|null>(null),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const toolOptions=useRef<HTMLDetailsElement>(null)
@@ -169,7 +169,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   setSelected(image.id);setTool('select');setPhotoPicker(false)
  }
  function addDemo(){
-  if(disabled||!allowAdjustable)return
+  if(disabled||!allowInstruments)return
   const o:BoardObject={...createObject('diagram',nextBoardDemoPosition(doc.objects)),w:150,h:85,demo:defaultDemo(demoKind)}
   commit({...doc,objects:[...doc.objects,o]});setSelected(o.id);setTool('select')
  }
@@ -283,11 +283,11 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
   <div className={styles.boardTools}><button aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page? Published history remains.'))commit({...doc,objects:[]})}}>Clear</button></div>
   <div className={styles.boardTools}><input ref={textInput} aria-label="Board text" onKeyDown={event=>{if(event.key==='Enter'&&!event.nativeEvent.isComposing){event.preventDefault();add('text')}}} placeholder="Text or equation" maxLength={180} value={text} disabled={disabled} onChange={e=>setText(e.target.value)}/><button disabled={disabled||!text.trim()} onClick={()=>add('text')}>Insert text</button></div>
   <div className={styles.boardTools}><select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button disabled={disabled} onClick={()=>add('diagram')}>Insert diagram</button></div>
-  {allowAdjustable&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
+  {allowInstruments&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
   <div className={styles.boardTools}>{doc.objects.some(object=>object.kind==='image')?<small>Board export is unavailable for classroom photos.</small>:<><button onClick={()=>exportCurrent('svg')}>Export SVG</button><button onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
  </>
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
-  {allowAdjustable&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
+  {allowInstruments&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
   {selectedObject?.kind==='text'&&<BoardTextEditor key={selectedObject.id} value={selectedObject.text??''} disabled={disabled||!!selectedObject.locked} multiline={allowAdjustable} onChange={text=>{
    if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text});return}
    const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
@@ -308,7 +308,7 @@ export function ObjectBoard({value,page,total,onChange,disabled,onUndo,onRedo,ca
  const popupContents=<>{toolbar}{options}{context}</>
  return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
   {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
-  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable}/></svg>
+  <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel}><DrawObjects doc={preview??doc} selected={selected} resizable={!disabled&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable} onDemoCommit={allowInstruments&&!disabled&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
   {!floatingTools&&context}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&options}
