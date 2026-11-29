@@ -7,17 +7,32 @@ import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
 import {setStudioFile,studioFile} from './LiveSlideProtocol'
 import {importPresentationFile} from './LivePresentationImport'
 import styles from './LiveClassroom.module.css'
+import {attachCanvasOverlay} from './CanvasOverlayController'
 import {RESOURCE_IMPORT_ACCEPT,resourceImportKind,resourceImportRoute,originalImportFile,type ResourceImportMode} from '@/lib/live/resourceImport'
 
 export type ContentTab='lesson'|'resources'|'presentations'|'uploads'
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
 type Summary={id:string;title:string;slideCount:number}
 const tabs:[ContentTab,string][]=[['lesson','From this lesson'],['resources','Browse resources'],['presentations','My presentations'],['uploads','Upload files']]
-export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,schemeLessonId,roomId,command,canAdd,canShow,onAdd,onAddDeck,onShow,onShowText,onManagePresentations}:{
- tab:ContentTab;onTab:(tab:ContentTab)=>void;onClose:()=>void;classId:string|null;lessonPlanId:string|null;schemeLessonId:string|null;roomId:string;command:Command;canAdd:boolean;canShow:boolean;onAdd:(slide:LiveSlide)=>void;onAddDeck:(slides:LiveSlide[])=>void;onShow:(slide:LiveSlide)=>Promise<void>;onShowText:(body:string)=>void;onManagePresentations:()=>void
+export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,schemeLessonId,roomId,feedbackMessage,onEditCurrent,command,canAdd,canShow,onAdd,onAddDeck,onShow,onShowText,onManagePresentations}:{
+ tab:ContentTab;onTab:(tab:ContentTab)=>void;onClose:()=>void;classId:string|null;lessonPlanId:string|null;schemeLessonId:string|null;roomId:string;feedbackMessage:string;onEditCurrent?:()=>void;command:Command;canAdd:boolean;canShow:boolean;onAdd:(slide:LiveSlide)=>void;onAddDeck:(slides:LiveSlide[])=>void;onShow:(slide:LiveSlide)=>Promise<void>;onShowText:(body:string)=>void;onManagePresentations:()=>void
 }){
  const [decks,setDecks]=useState<Summary[]>([]),[deck,setDeck]=useState<LiveSlide[]>([]),[index,setIndex]=useState(0),[search,setSearch]=useState(''),[uploadDeck,setUploadDeck]=useState<LiveSlide[]>([]),[uploadIndex,setUploadIndex]=useState(0),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(''),[failure,setFailure]=useState('')
  const [pendingPdf,setPendingPdf]=useState<File|null>(null)
+ const panelRef=useRef<HTMLElement>(null)
+ const dragRef=useRef<HTMLButtonElement>(null)
+ const [minimized,setMinimized]=useState(false)
+ useEffect(()=>{
+   const panel=panelRef.current,handle=dragRef.current,workspace=panel?.parentElement
+   if(!panel||!handle||!workspace)return
+   const trigger=document.activeElement
+   handle.focus({preventScroll:true})
+   const controller=attachCanvasOverlay(workspace,panel,handle)
+   return ()=>{
+     controller.dispose()
+     if(panel.contains(document.activeElement)&&trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus({preventScroll:true})
+   }
+ },[])
  const alive=useRef(true),lock=useRef(false),request=useRef(0)
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;request.current++}},[])
  useEffect(()=>{if(tab!=='presentations')return;let active=true;setFailure('');void command('materials_list').then(value=>{const list=(value as {materials?:Summary[]}).materials;if(!Array.isArray(list))throw Error('Could not load presentations.');if(active)setDecks(list.filter(item=>typeof item.id==='string'&&typeof item.title==='string'&&Number.isInteger(item.slideCount)))}).catch(()=>{if(active)setFailure('Could not load saved presentations. Reopen this tab to retry.')});return()=>{active=false}},[tab,command])
@@ -51,10 +66,14 @@ export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,scheme
  const previewIndex=tab==='uploads'?uploadIndex:index
  const setPreviewIndex=tab==='uploads'?setUploadIndex:setIndex
  const selected=previewDeck[previewIndex]
- return <aside className={styles.contentDrawer} aria-label="Add content">
-  <header className={styles.contentDrawerHeader}><div><strong>Add content</strong><small>Browse privately while the lesson continues.</small></div><button type="button" aria-label="Close content drawer" disabled={busy} onClick={onClose}><X size={19}/></button></header>
-  <nav className={styles.contentTabs} aria-label="Content sources">{tabs.map(([value,label])=><button type="button" key={value} disabled={busy} aria-pressed={tab===value} onClick={()=>{setFailure('');setFeedback('');setPendingPdf(null);onTab(value)}}>{label}</button>)}</nav>
-  <div className={styles.contentDrawerBody}>
+ return <aside ref={panelRef} className={styles.contentDrawer} data-minimized={minimized} aria-label="Add content" onKeyDown={event=>{
+    if(event.key==='Escape'&&!event.defaultPrevented&&!event.nativeEvent.isComposing&&!busy){event.preventDefault();event.stopPropagation();onClose()}
+  }}>
+  <header className={styles.contentDrawerHeader}><button ref={dragRef} type="button" aria-label="Move resources using drag or arrow keys" title="Move resources" className={styles.contentDrag}>⠿</button><div><strong>Add content</strong><small>Browse privately while the lesson continues.</small></div><button type="button" aria-expanded={!minimized} aria-label={minimized?'Restore resources':'Minimize resources'} onClick={()=>setMinimized(value=>!value)}>{minimized?'Restore':'Minimize'}</button><button type="button" aria-label="Close content drawer" disabled={busy} onClick={onClose}><X size={19}/></button></header>
+  <nav hidden={minimized} className={styles.contentTabs} aria-label="Content sources">{tabs.map(([value,label])=><button type="button" key={value} disabled={busy} aria-pressed={tab===value} onClick={()=>{setFailure('');setFeedback('');setPendingPdf(null);onTab(value)}}>{label}</button>)}</nav>
+  <div hidden={minimized} className={styles.contentDrawerBody}>
+   {feedbackMessage&&<small role="status">{feedbackMessage}</small>}
+   {onEditCurrent&&<button type="button" onClick={onEditCurrent}>Edit current slide</button>}
   {(tab==='lesson'||tab==='resources')&&<LiveResourcePicker key={tab} classId={classId} lessonPlanId={lessonPlanId} schemeLessonId={schemeLessonId} linkedOnly={tab==='lesson'} dualActions canPrepare={canAdd} canPresent={canShow} onPrepare={slide=>onAdd(slide)} onPresent={onShowText} onClose={onClose}/>}
   {tab==='presentations'&&<><label>Search presentations<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Presentation title"/></label><div className={styles.contentResults}>{decks.filter(item=>item.title.toLowerCase().includes(search.trim().toLowerCase())).map(item=><button type="button" key={item.id} disabled={busy} onClick={()=>open(item.id)}><strong>{item.title}</strong><small>{item.slideCount} slides</small></button>)}</div>{!decks.length&&<p>No saved presentations available.</p>}<button type="button" disabled={busy} onClick={onManagePresentations}>Manage presentations</button></>}
   {tab==='uploads'&&<>

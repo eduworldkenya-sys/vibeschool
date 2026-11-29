@@ -92,7 +92,7 @@ for(const required of [
   ".eq('lifecycle_status', 'certified')",
   ".not('certified_at', 'is', null)",
   "readableBody(version.payload)",
-  "if (!body) throw new Error(",
+  "if (!body && !interactivePayload) throw new Error(",
 ]) assert.ok(reader.includes(required), 'Certified reader must fail closed for missing exact-version proof: ' + required)
 for(const forbidden of ["service_role", "lifecycle_status', 'candidate'", ".update(", ".insert(", "dangerouslySetInnerHTML", "JSON.stringify(version.payload)"]) {
   assert.ok(!reader.includes(forbidden), 'Unsafe reader behavior: ' + forbidden)
