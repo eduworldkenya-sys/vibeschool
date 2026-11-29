@@ -9,6 +9,7 @@ import ClassroomManager from './ClassroomManager'
 import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
 import VibeClassLaunch from './VibeClassLaunch'
+import VibeClassRoom from './VibeClassRoom'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
 import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
@@ -1345,6 +1346,20 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     }}/>
   }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
+  if(launchOnly&&instantEntry&&teacher&&!classId&&immersive&&room&&!scheduledBooking){
+    return createPortal(<VibeClassRoom key={room.id} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
+      online={online} busy={busy} error={error} focusMode={focusMode}
+      participants={participants} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
+      onAdmission={(studentId,admit)=>void decideAdmission(studentId,admit)}
+      onAcknowledge={studentId=>void act('ack',null,{studentId})}
+      onFullscreen={toggleFocus} onRetry={()=>void refresh()}
+      onEnd={async()=>{const next=await act('end');return next?.status==='ended'}}
+      onResume={()=>void act('resume')}
+      getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
+      audio={<LiveVoice compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
+      content={prompt?<SharedPrompt prompt={prompt} roomId={room.id}/>:null}
+    />,document.body)
+  }
   if(immersive&&room){
     const stage=<main ref={immersiveRef} tabIndex={-1} className={instantEntry&&teacher?styles.immersive+" "+styles.premium:styles.immersive} role="dialog" aria-modal="true" aria-label="Live classroom" onKeyDown={e=>{if((e.target as HTMLElement).closest('dialog'))return;if(instantEntry&&teacher&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!endConfirm&&!executiveInvite){e.preventDefault();setPremiumMenu(null);setCommandOpen(true);return}if(e.key==='Escape'){if(endConfirm)setEndConfirm(false);else if(premiumMenu)setPremiumMenu(null);else if(contentTab){if(!photoPreparing)setContentTab(null)}else if(rehearsalOpen)setRehearsalOpen(false);else if(panel)setPanel(null);else if(focusMode)toggleFocus()}if(e.key==='Tab'&&immersiveRef.current){const controls=Array.from(immersiveRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===immersiveRef.current)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}}>
     <header className={styles.liveTop}><button type="button" onClick={leave} disabled={busy} aria-label="Leave classroom"><X size={19}/></button><div className={styles.liveTitle}><strong>{room.title}</strong><small><span className={styles.liveDot} data-paused={room.status==='paused'}/>{!online||error?<WifiOff size={13} aria-hidden="true"/>:<Wifi size={13} aria-hidden="true"/>}{room.status==='active'?'LIVE':'PAUSED'} · {classroomLabels[room.mode]} · {phaseLabels[teachingPhase]} · {!online?'Offline':error?'Reconnecting':lastSync?'Connected':'Syncing'}</small></div>{instantEntry&&teacher&&(!focusMode||focusDock)&&<nav aria-label="Classroom menus" className={styles.premiumMenu}>

@@ -15,6 +15,7 @@ type Props = {
   status: 'active' | 'paused' | 'ended'
   learners: Array<{ studentId: string; name: string; needsHelp: boolean }>
   compact?: boolean
+  simple?: boolean
   onFallback?: () => void
 }
 
@@ -75,7 +76,7 @@ class HostMixer {
   }
 }
 
-export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onFallback, compact=false }: Props) {
+export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onFallback, compact=false, simple=false }: Props) {
   const [audioDetails,setAudioDetails]=useState(false)
   const [phase, setPhase] = useState('Connecting…')
   const [micState, setMicState] = useState<MicState>('muted')
@@ -479,9 +480,9 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       </button>
       {status === 'active' && failure &&
         <button type="button" disabled={busy||phase==='Reconnecting…'||!navigator.onLine} onClick={() => setRetry(value => value + 1)}>Retry audio</button>}
-      {status === 'active' && teacher && onFallback && (admitted || failure) &&
+      {status === 'active' && teacher && onFallback && (failure || (!simple && admitted)) &&
         <button type="button" disabled={busy} onClick={() => void controls.current?.('fallback')}>Use Daily audio</button>}
-      {compact&&<button type="button" aria-expanded={audioDetails} title={failure||"Audio settings and speaking requests"} onClick={()=>setAudioDetails(v=>!v)}>{failure?"Audio issue":learners.some(l=>l.needsHelp)?"Audio · requests":"Audio settings"}</button>}
+      {compact&&(!simple||!!failure||!!speaker||micState==='error'||learners.some(l=>l.needsHelp))&&<button type="button" aria-expanded={audioDetails} title={failure||"Audio settings and speaking requests"} onClick={()=>setAudioDetails(v=>!v)}>{failure?"Audio issue":learners.some(l=>l.needsHelp)?"Audio · requests":"Audio settings"}</button>}
     </div>
     <audio ref={playerRef} autoPlay hidden />
     {soundBlocked && compact && <button type="button" onClick={()=>void playerRef.current?.play().then(()=>setSoundBlocked(false),()=>setSoundBlocked(true))}>Enable sound</button>}
