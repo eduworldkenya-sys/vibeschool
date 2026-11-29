@@ -64,7 +64,7 @@ function checkedDeck(title:unknown,slides:unknown,includeNotes:boolean):Portable
  if(!Array.isArray(slides)||slides.length<1||slides.length>30)throw Error('A presentation must contain 1–30 slides.')
  const cleaned=slides.map((slide:unknown,i:number)=>{
   if(!validSlide(slide)||Object.keys(slide).some(k=>!allowed.has(k)))throw Error('Invalid slide '+(i+1)+'.')
-  if(isPhotoBody(slide.body))throw Error('Room-specific photos cannot be transferred to another presentation. Remove photo slides first.')
+  if(hasRoomPhotoReferences(slide.body))throw Error('Room-specific photos cannot be transferred to another presentation. Remove photo slides first.')
   return projectSlide(slide,includeNotes)
  })
  // Match the server deck budget conservatively and reject content that
@@ -100,6 +100,16 @@ export function visualSlidePayload(body:string):string|null{
 export function visualSlideBody(board:string):string{
  return VISUAL_SLIDE_PREFIX+board
 }
+export function hasRoomPhotoReferences(body:string):boolean{
+ if(isPhotoBody(body))return true
+ const board=visualSlidePayload(body)
+ if(!board?.startsWith('VBOARD1:')||board.length>3500)return false
+ try{
+  const objects=JSON.parse(board.slice('VBOARD1:'.length))?.objects
+  return Array.isArray(objects)&&objects.some(object=>object?.kind==='image')
+ }catch{return false}
+}
+
 
 export type DemoKind=keyof typeof TEACHING_TOOL_MODELS|'clock'|'fraction-circle'|'fraction-bars'|'number-line'|'ruler'|'coordinate-grid'|'protractor'|'electric-circuit'|'lever-balance'|'map-scale'
 export type SlideDemo={kind:DemoKind;a:number;b:number}

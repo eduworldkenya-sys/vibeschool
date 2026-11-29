@@ -6,7 +6,7 @@ import {encodePhotoSlide,updatePhoto,type PhotoSlide,type SlidePhoto} from './Li
 import styles from './LiveClassroom.module.css'
 export function PhotoSurface({doc,roomId,mini=false,ownerPreview=false}:{doc:PhotoSlide;roomId?:string;mini?:boolean;ownerPreview?:boolean}){
  if(roomId!==doc.roomId&&!ownerPreview)return <p role="status">This photo slide belongs to its original classroom.</p>
- return <div className={styles.photoSlideSurface} aria-label="Photo slide">{doc.photos.map((photo,i)=><div key={photo.id} style={{position:'absolute',left:photo.x+'%',top:photo.y+'%',width:photo.w+'%',height:photo.h+'%',overflow:'hidden'}}>{mini?<span>Photo {i+1}</span>:<LiveFilePresentation roomId={doc.roomId} fileId={photo.id} photoFit={photo.fit}/>}</div>)}</div>
+ return <div className={styles.photoSlideSurface} aria-label="Photo slide">{doc.photos.map((photo,i)=><div key={photo.id} style={{position:'absolute',left:photo.x+'%',top:photo.y+'%',width:photo.w+'%',height:photo.h+'%',overflow:'hidden'}}>{mini?<span>Photo {i+1}</span>:<LiveFilePresentation roomId={doc.roomId} fileId={photo.id} photoFit={photo.fit} ownerPreview={ownerPreview}/>}</div>)}</div>
 }
 export function PhotoEditor({doc,roomId,status,disabled,onChange}:{doc:PhotoSlide|null;roomId:string;status:'active'|'paused'|'ended';disabled:boolean;onChange:(body:string)=>void}){
  const [picker,setPicker]=useState(!doc),[selected,setSelected]=useState(0),[message,setMessage]=useState('')

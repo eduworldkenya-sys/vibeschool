@@ -10,7 +10,7 @@ import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
-import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, decodePhotoSlide, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
+import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
 import { ExecutiveDialog } from './ExecutiveDialog'
 import { ExecutiveCommandPalette } from './ExecutiveCommandPalette'
 import { LiveContentDrawer, type ContentTab } from './LiveContentDrawer'
@@ -19,7 +19,7 @@ import { SlideCanvas, encodeSlide, decodeSlide, validSlide, diagramLabel, SLIDE_
 import { ObjectBoard, SharedObjectBoard } from './LiveObjectBoard'
 import {LiveIndependentStudy} from './LiveIndependentStudy'
 import {LiveSelfPacedReview} from './LiveSelfPacedReview'
-import {copyPhotoDeck,shareSlidePhotos} from './LivePhotoDeckReuse'
+import {copyPhotoDeck,hasSlidePhotos,shareSlidePhotos} from './LivePhotoDeckReuse'
 import {PrivateSlideFields} from './LivePreparedAssessment'
 import {EditableSlideCanvas} from './EditableSlideCanvas'
 import {LiveCurrentSlideEditor,canEditCurrentSlide} from './LiveCurrentSlideEditor'
@@ -1080,23 +1080,30 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const nextLiveSlide=matchedSlide?adjacentSlide(slides,matchedSlide,1):null
   const canNavigateSlides=teacher&&!busy&&!draftLoading&&online&&room?.status==='active'
   function editSlide(patch:Partial<LiveSlide>){setSlides(items=>items.map((item,i)=>i===slideIndex?{...item,...patch}:item))}
+  const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
   const [photoPreparing,setPhotoPreparing]=useState(false)
   const photoLock=useRef(false)
-  async function preparePhotoSlide(index:number){
+  async function preparePhotoSlide(index:number,revealCount?:number){
     const item=slides[index],roomId=room?.id
     if(!item||!roomId||photoLock.current||!canNavigateSlides)return
-    const doc=decodePhotoSlide(item.body);if(!doc)return
+    if(!hasSlidePhotos(item.body))return
     if(!window.confirm('Prepare these photos and share them with learners when presenting this slide?'))return
     photoLock.current=true;setPhotoPreparing(true);setError('')
     const current=()=>active.current?.id===roomId&&active.current?.status==='active'&&active.current?.teacher===true
     try{
       const deck=await copyPhotoDeck([item],roomId,current)
       if(!current())throw Error('Classroom changed.')
-      await shareSlidePhotos(deck[0].body,roomId,current)
+      const next=deck[0]
+      const visual=visualSlidePayload(next.body)
+      const partial=revealCount!==undefined&&visual!==null?revealBoard(visual,revealCount):null
+      if(revealCount!==undefined&&!partial)throw Error('Invalid photo reveal.')
+      const visible=partial?{...next,body:visualSlideBody(partial)}:next
+      const encoded=encodeSlide(visible,index+1,slides.length)
+      if(!encoded)throw Error('The slide is too large to share.')
+      await shareSlidePhotos(visible.body,roomId,current)
       if(!current())throw Error('Classroom changed.')
-      const next=deck[0];setSlides(items=>items.map((s,i)=>i===index&&s.body===item.body?next:s))
-      const encoded=encodeSlide(next,index+1,slides.length)
-      if(encoded)await act('publish',null,{kind:'teach',body:encoded,answerKey:null})
+      setSlides(items=>items.map((s,i)=>i===index&&s.body===item.body?{...s,body:next.body}:s))
+      await act('publish',null,{kind:'teach',body:encoded,answerKey:null})
     }catch(e){setError(e instanceof Error?e.message:'Could not prepare photos.')}
     finally{photoLock.current=false;setPhotoPreparing(false)}
   }
@@ -1109,7 +1116,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       void presentStudioFile(item,roomId,current).then(async body=>{if(current()&&body)await act('publish',null,{kind:'teach',body,answerKey:null})}).catch(e=>setError(e instanceof Error?e.message:'File preparation failed.')).finally(()=>{photoLock.current=false;setPhotoPreparing(false)})
       return
     }
-    const photos=decodePhotoSlide(item.body);if(photos){void preparePhotoSlide(index);return}
+    if(hasSlidePhotos(item.body)){void preparePhotoSlide(index,revealCount);return}
     const visual=visualSlidePayload(item.body)
     const partial=revealCount!==undefined&&visual!==null?revealBoard(visual,revealCount):null
     if(revealCount!==undefined&&!partial)return
@@ -1258,7 +1265,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       await validateStudioResources([item])
       let encoded:string|null
       if(studioFile(item))encoded=await presentStudioFile(item,roomId,current)
-      else if(decodePhotoSlide(item.body)){const deck=await copyPhotoDeck([item],roomId,current);await shareSlidePhotos(deck[0].body,roomId,current);encoded=encodeSlide(deck[0],1,1)}
+      else if(hasSlidePhotos(item.body)){const deck=await copyPhotoDeck([item],roomId,current);await shareSlidePhotos(deck[0].body,roomId,current);encoded=encodeSlide(deck[0],1,1)}
       else encoded=encodeSlide(item,1,1)
       if(!current()||!encoded)throw Error('Content is no longer ready to share.')
       const next=await act('publish',null,{kind:'teach',body:encoded,answerKey:null})
@@ -1396,10 +1403,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <details className={styles.studioPlanCue}><summary>Delivery record · {history.length} shared items</summary><p>{history.filter(item=>item.kind==='teach'&&decodeSlide(item.body)).length} slide presentations · {history.filter(item=>['quiz','exercise','poll'].includes(item.kind)).length} activities shared</p><small>Actual shared items, not completed plan stages or scored learning outcomes.</small></details><small role="status">{workspaceStatus||'Private draft'} · Only shared content is visible to learners.</small>
         </div>:teacher&&panel==='resources'?<div className={styles.resourceWorkspace}><LiveResourcePicker classId={room.mode==='school'?classId:null} lessonPlanId={room.mode==='school'?linkedPlan?.id??null:null} schemeLessonId={room.mode==='school'?linkedPlan?.schemeId??null:null} canPresent={!busy&&online&&room.status==='active'} onPresent={body=>void act('publish',null,{kind:'teach',body,answerKey:null})} onClose={()=>setPanel(null)}/><LiveClassFiles roomId={room.id} teacher status={room.status} onPresentFile={reference=>{if(!busy&&online&&room.status==='active')void act('publish',null,{kind:'teach',body:reference,answerKey:null})}}/></div>:teacher&&panel==='library'?<div className={styles.slideWorkspace}><div className={styles.slideToolbar}><strong>My Presentations</strong><button onClick={openSlides}>Back to slides</button></div><TeachingLibrary command={call} currentDeck={slides} onUse={useMaterial}/></div>:teacher&&panel==='live-slide'?<>{liveEditTarget.current?.roomId===room.id&&liveEditTarget.current?.promptId===prompt?.id&&prompt&&canEditCurrentSlide(prompt.body)?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} onSync={syncCurrentSlide} onClose={()=>{setPanel(studioReturn?'production':null);setStudioReturn(false);setContentTab(returnToContentAfterEdit.current);returnToContentAfterEdit.current=null}}/>:<section><p>The displayed slide changed. Reopen the current slide to edit.</p><button type="button" onClick={()=>setPanel(null)}>Close</button></section>}</>:teacher&&panel==='slides'&&slide?<div className={styles.slideWorkspace+' '+styles.studioEditor}>
           <header className={styles.studioHeading}><div><strong>Prepare slides</strong><small>{workspaceStatus||'Draft'} · {slideIndex+1} / {slides.length}</small></div><div className={styles.studioActions}><button type="button" disabled={busy||photoPreparing||draftLoading||!!conflictDraft} onClick={()=>setRehearsalOpen(true)}>Rehearse privately</button><button type="button" onClick={()=>instantEntry?openContent('presentations'):setPanel('library')}>My presentations</button>{instantEntry&&<button type="button" onClick={()=>{setStudioReturn(false);setPanel('production')}}>Teach live</button>}<button type="button" onClick={()=>{setPanel(studioReturn?'production':null);setStudioReturn(false)}}>Close</button></div></header>
-          <div className={styles.studioEditorGrid}>
+          <div className={styles.studioEditorGrid} data-slide-rail-collapsed={slideRailCollapsed}>
           <div className={styles.studioCanvas}><EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={busy||photoPreparing} onChange={editSlide}/></div>
-          <div className={styles.slideStrip} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)+(item.title.trim()?': '+item.title:'')} aria-pressed={i===slideIndex} disabled={busy} onClick={()=>setSlideIndex(i)}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}<button type="button" aria-label="Add slide" disabled={slides.length>=30||busy} onClick={()=>addSlide()}>+ Add</button></div>
-          <div className={styles.slideToolbar}><button type="button" disabled={busy||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>Previous preview</button><button type="button" disabled={busy||slideIndex===slides.length-1} onClick={()=>setSlideIndex(i=>i+1)}>Next preview</button><button className={styles.primary} disabled={busy||photoPreparing||!online||room.status!=='active'||!slideText} onClick={()=>presentSlide(slideIndex)}>{photoPreparing?'Preparing photos…':liveSlide&&slideIndex===liveSlide.number-1&&slides.length===liveSlide.total?'Apply & present':'Present slide'}</button>{slide&&visualSlidePayload(slide.body)!==null&&<button type="button" disabled={busy||!online||room.status!=='active'||!slideText} onClick={()=>presentSlide(slideIndex,0)}>Present with object reveals</button>}</div>
+          <div className={styles.slideStrip} aria-label="Slide thumbnails" hidden={slideRailCollapsed}>{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)+(item.title.trim()?': '+item.title:'')} aria-pressed={i===slideIndex} disabled={busy} onClick={()=>setSlideIndex(i)}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}<button type="button" aria-label="Add slide" disabled={slides.length>=30||busy} onClick={()=>addSlide()}>+ Add</button></div>
+          <div className={styles.slideToolbar}><button type="button" aria-expanded={!slideRailCollapsed} onClick={()=>setSlideRailCollapsed(value=>!value)}>{slideRailCollapsed?'Show slides':'Hide slides'}</button><button type="button" disabled={busy||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>Previous preview</button><button type="button" disabled={busy||slideIndex===slides.length-1} onClick={()=>setSlideIndex(i=>i+1)}>Next preview</button><button className={styles.primary} disabled={busy||photoPreparing||!online||room.status!=='active'||!slideText} onClick={()=>presentSlide(slideIndex)}>{photoPreparing?'Preparing photos…':liveSlide&&slideIndex===liveSlide.number-1&&slides.length===liveSlide.total?'Apply & present':'Present slide'}</button>{slide&&visualSlidePayload(slide.body)!==null&&<button type="button" disabled={busy||!online||room.status!=='active'||!slideText} onClick={()=>presentSlide(slideIndex,0)}>Present with object reveals</button>}</div>
           <div className={styles.slideFields+' '+styles.studioInspector}><div className={styles.studioInspectorTabs} role="group" aria-label="Slide editing tools">{([["content","Content"],["design","Design"],["notes","Notes"]] as const).map(([id,label])=><button key={id} type="button" aria-pressed={studioInspector===id} onClick={()=>setStudioInspector(id)}>{label}</button>)}</div><div hidden={studioInspector!=='content'} className={styles.studioInspectorSection}>
             <button type="button" disabled={busy||buildTextRevealSlides(slide,31-slides.length).length===0} onClick={()=>{const steps=buildTextRevealSlides(slide,31-slides.length);if(steps.length&&window.confirm('Replace this slide with '+steps.length+' progressive teaching steps?'))setSlides(items=>[...items.slice(0,slideIndex),...steps,...items.slice(slideIndex+1)])}}>Build reveal steps</button>
             </div><div hidden={studioInspector!=='design'} className={styles.studioInspectorSection}><div className={styles.slideOptions}>

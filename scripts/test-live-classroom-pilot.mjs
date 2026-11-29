@@ -808,6 +808,7 @@ await import('./test-live-stage-ink.mjs')
   try{
    if(learning)await f.db.exec(readFileSync(new URL('../supabase/migrations/20261125000200_live_breakout_discussions.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
+   await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
    let room=await f.rpc(f.teacher,'start',null,null,{title:'Current slide editing'})
    const sid=room.id
    await f.rpc(f.a,'join',sid)
@@ -849,6 +850,26 @@ await import('./test-live-stage-ink.mjs')
      assert.equal(result.rows[0].ok,Boolean(encodeDemo(demo)),kind)
     }
    }
+   const image={...shape,id:'fractions-photo',kind:'image',image:{roomId:sid,fileId:f.id(997),fit:'contain'}}
+   const imageBoard={...emptyBoard(),objects:[image,shape]}
+   const imageBody=visualSlideBody(encodeBoard(imageBoard))
+   assert.throws(()=>exportDeck("Room photos",[{title:"Photo",body:imageBody}]),/Room-specific photos/)
+   assert.deepEqual(decodeBoard(visualSlidePayload(imageBody)).objects,[image,shape])
+   assert.equal(encodeBoard({...imageBoard,objects:[{...image,image:{...image.image,fileId:'https://example.invalid/a.png'}}]}),'')
+   const invalidImage=visualSlideBody('VBOARD1:'+JSON.stringify({...imageBoard,objects:[{...image,image:{...image.image,roomId:'bad'}}]}))
+   for(const [body,expected] of [[imageBody,true],[invalidImage,false]]){
+    const {rows}=await f.db.query('select vibe_live.valid_editable_slide_content($1) as ok',[body])
+    assert.equal(rows[0].ok,expected)
+   }
+   const publishedImage=encodeSlide({title:'Fraction photo',body:imageBody},1,2)
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'teach',body:publishedImage})
+   const movedImage=encodeSlide({title:'Fraction photo',body:visualSlideBody(encodeBoard({...imageBoard,objects:[{...image,x:32,w:110},shape]}))},1,2)
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:room.prompt.id,expectedBody:publishedImage,body:movedImage})
+   assert.equal((await f.rpc(f.a,'get',sid)).prompt.body,movedImage)
+   // Restore the original prompt for the existing mixed-model checks.
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'teach',body:after})
+   const mixedPromptId=room.prompt.id
+   const mixedHistoryLength=room.history.length
    const makeMixed=(angle)=>visualSlideBody('VBOARD1:'+JSON.stringify({background:'plain',page:1,total:1,objects:[
     {id:'writing',kind:'text',x:10,y:10,w:280,h:20,angle:0,color:'#182b3a',stroke:3,text:'Measure the angle.'},
     {id:'ruler',kind:'diagram',x:5,y:40,w:150,h:85,angle:0,color:'#182b3a',stroke:3,demo:{kind:'ruler',a:2,b:7}},
@@ -861,11 +882,11 @@ await import('./test-live-stage-ink.mjs')
    const mixed=encodeSlide(original,1,2)
    const changed=encodeSlide({title:'Measuring angles',body:makeMixed(90)},1,2)
    const invalid=encodeSlide({title:'Measuring angles',body:makeMixed(181)},1,2)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:after,body:invalid}),/live_slide_format_not_supported/)
-   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:after,body:mixed})
-   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:mixed,body:changed})
-   assert.equal(room.prompt.id,pid)
-   assert.equal(room.history.length,length)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:after,body:invalid}),/live_slide_format_not_supported/)
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:after,body:mixed})
+   room=await f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:mixed,body:changed})
+   assert.equal(room.prompt.id,mixedPromptId)
+   assert.equal(room.history.length,mixedHistoryLength)
    for(const learner of [f.a,f.b]){
     const view=await f.rpc(learner,'get',sid)
     assert.equal(view.prompt.body,changed)
@@ -877,9 +898,9 @@ await import('./test-live-stage-ink.mjs')
    const corrupted=JSON.parse(makeMixed(90).slice('VSLIDEVIS1:VBOARD1:'.length))
    corrupted.objects[2].privateNotes='must not be accepted'
    const hidden=encodeSlide({title:'Measuring angles',body:visualSlideBody('VBOARD1:'+JSON.stringify(corrupted))},1,2)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:changed,body:hidden}),/live_slide_format_not_supported/)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:hidden}),/live_slide_format_not_supported/)
    room=await f.rpc(f.teacher,'pause',sid,room.version)
-   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:pid,expectedBody:changed,body:before}),/live_paused/)
+   await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:before}),/live_paused/)
    console.log('PASS: in-place current slide update preserves identity, two learners see update, stale and unauthorized changes fail, paused room denied; learning='+learning)
   }finally{await f.db.close()}
  }
