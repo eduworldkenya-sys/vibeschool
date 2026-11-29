@@ -11,6 +11,25 @@ create table private.vibechat_classroom_groups(
 alter table private.vibechat_classroom_groups enable row level security;
 revoke all on private.vibechat_classroom_groups from public,anon,authenticated;
 alter table vibe_live.sessions add column vibechat_thread_id uuid references private.vibechat_classroom_groups(thread_id) on delete restrict;
+alter table vibe_live.sessions
+ add column vibechat_group_explicit boolean not null default false,
+ add column vibechat_requested_group uuid references private.vibechat_classroom_groups(thread_id) on delete restrict;
+
+create function private.vibechat_classroom_group_matches(p_room uuid,p_session uuid)
+returns boolean language sql stable security definer set search_path='' as $match$
+ select exists(
+  select 1 from private.vibechat_classroom_groups g
+  join vibe_live.sessions origin on origin.id=g.origin_session_id
+  join vibe_live.sessions target on target.id=p_session
+  join public.vc_participants owner on owner.thread_id=g.thread_id and owner.profile_id=target.teacher_id and owner.left_at is null
+  where g.thread_id=p_room and origin.teacher_id=target.teacher_id and origin.mode=target.mode
+  and ((target.mode='school' and origin.class_id=target.class_id and origin.school_id=target.school_id)
+    or (target.mode='tuition' and origin.group_id=target.group_id))
+  and vibe_live.host_allowed(target.teacher_id,target.mode,target.class_id,target.school_id,target.group_id)
+ )
+$match$;
+revoke all on function private.vibechat_classroom_group_matches(uuid,uuid) from public,anon,authenticated;
+
 create index vibechat_classroom_active_thread on vibe_live.sessions(vibechat_thread_id) where status in ('active','paused');
 
 -- Inherit existing live authority, including consent, current enrollment and
@@ -66,7 +85,13 @@ begin
  perform pg_advisory_xact_lock(hashtextextended('vibechat-classroom:'||scope,0));
  -- Re-evaluate eligibility after acquiring the lock.
  if private.vibechat_classroom_scope(p_session) is distinct from scope then return null; end if;
- select g.thread_id into group_thread from private.vibechat_classroom_groups g where g.scope_key=scope;
+ if r.vibechat_requested_group is not null then
+  if not private.vibechat_classroom_group_matches(r.vibechat_requested_group,r.id) then return null;end if;
+  group_thread:=r.vibechat_requested_group;
+ else
+  if r.vibechat_group_explicit then scope:=scope||':session:'||r.id;end if;
+  select g.thread_id into group_thread from private.vibechat_classroom_groups g where g.scope_key=scope;
+ end if;
  if group_thread is null then
   insert into public.vc_threads(type,school_id,student_id,created_by,context_tag,subject)
    values('group',null,null,r.teacher_id,'live-classroom',left(r.title,80)) returning id into group_thread;
@@ -352,12 +377,16 @@ end;$respond$;
 create or replace function public.vibechat_group_list()
 returns jsonb language sql stable security definer set search_path='' as $list$
  select coalesce(jsonb_agg(jsonb_build_object('id',t.id,'name',t.subject,'owner',t.created_by=auth.uid(),
+ 'reuse_class_id',case when t.created_by=auth.uid() and origin.mode='school' then origin.class_id end,
+ 'reuse_tuition_group_id',case when t.created_by=auth.uid() and origin.mode='tuition' then origin.group_id end,
  'can_invite',t.created_by=auth.uid() and private.vibechat_presence_eligible(auth.uid()) and not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id),
  'members',(select count(*) from public.vc_participants x where x.thread_id=t.id and x.left_at is null and (not exists(select 1 from private.vibechat_classroom_groups g where g.thread_id=t.id) or private.vibechat_classroom_member(t.id,x.profile_id))),
  'updated',coalesce(last_msg.created_at,t.created_at),'preview',coalesce(last_msg.body,''),'unread',(select count(*) from public.vc_messages m where m.thread_id=t.id and m.sender_id<>auth.uid() and m.deleted_at is null and m.created_at>coalesce(p.last_read_at,p.joined_at) and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at)),
  'pinned',coalesce(pref.pinned,false),'archived',coalesce(pref.archived,false),'muted',coalesce(pref.muted,false))
  order by coalesce(pref.pinned,false) desc,coalesce(last_msg.created_at,t.created_at) desc),'[]'::jsonb)
  from public.vc_participants p join public.vc_threads t on t.id=p.thread_id and t.type='group'
+ left join private.vibechat_classroom_groups class_group on class_group.thread_id=t.id
+ left join vibe_live.sessions origin on origin.id=class_group.origin_session_id
  left join private.vibechat_conversation_preferences pref on pref.profile_id=auth.uid() and pref.kind='vc' and pref.room_id=t.id
  left join lateral(select left(m.body,80) as body,m.created_at from public.vc_messages m where m.thread_id=t.id and m.deleted_at is null and private.vibechat_group_visible_message(t.id,m.sender_id,m.created_at) order by m.created_at desc,m.id desc limit 1) last_msg on true
  where p.profile_id=auth.uid() and p.left_at is null and private.vibechat_group_joined(t.id) is not null
@@ -458,6 +487,28 @@ revoke all on function private.vibechat_live_direct_unread(uuid,uuid) from publi
 do $routing$
 declare src text:=pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure); old text; replacement text;
 begin
+ old:=$a$     insert into vibe_live.sessions(class_id,school_id,teacher_id,title,mode,group_id) values(p_class_id,school,caller,body,session_mode,target_group) returning * into room;$a$;
+ replacement:=old||$a$
+     if p_payload ? 'chatGroupId' then
+       if room.mode<>'school' and (room.mode<>'tuition' or room.group_id is null)
+        then raise exception 'live_chat_group_unavailable' using errcode='42501';end if;
+       if p_payload->>'chatGroupId' is not null and
+          not private.vibechat_classroom_group_matches((p_payload->>'chatGroupId')::uuid,room.id)
+        then raise exception 'live_chat_group_unavailable' using errcode='42501';end if;
+       update vibe_live.sessions set vibechat_group_explicit=true,
+         vibechat_requested_group=(p_payload->>'chatGroupId')::uuid where id=room.id returning * into room;
+     end if;$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected classroom start anchor';end if;
+ src:=replace(src,old,replacement);
+
+ old:=$a$    if room.mode<>session_mode or room.group_id is distinct from target_group then raise exception 'live_end_previous_session'; end if;$a$;
+ replacement:=old||$a$
+    if p_payload ? 'chatGroupId' and (
+      not room.vibechat_group_explicit or room.vibechat_requested_group is distinct from (p_payload->>'chatGroupId')::uuid
+    ) then raise exception 'live_end_previous_session';end if;$a$;
+ if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected existing classroom anchor';end if;
+ src:=replace(src,old,replacement);
+
  old:=$a$dm_prior vibe_live.private_messages%rowtype;$a$;
  replacement:=old||' dm_room uuid; dm_kind text; dm_message_id uuid; dm_receipt_id uuid;';
  if (length(src)-length(replace(src,old,'')))/length(old)<>1 then raise exception 'Unexpected private message declaration';end if;

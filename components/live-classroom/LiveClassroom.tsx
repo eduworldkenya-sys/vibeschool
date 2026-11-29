@@ -240,6 +240,16 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const hostModeKey=hostModes.join(',')
   const [hostMode,setHostMode]=useState<ClassroomMode>(classId?'school':hostModes[0])
   const [groupId,setGroupId]=useState('')
+  const [chatGroupId,setChatGroupId]=useState('')
+  const [chatGroups,setChatGroups]=useState<{id:string;name:string;reuse_class_id?:string|null;reuse_tuition_group_id?:string|null}[]>([])
+  useEffect(()=>{
+    if(!teacher||scheduledBooking||instantEntry)return
+    let current=true
+    void supabase.rpc('vibechat_group_list').then(({data,error})=>{
+      if(current&&!error&&Array.isArray(data))setChatGroups(data)
+    })
+    return ()=>{current=false}
+  },[teacher,scheduledBooking,instantEntry])
   const [groups,setGroups]=useState<{id:string;title:string}[]>([])
   const [clock,setClock]=useState('10:30')
   const [board,setBoard]=useState('')
@@ -1693,9 +1703,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           </button>
         </>}
       </section>}
-      <form onSubmit={e=>{e.preventDefault();void act('start',null,{title:hostMode==='open'?`${publicGrade} · ${publicSubject} · ${title.trim()}`:title,mode:hostMode,groupId:classId||hostMode!=='tuition'?null:groupId||null})}}>
-        {!classId&&hostModes.length>1&&<div className={styles.controls} aria-label="Classroom type">{hostModes.map(item=><button type="button" key={item} aria-pressed={hostMode===item} onClick={()=>{setHostMode(item);setGroupId('')}}>{classroomLabels[item]}</button>)}</div>}
-        {!classId&&hostMode==='tuition'&&<label>Learners<select value={groupId} onChange={e=>setGroupId(e.target.value)}><option value="">All connected learners</option>{groups.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>}
+      <form onSubmit={e=>{e.preventDefault();void act('start',null,{title:hostMode==='open'?`${publicGrade} · ${publicSubject} · ${title.trim()}`:title,mode:hostMode,groupId:classId||hostMode!=='tuition'?null:groupId||null,...(classId||hostMode==='tuition'&&groupId?{chatGroupId:chatGroupId||null}:{})})}}>
+        {!classId&&hostModes.length>1&&<div className={styles.controls} aria-label="Classroom type">{hostModes.map(item=><button type="button" key={item} aria-pressed={hostMode===item} onClick={()=>{setHostMode(item);setGroupId('');setChatGroupId('')}}>{classroomLabels[item]}</button>)}</div>}
+        {!classId&&hostMode==='tuition'&&<label>Learners<select value={groupId} onChange={e=>{setGroupId(e.target.value);setChatGroupId('')}}><option value="">All connected learners</option>{groups.map(g=><option key={g.id} value={g.id}>{g.title}</option>)}</select></label>}
+        {(classId||hostMode==='tuition'&&groupId)&&<label>Class chat<select value={chatGroupId} onChange={e=>setChatGroupId(e.target.value)}>
+          <option value="">New class chat</option>
+          {chatGroups.filter(group=>classId?group.reuse_class_id===classId:group.reuse_tuition_group_id===groupId).map(group=><option key={group.id} value={group.id}>{group.name}</option>)}
+        </select></label>}
         {hostMode==='open'&&<><div className={styles.controls}><label>Grade<select value={publicGrade} onChange={e=>setPublicGrade(e.target.value)}>{grades.map(g=><option key={g} value={g}>{g}</option>)}</select></label><label>Subject<select value={publicSubject} onChange={e=>setPublicSubject(e.target.value)}>{subjects.map(g=><option key={g} value={g}>{g}</option>)}</select></label></div><small>Visible to eligible VibeSchool learners. You approve each request before they enter.</small></>}
         <label>Lesson title<input required maxLength={hostMode==='open'?80:120} value={title} onChange={e=>setTitle(e.target.value)} placeholder={hostMode==='open'?'Lesson topic':'Grade 4 · Mathematics'}/></label>
         <button className={styles.primary} disabled={busy||!title.trim()||!!selectedPlanId&&linkedPlan?.id!==selectedPlanId}>Go Live</button>
