@@ -1363,6 +1363,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       onResume={()=>void act('resume')}
       getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={<LiveVoice compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
+      hasSharedContent={!!prompt}
+      chat={onClose=><LiveClassChat key={room.id} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
       content={<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
