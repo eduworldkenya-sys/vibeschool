@@ -5,6 +5,7 @@ import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
+import ClassroomIconButton from './ClassroomIconButton'
 
 type Waiting={studentId:string;name:string}
 type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
@@ -76,14 +77,14 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     <div ref={dockRef} className={styles.dockWrap} data-docked={showStage}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
         <div className={styles.audio}>{audio}</div>
-        <button type="button" aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20}/><span>Vibers ({participants.length})</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</button>
-        <button type="button" className={styles.invite} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20}/><span>Invite</span></button>
-        <button type="button" aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20}/><span>Chat</span></button>
-        <button type="button" aria-expanded={dialog==='hands'} onClick={e=>toggle('hands',e.currentTarget)}><Hand size={20}/><span>Hands{participants.some(p=>p.needsHelp)?' ('+participants.filter(p=>p.needsHelp).length+')':''}</span></button>
-        <button type="button" aria-expanded={dialog==='more'} onClick={e=>toggle('more',e.currentTarget)}><MoreHorizontal size={20}/><span>More</span></button>
+        <ClassroomIconButton type="button" label={`Vibers (${participants.length})`} aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20} aria-hidden="true"/><span aria-hidden="true">{participants.length}</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</ClassroomIconButton>
+        <ClassroomIconButton type="button" className={styles.invite} label={'Invite Vibers'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>
+        <ClassroomIconButton type="button" label={'Class chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>
+        <ClassroomIconButton type="button" label={`Raised hands (${participants.filter(p=>p.needsHelp).length})`} aria-expanded={dialog==='hands'} onClick={e=>toggle('hands',e.currentTarget)}><Hand size={20} aria-hidden="true"/>{participants.some(p=>p.needsHelp)&&<span aria-hidden="true">{participants.filter(p=>p.needsHelp).length}</span>}</ClassroomIconButton>
+        <ClassroomIconButton type="button" label={'More tools'} aria-expanded={dialog==='more'} onClick={e=>toggle('more',e.currentTarget)}><MoreHorizontal size={20} aria-hidden="true"/></ClassroomIconButton>
         {status==='paused'&&<button type="button" disabled={busy||!online} onClick={onResume}>Resume</button>}
-        <button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={onFullscreen}>{focusMode?<Minimize size={20}/>:<Maximize size={20}/>}</button>
-        <button type="button" aria-label="Hide controls" disabled={status==='paused'} onClick={()=>{setDialog(null);setHideDock(true)}}><ChevronDown size={20}/></button>
+        <ClassroomIconButton type="button" label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={onFullscreen}>{focusMode?<Minimize size={20} aria-hidden="true"/>:<Maximize size={20} aria-hidden="true"/>}</ClassroomIconButton>
+        <ClassroomIconButton type="button" label="Hide controls" disabled={status==='paused'} onClick={()=>{setDialog(null);setHideDock(true)}}><ChevronDown size={20} aria-hidden="true"/></ClassroomIconButton>
       </footer>
       {hideDock&&<button className={styles.retrieve} type="button" onClick={()=>setHideDock(false)}><ChevronUp size={18}/> Show controls</button>}
       {dialog&&dialog!=='end'&&<div ref={popupRef} className={styles.popup} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
