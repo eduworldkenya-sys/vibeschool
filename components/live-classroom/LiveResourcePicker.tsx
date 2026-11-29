@@ -53,6 +53,8 @@ export function LiveResourcePicker({
   const [loading, setLoading] = useState(true)
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState('')
+  const [listError, setListError] = useState('')
+  const [retryCount, setRetryCount] = useState(0)
   const [schemeWarning, setSchemeWarning] = useState('')
   const [selected, setSelected] = useState<Selected | null>(null)
   const [page, setPage] = useState(0)
@@ -73,6 +75,7 @@ export function LiveResourcePicker({
     setDiagram('none')
     setError('')
     setSchemeWarning('')
+    setListError('')
     async function fetchLibrary() {
       try {
         const auth = await supabase.auth.getUser()
@@ -224,14 +227,14 @@ export function LiveResourcePicker({
         if (current()) setItems([...planPrepared, ...prepared.filter(item => !planPrepared.some(plan=>plan.id===item.id)),
           ...safe.filter(item => item.source !== 'certified' || !matchingLinkedIds.has(item.id))])
       } catch (reason) {
-        if (current()) setError(reason instanceof Error ? reason.message : 'Could not load teaching resources.')
+        if (current()) setListError(reason instanceof Error ? reason.message : 'Could not load teaching resources.')
       } finally {
         if (current()) setLoading(false)
       }
     }
     const timer = window.setTimeout(() => void fetchLibrary(), query.trim() ? 250 : 0)
     return () => { alive = false; controller.abort(); window.clearTimeout(timer); request.current++ }
-  }, [classId,lessonPlanId,schemeLessonId,query,cataloguePage])
+  }, [classId,lessonPlanId,schemeLessonId,query,cataloguePage,retryCount])
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase()
@@ -368,6 +371,7 @@ export function LiveResourcePicker({
           <input value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder="Topic, subject or grade" />
         </label>
         {loading ? <p role="status">Loading available resources…</p> :
+          listError ? <div><p role="alert" className={styles.error}>{listError}</p><button type="button" onClick={() => setRetryCount(count => count + 1)}>Retry search</button></div> :
           filtered.length === 0 ? <p>No released text resources found for this search.</p> :
           <ul>{filtered.map(item => <li key={item.source + ':' + item.id + ':' + (item.schemeLessonId ?? '') + ':' + (item.lessonPlanId??'')}>
             <button type="button" disabled={opening} aria-pressed={selected?.item.id === item.id && selected?.item.schemeLessonId === item.schemeLessonId && selected?.item.lessonPlanId===item.lessonPlanId} onClick={() => void open(item)}>
