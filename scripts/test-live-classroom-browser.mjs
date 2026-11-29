@@ -752,6 +752,31 @@ try{
  await see(l,'This session has ended.')
  await l.getByRole('button',{name:'First lesson page'}).click()
  await see(l,'Equivalent fractions')
+ // A published tutor with no accepted learners must still be able to go live.
+ const changedInvites=(await fixture.db.query("update public.vibetutor_student_invitations set status='pending_guardian' where tutor_id=$1 and status='accepted' returning id",[fixture.teacher])).rows
+ try{
+   const policy=(await fixture.db.query("select vibe_live.host_allowed($1,'tuition',null,null,null) as tuition,vibe_live.host_allowed($1,'open',null,null,null) as open",[fixture.teacher])).rows[0]
+   assert.equal(policy.tuition,false)
+   assert.equal(policy.open,true)
+   const soloLaunch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1')
+   const soloPage=soloLaunch.page
+   await button(soloPage,'Go Live').click()
+   await dialog(soloPage).waitFor()
+   const soloRoomId=new URL(soloPage.url()).searchParams.get('resumeRoom')
+   assert.ok(soloRoomId)
+   const soloRoom=await fixture.rpc(fixture.teacher,'get',soloRoomId,null,{},null)
+   assert.equal(soloRoom.mode,'open')
+   assert.equal(soloRoom.status,'active')
+   await dialog(soloPage).getByRole('button',{name:'Learners · 0',exact:true}).waitFor()
+   await button(soloPage,'End class').click()
+   await soloPage.getByRole('dialog',{name:'End class?'}).getByRole('button',{name:'End class',exact:true}).click()
+   await soloPage.getByRole('dialog',{name:'Live classroom'}).waitFor({state:'hidden'})
+   assert.equal((await fixture.rpc(fixture.teacher,'get',soloRoomId,null,{},null)).status,'ended')
+   await soloLaunch.context.close()
+   await fixture.db.query("update vibe_live.sessions set created_at=now()-interval '20 seconds' where id=$1",[soloRoomId])
+ }finally{
+   for(const invite of changedInvites)await fixture.db.query("update public.vibetutor_student_invitations set status='accepted' where id=$1",[invite.id])
+ }
  const oldTrial=await fixture.rpc(fixture.teacher,'start',null,null,{mode:'tuition',title:'Earlier invited class'},null)
  // The public VibeClass entry has one action and resumes without duplicating a live room.
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
