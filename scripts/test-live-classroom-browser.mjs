@@ -364,6 +364,24 @@ try{
  await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
  const retrySaved=await fixture.rpc(fixture.teacher,'workspace_get',sid)
  assert.equal(retrySaved.draft.slides[1].title,'Private draft after a failed save','Retry saves the retained local draft')
+ const offlineTitle='Private draft written offline'
+ try{
+  await t.context().setOffline(true)
+  await draftTitle.fill(offlineTitle)
+  await t.waitForFunction(title=>Object.keys(sessionStorage).some(key=>{
+   if(!key.startsWith('vibe-live-draft:v1:'))return false
+   return JSON.parse(sessionStorage.getItem(key)).slides.some(slide=>slide.title===title)
+  }),offlineTitle)
+  const offlineSaved=await fixture.rpc(fixture.teacher,'workspace_get',sid)
+  assert.equal(offlineSaved.revision,retrySaved.revision,'An offline draft cannot change the acknowledged server revision')
+  await see(l,'Three quarters')
+ }finally{
+  await t.context().setOffline(false)
+ }
+ await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
+ const reconnected=await fixture.rpc(fixture.teacher,'workspace_get',sid)
+ assert.equal(reconnected.draft.slides[1].title,offlineTitle,'Reconnect saves the retained offline edit')
+ assert.equal(reconnected.revision,retrySaved.revision+1,'Reconnect acknowledges the draft exactly once')
  await draftTitle.fill('Three quarters')
  await t.getByRole('status').filter({hasText:/^Draft saved$/}).waitFor({state:'attached'})
  await t.getByText('Prepare slides',{exact:true}).locator('xpath=../..').getByRole('button',{name:'Close',exact:true}).click()
