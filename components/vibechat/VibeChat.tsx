@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { ArrowLeft, Bell, MessageCircle, RefreshCw, Send, Users, UserPlus, ShieldAlert, Ban, MoreVertical, SquarePen } from 'lucide-react'
+import { ArrowLeft, Bell, MessageCircle, RefreshCw, Users, UserPlus, ShieldAlert, Ban, MoreVertical, SquarePen } from 'lucide-react'
 import { getSupabaseClient } from '@/lib/supabase'
 import Enquiries from './Enquiries'
 import VibeChatAvatar from './VibeChatAvatar'
@@ -11,6 +11,8 @@ import VibeChatContacts from './VibeChatContacts'
 import VibeChatUsernameSearch from './VibeChatUsernameSearch'
 import VibeChatSchool from './VibeChatSchool'
 import VibeChatGroups from './VibeChatGroups'
+import VibeChatComposer from './VibeChatComposer'
+import {useVibeChatDrafts} from './useVibeChatDrafts'
 import { useVibeChatTyping } from './useVibeChatTyping'
 import { useVibeChatInboxUpdates } from './useVibeChatInboxUpdates'
 import { useVibeChatOutbox } from './useVibeChatOutbox'
@@ -76,7 +78,7 @@ export default function VibeChat() {
   const [searchResults,setSearchResults]=useState<{room:string;query:string;rows:Message[];done:boolean}|null>(null)
   const historyToken=useRef(0)
   const [roomMenu,setRoomMenu]=useState(false)
-  const [body, setBody] = useState('')
+  const drafts=useVibeChatDrafts(uid)
   const [reply,setReply]=useState<{room:string;message:Message}|null>(null)
   const [edit,setEdit]=useState<{room:string;message:Message;body:string}|null>(null)
   const [messageMenu,setMessageMenu]=useState<string|null>(null)
@@ -249,6 +251,8 @@ export default function VibeChat() {
   const incoming=useMemo(()=>decoratedChats.map(chat=>({key:chat.key,unread:chat.unreadCount??0,latestIncomingId:chat.latestIncomingId,muted:chat.muted})),[decoratedChats])
   useVibeChatOpenAppNotifications(uid,preferences.enabled&&!webPush.registered,incoming,preferences.ready)
   const selected = tab==='chats' ? (decoratedChats.find(chat => chat.key === active) ?? null) : null
+  const body=drafts.read(selected?.key??null)
+  const setBody=(value:string)=>drafts.write(selected?.key??null,value)
   useEffect(()=>{
     historyToken.current++
     setOlder([]);setHistoryDone(false);setHistoryBusy(false);setMessageSearch('');setSearchResults(null);setRoomMenu(false)
@@ -528,7 +532,7 @@ export default function VibeChat() {
           {loading?<p className={styles.empty} role="status">Loading conversations…</p>:
             filtered.length === 0 ? <div className={styles.empty}>{search.trim() ? 'No matching conversations' : 'No conversations yet'}</div> :
             filtered.map(chat => <button type="button" className={styles.thread + (active===chat.key?' '+styles.selected:'')}
-              key={chat.key} onClick={()=>{setActive(chat.key);setBody('')}} aria-pressed={active===chat.key}>
+              key={chat.key} onClick={()=>setActive(chat.key)} aria-pressed={active===chat.key}>
               <VibeChatAvatar name={chat.title} avatarUrl={chat.avatarUrl}/>
               <span className={styles.threadText}><span className={styles.threadTop}><strong>{chat.pinned?'Pinned · ':''}{chat.title}{chat.muted?' · Muted':''}{chat.unread && <span className={styles.unreadDot} aria-label={(chat.unreadCount??1)+' unread messages'}>{chat.unreadCount??1}</span>}</strong><time className={styles.threadDate}>{stamp(chat.updated)}</time></span>
                 <small>{chat.preview || chat.detail}</small><span className={styles.channel}>{chat.kind==='tuition'?'Tuition':'School'}</span>
@@ -613,17 +617,13 @@ export default function VibeChat() {
               <button type="submit" disabled={changing||!editing.body.trim()||!safety||safety.blocked}>Save</button><button type="button" onClick={()=>setEdit(null)}>Cancel</button>
             </form>}
             {replyMessage&&<div className={styles.replyQuote}>Replying to: {replyMessage.body}<button type="button" onClick={()=>setReply(null)} aria-label="Cancel reply">×</button></div>}
-            <form className={styles.compose} onSubmit={e=>void sendMessage(e)}>
-              <label htmlFor="vc-message" className="sr-only">Message</label>
-              <textarea id="vc-message" value={body} maxLength={1500} rows={2}
-                onChange={e=>{setBody(e.target.value);if(safety && !safety.blocked)sendTyping(Boolean(e.target.value.trim()))}}
-                onBlur={()=>sendTyping(false)} placeholder={safety?.blocked?'Conversation blocked':'Write a message'} disabled={!safety || safety.blocked} required/>
-              <button className={styles.primary} disabled={sending || !safety || safety.blocked || !body.trim()} aria-label="Send message"><Send size={18} aria-hidden/></button>
-            </form>
+            <VibeChatComposer body={body} onSubmit={e=>void sendMessage(e)}
+              onChange={value=>{setBody(value);if(safety&&!safety.blocked)sendTyping(Boolean(value.trim()))}}
+              onBlur={()=>sendTyping(false)} placeholder={safety?.blocked?'Conversation blocked':'Write a message'} disabled={!safety||safety.blocked} sending={sending}/>
           </> : <div className={styles.empty}>Select a conversation to read or send a message.</div>}
         </div>
       </section>}
-      {signedIn&&tab==='groups'&&<VibeChatGroups key={uid} owner={uid} refreshVersion={refreshVersion} refresh={()=>setRefreshVersion(v=>v+1)} outbox={outbox}/>}
+      {signedIn&&tab==='groups'&&<VibeChatGroups key={uid} owner={uid} refreshVersion={refreshVersion} refresh={()=>setRefreshVersion(v=>v+1)} outbox={outbox} drafts={drafts}/>}
       {signedIn&&tab==='school'&&role==='teacher'&&<VibeChatSchool onOpenThread={threadId=>{
         setTab('chats')
         setSearch('')

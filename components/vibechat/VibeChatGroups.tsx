@@ -3,6 +3,8 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {getSupabaseClient} from '@/lib/supabase'
 import type {useVibeChatOutbox} from './useVibeChatOutbox'
+import type {useVibeChatDrafts} from './useVibeChatDrafts'
+import VibeChatComposer from './VibeChatComposer'
 import styles from './VibeChat.module.css'
 
 type Group={id:string;name:string;owner:boolean;members:number;updated:string;preview:string;unread:number;pinned:boolean;archived:boolean;muted:boolean}
@@ -11,7 +13,7 @@ type Invitation={id:string;group_name:string;inviter_name:string;created_at:stri
 type Message={id:string;body:string;mine:boolean;sender:string;created_at:string}
 const stamp=(s:string)=>new Date(s).toLocaleString('en-KE',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Africa/Nairobi'})
 
-export default function VibeChatGroups({owner,refreshVersion,refresh,outbox}:{owner:string;refreshVersion:number;refresh:()=>void;outbox:ReturnType<typeof useVibeChatOutbox>}){
+export default function VibeChatGroups({owner,refreshVersion,refresh,outbox,drafts}:{owner:string;refreshVersion:number;refresh:()=>void;outbox:ReturnType<typeof useVibeChatOutbox>;drafts:ReturnType<typeof useVibeChatDrafts>}){
  const [groups,setGroups]=useState<Group[]>([])
  const [candidates,setCandidates]=useState<Candidate[]>([])
  const [invitations,setInvitations]=useState<Invitation[]>([])
@@ -22,7 +24,6 @@ export default function VibeChatGroups({owner,refreshVersion,refresh,outbox}:{ow
  const [creating,setCreating]=useState(false)
  const [inviting,setInviting]=useState(false)
  const [archived,setArchived]=useState(false)
- const [body,setBody]=useState('')
  const [query,setQuery]=useState('')
  const [appliedQuery,setAppliedQuery]=useState('')
  const [done,setDone]=useState(false)
@@ -39,6 +40,9 @@ export default function VibeChatGroups({owner,refreshVersion,refresh,outbox}:{ow
  const activeRef=useRef(active)
  activeRef.current=active
  const group=groups.find(g=>g.id===active)??null
+ const draftKey=group?'group:'+group.id:null
+ const body=drafts.read(draftKey)
+ const setBody=(value:string)=>drafts.write(draftKey,value)
  const pending=useMemo(()=>outbox.items.filter(m=>m.kind==='group'&&m.room===active),[outbox.items,active])
 
  const load=useCallback(async()=>{
@@ -55,7 +59,7 @@ export default function VibeChatGroups({owner,refreshVersion,refresh,outbox}:{ow
  useEffect(()=>{void load();return()=>{listSeq.current++}},[owner,refreshVersion,load])
  useEffect(()=>{
   messageSeq.current++
-  setMessages([]);setDone(false);setPageBusy(false);setBody('');setQuery('');setAppliedQuery('');setInviting(false);setChosen([]);setConfirmLeave(false);setReporting(false)
+  setMessages([]);setDone(false);setPageBusy(false);setQuery('');setAppliedQuery('');setInviting(false);setChosen([]);setConfirmLeave(false);setReporting(false)
  },[active,owner])
  const loadMessages=useCallback(async(room:string,search:string,before?:Message)=>{
   const seq=++messageSeq.current
@@ -130,7 +134,7 @@ export default function VibeChatGroups({owner,refreshVersion,refresh,outbox}:{ow
      {messages.map(m=><div key={m.id} className={styles.bubble+(m.mine?' '+styles.mine:'')}>{!m.mine&&<strong className={styles.subtitle}>{m.sender}</strong>}<div>{m.body}</div><time className={styles.time}>{stamp(m.created_at)}{m.mine?' · Sent':''}</time></div>)}
      {!appliedQuery&&pending.map(m=><div key={m.id} className={styles.bubble+' '+styles.mine}>{m.body}<time className={styles.time}>{m.failed?'Needs attention':!outbox.online?'Queued offline':m.attempts?'Retrying…':'Sending…'}</time>{m.failed&&<div className={styles.actionRow}><button type="button" onClick={()=>outbox.retry(m.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(m.id)}>Remove</button></div>}</div>)}
     </div>
-    <form className={styles.compose} onSubmit={e=>{e.preventDefault();if(outbox.enqueue('group',group.id,body)){setBody('');setError('')}else setError('Could not queue message. Your draft is preserved.')}}><textarea aria-label="Group message" value={body} maxLength={1500} onChange={e=>setBody(e.target.value)} placeholder="Write a message" required/><button className={styles.primary} disabled={!body.trim()} type="submit">Send</button></form>
+    <VibeChatComposer label="Group message" body={body} onChange={setBody} onSubmit={e=>{e.preventDefault();if(outbox.enqueue('group',group.id,body)){setBody('');setError('')}else setError('Could not queue message. Your draft is preserved.')}}/>
    </>:<div className={styles.empty}>Select a group.</div>}
   </div>
  </section>

@@ -166,7 +166,10 @@ test('blocks and abuse reports use owner-scoped RPCs and preserve tuition author
   assert.match(searchUI,/vibechat_open_or_request_contact/)
   assert.match(ui,/vibechat_block_thread/)
   assert.match(ui,/vibechat_report_thread/)
-  assert.match(ui,/disabled=\{sending \|\| !safety \|\| safety\.blocked/)
+  assert.match(ui,/disabled=\{!safety\|\|safety\.blocked\} sending=\{sending\}/)
+  const composer=read('components/vibechat/VibeChatComposer.tsx')
+  assert.match(composer,/disabled=\{disabled\|\|sending\|\|!body\.trim\(\)\}/)
+  assert.match(ui,/if \(!selected \|\| !uid \|\| !safety \|\| safety\.blocked \|\| sending/)
   assert.doesNotMatch(sql,/grant (?:select|insert|update|delete) on public\.vibechat_blocks to authenticated/i)
 });
 
