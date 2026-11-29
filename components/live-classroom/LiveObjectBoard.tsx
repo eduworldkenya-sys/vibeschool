@@ -47,7 +47,7 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
     textDecoration={!marks&&style.underline?'underline':undefined} xmlSpace="preserve">
     {(o.text??'').split('\n').map((line,index)=>{
      const chars=Array.from(line)
-     const spans=[]
+     const spans:ReactNode[]=[]
      if(marks)for(let start=0;start<chars.length;){
       const mark=marks[offset+start]
       let end=start+1
