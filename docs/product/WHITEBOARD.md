@@ -157,3 +157,9 @@ Applicable F01–F13 and C01–C12 are prerequisites. These board-specific W01�
 5. Pass applicable foundation, canvas, slide-cross-workspace and W gates; release through the governed exact-head process.
 
 Freeze unrelated whiteboard feature expansion during stabilization while retaining existing services. No competing tool palettes, editing engines, popup managers, renderers or session mechanisms. Future changes must identify their ownership boundary, preserve compatibility and supply regression evidence. This specification is not a code implementation, feature flag, repository adoption or certification.
+
+## Normative design acceptance amendment — 30 November 2026
+
+Inherit Foundation and Canvas design acceptance. Do not treat a legacy board form, grouped text/drawing tool or settings strip as acceptable merely because it shares the underlying renderer. Provide the same independent Text action and in-board editing with contextual formatting as Slides; Draw, Shapes, Instruments and Media remain directly accessible tool families. Board-specific navigation and page management must not own object editing or open a second editor. Popups do not shrink or reflow the board.
+
+Verify real insertion and formatting at the target board coordinate, direct instrument manipulation, drawing, undo/redo, page switch/return, save/reopen, touch/keyboard and live projection. Show actual browser states compared to the approved reference; a tool that exists but exposes the rejected interaction fails acceptance. Preserve existing board and permission paths while evaluating replacement UX; integrate only through the shared authority. Private board access is separate from the one explicit Go Live action and explicit presentation.
