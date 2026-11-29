@@ -101,6 +101,11 @@ try {
  await rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Private school feedback',requestId:id(114)})
  assert.equal((await rpc(b,'dm_list',r.id)).messages[0].body,'Private school feedback')
  assert.equal((await rpc(a,'dm_list',r.id)).messages.length,0)
+ await db.query('insert into public.vibechat_blocks(blocker_id,blocked_id) values($1,$2)',[b,teacher])
+ await assert.rejects(rpc(teacher,'dm_send',r.id,null,{studentId:id(31),body:'Blocked school message',requestId:id(115)}),/live_not_authorized/)
+ await assert.rejects(rpc(b,'dm_send',r.id,null,{body:'Blocked school reply',requestId:id(116)}),/live_not_authorized/)
+ await db.query('delete from public.vibechat_blocks where blocker_id=$1 and blocked_id=$2',[b,teacher])
+
  const assignment=(await db.query('delete from public.teacher_classes where teacher_id=$1 returning *',[teacher])).rows[0]
  await assert.rejects(rpc(teacher,'dm_list',r.id,null,{studentId:id(31)}),/not_authorized/)
  await assert.rejects(rpc(b,'dm_list',r.id),/not_authorized/)
@@ -278,6 +283,11 @@ try {
  assert.ok((await unscoped(a,'dm_list',open.id)).messages.some(message=>message.id===openPrivate.messageId))
  const guestPrivate=await unscoped(teacher,'dm_send',open.id,null,{studentId:id(32),body:'Session-only answer',requestId:id(113)})
  assert.equal(guestPrivate.conversationId,undefined)
+ await db.query('insert into public.vibechat_blocks(blocker_id,blocked_id) values($1,$2)',[teacher,outsider])
+ await assert.rejects(unscoped(teacher,'dm_send',open.id,null,{studentId:id(32),body:'Blocked guest message',requestId:id(117)}),/live_not_authorized/)
+ await assert.rejects(unscoped(outsider,'dm_send',open.id,null,{body:'Blocked guest reply',requestId:id(118)}),/live_not_authorized/)
+ await db.query('delete from public.vibechat_blocks where blocker_id=$1 and blocked_id=$2',[teacher,outsider])
+
  assert.deepEqual((await unscoped(outsider,'dm_list',open.id)).messages.map(message=>message.body),['Session-only answer'])
  assert.ok(!(await unscoped(a,'dm_list',open.id)).messages.some(message=>message.body==='Session-only answer'))
 
