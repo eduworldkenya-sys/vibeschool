@@ -1,0 +1,35 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+const read=name=>fs.readFileSync(new URL('../components/live-classroom/'+name,import.meta.url),'utf8')
+test('classroom chat has distinct messaging, private, group and permission views',()=>{
+ const source=read('LiveClassChat.tsx')
+ assert.match(source,/tab==='private'\?/)
+ assert.match(source,/tab==='groups'\?<LiveBreakoutDiscussion/)
+ assert.match(source,/settingsOpen\?<div/)
+ assert.match(source,/recipient=\{privateRecipient\?\?null\}/)
+ assert.match(source,/role="switch"/)
+ assert.match(source,/!everyoneVisible\|\|conversation\?\.room!==roomId/)
+ assert.match(source,/!body\|\|!enabled\|\|scopeDenied/)
+ assert.match(source,/useLiveChatOutbox\(roomId,'group',null,command/)
+})
+test('group management is separate from group messages and uses existing protected commands',()=>{
+ const source=read('LiveBreakoutDiscussion.tsx')
+ assert.match(source,/creating&&teacher&&status==='active'\?/)
+ assert.match(source,/selectedGroup\?/)
+ assert.match(source,/mutate\('breakout_create'/)
+ assert.match(source,/mutate\('breakout_send'/)
+ assert.match(source,/mutate\('breakout_close'/)
+ assert.match(source,/members.length<2/)
+ assert.match(source,/members.length>=12/)
+ assert.doesNotMatch(source,/styles\.classChatEntry/)
+})
+test('desktop chat uses canonical overlay geometry and touch uses a bounded bottom sheet',()=>{
+ const room=read('VibeClassRoom.tsx'),css=read('VibeClassRoom.module.css'),panel=read('VibeClassChatPanel.module.css')
+ assert.match(room,/attachCanvasOverlay\(room,popup,handle\)/)
+ assert.match(room,/controller\?\.dispose\(\)/)
+ assert.match(css,/resize:both/)
+ assert.match(css,/pointer:coarse/)
+ assert.match(panel,/--chat-bg:#fff/)
+ assert.match(panel,/--chat-bg:#111827/)
+})

@@ -706,12 +706,17 @@ try{
  await l.getByRole('button',{name:'Close',exact:true}).click()
  await t.getByRole('button',{name:'Close tools'}).click()
  await t.getByRole('button',{name:/^Chat/}).click()
- await button(t,'Enable class chat').click()
+ await button(t,'Chat settings').click()
+ await t.locator('[role="switch"][aria-label="Class messaging"][aria-checked="false"]').waitFor()
+ await t.getByRole('switch',{name:'Class messaging',exact:true}).click()
+ await t.locator('[role="switch"][aria-label="Class messaging"][aria-checked="true"]').waitFor()
+ await button(t,'Done').click()
  await button(l,'Chat · On').click()
  await l.getByLabel('Message the class').fill('Can we review this publicly?')
  await button(l,'Send to class').click()
  await see(t,'Can we review this publicly?')
  t.once('dialog',d=>void d.accept())
+ await t.locator('[data-direction="incoming"]').filter({hasText:'Can we review this publicly?'}).getByRole('button',{name:'Message actions',exact:true}).click()
  await button(t,'Hide message').click()
  await l.getByText('Can we review this publicly?',{exact:true}).waitFor({state:'hidden'})
  await l.getByRole('button',{name:'Close class chat'}).click()
@@ -1292,6 +1297,9 @@ try{
  await hideContext()
  await lp.mouse.click(rulerCorner.x,rulerCorner.y)
  assert.equal(await drawing.locator('[data-selection-outline]').count(),1,'Ungroup restores independent selection')
+ // The contextual controls deliberately intercept their own touch input. Dismiss
+ // them before exercising a two-finger gesture on the actual teaching surface.
+ await hideContext()
  const beforePinch=await drawing.getAttribute('viewBox')
  const fixedObjects=await readPositions()
  const center=await drawing.evaluate(svg=>{
@@ -1305,6 +1313,7 @@ try{
  const anchor=await worldAt(center)
  const endCenter={x:center.x+12,y:center.y+9}
  const touchPoints=(point,distance)=>[-distance,distance].map((dx,id)=>({x:point.x+dx,y:point.y,id}))
+ for(const point of touchPoints(center,16))assert.equal(await drawing.evaluate((svg,p)=>svg.contains(document.elementFromPoint(p.x,p.y)),point),true,'Pinch starts on the unobstructed canvas')
  const touchSession=await lp.context().newCDPSession(lp)
  try{
   await touchSession.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
