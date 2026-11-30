@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag, Plus } from 'lucide-react'
+import { getSupabaseClient } from '@/lib/supabase'
+import { onlineLiveRooms, onlineLiveRoomHref, type OnlineLiveRoom } from './OnlineLiveDiscovery'
 import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/listings'
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
 import VibeClassAccountMenu, { type AccountRequest } from '@/components/live-classroom/VibeClassAccountMenu'
@@ -28,6 +30,29 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
  const [data,setData]=useState<LiveListings|null>(null)
  const [error,setError]=useState(false)
  const [attempt,setAttempt]=useState(0)
+ const [roomAttempt,setRoomAttempt]=useState(0)
+ const [liveRooms,setLiveRooms]=useState<OnlineLiveRoom[]>([])
+ const [roomStatus,setRoomStatus]=useState<'loading'|'signed-out'|'ready'|'unavailable'>('loading')
+ useEffect(()=>{
+  if(view!=='Discover'&&view!=='Classes')return
+  let active=true
+  setRoomStatus('loading');setLiveRooms([])
+  async function loadRooms(){
+   try{
+    const client=getSupabaseClient()
+    const {data:{user},error}=await client.auth.getUser()
+    if(!active)return
+    if(!user){setRoomStatus('signed-out');return}
+    if(error)throw error
+    const response=await client.rpc('vibe_live_command',{p_action:'list',p_class_id:null,p_session_id:null,p_version:null,p_payload:{host:false}})
+    if(response.error)throw response.error
+    const rooms=onlineLiveRooms(response.data)
+    if(active){setLiveRooms(rooms);setRoomStatus('ready')}
+   }catch{if(active)setRoomStatus('unavailable')}
+  }
+  void loadRooms()
+  return()=>{active=false}
+ },[view,roomAttempt])
  const [selected,setSelected]=useState<DemoTutor|null>(null)
  const [saved,setSaved]=useState<string[]>([])
  const dialog=useRef<HTMLDialogElement>(null)
@@ -117,7 +142,11 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
    {view!=='Classes'&&view!=='Saved'&&<><div className={styles.searchRow}><label className={styles.search}><Search size={20}/><input aria-label="Search marketplace" placeholder="Search a topic, skill, question or expert" value={query} onChange={e=>setQuery(e.target.value)} type="search"/></label><button type="button" className={styles.button} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={18}/> Filters</button></div>
     <div className={styles.categories} aria-label="Topics"><button type="button" aria-pressed={!category} onClick={()=>setCategory('')}><Globe size={17}/>All topics</button>{topics.map(([key,topic])=><button type="button" key={key} aria-pressed={key===category} onClick={()=>setCategory(category===key?'':key)}><Tag size={17}/>{topic.label}</button>)}</div>
     {filters&&<div className={styles.filters}><label>Maximum hourly rate (KSh)<input type="number" min="0" value={maxRate} onChange={e=>setMaxRate(e.target.value)}/></label><label>Sort<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Default</option><option value="price">Price: low to high</option><option value="name">Name A–Z</option></select></label><button type="button" className={styles.button} onClick={()=>{setQuery('');setCategory('');setMaxRate('');setSort('recommended')}}>Reset</button></div>}</>}
-   {(view==='Discover'||view==='Classes')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>Live & coming up</h2><p className={styles.muted}>Join a class using its invitation.</p></div><Link href="/onlineteacherv1/join" className={styles.button}>Join with a link <ArrowRight size={16}/></Link></div>{empty('Public class discovery is not available yet.')}</section>}
+   {(view==='Discover'||view==='Classes')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>Live classes</h2><p className={styles.muted}>Public sessions available to your account. Hosts control admission.</p></div><Link href="/onlineteacherv1/join" className={styles.button}>Join with a link <ArrowRight size={16}/></Link></div>
+    {roomStatus==='loading'?<p role="status">Checking live sessions…</p>:roomStatus==='signed-out'?<div className={styles.empty}>Sign in to discover live classes. <button type="button" className={styles.button} onClick={openLogin}>Sign in</button></div>:roomStatus==='unavailable'?<div className={styles.empty} role="status">Live discovery is unavailable for your account. <button type="button" className={styles.button} onClick={()=>setRoomAttempt(n=>n+1)}>Retry</button></div>:<>
+    <button type="button" className={styles.link} onClick={()=>setRoomAttempt(n=>n+1)}>Refresh live classes</button>
+    {liveRooms.filter(room=>matches([room.title,room.teacherName??''])).length===0?empty('No available live classes match this view.'): <div className={styles.grid}>{liveRooms.filter(room=>matches([room.title,room.teacherName??''])).map(room=><article key={room.id} className={styles.card}><p className={styles.credential}><Video size={16}/> Live now</p><h3>{room.title}</h3><p className={styles.muted}>{room.teacherName||'VibeClass host'}</p><div className={styles.foot}>{room.waitingStatus==='denied'?<span>Admission declined</span>:<Link className={styles.primary} href={onlineLiveRoomHref(room.id)}>{room.waitingStatus==='pending'?'Check admission':room.waitingStatus==='admitted'?'Join live':'Request to join'} <ArrowRight size={15}/></Link>}</div></article>)}</div>}
+    </>}</section>}
    {view!=='Classes'&&(error?<div className={styles.empty} role="alert">Listings could not be loaded. <button className={styles.button} onClick={()=>setAttempt(x=>x+1)}>Retry</button></div>:!data?<p role="status">Loading marketplace…</p>:<>
     {(view==='Discover'||view==='Experts'||view==='Saved')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>{view==='Saved'?'Saved experts':'Explore experts'}</h2><p className={styles.muted}>{view==='Saved'?'Saved for this browser session.':'Learn from published VibeTutor profiles.'}</p></div>{view==='Discover'&&<button className={styles.link} onClick={()=>changeView('Experts')}>View all <ArrowRight size={16}/></button>}</div>{expertList.length?<div className={styles.grid}>{(view==='Discover'?expertList.slice(0,8):expertList).map(expert)}</div>:empty('No published experts match this view.')}</section>}
     {view==='Requests'&&<section className={styles.section}><div className={styles.sectionHead}><h2>Learning requests</h2></div>{requests.length?<div className={styles.grid}>{requests.map(request)}</div>:empty('No public requests match your search.')}</section>}
