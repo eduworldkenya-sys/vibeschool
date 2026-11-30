@@ -58,9 +58,11 @@ const validKey = (key: string | null) => key && /^(vc|tuition):/.test(key) && uu
 
 export default function VibeChat() {
   const params = useSearchParams()
+  const fromOnlineMarketplace = params.get('from') === 'online-marketplace'
   const fromOnlineTeacher = params.get('from') === 'online-teacher'
+  const onlineSurface = fromOnlineMarketplace || fromOnlineTeacher
   const chatPath = params.size ? `/vibechat?${params.toString()}` : '/vibechat'
-  const requestedTab = params.get('tab')
+  const requestedTab = onlineSurface && ['school','notices','enquiries'].includes(params.get('tab')??'') ? null : params.get('tab')
   const requestedChat = validKey(params.get('thread'))
   const [tab, setTab] = useState<Tab>(requestedTab === 'enquiries' || requestedTab === 'notices' || requestedTab === 'contacts' || requestedTab === 'school' || requestedTab === 'groups' ? requestedTab : 'chats')
   const [uid, setUid] = useState('')
@@ -479,13 +481,13 @@ export default function VibeChat() {
   return <main className={styles.shell}>
     <div className={styles.main}>
       <header className={styles.header}>
-        <Link className={styles.brand} href={fromOnlineTeacher ? '/vibechat?from=online-teacher' : '/vibechat'} aria-label="VibeChat home">
+        <Link className={styles.brand} href={fromOnlineMarketplace ? '/vibechat?from=online-marketplace' : fromOnlineTeacher ? '/vibechat?from=online-teacher' : '/vibechat'} aria-label="VibeChat home">
           <span className={styles.logo}><MessageCircle aria-hidden size={22}/></span>
           <h1 className={styles.heading}>VibeChat</h1>
         </Link>
         <Link className={styles.back}
-          href={role === 'teacher' || !role && fromOnlineTeacher
-            ? (fromOnlineTeacher || onlineTeacherOnly ? '/onlineteacherv1' : '/teacher/pulse')
+          href={fromOnlineMarketplace ? '/onlineteacherv1?marketplace=1' : fromOnlineTeacher ? '/onlineteacherv1' : role === 'teacher'
+            ? (onlineTeacherOnly ? '/onlineteacherv1' : '/teacher/pulse')
             : role === 'parent' ? '/parent' : role === 'student' ? '/student' : role === 'admin' ? '/admin' : '/vibetutor'}>
           <ArrowLeft size={16} aria-hidden/> Back
         </Link>
@@ -497,9 +499,9 @@ export default function VibeChat() {
         <div className={styles.moreWrap}>
           <button type="button" className={styles.tab + (['school','enquiries','notices'].includes(tab)?' '+styles.active:'')} aria-expanded={moreOpen} aria-haspopup="true" onClick={()=>setMoreOpen(v=>!v)}><MoreVertical size={16} aria-hidden/> More {notices.some(n=>n.requiresAck&&!n.acked)?'· New':''}</button>
           {moreOpen&&<div className={styles.moreMenu}>
-            {role==='teacher'&&<button type="button" onClick={()=>{setTab('school');setMoreOpen(false)}}><Users size={16} aria-hidden/> School</button>}
-            <button type="button" onClick={()=>{setTab('enquiries');setMoreOpen(false)}}><Users size={16} aria-hidden/> Enquiries</button>
-            <button type="button" onClick={()=>{setTab('notices');setMoreOpen(false)}}><Bell size={16} aria-hidden/> Notices</button>
+            {!onlineSurface&&role==='teacher'&&<button type="button" onClick={()=>{setTab('school');setMoreOpen(false)}}><Users size={16} aria-hidden/> School</button>}
+            {!onlineSurface&&<button type="button" onClick={()=>{setTab('enquiries');setMoreOpen(false)}}><Users size={16} aria-hidden/> Enquiries</button>}
+            {!onlineSurface&&<button type="button" onClick={()=>{setTab('notices');setMoreOpen(false)}}><Bell size={16} aria-hidden/> Notices</button>}
             {preferences.ready&&<button type="button" aria-pressed={preferences.enabled} onClick={()=>void preferences.toggleNotifications()}>Message alerts: {preferences.enabled?'On':'Off'}</button>}
             {preferences.ready&&webPush.configured&&<button type="button" aria-pressed={webPush.registered} disabled={webPush.busy} onClick={()=>void webPush.toggle()}>Background alerts on this device: {webPush.registered?'On':'Off'}</button>}
             {presence?.account===uid && presence.eligible && <button type="button" aria-pressed={presence.enabled} disabled={presenceBusy} onClick={()=>void togglePresence()}>Online visibility: {presence.enabled?'On':'Off'}</button>}
@@ -508,11 +510,12 @@ export default function VibeChat() {
       </nav>
       {signedIn===false ? <section className={styles.panel}>
         <h2>Sign in to VibeChat</h2>
-        <p>Your school and tutoring conversations are private to your account.</p>
+        <p>Your conversations are private to your account.</p>
         <div className={styles.actionRow}>
+          {onlineSurface?<Link className={styles.primary} href={fromOnlineMarketplace?'/onlineteacherv1?marketplace=1':'/onlineteacherv1'}>Continue with your Online account</Link>:<>
           <Link className={styles.primary} href={'/login/teacher?redirect='+encodeURIComponent(chatPath)}>Teacher</Link>
           <Link className={styles.back} href={'/login/parent?redirect='+encodeURIComponent(chatPath)}>Parent</Link>
-          <Link className={styles.back} href={'/login/student?redirect='+encodeURIComponent(chatPath)}>Learner</Link>
+          <Link className={styles.back} href={'/login/student?redirect='+encodeURIComponent(chatPath)}>Learner</Link></>}
         </div>
       </section> : null}
       {signedIn===null && <p role="status">Checking your account…</p>}
@@ -533,9 +536,9 @@ export default function VibeChat() {
               onClick={()=>setChatFilter(filter)}>{filter==='all'?'All':filter==='school'?'School':filter==='tuition'?'Tuition':'Archived'}</button>)}
           </div>
           <div className={styles.actionRow}>
-            {role==='teacher'&&schoolMessagingAvailable&&<button type="button" className={styles.back} onClick={()=>setTab('school')}>New school message</button>}
-            {role==='parent'&&<Link className={styles.back} href="/parent/messages">Choose a child's teacher</Link>}
-            {role==='admin'&&<Link className={styles.back} href="/admin/communication">Manage school notices</Link>}
+            {!onlineSurface&&role==='teacher'&&schoolMessagingAvailable&&<button type="button" className={styles.back} onClick={()=>setTab('school')}>New school message</button>}
+            {!onlineSurface&&role==='parent'&&<Link className={styles.back} href="/parent/messages">Choose a child's teacher</Link>}
+            {!onlineSurface&&role==='admin'&&<Link className={styles.back} href="/admin/communication">Manage school notices</Link>}
           </div>
           {loading?<p className={styles.empty} role="status">Loading conversations…</p>:
             filtered.length === 0 ? <div className={styles.empty}>{search.trim() ? 'No matching conversations' : 'No conversations yet'}</div> :
@@ -632,7 +635,7 @@ export default function VibeChat() {
         </div>
       </section>}
       {signedIn&&tab==='groups'&&<VibeChatGroups key={uid} owner={uid} adultEligible={presence?.account===uid&&presence.eligible} refreshVersion={refreshVersion} refresh={()=>setRefreshVersion(v=>v+1)} outbox={outbox} drafts={drafts}/>}
-      {signedIn&&tab==='school'&&role==='teacher'&&<VibeChatSchool onOpenThread={threadId=>{
+      {!onlineSurface&&signedIn&&tab==='school'&&role==='teacher'&&<VibeChatSchool onOpenThread={threadId=>{
         setTab('chats')
         setSearch('')
         setActive('vc:' + threadId)
@@ -643,8 +646,8 @@ export default function VibeChat() {
         setActive('vc:' + threadId)
         void load()
       }}/>} 
-      {signedIn&&tab==='enquiries'&&<section className={styles.panel} aria-label="Tutor enquiries"><Enquiries/></section>}
-      {signedIn&&tab==='notices'&&<section className={styles.panel}>
+      {!onlineSurface&&signedIn&&tab==='enquiries'&&<section className={styles.panel} aria-label="Tutor enquiries"><Enquiries/></section>}
+      {!onlineSurface&&signedIn&&tab==='notices'&&<section className={styles.panel}>
         <h2>School notices</h2>
         {loading?<p role="status">Loading notices…</p>:notices.length===0?<p>No notices have been sent to you yet.</p>:
           notices.map(n=><article key={n.id} className={styles.notice}>

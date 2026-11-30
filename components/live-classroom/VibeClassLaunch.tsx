@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { PanelTop, Users, Video } from 'lucide-react'
 import styles from './VibeClassLaunch.module.css'
@@ -28,6 +29,7 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
         {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Open private studio</button>}
         {onRehearse&&<button type="button" onClick={onRehearse} disabled={busy}>Rehearse privately</button>}
       </div>}
+      <Link href="/onlineteacherv1?marketplace=1">VibeTutor Marketplace</Link>
       {preparedTitle&&<p>Ready to present · {preparedTitle}</p>}
       {busy&&<p role="status">Connecting…</p>}
       {!online&&<p role="status">Reconnect to go live.</p>}

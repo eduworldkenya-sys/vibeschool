@@ -237,3 +237,16 @@ test('adult chat opt-in and canonical identity are enforced by the server',()=>{
   assert.match(contacts,/vibechat_set_discovery/)
   assert.match(searchUI,/PGRST202/)
 })
+
+
+test('Online marketplace uses the canonical chat and retains Online navigation without changing permissions',()=>{
+ const market=read('components/vibetutor/OnlineMarketplace.tsx')
+ assert.ok(market.includes('/vibechat?from=online-marketplace'))
+ assert.ok(ui.includes("fromOnlineMarketplace ? '/onlineteacherv1?marketplace=1'"))
+ assert.ok(ui.includes('!onlineSurface&&role===\'parent\''))
+ assert.ok(ui.includes('!onlineSurface&&role===\'admin\''))
+ assert.ok(ui.includes('Continue with your Online account'))
+ assert.ok(ui.includes('VibeChatUsernameSearch query={search}'))
+ assert.ok(searchUI.includes('vibechat_open_or_request_contact'))
+ assert.doesNotMatch(market,/vibechat_open_or_request_contact|\.from\(['"]vc_threads/)
+})
