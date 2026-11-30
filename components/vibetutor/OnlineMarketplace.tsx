@@ -135,7 +135,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
  return <div className={styles.shell}>
   <header className={styles.header}><div className={styles.top}><Link href={route} className={styles.brand}><span>V</span><div>VibeTutor<small>VIBESCHOOL ONLINE</small></div></Link>
    <nav className={styles.nav} aria-label="Marketplace navigation">{tabs.map(([t])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}>{t}</button>)}</nav>
-   <Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu request={accountRequest} signedIn={data?.signedIn===true} defaultDestination={route}/>
+   <button type="button" className={styles.button} aria-label="Open VibeChat" title="VibeChat" onClick={()=>{if(!data?.signedIn){openLogin();return}window.location.assign('/vibechat?from=online-marketplace')}}><MessageCircle size={18}/></button><Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu request={accountRequest} signedIn={data?.signedIn===true} defaultDestination={route}/>
   </div></header>
   <main className={styles.wrap}>
    <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div><button type="button" className={styles.button} onClick={()=>void editProfile()}><Plus size={17}/> My VibeTutor profile</button></div>
