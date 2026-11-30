@@ -27,6 +27,7 @@ export default function VibeChatContacts({
 }: { role: string; initialQuery?: string; refreshVersion?: number; onOpenThread: (threadId: string) => void }) {
   const params = useSearchParams()
   const suggestedHandle = params.get('find') ?? ''
+  const onlineSurface=['online-marketplace','online-teacher'].includes(params.get('from')??'')
   const [myHandle, setMyHandle] = useState('')
   const [discovery, setDiscovery] = useState<{eligible:boolean;enabled:boolean;username:string|null;role_missing:boolean}|null>(null)
   const [savingDiscovery,setSavingDiscovery] = useState(false)
@@ -115,6 +116,7 @@ export default function VibeChatContacts({
           <button type="button" className={styles.back} disabled={!myHandle} onClick={async()=>{
             try {
               const share = new URL('/vibechat', window.location.origin)
+              if(onlineSurface)share.searchParams.set('from',params.get('from')!)
               share.searchParams.set('tab','contacts')
               share.searchParams.set('find',myHandle)
               await navigator.clipboard.writeText(share.toString())
@@ -129,7 +131,7 @@ export default function VibeChatContacts({
           <input type="checkbox" checked={discovery.enabled} disabled={savingDiscovery} onChange={()=>void toggleDiscovery()}/>
           Allow other adult accounts to start chats with me
         </label>}
-        {discovery?.role_missing && !discovery.eligible && <p className={styles.subtitle}>Complete your account profile to enable more chat options. <a href="/join">Account setup</a></p>}
+        {discovery?.role_missing && !discovery.eligible && <p className={styles.subtitle}>{onlineSurface?'Chat discovery is not available for this account yet.':<>Complete your account profile to enable more chat options. <a href="/join">Account setup</a></>}</p>}
         <label htmlFor="vc-handle"><strong>Find by username</strong></label>
         <input id="vc-handle" type="search" className={styles.search} placeholder="Search username"
           autoComplete="off" value={lookupText} maxLength={32} onChange={e=>setLookupText(e.target.value)} />
