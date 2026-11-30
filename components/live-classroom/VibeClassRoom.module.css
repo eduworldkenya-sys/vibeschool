@@ -81,3 +81,46 @@
 @media(max-width:600px), (pointer:coarse){
   .popup[data-panel=chat]{position:absolute;top:auto!important;left:8px!important;right:8px!important;bottom:calc(100% + 6px)!important;max-height:min(70dvh,calc(100dvh - 220px))}
 }
+
+/* Approved three-section Teaching Studio dock: creation, communication, session. */
+.footer{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:8px}
+.footer[hidden]{display:none!important}
+.teachingTools,.sessionTools,.deliveryTools{display:flex;align-items:center;gap:4px;min-width:0}
+.teachingTools{justify-content:flex-start;margin:0;border:0;padding:0}
+.sessionTools{justify-content:center;padding-inline:10px;border-inline:1px solid var(--studio-line)}
+.deliveryTools{justify-content:flex-end}
+.room .footer :is(.teachingTools,.sessionTools,.deliveryTools)>button{min-height:44px;min-width:40px;border:0;border-radius:7px;padding:6px 8px;background:transparent;color:var(--studio-ink);font-size:12px;font-weight:600}
+.room .footer :is(.teachingTools,.sessionTools,.deliveryTools)>button:hover:not(:disabled),.room .footer :is(.teachingTools,.sessionTools,.deliveryTools)>button[aria-expanded=true],.room .footer :is(.teachingTools,.sessionTools,.deliveryTools)>button[aria-pressed=true]{background:#e7efff;color:#0754d1}
+.room .footer .deliveryTools>.end{background:#c92135;color:white;padding-inline:13px;white-space:nowrap}
+.room .footer .deliveryTools>.end:hover:not(:disabled){background:#a91528;color:white}
+.popupHead{justify-content:flex-start;gap:8px;flex-wrap:nowrap}
+.popupHead>strong{flex:1;min-width:0}
+.room .popupHead>.dragHandle{cursor:grab;touch-action:none;border:0;min-width:28px;min-height:34px;padding:3px}
+.room .popupHead>.dragHandle:active{cursor:grabbing}
+.popup[data-panel=notes],.popup[data-panel=flow],.popup[data-panel=preview]{width:min(440px,calc(100vw - 20px));max-height:min(68dvh,560px);overscroll-behavior:contain}
+.popup[data-panel=preview]{width:min(650px,calc(100vw - 20px))}
+.popup[data-panel=notes] textarea{width:100%;min-height:120px;resize:vertical}
+.popup[data-panel=flow] ol{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.popup[data-panel=flow] li>button{width:100%;justify-content:space-between;text-align:left}
+.popup[data-panel=flow] li>button[aria-current=step]{background:#e7efff;color:#0754d1;border-color:#aac6ff}
+@media(min-width:601px) and (pointer:fine){
+ .popup:not([data-panel=chat]){position:fixed;bottom:82px;max-width:calc(100vw - 16px);resize:both}
+ .popup[data-panel=notes],.popup[data-panel=flow],.popup[data-panel=preview]{top:105px;bottom:auto;right:18px;left:auto;min-width:280px}
+}
+@media(max-width:1000px){
+ .footer{grid-template-columns:1fr auto;gap:3px;padding-inline:7px}
+ .teachingTools{grid-column:1/-1;justify-content:center;border-bottom:1px solid var(--studio-line);padding-bottom:3px}
+ .sessionTools{border:0;padding-inline:0;justify-content:center}
+ .deliveryTools{border-left:1px solid var(--studio-line);padding-left:4px}
+}
+@media(max-width:600px){
+ .footer{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+ .teachingTools{flex-basis:100%;justify-content:center;gap:2px}
+ .sessionTools,.deliveryTools{justify-content:center;flex-wrap:wrap;gap:2px}
+ .room .footer :is(.teachingTools,.sessionTools,.deliveryTools)>button{min-width:34px;padding:4px 5px}
+ .room .footer .deliveryTools>.end{font-size:11px;padding-inline:8px}
+ .room .popupHead>.dragHandle{display:none}
+}
+@media(max-width:600px), (pointer:coarse){
+ .popup[data-panel=notes],.popup[data-panel=flow],.popup[data-panel=preview]{position:absolute;top:auto!important;bottom:calc(100% + 6px)!important;left:8px!important;right:8px!important;width:auto;max-height:min(65dvh,calc(100dvh - 215px));resize:none}
+}

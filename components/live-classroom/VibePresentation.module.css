@@ -34,3 +34,5 @@
 .actions>.present{background:#2563eb;border-color:#2563eb}
 @media(max-width:600px){.controls{padding:3px 4px}.mode{padding:4px 5px;font-size:10px}.program{padding:4px}}
 :global([data-vs-theme=dark]) .program{background:#162030}
+
+.privatePanel{display:grid;gap:10px;min-width:0}.privatePanel>small{color:#64748b;font-size:12px;line-height:1.4}.privatePanel label{display:grid;gap:5px;font-size:12px}.privatePanel select,.privatePanel textarea{width:100%;min-width:0;color:#17233e;background:#fff;border:1px solid #cbd5e1;border-radius:6px;padding:8px;font:inherit}.flowActions{display:flex;gap:6px;flex-wrap:wrap}.flowActions>button{flex:1}.privatePanel li>button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.privatePanel li>button>small{flex:none}

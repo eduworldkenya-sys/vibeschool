@@ -11,10 +11,11 @@ import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspac
 import VibeClassLaunch from './VibeClassLaunch'
 import VibeClassRoom from './VibeClassRoom'
 import {VibePresentationControls} from './VibePresentationControls'
+import {PrivateViberPreview} from './PrivateViberPreview'
 import presentationStyles from './VibePresentation.module.css'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
-import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
+import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes, setStudioMinutes } from './LiveSlideProtocol'
 import { ExecutiveDialog } from './ExecutiveDialog'
 import { ExecutiveCommandPalette } from './ExecutiveCommandPalette'
 import { LiveContentDrawer, type ContentTab, type ResourceHistory } from './LiveContentDrawer'
@@ -1439,6 +1440,19 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
       resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setVibePresentationView('draft');setContentFeedback('Inserted privately into the canvas.');setResourceInserted(n=>n+1);setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
       onOpenWorkspace={openDraft}
+      notesPanel={slide&&<div className={presentationStyles.privatePanel}>
+        <strong>{slide.title||'Untitled slide'} · {slideIndex+1}/{slides.length}</strong>
+        <small>Only you can see and edit these notes. They are saved with the private draft.</small>
+        <PrivateSlideFields key={room.id+':studio-private:'+slideIndex} slide={slide} disabled={locked||!!editingLive} onChange={notes=>editSlide({notes})}/>
+        <label>Planned minutes<select value={studioMinutes(slide)} disabled={locked||!!editingLive} onChange={e=>{const notes=setStudioMinutes(slide,Number(e.target.value));if(notes===null)setError('Shorten the private notes before adding a duration.');else editSlide({notes})}}><option value={0}>Not set</option>{Array.from({length:120},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
+      </div>}
+      flowPanel={<div className={presentationStyles.privatePanel}>
+        <strong>{slides.length} slides · {slides.reduce((sum,item)=>sum+studioMinutes(item),0)} min planned</strong>
+        <small>Select or reorder a private scene. Nothing is presented until you choose Present.</small>
+        <ol>{slides.map((item,i)=><li key={i}><button type="button" aria-current={i===slideIndex?'step':undefined} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);openDraft('slides')}}><span>{i+1}. {item.title||'Untitled slide'}</span><small>{studioMinutes(item)||'—'} min</small></button></li>)}</ol>
+        <div className={presentationStyles.flowActions}><button type="button" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>moveSlide(-1)}>Move earlier</button><button type="button" disabled={locked||!!editingLive||slideIndex===slides.length-1} onClick={()=>moveSlide(1)}>Move later</button></div>
+      </div>}
+      previewPanel={prompt?<PrivateViberPreview key={room.id+':public-preview:'+prompt.id} label="Current shared content preview"><SharedPrompt prompt={{...prompt,answerKey:prompt.revealed?prompt.answerKey:null}} roomId={room.id} learner/></PrivateViberPreview>:<p>Nothing is being presented. Use private preview to check your prepared slide.</p>}
       chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
       content={<div className={presentationStyles.workspace}>
         <VibePresentationControls view={view} editingLive={!!editingLive} title={programTitle} version={room.version}
@@ -1454,7 +1468,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         {view==='program'&&prompt&&<section className={prompt.kind==='board'?presentationStyles.boardProgram:presentationStyles.program} aria-label="Public program">
           {prompt.kind==='board'&&decodeBoard(prompt.body)?presentedBoard(room,prompt):<LiveStageInk key={room.id+':'+prompt.id+':program'} roomId={room.id} promptId={prompt.id} currentId={prompt.id} teacher={teacher} status={room.status} online={online} participants={participants} command={call} version={room.version}><SharedPrompt prompt={prompt} roomId={room.id}/></LiveStageInk>}
         </section>}
-        {view==='preview'&&previewSlide&&<section className={presentationStyles.program} aria-label="Private presentation preview"><SlideCanvas slide={previewSlide} number={previewSlide.number} total={previewSlide.total} roomId={room.id} ownerPhotoPreview/></section>}
+        {view==='preview'&&previewSlide&&<section className={presentationStyles.program} aria-label="Private presentation preview"><PrivateViberPreview key={room.id+':draft-preview:'+slideIndex} label="Private slide preview"><SlideCanvas slide={previewSlide} number={previewSlide.number} total={previewSlide.total} roomId={room.id} explore/></PrivateViberPreview></section>}
         <div className={presentationStyles.editor} hidden={view!=='draft'}>{editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
         <div className={styles.vibeSlideBar}>
           <button type="button" onClick={()=>openDraft('slides')}><PanelTop size={17}/> Slides</button>
@@ -1703,7 +1717,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </main>
     return createPortal(stage,document.body)
   }
-  if(teacher&&beforeLibrary&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} aria-label="Live Studio"><TeachingLibrary command={call} currentDeck={null} onUse={attachingPlan?attachPlanPresentation:useMaterial} attachToPlan={attachingPlan} onClose={()=>{setAttachingPlan(false);setBeforeLibrary(false)}}/></main>
+  if(teacher&&beforeLibrary&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={launchOnly} aria-label="Live Studio"><TeachingLibrary command={call} currentDeck={null} onUse={attachingPlan?attachPlanPresentation:useMaterial} attachToPlan={attachingPlan} onClose={()=>{setAttachingPlan(false);setBeforeLibrary(false)}}/></main>
   if(instantEntry&&teacher&&!classId&&room?.status==='ended'){
     const endedRoom=room
     const items=history.map(item=>{
@@ -1711,7 +1725,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       const title=item.kind==='board'?'Shared whiteboard':item.kind==='clock'?'Clock demonstration':decodeLiveFileRef(item.body)?'Shared PDF or photo':decodeSlide(item.body)?.title||decodeAssessment(item.body)?.question||item.body.split('\n')[0]?.slice(0,100)||labels[item.kind]
       return {id:item.id,title,category:activity?labels[item.kind]:item.kind==='teach'?'Teaching page':labels[item.kind],activity}
     })
-    return <EndedTeacherWorkspace key={room.id} title={room.title} audience={classroomLabels[room.mode]+' classroom'} joined={participants.length} items={items} onBack={leave} busy={busy} error={error||undefined}
+    return <EndedTeacherWorkspace key={room.id} studio={launchOnly} title={room.title} audience={classroomLabels[room.mode]+' classroom'} joined={participants.length} items={items} onBack={leave} busy={busy} error={error||undefined}
       renderItem={id=>{
         const item=history.find(p=>p.id===id)
         return item?<LiveStageInk key={endedRoom.id+':'+item.id+':teacher'} roomId={endedRoom.id} promptId={item.id} currentId={prompt?.id} teacher status={endedRoom.status} online={online} participants={participants} command={call} version={endedRoom.version}><SharedPrompt prompt={item} roomId={endedRoom.id}/></LiveStageInk>:null
