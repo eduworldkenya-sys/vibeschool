@@ -38,3 +38,7 @@ The host explicitly starts the event within its start window through the canonic
 ## Public saved classes
 
 An authenticated active account may save and remove upcoming public classes through the existing schedule command. RSVP records are private to the account, idempotent, and never a paid seat reservation or an admission grant. Cancelled or ended events are excluded. No participant list is publicly exposed. This is not a substitute for private appointment scheduling; private bookings need an identity-based audience contract integrated with canonical VibeClass admission before being enabled. The exact prior commit be587e5 passed the isolated marketplace and real classroom command steps before these changes; full current-head verification is pending.
+
+## Following and live alerts
+
+Online follows reuse public.global_profile_follows, without granting chat or room admission. The signed-in foreground marketplace polls the canonical room discovery every 15 seconds for eligible active public sessions from followed creators or saved classes. Alerts are dismissible and vanish when a room is ended or eligibility is lost. No new push infrastructure or background notification delivery is introduced. Follow/alert changes are candidates until exact-head tests and migrations pass.

@@ -105,7 +105,7 @@ try{
   insert into vibe_live.sessions(teacher_id,mode,title) values(auth.uid(),'open',p_payload->>'title') returning id into rid;
   return jsonb_build_object('id',rid,'teacher',true);
  elsif p_action='list' then
-  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'mode',mode,'canJoin',true,'own',teacher_id=auth.uid())) from vibe_live.sessions where status='active'),'[]'::jsonb);
+  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'title',title,'status',status,'mode',mode,'canJoin',true,'own',teacher_id=auth.uid())) from vibe_live.sessions where status='active'),'[]'::jsonb);
  end if;
  raise exception 'unsupported fixture action';
  end;
@@ -148,6 +148,28 @@ try{
  await db.exec("update vibe_live.sessions set status='ended'")
  await as('authenticated',other,async()=>await assert.rejects(schedule('join_link',boundEvent),/not_live/))
  await as('authenticated',creator,async()=>await assert.rejects(schedule('start',boundEvent),/room_closed/))
+ // The canonical follow relation is shared; no duplicate social graph.
+ await db.exec(`
+ create table public.global_profile_follows(follower_id uuid,followed_id uuid,created_at timestamptz default now(),primary key(follower_id,followed_id));
+ create function private.vibechat_pair_blocked(a uuid,b uuid) returns boolean language sql stable as $block$ select false $block$;
+ alter table vibe_live.sessions add column created_at timestamptz default now();
+ `)
+ await db.exec(readFileSync('docs/vibetutor/online-social.candidate.sql','utf8'))
+ const social=async(action,expert=null)=>(await db.query('select public.vibetutor_online_social($1,$2) as result',[action,expert])).rows[0].result
+ await as('anon',null,async()=>await assert.rejects(social('mine')))
+ await as('authenticated',other,async()=>{
+  assert.deepEqual(await social('mine'),[])
+  assert.equal((await social('follow',creator)).following,true)
+  await social('follow',creator)
+  assert.deepEqual(await social('mine'),[creator])
+  await assert.rejects(social('follow',other),/not_authorized/)
+  await assert.rejects(social('follow',physical),/not_authorized/)
+ })
+ await as('authenticated',creator,async()=>assert.deepEqual(await social('mine'),[]))
+ await db.exec("update vibe_live.sessions set status='active'")
+ await as('authenticated',other,async()=>assert.equal((await social('notices')).length,1))
+ await as('authenticated',other,async()=>{await social('unfollow',creator);assert.deepEqual(await social('mine'),[]);assert.deepEqual(await social('notices'),[])})
+ console.log('PASS: canonical follows, owner isolation and live alerts scoped to authorized rooms')
  console.log('PASS: role-neutral public scheduling, time conflicts, owner-only cancellations and public listing isolation')
  console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation, private field exclusion and consent-aware contact handoff')
 }finally{await db.close()}
