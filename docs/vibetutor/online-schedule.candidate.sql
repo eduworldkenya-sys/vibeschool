@@ -1,0 +1,78 @@
+-- Candidate: public scheduled class announcements, not paid or private bookings.
+-- Existing VibeClass remains the sole room and admission authority.
+begin;
+create table if not exists vibe_live.online_class_events (
+ id uuid primary key default gen_random_uuid(),
+ host_id uuid not null references public.profiles(id) on delete cascade,
+ title text not null check(char_length(btrim(title)) between 1 and 120),
+ description text not null default '' check(char_length(description)<=1200),
+ starts_at timestamptz not null,
+ ends_at timestamptz not null,
+ cancelled_at timestamptz,
+ created_at timestamptz not null default now(),
+ check(ends_at>starts_at and ends_at<=starts_at+interval '2 hours')
+);
+alter table vibe_live.online_class_events enable row level security;
+revoke all on vibe_live.online_class_events from public,anon,authenticated,service_role;
+create index if not exists online_class_events_host_time on vibe_live.online_class_events(host_id,starts_at,ends_at) where cancelled_at is null;
+
+-- Public projection contains only the event and its already-public host name.
+-- No classroom ID or private audience data is exposed.
+create or replace view public.vibetutor_online_upcoming_classes
+with (security_invoker=false,security_barrier=true) as
+select e.id,e.host_id,t.display_name as host_name,e.title,e.description,e.starts_at,e.ends_at
+from vibe_live.online_class_events e
+join public.vibetutor_online_public_tutors t on t.profile_id=e.host_id
+where e.cancelled_at is null and e.ends_at>now()
+ and exists(select 1 from public.profiles p where p.id=e.host_id and p.account_status::text='active' and not p.is_anonymized);
+-- Host eligibility is tested by the command below. The public projection uses
+-- the existing public listing and active-profile gate without exposing private data.
+revoke all on public.vibetutor_online_upcoming_classes from public,anon,authenticated;
+grant select on public.vibetutor_online_upcoming_classes to anon,authenticated;
+
+create or replace function public.vibetutor_online_schedule(p_action text,p_event uuid default null,p_payload jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $schedule$
+declare caller uuid:=auth.uid(); e vibe_live.online_class_events%rowtype;
+ new_title text; new_description text; start_time timestamptz; end_time timestamptz;
+begin
+ if caller is null or not vibe_live.host_allowed(caller,'open',null,null,null) then
+  raise exception 'online_schedule_not_authorized' using errcode='42501';
+ end if;
+ if p_action='mine' then
+  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'description',x.description,'starts_at',x.starts_at,'ends_at',x.ends_at,'cancelled_at',x.cancelled_at) order by x.starts_at)
+   from (select * from vibe_live.online_class_events where host_id=caller and ends_at>now()-interval '1 day' order by starts_at limit 100) x),'[]'::jsonb);
+ end if;
+ if p_action='cancel' then
+  update vibe_live.online_class_events set cancelled_at=coalesce(cancelled_at,now())
+  where id=p_event and host_id=caller returning * into e;
+  if not found then raise exception 'online_schedule_not_authorized' using errcode='42501'; end if;
+  return jsonb_build_object('id',e.id,'cancelled',true);
+ end if;
+ if p_action is distinct from 'create' then raise exception 'online_schedule_invalid_action'; end if;
+ if not exists(select 1 from public.vibetutor_online_public_tutors where profile_id=caller) then
+  raise exception 'online_schedule_public_profile_required' using errcode='42501';
+ end if;
+ new_title:=btrim(coalesce(p_payload->>'title',''));
+ new_description:=btrim(coalesce(p_payload->>'description',''));
+ start_time:=(p_payload->>'starts_at')::timestamptz;
+ end_time:=(p_payload->>'ends_at')::timestamptz;
+ if char_length(new_title) not between 1 and 120 or char_length(new_description)>1200
+  or start_time is null or end_time is null or start_time<=now() or start_time>now()+interval '90 days'
+  or end_time<=start_time or end_time>start_time+interval '2 hours' then
+  raise exception 'online_schedule_invalid_details' using errcode='22023';
+ end if;
+ -- Serialize per-host scheduling to reject overlapping announcements.
+ perform pg_advisory_xact_lock(hashtextextended('online-class-event:'||caller::text,0));
+ if exists(select 1 from vibe_live.online_class_events where host_id=caller and cancelled_at is null
+   and starts_at<end_time and ends_at>start_time) then raise exception 'online_schedule_conflict' using errcode='23505'; end if;
+ if (select count(*) from vibe_live.online_class_events where host_id=caller and cancelled_at is null and ends_at>now())>=30 then
+  raise exception 'online_schedule_limit' using errcode='22023';
+ end if;
+ insert into vibe_live.online_class_events(host_id,title,description,starts_at,ends_at)
+ values(caller,new_title,new_description,start_time,end_time) returning * into e;
+ return jsonb_build_object('id',e.id);
+end;
+$schedule$;
+revoke all on function public.vibetutor_online_schedule(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.vibetutor_online_schedule(text,uuid,jsonb) to authenticated;
+commit;
