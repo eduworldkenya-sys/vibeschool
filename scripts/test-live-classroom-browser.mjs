@@ -56,7 +56,7 @@ const result=await build({
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[root,forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row)));const q={select:()=>q,eq:(key,val)=>{filters.push(row=>row[key]===val);return q},in:(key,values)=>{filters.push(row=>values.includes(row[key]));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>row[key]!==null&&row[key]!==undefined);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -915,8 +915,13 @@ try{
  // must not change the learner's authoritative prompt or history.
  const contentTeacher=await open('teacher',1280,800,'?resumeRoom='+sid+'&executive=1'),ct=contentTeacher.page
  await dialog(ct).waitFor()
+ const now=ct.getByLabel('Shared lesson',{exact:true})
+ const stageBefore=await now.boundingBox()
  await ct.getByRole('navigation',{name:'Classroom tool rail'}).getByRole('button',{name:'Add content',exact:true}).click()
- const drawer=ct.getByRole('complementary',{name:'Add content'}),now=ct.getByLabel('Now showing',{exact:true})
+ const drawer=ct.getByRole('complementary',{name:'Add content'})
+ await drawer.waitFor()
+ assert.ok(stageBefore)
+ assert.deepEqual(await now.boundingBox(),stageBefore,'Opening Resources preserves teaching stage bounds')
  await now.getByText('4 + 5 = 9 counters',{exact:true}).waitFor()
  await drawer.getByRole('button',{name:'Browse resources'}).click()
  await drawer.getByLabel('Search resources').fill('fraction')
@@ -932,7 +937,7 @@ try{
  await drawer.getByRole('button',{name:'My presentations'}).click()
  await drawer.getByLabel('Search presentations').waitFor()
  await drawer.getByRole('button',{name:'Upload files'}).click()
- await drawer.getByLabel('Upload original PDF or photo').waitFor()
+ await drawer.getByLabel('Import resource').waitFor()
  const nativeFractions={
    format:'vibeschool-slides',version:1,title:'Grade 4 Fractions',
    slides:Array.from({length:12},(_,index)=>({
@@ -940,7 +945,7 @@ try{
      notes:'Private rehearsal guidance '+(index+1),
    })),
  }
- await drawer.getByLabel('Import editable slides').setInputFiles({
+ await drawer.getByLabel('Import resource').setInputFiles({
    name:'fractions.json',mimeType:'application/json',
    buffer:Buffer.from(JSON.stringify(nativeFractions)),
  })
@@ -1074,6 +1079,39 @@ try{
  const slideBounds=async()=>{const r=await slideCanvas.boundingBox();assert.ok(r);return {x:r.x,y:r.y,width:r.width,height:r.height}}
  await minimal.getByText(/Private draft · Draft saved$/).waitFor()
  const initialSlideBounds=await slideBounds()
+ const resourceButton=minimal.getByRole('button',{name:'Resources',exact:true})
+ await resourceButton.click()
+ const compactResources=minimal.getByRole('complementary',{name:'Resources',exact:true})
+ await compactResources.waitFor()
+ assert.deepEqual(await slideBounds(),initialSlideBounds,'Opening resources must not change slide bounds')
+ await compactResources.getByRole('button',{name:'Library',exact:true}).waitFor()
+ await compactResources.getByRole('button',{name:'Mine',exact:true}).waitFor()
+ await compactResources.getByRole('button',{name:'Import',exact:true}).waitFor()
+ await compactResources.getByLabel('Search resources',{exact:true}).fill('fraction')
+ await compactResources.getByRole('button',{name:/Live fraction reading/}).click()
+ await compactResources.getByLabel('Selected resource page').waitFor()
+ assert.deepEqual(await slideBounds(),initialSlideBounds,'Private resource preview preserves canvas geometry')
+ await compactResources.getByRole('button',{name:'Close resources',exact:true}).click()
+ assert.equal(await compactResources.count(),0)
+ assert.deepEqual(await slideBounds(),initialSlideBounds)
+ await resourceButton.click()
+ await compactResources.getByRole('button',{name:'Recent',exact:true}).waitFor()
+ await compactResources.getByRole('button',{name:/Live fraction reading/}).waitFor()
+ await compactResources.getByLabel('Filter resource type').selectOption('text')
+ await compactResources.getByRole('button',{name:/Live fraction reading/}).waitFor()
+ const beforeInsert=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
+ const beforeObjects=await slideCanvas.locator('[data-object]').count()
+ await compactResources.getByLabel('Import resource',{exact:true}).setInputFiles({name:'insert.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({format:'vibeschool-slides',version:1,title:'Resource insert test',slides:[{title:'Inserted example',body:'Two equal parts.'}]}))})
+ await compactResources.getByRole('button',{name:'Insert',exact:true}).click()
+ await compactResources.waitFor({state:'hidden'})
+ await slideCanvas.getByText('Inserted example',{exact:true}).waitFor()
+ assert.equal(await slideCanvas.locator('[data-object]').count(),beforeObjects+2)
+ const afterInsert=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
+ assert.equal(afterInsert.prompt?.id,beforeInsert.prompt?.id)
+ assert.equal(afterInsert.history.length,beforeInsert.history.length)
+ await slideCanvas.getByRole('button',{name:'Undo',exact:true}).click()
+ assert.equal(await slideCanvas.locator('[data-object]').count(),beforeObjects)
+ assert.deepEqual(await slideBounds(),initialSlideBounds,'Insert and undo preserve canvas bounds')
  const slideDock=slideCanvas.getByRole('group',{name:'VibeCanvas tools',exact:true})
  await slideDock.waitFor()
  for(const name of ['Select','Draw','Text','Shapes','Instruments','Media'])await slideDock.getByRole('button',{name,exact:true}).waitFor()

@@ -10,7 +10,7 @@ test('standalone routes share the launch-only canonical classroom',()=>{
  assert.ok(start>0&&end>start)
 })
 test('focused workspace retains the canonical room, slide and session actions without other teaching panels',()=>{
- for(const name of ['VibeClassRoom','VibeCanvasSlide','LiveCurrentSlideEditor labTools','presentSlide(slideIndex)','syncCurrentSlide','LiveVoice onVoicePanel','onAdmission','onResume'])assert.ok(focused.includes(name),name)
+ for(const name of ['VibeClassRoom','VibeCanvasSlide','LiveCurrentSlideEditor labTools','presentSlide(slideIndex)','syncCurrentSlide','LiveVoice onVoicePanel','onAdmission','onResume','resourceOverlay','LiveContentDrawer compact'])assert.ok(focused.includes(name),name)
  assert.ok(!focused.includes('<EditableSlideCanvas'))
  assert.ok(focused.includes('<ObjectBoard labTools'))
  const dock=readFileSync('components/live-classroom/VibeCanvasDock.tsx','utf8')
@@ -25,7 +25,7 @@ test('viewport layout reserves remaining space for slides',()=>{
  assert.match(room,/\.room\{height:100dvh/)
 })
 
-test('whiteboard is the only additional teaching workspace and uses canonical board state and sharing',()=>{
+test('whiteboard uses canonical board state and sharing; resources are an overlay',()=>{
  for(const name of ['Whiteboard workspace','ObjectBoard','changeBoard','switchBoardPage','publishBoard','undoBoard','redoBoard'])assert.ok(focused.includes(name),name)
  assert.deepEqual([...focused.matchAll(/chooseMode\('([^']+)'\)/g)].map(match=>match[1]),['board','board'])
  const room=readFileSync('components/live-classroom/VibeClassRoom.tsx','utf8')

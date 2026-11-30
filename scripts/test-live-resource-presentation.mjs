@@ -44,7 +44,8 @@ for(const required of [
   ".eq('class_id', classId)",
   "if (!scheme.data) throw new Error('The Scheme lesson no longer belongs to this class.')",
   "if (!link.data) throw new Error('This Scheme resource link is no longer available.')",
-  "if (item.pinnedVersionId) versionQuery = versionQuery.eq('id', item.pinnedVersionId)",
+  "if (!item.pinnedVersionId) throw new Error('Select a certified resource version.')",
+  ".eq('id', item.pinnedVersionId)",
   'onPresent(raw)',
   'const shared = encodeSlide(',
   'lessonPlanId: string | null',
@@ -60,7 +61,7 @@ for(const required of [
   '<span>Files</span>',
   'aria-label="Resources"',
 ]) assert.ok(room.includes(required),'Live integration missing '+required)
-assert.ok(code.includes("const preparedIds = new Set([...planPrepared,...prepared].map(item => item.id))"),'prepared items must be deduplicated against generic resources')
+assert.ok(code.includes("const matchingLinkedIds = new Set([...planPrepared, ...prepared]"),'prepared items must be deduplicated against generic resources')
 assert.ok(code.includes("const key = link.scheme_lesson_id + ':' + link.resource_id"),'prepared identity must use the persisted Scheme and resource identifiers')
 assert.ok(code.includes("if (!link.data) throw new Error('This Scheme resource link is no longer available.')"),'stale Scheme links must fail closed')
 assert.ok(!code.includes(".eq('publication_status', 'draft')"),'draft resource leak')

@@ -28,7 +28,7 @@ assert.ok(outline.includes('releasedInteractiveResources.filter(item => item.sub
   'Textbook topic must be matched by canonical sub-strand ID, not title guesses')
 assert.ok(outline.includes('relatedResources.length > 0'),
   'Uncertified resources must never create a phantom textbook resource')
-assert.ok(school.includes('<CertifiedResourceLinks grade={grade} subject={activeName}/>'),
+assert.ok(school.includes('<CertifiedResourceLinks grade={grade} subject={curriculumSubject ?? activeName}/>'),
   'Subject resource tab must discover released interactive materials')
 assert.ok(teacher.includes('<CertifiedResourceLinks grade="Grade 4" subject="Mathematics" hideWhenEmpty />'),
   'Teacher Teaching Library should expose certified Grade 4 Mathematics resource')

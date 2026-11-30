@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {resourceImportKind,resourceImportRoute,originalImportFile,RESOURCE_IMPORT_ACCEPT} from '../lib/live/resourceImport.ts'
+const f=(name,type='',bytes='abc')=>new File([bytes],name,{type,lastModified:123})
+test('PDF explicitly chooses original or editable',()=>{assert.equal(resourceImportKind(f('Lesson.PDF','application/pdf')),'pdf');assert.equal(resourceImportRoute('pdf','original'),'upload');assert.equal(resourceImportRoute('pdf','editable'),'presentation');assert.throws(()=>resourceImportRoute('pdf'))})
+test('supported image extensions route to existing original validator',()=>{for(const ext of ['jpg','jpeg','png','webp']){assert.equal(resourceImportKind(f('x.'+ext)),'image');assert.equal(resourceImportRoute('image'),'upload')}})
+test('PPTX and JSON route to existing parsers',()=>{assert.equal(resourceImportKind(f('deck.pptx')),'presentation');assert.equal(resourceImportKind(f('deck.json','text/plain')),'json');assert.equal(resourceImportRoute('presentation'),'presentation');assert.equal(resourceImportRoute('json'),'presentation')})
+test('reject unsupported, empty, mismatch and prototype-key extensions',()=>{for(const file of [f('x.exe'),f('x.svg','image/svg+xml'),f('x.pdf','image/png'),f('x.json','application/json',''),f('x.constructor'),f('x.pdf.exe')])assert.throws(()=>resourceImportKind(file))})
+test('generic MIME normalization preserves original bytes and metadata',async()=>{const original=f('x.PNG','application/octet-stream','original');const result=originalImportFile(original);assert.equal(result.type,'image/png');assert.equal(result.name,original.name);assert.equal(result.lastModified,123);assert.equal(await result.text(),await original.text());assert.throws(()=>originalImportFile(f('x.pptx')))})
+test('reject wrong or unsupported modes',()=>{assert.throws(()=>resourceImportRoute('image','editable'));assert.throws(()=>resourceImportRoute('pdf','other'));assert.throws(()=>resourceImportRoute('unknown'))})
+test('chooser lists supported extensions',()=>{for(const ext of ['.json','.pptx','.pdf','.jpeg','.jpg','.png','.webp'])assert.ok(RESOURCE_IMPORT_ACCEPT.split(',').includes(ext))})

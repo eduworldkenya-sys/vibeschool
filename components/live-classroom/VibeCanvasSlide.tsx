@@ -1,11 +1,12 @@
 'use client'
-import {useState} from 'react'
+import {useState,useImperativeHandle,type Ref} from 'react'
 import {ObjectBoard} from './LiveObjectBoard'
 import {EditableSlideCanvas} from './EditableSlideCanvas'
-import {composeVisualSlide,decodeBoard,encodeBoard} from './LiveBoardProtocol'
-import {encodeSlide,visualSlideBody,visualSlidePayload,type LiveSlide} from './LiveSlideProtocol'
+import {composeVisualSlide,decodeBoard,encodeBoard,appendResourceObjects} from './LiveBoardProtocol'
+import {encodeSlide,visualSlideBody,visualSlidePayload,studioFile,studioResource,type LiveSlide} from './LiveSlideProtocol'
 import styles from './VibeCanvasDock.module.css'
-type Props={slide:LiveSlide;number:number;total:number;disabled:boolean;roomId?:string;roomStatus?:'active'|'paused'|'ended';onChange:(patch:Partial<LiveSlide>)=>void}
+export type VibeCanvasInsert={insert:(source:LiveSlide)=>boolean}
+type Props={insertRef?:Ref<VibeCanvasInsert>;slide:LiveSlide;number:number;total:number;disabled:boolean;roomId?:string;roomStatus?:'active'|'paused'|'ended';onChange:(patch:Partial<LiveSlide>)=>void}
 function canonicalValue(slide:LiveSlide){
  const raw=visualSlidePayload(slide.body)
  if(raw!==null)return decodeBoard(raw)?raw:null
@@ -15,7 +16,7 @@ function canonicalValue(slide:LiveSlide){
  const converted=composeVisualSlide(slide.body,undefined,()=> 'import-'+(++count))
  return converted===null?null:visualSlidePayload(converted)
 }
-export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,onChange}:Props){
+export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,onChange,insertRef}:Props){
  const [undo,setUndo]=useState<string[]>([]),[redo,setRedo]=useState<string[]>([]),[error,setError]=useState('')
  const value=canonicalValue(slide)
  function accept(next:string){
@@ -26,6 +27,7 @@ export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,o
   setError('');onChange({body});return true
  }
  function change(next:string){if(disabled||value===null||next===value)return;if(accept(next)){setUndo(items=>[...items.slice(-29),slide.body]);setRedo([])}}
+ useImperativeHandle(insertRef,()=>({insert(source){if(disabled||value===null||studioFile(slide)||studioResource(slide))return false;const doc=decodeBoard(value);const next=doc&&appendResourceObjects(doc,source,()=>crypto.randomUUID());if(!next||!accept(next))return false;setUndo(items=>[...items.slice(-29),slide.body]);setRedo([]);return true}}))
  function back(){if(disabled||!undo.length)return;const body=undo[undo.length-1];onChange({body});setRedo(items=>[...items.slice(-29),slide.body]);setUndo(items=>items.slice(0,-1));setError('')}
  function forward(){if(disabled||!redo.length)return;const body=redo[redo.length-1];onChange({body});setUndo(items=>[...items.slice(-29),slide.body]);setRedo(items=>items.slice(0,-1));setError('')}
  if(value===null)return <div className={styles.legacy}><p className={styles.warning}>Existing lesson format preserved. This slide needs its original editing controls until it can be converted without loss.</p><EditableSlideCanvas slide={slide} number={number} total={total} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={false} floatingTools onChange={onChange}/></div>

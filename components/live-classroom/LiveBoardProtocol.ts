@@ -1,4 +1,4 @@
-import {validDemo,validStudioFile,type StudioFileRef,decodeDemo,decodeMultiDemo,visualSlidePayload,visualSlideBody,type SlideDiagram,type SlideDemo} from './LiveSlideProtocol.ts'
+import {validDemo,validStudioFile,type StudioFileRef,decodeDemo,decodeMultiDemo,visualSlidePayload,visualSlideBody,type SlideDiagram,type SlideDemo,type LiveSlide,studioFile,studioResource,isAssessmentBody,isPhotoBody} from './LiveSlideProtocol.ts'
 export const BOARD_DIAGRAMS:readonly SlideDiagram[]=['fraction-circle','fraction-bars','number-line','ruler','protractor','coordinate-grid','counters','base-ten','clock','money','solids','handwriting','music']
 export const BOARD_LIMIT=3500
 export const BOARD_COLORS=['#182b3a','#1865c0','#bf3038','#167d58','#a06a05','#7e41b6'] as const
@@ -163,4 +163,35 @@ export function slideBoardImages(body:string):BoardImage[]{
 export function slidePreparedImages(body:string):PreparedBoardImage[]{
  const payload=visualSlidePayload(body)
  return payload===null?[]:decodeBoard(payload)?.objects.flatMap(object=>object.preparedImage?[object.preparedImage]:[])??[]
+}
+
+/** Copy editable teaching objects without losing protected source or asset references. */
+export function resourceInsertObjects(source:LiveSlide,makeId:()=>string):BoardObject[]|null{
+ if(studioFile(source)||studioResource(source)||isAssessmentBody(source.body)||isPhotoBody(source.body)||source.diagram&&source.diagram!=='none')return null
+ const raw=visualSlidePayload(source.body)
+ const converted=raw??visualSlidePayload(composeVisualSlide(source.body,undefined,makeId)??'')
+ const scene=converted===null?null:decodeBoard(converted)
+ if(!scene||scene.objects.some(o=>o.kind==='image'))return null
+ const objects=scene.objects.map(o=>({...o}))
+ if(source.title.trim()){
+  if(objects.some(o=>o.y<0||o.y+o.h+24>220))return null
+  objects.forEach(o=>{o.y+=24})
+  objects.unshift({id:makeId(),kind:'text',x:12,y:4,w:296,h:18,angle:0,color:BOARD_COLORS[0],stroke:3,text:source.title.trim(),textStyle:{bold:true}})
+ }
+ return objects.length&&objects.every(validBoardObject)?objects:null
+}
+export function appendResourceObjects(destination:BoardDocument,source:LiveSlide,makeId:()=>string):string|null{
+ const copied=resourceInsertObjects(source,makeId)
+ if(!copied||destination.objects.length+copied.length>40)return null
+ const bounds=(o:BoardObject)=>{const rad=o.angle*Math.PI/180,c=Math.abs(Math.cos(rad)),s=Math.abs(Math.sin(rad));const w=o.w*c+o.h*s,h=o.w*s+o.h*c;return {left:o.x+o.w/2-w/2,right:o.x+o.w/2+w/2,top:o.y+o.h/2-h/2,bottom:o.y+o.h/2+h/2}}
+ const boxes=copied.map(bounds),left=Math.min(...boxes.map(b=>b.left)),top=Math.min(...boxes.map(b=>b.top)),right=Math.max(...boxes.map(b=>b.right)),bottom=Math.max(...boxes.map(b=>b.bottom))
+ const existing=destination.objects.map(bounds),groupIds=new Map<string,string>()
+ const clones=copied.map(o=>{if(o.groupId&&!groupIds.has(o.groupId))groupIds.set(o.groupId,makeId());return {...o,id:makeId(),groupId:o.groupId?groupIds.get(o.groupId):undefined}})
+ for(let y=4;y+bottom-top<=216;y+=8)for(let x=4;x+right-left<=316;x+=8){
+  const dx=Math.round(x-left),dy=Math.round(y-top),box={left:left+dx,right:right+dx,top:top+dy,bottom:bottom+dy}
+  if(existing.some(b=>b.left<box.right+3&&b.right>box.left-3&&b.top<box.bottom+3&&b.bottom>box.top-3))continue
+  const encoded=encodeBoard({...destination,objects:[...destination.objects,...clones.map(o=>({...o,x:o.x+dx,y:o.y+dy}))]})
+  if(encoded)return encoded
+ }
+ return null
 }

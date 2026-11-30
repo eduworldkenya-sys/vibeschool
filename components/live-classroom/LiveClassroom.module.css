@@ -715,10 +715,11 @@
 @media(max-width:900px){.executiveSearchButton kbd{display:none}}
 @media(max-width:560px){.premium .headerActions .executiveSearchButton{width:36px;padding:4px}.executiveSearchButton span{display:none}}
 
-/* Teaching-first content drawer. The learner-facing stage remains visible. */
-.premium .stage[data-content-open=true]{grid-template-columns:minmax(0,1fr) minmax(320px,42%);grid-template-rows:minmax(0,1fr)}
-.premium .stage[data-content-open=true][data-rail=true]{grid-template-columns:82px minmax(0,1fr) minmax(320px,42%)}
-.contentDrawer{grid-column:-2;grid-row:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:#fff;color:#23352e;border-left:1px solid #dce4df;overflow:hidden}
+/* Private resources float above the existing teaching stage. */
+.contentDrawer{position:absolute;z-index:12;inset-block-start:8px;inset-inline-end:8px;width:min(420px,calc(100% - 16px));max-width:calc(100% - 16px);max-height:calc(100% - 16px);min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--surface,#fff);color:var(--text,#23352e);border:1px solid #dce4df;border-radius:8px;box-shadow:0 8px 28px #0003;overflow:hidden;resize:both}
+.contentDrawer[data-minimized=true]{height:auto!important;resize:none}
+.contentDrawer [hidden]{display:none}
+.contentDrag{touch-action:none;cursor:grab}
 .contentDrawerHeader{display:flex;align-items:center;justify-content:space-between;padding:12px;gap:8px;border-bottom:1px solid #dce4df}
 .contentDrawerHeader strong{display:block;font-size:16px}.contentDrawerHeader small{color:#52685d;font-size:12px}
 .contentTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:8px;border-bottom:1px solid #e2e9e4}
@@ -727,21 +728,9 @@
 .contentDrawerBody label{display:grid;gap:6px;font-size:12px;font-weight:600}.contentDrawerBody input{min-width:0;width:100%;padding:8px;border:1px solid #c8d7cf;border-radius:6px}
 .contentResults{display:grid;gap:6px;max-height:26dvh;overflow:auto}.contentResults button{display:grid;justify-items:start;text-align:left;gap:3px;padding:8px;min-height:44px}
 .contentSelection{display:grid;min-width:0;gap:8px}.contentSelection small{color:#52685d}.contentActions{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.contentActions button{flex:1;min-height:40px}
-.contentNowShowing{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;height:100%}
-.contentNowShowing header{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;color:#145b46}.contentNowShowing header small{font-size:11px}
-.contentCurrentCanvas{flex:1;min-height:0;min-width:0;overflow:auto;background:white;border:1px solid #dce4df;border-radius:7px;padding:8px}
-.contentCurrentCanvas .presentationCanvas{max-width:100%;min-width:0;min-height:0}
 @media(max-width:760px){
- .premium .stage[data-content-open=true],.premium .stage[data-content-open=true][data-rail=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(92px,34%) minmax(0,1fr)}
- .premium .stage[data-content-open=true][data-rail=true]{grid-template-rows:auto minmax(92px,30%) minmax(0,1fr)}
- .premium .stage[data-content-open=true]>.executiveRail{grid-column:1;grid-row:1;flex-direction:row;border-right:0;border-bottom:1px solid #dce4df;overflow-x:auto}
- .premium .stage[data-content-open=true]>.executiveRail button{width:auto;min-width:48px;padding-inline:6px}
- .premium .stage[data-content-open=true]>.stageContent{grid-column:1;grid-row:1;padding:5px}
- .premium .stage[data-content-open=true]>.contentDrawer{grid-column:1;grid-row:2;border-left:0;border-top:1px solid #dce4df}
- .premium .stage[data-content-open=true][data-rail=true]>.stageContent{grid-row:2}
- .premium .stage[data-content-open=true][data-rail=true]>.contentDrawer{grid-row:3}
- .contentDrawerHeader{padding:7px 10px}.contentDrawerHeader small{display:none}.contentTabs{grid-template-columns:repeat(2,minmax(0,1fr));padding:5px}
- .contentNowShowing{gap:3px}.contentCurrentCanvas{padding:4px}
+ .contentDrawer{inset-block-start:auto;inset-block-end:8px;max-height:min(70dvh,calc(100% - 16px));resize:none}
+ .contentDrawerHeader{padding:7px 10px}.contentDrawerHeader small{display:none}.contentTabs{padding:5px}
 }
 
 .deliveryGuidance{display:flex;flex:0 0 auto;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:4px 10px;font-size:.82rem;color:#213b36;background:#eef1f2}
