@@ -31,6 +31,8 @@ on:
       - 'supabase/migrations/*live_slide_study*'
       - 'supabase/migrations/*live_tuition_booking*'
       - 'scripts/test-live-tuition-booking.mjs'
+      - 'scripts/test-vibetutor-online-publication.mjs'
+      - 'docs/vibetutor/online-publication.candidate.sql'
       - 'components/vibetutor/ScheduledLiveClassroom.tsx'
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
@@ -49,6 +51,8 @@ on:
       - 'supabase/migrations/*live_slide_study*'
       - 'supabase/migrations/*live_tuition_booking*'
       - 'scripts/test-live-tuition-booking.mjs'
+      - 'scripts/test-vibetutor-online-publication.mjs'
+      - 'docs/vibetutor/online-publication.candidate.sql'
       - 'components/vibetutor/ScheduledLiveClassroom.tsx'
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
@@ -84,6 +88,8 @@ jobs:
           node-version: '22'
       - name: Install isolated pinned test engine
         run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - name: Verify isolated Online VibeTutor public listing authority
+        run: node scripts/test-vibetutor-online-publication.mjs
       - name: Exercise actual SQL migration and adversarial access paths
         run: node scripts/test-live-classroom-pilot.mjs
       - name: Verify public hosting and adult learner admission
