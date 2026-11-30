@@ -37,7 +37,8 @@ export function pathnameOnly(value: string): string {
 }
 
 export function requiredRoleForPath(pathname: string): string | null {
-  const normalized = pathnameOnly(pathname)
+  const normalized = pathnameOnly(pathname).replace(/\/$/, '')
+  if (['/onlineteacherv1', '/onlineteacherv1/live', '/onlineteacherv1/join'].includes(normalized)) return null
   // Reader is a public learning surface, not a Global account dashboard.
   // This exception must remain before the broader /global role prefix.
   // Public, read-only marketplace and example-only TSC matching preview.

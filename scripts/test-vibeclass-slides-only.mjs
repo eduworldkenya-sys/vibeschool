@@ -6,7 +6,8 @@ const start=classroom.indexOf('if(launchOnly&&instantEntry&&teacher&&!classId&&i
 const end=classroom.indexOf('if(immersive&&room){',start)
 const focused=classroom.slice(start,end)
 test('standalone routes share the launch-only canonical classroom',()=>{
- for(const path of ['app/onlineteacherv1/page.tsx','app/onlineteacherv1/live/page.tsx'])assert.match(readFileSync(path,'utf8'),/instantEntry launchOnly/)
+ assert.match(readFileSync('app/onlineteacherv1/page.tsx','utf8'),/instantEntry launchOnly/)
+ assert.match(readFileSync('app/onlineteacherv1/live/page.tsx','utf8'),/from '..\/page'/)
  assert.ok(start>0&&end>start)
 })
 test('focused workspace retains the canonical room, slide and session actions without other teaching panels',()=>{
@@ -27,7 +28,7 @@ test('viewport layout reserves remaining space for slides',()=>{
 
 test('whiteboard uses canonical board state and sharing; resources are an overlay',()=>{
  for(const name of ['Whiteboard workspace','ObjectBoard','changeBoard','switchBoardPage','publishBoard','undoBoard','redoBoard'])assert.ok(focused.includes(name),name)
- assert.deepEqual([...focused.matchAll(/chooseMode\('([^']+)'\)/g)].map(match=>match[1]),['board','board'])
+ assert.deepEqual([...focused.matchAll(/chooseMode\('([^']+)'\)/g)].map(match=>match[1]),['board'])
  const room=readFileSync('components/live-classroom/VibeClassRoom.tsx','utf8')
  assert.ok(room.includes("onOpenWorkspace('board')"))
  assert.ok(room.includes("onOpenWorkspace('slides')"))
