@@ -5,11 +5,12 @@ import type { DailyCall } from '@daily-co/daily-js'
 import { supabase } from '@/lib/supabase'
 import styles from './LiveVoice.module.css'
 import { MeshLiveVoice } from './MeshLiveVoice'
+import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Learner = { studentId:string; name:string; needsHelp:boolean }
 type Props = {
   roomId:string;classId:string|null;teacher:boolean;enabled:boolean;status:'active'|'paused'|'ended'
-  learners:Learner[];compact?:boolean;simple?:boolean;onAcknowledge:(studentId:string)=>Promise<void>
+  learners:Learner[];onVoicePanel?:(value:ViberVoicePanel|null)=>void;compact?:boolean;simple?:boolean;onAcknowledge:(studentId:string)=>Promise<void>
 }
 // Keep provider details out of learner-facing UI. Daily's typed fatal-error
 // category is enough to distinguish a transport fault from a rejected meeting.
@@ -421,6 +422,7 @@ export function LiveVoice(props:Props) {
   const [usingDaily, setUsingDaily] = useState(false)
   const dailyEnabled = process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED === 'true'
   const meshEnabled = props.enabled && process.env.NEXT_PUBLIC_VIBE_LIVE_MESH_PILOT_ENABLED !== 'false'
+  useEffect(()=>{if(dailyEnabled&&(usingDaily||!meshEnabled))props.onVoicePanel?.(null)},[dailyEnabled,usingDaily,meshEnabled,props.onVoicePanel])
   if (dailyEnabled && (usingDaily || !meshEnabled)) return <DailyLiveVoice {...props} />
 
   return <MeshLiveVoice {...props} enabled={meshEnabled}
