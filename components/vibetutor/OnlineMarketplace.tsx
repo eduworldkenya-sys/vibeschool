@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag, Plus } from 'lucide-react'
 import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/listings'
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
-import VibeClassAccountMenu from '@/components/live-classroom/VibeClassAccountMenu'
+import VibeClassAccountMenu, { type AccountRequest } from '@/components/live-classroom/VibeClassAccountMenu'
 import styles from './OnlineMarketplace.module.css'
 
 const route = '/onlineteacherv1?marketplace=1'
@@ -33,13 +33,15 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
  const dialog=useRef<HTMLDialogElement>(null)
  const editor=useRef<HTMLDialogElement>(null)
  const [profile,setProfile]=useState({name:'',topics:'',bio:'',rate:''})
+ const [accountRequest,setAccountRequest]=useState<AccountRequest>()
+ const openLogin=()=>setAccountRequest({mode:'login',destination:route})
  const [profilePublished,setProfilePublished]=useState(false)
  const [profileBusy,setProfileBusy]=useState(false)
  const [profileEditable,setProfileEditable]=useState(false)
  const [profileMessage,setProfileMessage]=useState('')
  const endpoint='/api/onlineteacherv1/marketplace/profile'
  async function editProfile(){
-  if(!data?.signedIn){window.location.assign('/login?redirect='+encodeURIComponent(route));return}
+  if(!data?.signedIn){openLogin();return}
   if(profileBusy)return
   setProfileBusy(true);setProfileEditable(false);setProfileMessage('Loading your profile…');editor.current?.showModal()
   try{
@@ -93,7 +95,6 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
   }
  }
  const topics=[...topicCounts].sort((a,b)=>b[1].count-a[1].count||a[1].label.localeCompare(b[1].label))
- const signIn='/login?redirect='+encodeURIComponent(route)
  const close=()=>{dialog.current?.close();setSelected(null)}
  function changeView(next:View){setView(next);setCategory('');setQuery('');setMaxRate('');setSort('recommended')}
  function expert(t:DemoTutor){return <article className={styles.card} key={t.id}>
@@ -109,7 +110,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
  return <div className={styles.shell}>
   <header className={styles.header}><div className={styles.top}><Link href={route} className={styles.brand}><span>V</span><div>VibeTutor<small>VIBESCHOOL ONLINE</small></div></Link>
    <nav className={styles.nav} aria-label="Marketplace navigation">{tabs.map(([t])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}>{t}</button>)}</nav>
-   <Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu/>{data&&!data.signedIn&&<Link className={styles.button} href={signIn}>Sign in</Link>}
+   <Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu request={accountRequest} signedIn={data?.signedIn===true} defaultDestination={route}/>
   </div></header>
   <main className={styles.wrap}>
    <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div><button type="button" className={styles.button} onClick={()=>void editProfile()}><Plus size={17}/> My VibeTutor profile</button></div>
@@ -124,7 +125,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
    <footer className={styles.footer}>VibeTutor · Knowledge has no limits. <span>Users describe their own expertise. Do not share sensitive personal information.</span></footer>
   </main>
   <nav className={styles.mobile} aria-label="Mobile marketplace navigation">{tabs.map(([t,Icon])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}><Icon size={21}/>{t}</button>)}</nav>
-  <dialog className={styles.dialog} ref={dialog} onClose={()=>setSelected(null)} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-labelledby="online-expert-title">{selected&&<><div className={styles.dialogTop}><h2 id="online-expert-title">{selected.name}</h2><button className={styles.button} aria-label="Close profile" onClick={close}><X size={20}/></button></div><div className={styles.dialogBody}><p className={styles.credential}><Shield size={15}/> Profile information is self-described.</p><h3>About</h3><p>{selected.bio||'No biography provided.'}</p><h3>Topics</h3><div className={styles.tags}>{selected.subjects.map((s,i)=><span key={i}>{s}</span>)}</div><h3>Availability</h3><p>{selected.days.join(', ')||'Contact for availability'}</p><p><strong>{price(selected.rateKes)}</strong></p><div className={styles.foot}>{!data?.signedIn?<Link className={styles.primary} href={signIn}>Sign in</Link>:null}<button className={styles.button} onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove saved expert':'Save expert'}</button></div></div></>}</dialog>
+  <dialog className={styles.dialog} ref={dialog} onClose={()=>setSelected(null)} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-labelledby="online-expert-title">{selected&&<><div className={styles.dialogTop}><h2 id="online-expert-title">{selected.name}</h2><button className={styles.button} aria-label="Close profile" onClick={close}><X size={20}/></button></div><div className={styles.dialogBody}><p className={styles.credential}><Shield size={15}/> Profile information is self-described.</p><h3>About</h3><p>{selected.bio||'No biography provided.'}</p><h3>Topics</h3><div className={styles.tags}>{selected.subjects.map((s,i)=><span key={i}>{s}</span>)}</div><h3>Availability</h3><p>{selected.days.join(', ')||'Contact for availability'}</p><p><strong>{price(selected.rateKes)}</strong></p><div className={styles.foot}>{!data?.signedIn?<button className={styles.primary} onClick={()=>{close();openLogin()}}>Sign in</button>:null}<button className={styles.button} onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove saved expert':'Save expert'}</button></div></div></>}</dialog>
   <dialog className={styles.dialog} ref={editor} aria-labelledby="online-profile-title" onCancel={e=>{if(profileBusy)e.preventDefault()}}>
    <div className={styles.dialogTop}><h2 id="online-profile-title">My VibeTutor profile</h2><button type="button" className={styles.button} disabled={profileBusy} aria-label="Close profile editor" onClick={()=>editor.current?.close()}><X size={20}/></button></div>
    <div className={styles.dialogBody}><p role="status">{profileMessage}</p>
