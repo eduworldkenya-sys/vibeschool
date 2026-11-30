@@ -1,19 +1,12 @@
 [
   {
-    "missionId": "CYBORG-20261105121428-09e8c3",
-    "runId": "49cd5144-0572-49ba-9fa9-4f393493e6db",
+    "missionId": "CYBORG-20261130102301-4febf7",
+    "runId": "114289ad-9c8d-4416-aa0d-64990f072a5c",
     "paths": [
-      "app/school",
-      "app/schools",
-      "lib/school-urls.ts",
-      "supabase/migrations/school_public_urls",
-      "scripts/test-school-urls.mjs",
-      ".github/workflows/school-public-urls.yml",
-      ".github/workflows/schools-public-visitor-smoke.yml",
-      "scripts/schools-public-browser-smoke.cjs",
-      "lib/school-urls-server.ts"
+      "components/live-classroom",
+      "scripts/test-live-classroom-browser.mjs"
     ],
-    "acquiredAt": "2026-11-05T12:14:51.826Z",
-    "releasedAt": "2026-11-15T02:16:15.177Z"
+    "acquiredAt": "2026-11-30T10:24:06.843Z",
+    "releasedAt": null
   }
 ]

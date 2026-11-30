@@ -1408,11 +1408,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
 
   if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking&&!beforeLibrary&&!rehearsalOpen){
     const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
-    return <VibeClassLaunch busy={busy||loading} online={online} error={error} resuming={!!currentClass}
-      preparedTitle={preparedTitle} onPrepare={()=>setBeforeLibrary(true)}
-      onRehearse={preparedTitle?()=>setRehearsalOpen(true):undefined} onGoLive={sessionTitle=>{
+    return <VibeClassLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
         if(currentClass){void act('get',currentClass.id);return}
-        void act('start',null,{title:preparedTitle||sessionTitle||'Untitled lesson',mode:'open',groupId:null})
+        void act('start',null,{title:preparedTitle||'Untitled lesson',mode:'open',groupId:null})
       }}/>
   }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
