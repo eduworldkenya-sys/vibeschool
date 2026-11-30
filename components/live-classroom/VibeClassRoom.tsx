@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef,useState,type ReactNode,type Ref} from 'react'
-import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp,BarChart3,Minus} from 'lucide-react'
+import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp,BarChart3,Minus,FolderOpen} from 'lucide-react'
 import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
@@ -11,9 +11,9 @@ import panel from './VibersPanel.module.css'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
-type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
-export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,onOpenWorkspace}:Props){
+export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|null>(null)
   const [voicePanel,setVoicePanel]=useState<ViberVoicePanel|null>(null)
   const [viberView,setViberView]=useState<'roster'|'waiting'|'heatmap'>('roster')
@@ -93,6 +93,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     <section className={styles.canvas} aria-label="Teaching canvas" data-show-content={showStage}>
       <div className={styles.contentLayer} hidden={!showStage}>{content}</div>
       {!showStage&&<div className={styles.ready}><div className={styles.readyIcon}><Video size={32} aria-hidden="true"/></div><h1>VibeClass ready</h1></div>}
+      {resourceOverlay}
     </section>
     <div ref={dockRef} className={styles.dockWrap} data-docked={showStage}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
@@ -101,6 +102,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
         <ClassroomIconButton type="button" className={styles.invite} label={'Invite'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>
         <ClassroomIconButton type="button" label={'Chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>
         <ClassroomIconButton type="button" label={participants.some(p=>p.needsHelp)?`Hands (${participants.filter(p=>p.needsHelp).length})`:'Hands'} aria-expanded={dialog==='hands'} onClick={e=>toggle('hands',e.currentTarget)}><Hand size={20} aria-hidden="true"/>{participants.some(p=>p.needsHelp)&&<span aria-hidden="true">{participants.filter(p=>p.needsHelp).length}</span>}</ClassroomIconButton>
+        <ClassroomIconButton type="button" label="Resources" aria-expanded={resourcesOpen} onClick={()=>{if(dialog&&dialog!=='end')closePopup();onResources()}}><FolderOpen size={20} aria-hidden="true"/></ClassroomIconButton>
         <ClassroomIconButton type="button" label={'More'} aria-expanded={dialog==='more'} onClick={e=>toggle('more',e.currentTarget)}><MoreHorizontal size={20} aria-hidden="true"/></ClassroomIconButton>
         {status==='paused'&&<button type="button" disabled={busy||!online} onClick={onResume}>Resume</button>}
         <ClassroomIconButton type="button" label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={onFullscreen}>{focusMode?<Minimize size={20} aria-hidden="true"/>:<Maximize size={20} aria-hidden="true"/>}</ClassroomIconButton>

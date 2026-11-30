@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { LIVE_LEARNER_ASSET_KINDS, LIVE_SCHOOL_GRADE_LABELS, liveResourcePages, readableLiveResourceText } from '@/lib/live/resourcePresentation'
 import styles from './LiveResourcePicker.module.css'
+import design from './VibeResourcePanel.module.css'
+import {BookOpen,Search,ChevronLeft,ChevronRight,Lock} from 'lucide-react'
+import ClassroomIconButton from './ClassroomIconButton'
 import {resourcePageRange,resourceSearchFilter,splitResourcePage,certifiedVersionId,resourceRequestIsCurrent} from '@/lib/live/resourceSearch'
 import { TeachingDiagram, SLIDE_DIAGRAMS, diagramLabel, encodeSlide, type LiveSlide, type SlideDiagram } from './LiveSlideCanvas'
 import {setStudioResource} from './LiveSlideProtocol'
@@ -33,7 +36,7 @@ type SchemeLink = { scheme_lesson_id: string | null; resource_id: string | null;
 type ReleasedRoot = { id: string; title: string; subject: string | null; grade: string | null; learning_resource_versions: unknown }
 
 export function LiveResourcePicker({
-  classId, lessonPlanId, schemeLessonId, canPresent, onPresent, onClose, onPrepare, dualActions=false, canPrepare=true, linkedOnly=false,
+  classId, lessonPlanId, schemeLessonId, canPresent, onPresent, onClose, onPrepare, dualActions=false, canPrepare=true, linkedOnly=false, compact=false,onPresentSlide,
 }: {
   classId: string | null
   lessonPlanId: string | null
@@ -45,6 +48,8 @@ export function LiveResourcePicker({
   dualActions?: boolean
   canPrepare?: boolean
   linkedOnly?: boolean
+  compact?: boolean
+  onPresentSlide?: (slide:LiveSlide)=>Promise<void>
 }) {
   const [items, setItems] = useState<ResourceChoice[]>([])
   const [query, setQuery] = useState('')
@@ -337,7 +342,7 @@ export function LiveResourcePicker({
     if (!selected || (prepare ? (!canPrepare||(!dualActions&&!canPresent)) : !canPresent)) return
     const raw = selected.pages[page]
     if (!raw) return
-    if (prepare && onPrepare) {
+    if ((prepare && onPrepare)||(!prepare&&onPresentSlide&&selected.item.source==='certified'&&selected.version)) {
       // Reusable preparations may only include released public learner content.
       // Class-scoped sources remain in their original authorized classroom.
       if (selected.item.source !== 'certified' || !selected.version) return
@@ -345,7 +350,7 @@ export function LiveResourcePicker({
       if (!encodeSlide(slide,30,30)) {setError('This resource page is too large for a slide. Choose a shorter resource.');return}
       const notes=setStudioResource(slide,{id:selected.item.id,version:selected.version,page})
       if(notes===null){setError('Could not preserve the certified source reference.');return}
-      onPrepare({...slide,notes})
+      if(prepare)onPrepare?.({...slide,notes});else if(onPresentSlide)void onPresentSlide({...slide,notes})
       return
     }
     if (diagram==='none') {onPresent(raw);return}
@@ -357,26 +362,26 @@ export function LiveResourcePicker({
     if (shared) onPresent(shared)
   }
 
-  return <section className={styles.picker} aria-label="Classroom resources">
-    <div className={styles.toolbar}>
+  return <section className={styles.picker+(compact?' '+design.picker:'')} aria-label="Classroom resources">
+    {!compact&&<div className={styles.toolbar}>
       <strong>Resources</strong>
       <span>Certified learning materials{classId ? ' and shared class resources' : ''}</span>
       {!dualActions&&<button type="button" onClick={onClose}>{onPrepare?'Back to preparation':'Return to lesson'}</button>}
-    </div>
+    </div>}
     {error && <p role="alert" className={styles.error}>{error}</p>}
     {schemeWarning && <p role="status" className={styles.warning}>{schemeWarning}</p>}
-    <div className={styles.layout}>
-      <div className={styles.library}>
-        <label>Search resources
-          <input value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder="Topic, subject or grade" />
+    <div className={styles.layout+(compact?' '+design.layout:'')}>
+      {(!compact||!selected)&&<div className={styles.library+(compact?' '+design.library:'')}>
+        <label className={compact?design.search:undefined}>{compact?<Search size={17}/>: 'Search resources'}
+          <input aria-label="Search resources" value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder={compact?'Find a resource…':'Topic, subject or grade'} />
         </label>
         {loading ? <p role="status">Loading available resources…</p> :
           listError ? <div><p role="alert" className={styles.error}>{listError}</p><button type="button" onClick={() => setRetryCount(count => count + 1)}>Retry search</button></div> :
           filtered.length === 0 ? <p>No released text resources found for this search.</p> :
           <ul>{filtered.map(item => <li key={item.source + ':' + item.id + ':' + (item.schemeLessonId ?? '') + ':' + (item.lessonPlanId??'')}>
             <button type="button" disabled={opening} aria-pressed={selected?.item.id === item.id && selected?.item.schemeLessonId === item.schemeLessonId && selected?.item.lessonPlanId===item.lessonPlanId} onClick={() => void open(item)}>
-              <strong>{item.title}</strong>
-              <small>{item.lessonPlanId ? 'Lesson Plan · ' + item.planTopic : item.schemeLessonId ? 'Prepared · ' + item.schemeTopic : item.source === 'class' ? 'Shared class resource' : 'Certified resource'} · {[item.grade, item.subject].filter(Boolean).join(' · ')}</small>
+              {compact&&<span className={design.typeIcon}><BookOpen size={23}/></span>}<span className={design.itemText}><strong>{item.title}</strong>
+              <small>{item.lessonPlanId ? 'Lesson Plan · ' + item.planTopic : item.schemeLessonId ? 'Prepared · ' + item.schemeTopic : item.source === 'class' ? 'Shared class resource' : 'Certified resource'} · {[item.grade, item.subject].filter(Boolean).join(' · ')}</small></span>{compact&&<ChevronRight size={16}/>}
             </button>
           </li>)}</ul>}
         {!linkedOnly && <nav aria-label="Resource result pages" className={styles.actions}>
@@ -384,12 +389,11 @@ export function LiveResourcePicker({
           <span>Page {cataloguePage + 1}</span>
           <button type="button" disabled={loading || !hasNext} onClick={() => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setItems([]);setLoading(true);setCataloguePage(p => p + 1)}}>Next results</button>
         </nav>}
-      </div>
-      <div className={styles.preview}>
+      </div>}
+      {(!compact||selected||opening)&&<div className={styles.preview+(compact?' '+design.preview:'')}>
         {opening ? <p role="status">Opening certified material…</p> : selected ?
           <>
-            <strong>{selected.item.title}</strong>
-            <small>{selected.version ? 'Pinned certified version · ' : 'Shared class text · '}{page + 1} / {selected.pages.length}</small>
+            {compact?<div className={design.previewHead}><ClassroomIconButton type="button" label="Back to resources" onClick={()=>{request.current++;setSelected(null);setError('')}}><ChevronLeft size={18}/></ClassroomIconButton><div><strong>{selected.item.title}</strong><small><Lock size={12}/> Private preview · {selected.version?'Certified version':'Class text'} · {page+1} / {selected.pages.length}</small></div></div>:<><strong>{selected.item.title}</strong><small>{selected.version ? 'Pinned certified version · ' : 'Shared class text · '}{page + 1} / {selected.pages.length}</small></>}
             <article aria-label="Selected resource page">{selected.pages[page]}{diagram!=='none'&&<TeachingDiagram diagram={diagram} embedded/>}</article>
             <label className={styles.diagramChoice}>Illustration
               <select aria-label="Resource diagram" value={diagram} onChange={event=>setDiagram(event.target.value as SlideDiagram)}>
@@ -404,7 +408,7 @@ export function LiveResourcePicker({
             <small>{dualActions?(selected.item.source==='class'?'Class-scoped material can be shown here but cannot be added to a reusable deck.':'Add privately to your lesson, or show this page to the class now.'):onPrepare?'Adds a private, reusable copy of this certified page, with its source version in teacher notes. Nothing is shared until you teach.':'Presentation creates a learner-visible snapshot in Live history. Private drafts and teacher notes are not available here.'}</small>
           </> :
           <p>{onPrepare?'Select a certified resource to add a page to your preparation.':'Select a resource to preview its readable pages. Only an explicit Present action shares a page.'}</p>}
-      </div>
+      </div>}
     </div>
   </section>
 }
