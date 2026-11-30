@@ -824,6 +824,7 @@ await import('./test-live-stage-ink.mjs')
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261127173000_live_classroom_slide_update.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129142400_live_classroom_canvas_image_objects.sql',import.meta.url),'utf8'))
    await f.db.exec(readFileSync(new URL('../supabase/migrations/20261129213000_live_canvas_whiteboard_objects.sql',import.meta.url),'utf8'))
+   await f.db.exec(readFileSync(new URL('../supabase/migrations/20261130110000_live_classroom_board_update.sql',import.meta.url),'utf8'))
    let room=await f.rpc(f.teacher,'start',null,null,{title:'Current slide editing'})
    const sid=room.id
    await f.rpc(f.a,'join',sid)
@@ -980,6 +981,36 @@ await import('./test-live-stage-ink.mjs')
    await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:hidden}),/live_slide_format_not_supported/)
    room=await f.rpc(f.teacher,'pause',sid,room.version)
    await assert.rejects(f.rpc(f.teacher,'slide_update',sid,room.version,{promptId:mixedPromptId,expectedBody:changed,body:before}),/live_paused/)
+   room=await f.rpc(f.teacher,'resume',sid,room.version)
+   const boardBefore=encodeBoard(mixedBoard)
+   const boardAfter=encodeBoard({...mixedBoard,objects:[{...mixedObjects[0],x:10},mixedObjects[1]]})
+   room=await f.rpc(f.teacher,'publish',sid,room.version,{kind:'board',body:boardBefore})
+   const boardId=room.prompt.id, versionBefore=room.version, historySize=room.history.length
+   const update={promptId:boardId,expectedBody:boardBefore,body:boardAfter}
+   await assert.rejects(f.rpc(f.a,'board_update',sid,room.version,update),/live_teacher_required|live_not_authorized/)
+   await assert.rejects(f.rpc(f.teacher,'board_update',sid,room.version-1,update),/live_stale_version/)
+   await assert.rejects(f.rpc(f.teacher,'board_update',sid,room.version,{...update,body:photoBoardForWrongRoom()}),/live_invalid_board/)
+   function photoBoardForWrongRoom(){
+    return encodeBoard({...emptyBoard(),objects:[{...image,image:{...image.image,roomId:f.id(777)}}]})
+   }
+   room=await f.rpc(f.teacher,'board_update',sid,room.version,update)
+   assert.equal(room.prompt.id,boardId)
+   assert.equal(room.version,versionBefore+1)
+   assert.equal(room.history.length,historySize)
+   assert.equal(room.history.find(item=>item.id===boardId).body,boardAfter)
+   for(const learner of [f.a,f.b]){
+    const view=await f.rpc(learner,'get',sid)
+    assert.equal(view.prompt.id,boardId)
+    assert.equal(view.prompt.body,boardAfter)
+   }
+   const retry=await f.rpc(f.teacher,'board_update',sid,room.version,update)
+   assert.equal(retry.version,room.version)
+   const reverse={promptId:boardId,expectedBody:boardAfter,body:boardBefore}
+   await assert.rejects(f.rpc(f.teacher,'board_update',sid,room.version,{...reverse,expectedBody:'stale'}),/live_board_conflict/)
+   await assert.rejects(f.rpc(f.teacher,'board_update',sid,room.version,{...reverse,body:encodeBoard({...mixedBoard,page:2,total:2})}),/live_invalid_board/)
+   room=await f.rpc(f.teacher,'end',sid,room.version)
+   await assert.rejects(f.rpc(f.teacher,'board_update',sid,room.version,reverse),/live_session_closed/)
+   console.log('PASS: board revisions preserve prompt identity and history, reach both Vibers and reject stale or unauthorized changes')
    console.log('PASS: in-place current slide update preserves identity, two learners see update, stale and unauthorized changes fail, paused room denied; learning='+learning)
   }finally{await f.db.close()}
  }
