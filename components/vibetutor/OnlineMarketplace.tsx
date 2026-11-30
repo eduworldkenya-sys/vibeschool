@@ -9,6 +9,7 @@ import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/lis
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
 import VibeClassAccountMenu, { type AccountRequest } from '@/components/live-classroom/VibeClassAccountMenu'
 import styles from './OnlineMarketplace.module.css'
+import OnlineUpcomingClasses from './OnlineUpcomingClasses'
 
 const route = '/onlineteacherv1?marketplace=1'
 type View = 'Discover' | 'Experts' | 'Requests' | 'Classes' | 'Saved'
@@ -162,6 +163,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
     <button type="button" className={styles.link} onClick={()=>setRoomAttempt(n=>n+1)}>Refresh live classes</button>
     {liveRooms.filter(room=>matches([room.title,room.teacherName??''])).length===0?empty('No available live classes match this view.'): <div className={styles.grid}>{liveRooms.filter(room=>matches([room.title,room.teacherName??''])).map(room=><article key={room.id} className={styles.card}><p className={styles.credential}><Video size={16}/> Live now</p><h3>{room.title}</h3><p className={styles.muted}>{room.teacherName||'VibeClass host'}</p><div className={styles.foot}>{room.waitingStatus==='denied'?<span>Admission declined</span>:<Link className={styles.primary} href={onlineLiveRoomHref(room.id)}>{room.waitingStatus==='pending'?'Check admission':room.waitingStatus==='admitted'?'Join live':'Request to join'} <ArrowRight size={15}/></Link>}</div></article>)}</div>}
     </>}</section>}
+   {publishingEnabled&&(view==='Discover'||view==='Classes')&&<OnlineUpcomingClasses openLogin={openLogin}/>}
    {view!=='Classes'&&(error?<div className={styles.empty} role="alert">Listings could not be loaded. <button className={styles.button} onClick={()=>setAttempt(x=>x+1)}>Retry</button></div>:!data?<p role="status">Loading marketplace…</p>:<>
     {(view==='Discover'||view==='Experts'||view==='Saved')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>{view==='Saved'?'Saved experts':'Explore experts'}</h2><p className={styles.muted}>{view==='Saved'?'Saved for this browser session.':'Learn from published VibeTutor profiles.'}</p></div>{view==='Discover'&&<button className={styles.link} onClick={()=>changeView('Experts')}>View all <ArrowRight size={16}/></button>}</div>{expertList.length?<div className={styles.grid}>{(view==='Discover'?expertList.slice(0,8):expertList).map(expert)}</div>:empty('No published experts match this view.')}</section>}
     {view==='Requests'&&<section className={styles.section}><div className={styles.sectionHead}><h2>Learning requests</h2></div>{requests.length?<div className={styles.grid}>{requests.map(request)}</div>:empty('No public requests match your search.')}</section>}
