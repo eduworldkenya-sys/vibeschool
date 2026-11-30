@@ -23,6 +23,7 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
  const [mode,setMode]=useState<'connection'|'response'|'assessment'>('connection')
  const [filter,setFilter]=useState<'all'|'help'|'answered'>('all')
  const [selectedId,setSelectedId]=useState<string|null>(null)
+ useEffect(()=>{if(compact)setSelectedId(null)},[view])
  const [picked,setPicked]=useState<string[]>([])
  const [record,setRecord]=useState<ViberEvidence|null>(null)
  const [recordStatus,setRecordStatus]=useState<'idle'|'loading'|'error'|'ready'>('idle')
@@ -66,9 +67,9 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
  const historyRecord=selectedViberId&&!stale&&record?.studentId===selectedViberId?record:null
  const seconds=selected?.observedAttendanceSeconds
  const observedSeconds=!stale&&typeof seconds==='number'&&Number.isSafeInteger(seconds)&&seconds>=0?seconds:null
- return <section className={compact?panel.manager:styles.manager} aria-label="Vibers">
+ return <section className={compact?panel.manager:styles.manager} aria-label="Vibers" data-vibers-compact={!!compact}>
    {stale&&<p role="status">Last available roster. Updates may be delayed.</p>}
-   {selected?<div className={styles.managerDetail} aria-label="Selected Viber">
+   {selected?<div className={styles.managerDetail+(compact?' '+panel.scroll:'')} aria-label="Selected Viber">
      <div className={styles.managerHead}><strong>{selected.name}</strong><button type="button" onClick={()=>setSelectedId(null)}>Back to Vibers</button></div>
      <dl><dt>Participation</dt><dd>Joined session roster</dd><dt>First joined</dt><dd>{selected.joinedAt&&Number.isFinite(Date.parse(selected.joinedAt))?<time dateTime={selected.joinedAt}>{new Date(selected.joinedAt).toLocaleString()}</time>:'Unavailable'}</dd><dt>Connection</dt><dd>{connection(selected)}</dd><dt>Last observed</dt><dd>{!stale&&selected.lastSeenAt&&Number.isFinite(Date.parse(selected.lastSeenAt))?new Date(selected.lastSeenAt).toLocaleString():'Unavailable'}</dd><dt>Observed attendance</dt><dd data-observed-seconds={observedSeconds??undefined}>{observedSeconds===null?'Insufficient observations':Math.floor(observedSeconds/60)+' min '+observedSeconds%60+' sec'}</dd><dt>Hand request</dt><dd>{selected.needsHelp?'Raised':'No current request'}</dd><dt>Current activity</dt><dd>{response(selected)}</dd><dt>Current assessment</dt><dd>{liveResponseLabel[liveResponseOutcome(currentPrompt,selected.answer)]}</dd></dl>
      {activityActive&&selected.answer!==null&&<p>{selected.answer}</p>}
@@ -90,7 +91,7 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
    </div>:view==='heatmap'?<div className={panel.scroll}>
      <div className={panel.heatHeader}><strong>Class heatmap</strong><ClassroomIconButton type="button" label="Participation evidence information" onClick={()=>setShowFilters(v=>!v)}><Info size={16}/></ClassroomIconButton></div>
      {showFilters&&<small>Joined is not official attendance. Observed syncs are not proof of attention. No response is not incorrect.</small>}
-     <EvidenceRow icon={<Calendar size={18}/>} label="Observed attendance" value={stale?null:participants.filter(p=>typeof p.observedAttendanceSeconds==='number'&&p.observedAttendanceSeconds>0).length} total={participants.length} tone="green"/>
+     <EvidenceRow icon={<Calendar size={18}/>} label="Observed attendance" value={stale||!participants.some(p=>typeof p.observedAttendanceSeconds==='number')?null:participants.filter(p=>typeof p.observedAttendanceSeconds==='number'&&p.observedAttendanceSeconds>0).length} total={participants.length} tone="green"/>
      <EvidenceRow icon={<Hand size={18}/>} label="Current hand requests" value={stale?null:raised} total={participants.length} tone="blue"/>
      <EvidenceRow icon={<CheckCircle2 size={18}/>} label="Activity response" value={stale?null:answered} total={participants.length} tone="purple"/>
      <EvidenceRow icon={<ClipboardList size={18}/>} label="Submitted work" value={null} total={participants.length} tone="amber"/>
@@ -169,6 +170,6 @@ function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(s=
 function Metric({icon,value,label}:{icon:ReactNode;value:number|null;label:string}){return <div>{icon}<span><strong>{value??'—'}</strong><small>{label}</small></span></div>}
 function EvidenceRow({icon,label,value,total,tone}:{icon:ReactNode;label:string;value:number|null;total:number;tone:string}){
  const known=value!==null&&total>0
- const count=known?Math.round(value/total*10):0
+ const count=value!==null&&total>0?Math.round(value/total*10):0
  return <div className={panel.evidence}><span>{icon}{label}</span><small>{value===null?'Unavailable':total?value+' / '+total+' ('+Math.round(value/total*100)+'%)':'0'}</small><div className={panel.blocks} data-tone={tone} aria-hidden="true">{Array.from({length:10},(_,i)=><i key={i} data-filled={known&&i<count}/>)}</div></div>
 }
