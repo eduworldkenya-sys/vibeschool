@@ -9,6 +9,7 @@ create table if not exists vibe_live.online_class_events (
  starts_at timestamptz not null,
  ends_at timestamptz not null,
  cancelled_at timestamptz,
+ room_id uuid unique references vibe_live.sessions(id) on delete restrict,
  created_at timestamptz not null default now(),
  check(ends_at>starts_at and ends_at<=starts_at+interval '2 hours')
 );
@@ -20,7 +21,8 @@ create index if not exists online_class_events_host_time on vibe_live.online_cla
 -- No classroom ID or private audience data is exposed.
 create or replace view public.vibetutor_online_upcoming_classes
 with (security_invoker=false,security_barrier=true) as
-select e.id,e.host_id,t.display_name as host_name,e.title,e.description,e.starts_at,e.ends_at
+select e.id,e.host_id,t.display_name as host_name,e.title,e.description,e.starts_at,e.ends_at,
+ exists(select 1 from vibe_live.sessions s where s.id=e.room_id and s.teacher_id=e.host_id and s.mode='open' and s.status='active' and s.expires_at>now()) as is_live
 from vibe_live.online_class_events e
 join public.vibetutor_online_public_tutors t on t.profile_id=e.host_id
 where e.cancelled_at is null and e.ends_at>now()
@@ -33,18 +35,55 @@ grant select on public.vibetutor_online_upcoming_classes to anon,authenticated;
 create or replace function public.vibetutor_online_schedule(p_action text,p_event uuid default null,p_payload jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path='' as $schedule$
 declare caller uuid:=auth.uid(); e vibe_live.online_class_events%rowtype;
+ room_result jsonb; bound_room uuid;
  new_title text; new_description text; start_time timestamptz; end_time timestamptz;
 begin
  if caller is null or not vibe_live.host_allowed(caller,'open',null,null,null) then
   raise exception 'online_schedule_not_authorized' using errcode='42501';
  end if;
  if p_action='mine' then
-  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'description',x.description,'starts_at',x.starts_at,'ends_at',x.ends_at,'cancelled_at',x.cancelled_at) order by x.starts_at)
+  return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'description',x.description,'starts_at',x.starts_at,'ends_at',x.ends_at,'cancelled_at',x.cancelled_at,'room_id',x.room_id) order by x.starts_at)
    from (select * from vibe_live.online_class_events where host_id=caller and ends_at>now()-interval '1 day' order by starts_at limit 100) x),'[]'::jsonb);
+ end if;
+ if p_action='join_link' then
+  select * into e from vibe_live.online_class_events where id=p_event and cancelled_at is null and ends_at>now();
+  if not found or e.room_id is null or not exists(select 1 from public.vibetutor_online_upcoming_classes where id=e.id and is_live) then
+   raise exception 'online_schedule_not_live' using errcode='42501';
+  end if;
+  -- Canonical learner discovery and eventual admission remain authoritative.
+  room_result:=vibe_live.command('list',null,null,null,jsonb_build_object('host',false));
+  if not exists(select 1 from jsonb_array_elements(room_result) r where r->>'id'=e.room_id::text and r->>'mode'='open' and r->>'canJoin'='true' and r->>'own'='false') then
+   raise exception 'online_schedule_not_authorized' using errcode='42501';
+  end if;
+  return jsonb_build_object('room_id',e.room_id);
+ end if;
+ if p_action='start' then
+  select * into e from vibe_live.online_class_events where id=p_event and host_id=caller for update;
+  if not found or e.cancelled_at is not null or e.starts_at>now()+interval '15 minutes' or e.ends_at<=now()
+   or not exists(select 1 from public.vibetutor_online_public_tutors where profile_id=caller) then
+   raise exception 'online_schedule_not_authorized' using errcode='42501';
+  end if;
+  perform 1 from public.profiles where id=caller for update;
+  if e.room_id is not null then
+   if not exists(select 1 from vibe_live.sessions where id=e.room_id and teacher_id=caller and mode='open' and status in ('active','paused') and expires_at>now()) then
+    raise exception 'online_schedule_room_closed' using errcode='22023';
+   end if;
+   return jsonb_build_object('room_id',e.room_id);
+  end if;
+  if exists(select 1 from vibe_live.sessions where teacher_id=caller and class_id is null and status in ('active','paused') and expires_at>now()) then
+   raise exception 'online_schedule_existing_room' using errcode='23505';
+  end if;
+  room_result:=vibe_live.command('start',null,null,null,jsonb_build_object('host',true,'mode','open','title',e.title));
+  bound_room:=(room_result->>'id')::uuid;
+  if bound_room is null or not exists(select 1 from vibe_live.sessions where id=bound_room and teacher_id=caller and mode='open' and class_id is null and status='active') then
+   raise exception 'online_schedule_invalid_room';
+  end if;
+  update vibe_live.online_class_events set room_id=bound_room where id=e.id;
+  return jsonb_build_object('room_id',bound_room);
  end if;
  if p_action='cancel' then
   update vibe_live.online_class_events set cancelled_at=coalesce(cancelled_at,now())
-  where id=p_event and host_id=caller returning * into e;
+  where id=p_event and host_id=caller and room_id is null returning * into e;
   if not found then raise exception 'online_schedule_not_authorized' using errcode='42501'; end if;
   return jsonb_build_object('id',e.id,'cancelled',true);
  end if;

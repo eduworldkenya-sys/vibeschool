@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag, Plus } from 'lucide-react'
-import { getSupabaseClient } from '@/lib/supabase'
+import { supabase } from '@/lib/supabase'
 import { onlineLiveRooms, onlineLiveRoomHref, type OnlineLiveRoom } from './OnlineLiveDiscovery'
 import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/listings'
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
@@ -40,7 +40,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
   setRoomStatus('loading');setLiveRooms([])
   async function loadRooms(){
    try{
-    const client=getSupabaseClient()
+    const client=supabase
     const {data:{user},error}=await client.auth.getUser()
     if(!active)return
     if(!user){setRoomStatus('signed-out');return}

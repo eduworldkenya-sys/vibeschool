@@ -2,7 +2,7 @@
 import {useEffect,useState} from 'react'
 import {CalendarDays,Plus,X} from 'lucide-react'
 import styles from './OnlineMarketplace.module.css'
-type Event={id:string;host_name?:string;title:string;description:string;starts_at:string;ends_at:string;cancelled_at?:string|null}
+type Event={id:string;host_name?:string;title:string;description:string;starts_at:string;ends_at:string;cancelled_at?:string|null;room_id?:string|null;is_live?:boolean}
 type Schedule={events:Event[];mine:Event[];signedIn:boolean;canManage?:boolean}
 const endpoint='/api/onlineteacherv1/marketplace/schedule'
 function dateLabel(value:string){return new Date(value).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}
@@ -31,6 +31,12 @@ export default function OnlineUpcomingClasses({openLogin}:{openLogin:()=>void}){
    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
    const result=await res.json()
    if(!res.ok)throw Error(result.error||'Could not save.')
+   if('action' in body&&body.action==='start'){window.location.assign('/onlineteacherv1');return}
+   if('action' in body&&body.action==='join_link'){
+    const id=result.result?.room_id
+    if(typeof id!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))throw Error('Class is not available.')
+    window.location.assign('/onlineteacherv1/join?room='+encodeURIComponent(id));return
+   }
    setNotice('Class schedule updated.');setEdit(false);setForm({title:'',description:'',start:'',minutes:'60'});setRetry(n=>n+1)
   }catch(e){setError(e instanceof Error?e.message:'Could not save.')}
   finally{setBusy(false)}
@@ -51,7 +57,7 @@ export default function OnlineUpcomingClasses({openLogin}:{openLogin:()=>void}){
    <button type="submit" className={styles.primary}>Publish schedule</button><button type="button" className={styles.button} onClick={()=>setEdit(false)}><X size={15}/> Close</button>
   </fieldset></form>}
   {!data&&!error?<p role="status">Loading upcoming classes…</p>:data&&data.events.length===0?<div className={styles.empty}>No upcoming public classes.</div>:null}
-  {data&&data.events.length>0&&<div className={styles.grid}>{data.events.map(event=><article key={event.id} className={styles.card}><p className={styles.credential}><CalendarDays size={15}/> Scheduled</p><h3>{event.title}</h3><p className={styles.muted}>{event.host_name}</p><p>{dateLabel(event.starts_at)} – {dateLabel(event.ends_at)}</p><p className={styles.bio}>{event.description}</p><small className={styles.muted}>Join through live discovery when the host goes live.</small></article>)}</div>}
-  {data?.mine.length? <><h3>My scheduled classes</h3><div className={styles.grid}>{data.mine.map(event=><article className={styles.card} key={event.id}><h3>{event.title}</h3><p>{dateLabel(event.starts_at)}</p><div className={styles.foot}>{event.cancelled_at?<span>Cancelled</span>:<button type="button" className={styles.button} disabled={busy||new Date(event.ends_at).getTime()<=Date.now()} onClick={()=>void mutate({action:'cancel',id:event.id})}>Cancel announcement</button>}</div></article>)}</div></>:null}
+  {data&&data.events.length>0&&<div className={styles.grid}>{data.events.map(event=><article key={event.id} className={styles.card}><p className={styles.credential}><CalendarDays size={15}/> Scheduled</p><h3>{event.title}</h3><p className={styles.muted}>{event.host_name}</p><p>{dateLabel(event.starts_at)} – {dateLabel(event.ends_at)}</p><p className={styles.bio}>{event.description}</p>{event.is_live?<button type="button" disabled={busy} className={styles.primary} onClick={()=>{if(!data.signedIn){openLogin();return}void mutate({action:'join_link',id:event.id})}}>Join live class</button>:<small className={styles.muted}>Waiting for the host to go live.</small>}</article>)}</div>}
+  {data?.mine.length? <><h3>My scheduled classes</h3><div className={styles.grid}>{data.mine.map(event=><article className={styles.card} key={event.id}><h3>{event.title}</h3><p>{dateLabel(event.starts_at)}</p><div className={styles.foot}>{!event.cancelled_at&&new Date(event.starts_at).getTime()<=Date.now()+900000&&new Date(event.ends_at).getTime()>Date.now()&&<button type="button" className={styles.primary} disabled={busy} onClick={()=>void mutate({action:'start',id:event.id})}>{event.room_id?'Open live studio':'Start class'}</button>}{event.cancelled_at?<span>Cancelled</span>:event.room_id?<span>Manage live room in VibeClass</span>:<button type="button" className={styles.button} disabled={busy||new Date(event.ends_at).getTime()<=Date.now()} onClick={()=>void mutate({action:'cancel',id:event.id})}>Cancel announcement</button>}</div></article>)}</div></>:null}
  </section>
 }

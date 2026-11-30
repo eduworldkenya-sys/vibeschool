@@ -97,6 +97,20 @@ try{
  await db.exec(`
  create role service_role;
  create schema vibe_live;
+ create table vibe_live.sessions(id uuid primary key default gen_random_uuid(),teacher_id uuid,mode text,class_id uuid,status text default 'active',expires_at timestamptz default now()+interval '2 hours',title text);
+ create function vibe_live.command(p_action text,p_class uuid,p_room uuid,p_version integer,p_payload jsonb) returns jsonb language plpgsql as $command$
+ declare rid uuid;
+ begin
+ if p_action='start' then
+  insert into vibe_live.sessions(teacher_id,mode,title) values(auth.uid(),'open',p_payload->>'title') returning id into rid;
+  return jsonb_build_object('id',rid,'teacher',true);
+ elsif p_action='list' then
+  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'mode',mode,'canJoin',true,'own',teacher_id=auth.uid())) from vibe_live.sessions where status='active'),'[]'::jsonb);
+ end if;
+ raise exception 'unsupported fixture action';
+ end;
+ $command$;
+
  create function vibe_live.host_allowed(p_host uuid,p_mode text,p_class uuid,p_school uuid,p_group uuid) returns boolean language sql stable as $gate$ select exists(select 1 from public.profiles where id=p_host and account_status='active' and not is_anonymized) and p_mode='open' and p_class is null and p_school is null and p_group is null $gate$;
  `)
  await db.exec(readFileSync('docs/vibetutor/online-schedule.candidate.sql','utf8'))
@@ -117,6 +131,23 @@ try{
  await as('anon',null,async()=>assert.deepEqual(await upcoming(),[eventId]))
  await as('authenticated',other,async()=>{assert.deepEqual(await schedule('mine'),[]);await assert.rejects(schedule('cancel',eventId),/not_authorized/)})
  await as('authenticated',creator,async()=>{await schedule('cancel',eventId);assert.deepEqual(await upcoming(),[]);assert.ok((await schedule('mine'))[0].cancelled_at)})
+ let boundEvent,roomId
+ const imminent=new Date(Date.now()+60000)
+ await as('authenticated',creator,async()=>{
+  boundEvent=(await schedule('create',null,{...details,starts_at:imminent.toISOString(),ends_at:new Date(+imminent+3600000).toISOString()})).id
+  roomId=(await schedule('start',boundEvent)).room_id
+  assert.ok(roomId)
+  assert.equal((await schedule('start',boundEvent)).room_id,roomId)
+  await assert.rejects(schedule('cancel',boundEvent),/not_authorized/)
+  await assert.rejects(schedule('join_link',boundEvent),/not_authorized/)
+ })
+ await as('authenticated',other,async()=>{
+  await assert.rejects(schedule('start',boundEvent),/not_authorized/)
+  assert.equal((await schedule('join_link',boundEvent)).room_id,roomId)
+ })
+ await db.exec("update vibe_live.sessions set status='ended'")
+ await as('authenticated',other,async()=>await assert.rejects(schedule('join_link',boundEvent),/not_live/))
+ await as('authenticated',creator,async()=>await assert.rejects(schedule('start',boundEvent),/room_closed/))
  console.log('PASS: role-neutral public scheduling, time conflicts, owner-only cancellations and public listing isolation')
  console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation, private field exclusion and consent-aware contact handoff')
 }finally{await db.close()}
