@@ -1717,7 +1717,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </main>
     return createPortal(stage,document.body)
   }
-  if(teacher&&beforeLibrary&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={launchOnly} aria-label="Live Studio"><TeachingLibrary command={call} currentDeck={null} onUse={attachingPlan?attachPlanPresentation:useMaterial} attachToPlan={attachingPlan} onClose={()=>{setAttachingPlan(false);setBeforeLibrary(false)}}/></main>
+  if(teacher&&beforeLibrary&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={launchOnly} aria-label="Live Studio"><TeachingLibrary vibeStudio={launchOnly} command={call} currentDeck={null} onUse={attachingPlan?attachPlanPresentation:useMaterial} attachToPlan={attachingPlan} onClose={()=>{setAttachingPlan(false);setBeforeLibrary(false)}}/></main>
   if(instantEntry&&teacher&&!classId&&room?.status==='ended'){
     const endedRoom=room
     const items=history.map(item=>{
