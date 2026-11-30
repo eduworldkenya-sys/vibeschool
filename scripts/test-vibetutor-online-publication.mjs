@@ -73,8 +73,8 @@ try{
  create table public.vs_identities(auth_user_id uuid,username text,kind text);
  create table public.global_public_profiles(profile_id uuid,username text,is_public boolean);
  create table private.contact_consent(profile_id uuid primary key,allowed boolean);
- create function private.vibechat_direct_allowed(a uuid,b uuid) returns boolean language sql stable as $ select a<>b and exists(select 1 from private.contact_consent where profile_id=b and allowed) $;
- create function public.vibechat_search_handles(q text) returns table(handle text) language sql stable as $ select '@'||i.username from public.vs_identities i where i.username=q and private.vibechat_direct_allowed(auth.uid(),i.auth_user_id) $;
+ create function private.vibechat_direct_allowed(a uuid,b uuid) returns boolean language sql stable as $fixture$ select a<>b and exists(select 1 from private.contact_consent where profile_id=b and allowed) $fixture$;
+ create function public.vibechat_search_handles(q text) returns table(handle text) language sql stable as $fixture$ select '@'||i.username from public.vs_identities i where i.username=q and private.vibechat_direct_allowed(auth.uid(),i.auth_user_id) $fixture$;
  insert into public.vs_identities values ('${school}','existing_tutor','person'),('${creator}','custom_creator','person');
  insert into private.contact_consent values ('${school}',true),('${creator}',true);
  `)
