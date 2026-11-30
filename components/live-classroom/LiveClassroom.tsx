@@ -24,6 +24,7 @@ import {LiveSelfPacedReview} from './LiveSelfPacedReview'
 import {copyPhotoDeck,hasSlidePhotos,shareSlidePhotos} from './LivePhotoDeckReuse'
 import {PrivateSlideFields} from './LivePreparedAssessment'
 import {EditableSlideCanvas} from './EditableSlideCanvas'
+import {VibeCanvasSlide} from './VibeCanvasSlide'
 import {LiveCurrentSlideEditor,canEditCurrentSlide} from './LiveCurrentSlideEditor'
 import { TeachingLibrary, isMaterial } from './LiveTeachingLibrary'
 import {validateStudioResources} from './LiveStudioResourceValidation'
@@ -1400,7 +1401,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
-          <ObjectBoard floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
+          <ObjectBoard labTools floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </section>
       </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
@@ -1420,7 +1421,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         <div className={styles.vibeSlideGrid} onKeyDown={e=>{if(e.key==='Escape'&&vibeSlideRailOpen){e.stopPropagation();setVibeSlideRailOpen(false)}}}>
           {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
           <section className={styles.vibeSlideCanvas} aria-label="Slide canvas">
-            {editingLive&&prompt?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} allowActivities={false} floatingTools onChange={editSlide}/>}
+            {editingLive&&prompt?<LiveCurrentSlideEditor labTools key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<VibeCanvasSlide key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} onChange={editSlide}/>}
           </section>
         </div>
       </div>}

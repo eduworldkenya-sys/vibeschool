@@ -12,6 +12,8 @@ import {LiveFilePresentation} from './LiveFilePresentation'
 import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
 import {CanvasToolPopup} from './CanvasToolPopup'
 import {LiveClassFiles} from './LiveClassFiles'
+import {VibeCanvasDock,type CanvasCategory} from './VibeCanvasDock'
+import labStyles from './VibeCanvasDock.module.css'
 import styles from './LiveClassroom.module.css'
 
 function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolean,thumbnail:boolean,onDemoCommit?: (demo:SlideDemo)=>void){
@@ -224,14 +226,17 @@ function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:Board
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
+type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;labTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
 export function ObjectBoard(props:ObjectBoardProps){
  const doc=boardFromLegacy(props.value,props.page,props.total)
  if(!doc)return <p role="alert">This saved board could not be opened. Its contents have been preserved.</p>
  return <EditableObjectBoard {...props} doc={doc}/>
 }
-function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
- const [tool,setTool]=useState<Tool>('pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
+function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,labTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
+ const [tool,setTool]=useState<Tool>(labTools?'select':'pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
+ const [category,setCategory]=useState<CanvasCategory>('select')
+ const [contextOpen,setContextOpen]=useState(false)
+ const [newText,setNewText]=useState<BoardObject|null>(null)
  const toolOptions=useRef<HTMLDetailsElement>(null)
  const shapesMenu=useRef<HTMLDetailsElement>(null)
  const textInput=useRef<HTMLInputElement>(null)
@@ -253,10 +258,15 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const selection=new Set(selectedObjects.map(object=>object.id))
  const selectedObject=selectedObjects.length===1?selectedObjects[0]:undefined
  const selected=selectedObject?.id
- function setSelected(id:string|null){setSelectionIds(id?[id]:[])}
+ function setSelected(id:string|null){
+  setSelectionIds(id?[id]:[])
+  // Only explicit single-object selection opens the toolbar. Multi-select gestures
+  // must preserve its visibility, not race with an effect that reopens it.
+  if(labTools&&id)setContextOpen(true)
+ }
  const [textEditing,setTextEditing]=useState<string|null>(null)
  const inlineEmphasis=useRef<((bit:number)=>void)|null>(null)
- const inlineTextObject=!disabled?doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked):undefined
+ const inlineTextObject=!disabled?(newText??doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked)):undefined
 
  const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return false}setMessage('');if(encoded!==value)onChange(encoded);return true}
  function patchObject(p:Partial<BoardObject>,allowLocked=false){if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return;commit({...doc,objects:doc.objects.map(o=>o.id===selected?{...o,...p}:o)})}
@@ -329,6 +339,13 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  }
  function finishInlineText(original:BoardObject,text?:string,textRuns?:BoardTextRun[]){
   setTextEditing(null)
+  if(newText?.id===original.id){
+   setNewText(null);setTool('select');setCategory('select')
+   if(disabled||text===undefined||!text.trim())return
+   const style=newText.textStyle??{size:18};const h=Math.min(440,Math.max(newText.h,Math.ceil(text.split(/\r?\n/).length*(style.size??18)*1.25)))
+   if(commit({...doc,objects:[...doc.objects,{...newText,text,textRuns,textStyle:style,h}]}))setSelected(original.id)
+   return
+  }
   const object=doc.objects.find(item=>item.id===original.id)
   if(disabled||!object||object.locked||text===undefined||!text.trim())return
   const sameRuns=JSON.stringify(textRuns)===JSON.stringify(object.textRuns)
@@ -416,6 +433,14 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
+  if(labTools&&tool==='text'){
+   // Keep the newly mounted inline field focused: the SVG's default pointer focus would otherwise blur it immediately.
+   e.preventDefault()
+   if(newText||inlineTextObject){releaseTouch(e.pointerId);return}
+   if(o?.kind==='text'&&!o.locked){setSelected(o.id);setTextEditing(o.id);setCategory('text');setContextOpen(true);releaseTouch(e.pointerId);return}
+   if(o){releaseTouch(e.pointerId);return}
+   releaseTouch(e.pointerId);setSelected(null);setNewText({...createObject('text',{x:clamp(xy.x,0,300),y:clamp(xy.y,0,200)}),w:Math.max(40,Math.min(180,320-xy.x)),h:36,text:'',textStyle:{size:18}});setContextOpen(true);return
+  }
   if(tool==='text'||tool==='diagram'||tool==='image')return
   let moving:BoardObject[]=[]
   if(tool==='select'&&o){
@@ -603,8 +628,46 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    {controls}
   </details>
  const popupContents=<>{toolbar}{options}{context}{multiple}</>
- return <div className={styles.objectBoard} data-floating-tools={floatingTools||undefined}>
-  {toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
+
+ function chooseCategory(next:CanvasCategory){
+  setCategory(next);setContextOpen(next!=='select'||!!selectedObjects.length)
+  if(next==='select'){setTool('select');setPhotoPicker(false);return}
+  if(next==='text'){setTool('text');if(selectedObject?.kind==='text'&&!selectedObject.locked)setTextEditing(selectedObject.id);else setSelected(null);return}
+  setSelected(null);setExtendSelection(false)
+  if(next==='draw')setTool('pen')
+  if(next==='shapes')setTool('rectangle')
+  if(next==='instruments')setTool('diagram')
+  if(next==='media'){setTool('select');setPhotoPicker(true)}
+ }
+ const textTarget=inlineTextObject??selectedObject
+ const actualCategory=inlineTextObject||selectedObject?.kind==='text'&&category==='select'?'text':category
+ const labContext=contextOpen||inlineTextObject?actualCategory==='text'?<>
+  {textTarget?.kind==='text'?<TextFormatting object={textTarget} disabled={disabled||!!textTarget.locked} onRangeEmphasis={inlineTextObject?bit=>inlineEmphasis.current?.(bit):undefined} onChange={patch=>{
+   if(newText)setNewText(o=>o?{...o,...patch}:o);else patchObject(patch)
+  }}/>:<small>Click anywhere on the canvas and type.</small>}
+  {selectedObject?.kind==='text'&&!inlineTextObject&&<button type="button" disabled={disabled||selectedObject.locked} onClick={()=>setTextEditing(selectedObject.id)}>Edit text on canvas</button>}
+  {selectedObject?.kind==='text'&&!inlineTextObject&&<><label>Text colour<select aria-label="Text colour" value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option value={c} key={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><details><summary>Text object actions</summary><div className={styles.boardTools}>
+   <button type="button" disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button>
+   <button type="button" disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button>
+   <button type="button" disabled={disabled||selectedObject.locked} onClick={()=>layer(-1)}>Back</button><button type="button" disabled={disabled||selectedObject.locked} onClick={()=>layer(1)}>Front</button>
+   <button type="button" disabled={disabled||selectedObject.locked} onClick={()=>{const o={...selectedObject,id:crypto.randomUUID().replaceAll('-',''),x:Math.min(640,selectedObject.x+8),y:Math.min(440,selectedObject.y+8)};if(commit({...doc,objects:[...doc.objects,o]}))setSelected(o.id)}}>Duplicate</button>
+   <button type="button" disabled={disabled||selectedObject.locked} onClick={()=>{if(commit({...doc,objects:doc.objects.filter(o=>o.id!==selected)}))setSelected(null)}}>Delete</button>
+  </div></details></>}
+ </>:actualCategory==='draw'?<>
+  {(['pen','highlighter','erase'] as const).map(k=><button key={k} type="button" aria-pressed={tool===k} disabled={disabled} onClick={()=>setTool(k)}>{k==='pen'?'Pen':k==='highlighter'?'Highlighter':'Eraser'}</button>)}
+  <label>Colour<select aria-label="Pen colour" value={color} onChange={e=>setColor(e.target.value as BoardColor)}>{BOARD_COLORS.map((c,i)=><option value={c} key={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label>
+  <label>Width<select aria-label="Pen width" value={width} onChange={e=>setWidth(+e.target.value)}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label>
+ </>:actualCategory==='shapes'?<>{shapeTools.map(([k,label,Icon])=><button type="button" key={k} aria-label={label} aria-pressed={tool===k} disabled={disabled} onClick={()=>setTool(k)}><Icon size={18}/></button>)}</>:actualCategory==='instruments'?<>
+  <select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>setDemoKind(e.target.value as DemoKind)}><TeachingModelOptions/></select><button type="button" disabled={disabled} onClick={()=>{addDemo();setCategory('select')}}>Insert tool</button>
+  <select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button type="button" disabled={disabled} onClick={()=>{add('diagram');setCategory('select')}}>Insert diagram</button>
+ </>:actualCategory==='media'?<>{photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:id=>{addImage(id);setCategory('select')}}/>}</>:<>
+  {context}{multiple}
+  <details><summary>Canvas settings</summary>{settings}<div className={styles.boardTools}><button type="button" aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button type="button" aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button type="button" disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page?'))commit({...doc,objects:[]})}}>Clear</button></div>{!doc.objects.some(o=>o.kind==='image')&&<><button type="button" onClick={()=>exportCurrent('svg')}>Export SVG</button><button type="button" onClick={()=>exportCurrent('png')}>Export PNG</button></>}</details>
+  <button type="button" aria-label="Multi-select" aria-pressed={extendSelection} disabled={disabled} onClick={()=>setExtendSelection(v=>!v)}>Multi-select</button>
+ </>:null
+
+ return <div className={styles.objectBoard+(labTools?' '+labStyles.board:'')} data-lab-canvas={labTools||undefined} data-floating-tools={floatingTools||undefined}>
+  {labTools?<VibeCanvasDock category={actualCategory} onCategory={next=>{if(next==='select'&&category==='select'){setContextOpen(v=>!v);return}chooseCategory(next)}} disabled={disabled} onUndo={onUndo} onRedo={onRedo} canUndo={canUndo} canRedo={canRedo} context={labContext} onClose={()=>{setContextOpen(false);setPhotoPicker(false)}} mediaAvailable={allowRoomPhotos&&!!roomId&&roomStatus==='active'} instrumentsAvailable={allowInstruments}/>:toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
   <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} tabIndex={disabled?undefined:0} onKeyDown={event=>{
    if(event.target!==event.currentTarget||tool!=='select'||gesture.current||disabled||!selectedObjects.length||selectedObjects.some(object=>object.locked)||event.altKey||event.ctrlKey||event.metaKey)return
    const direction=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]} as Record<string,number[]>)[event.key]
@@ -616,10 +679,10 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   }} onCopy={copyObjects} onPaste={pasteObjects} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
-   if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id)}
-  }:undefined}><DrawObjects doc={preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable||allowRoomPhotos} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
-  {!floatingTools&&<>{context}{multiple}</>}
+   if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id);if(labTools){setCategory('text');setContextOpen(true)}}
+  }:undefined}><DrawObjects doc={newText?{...doc,objects:[...doc.objects,newText]}:preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable||allowRoomPhotos} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  {!floatingTools&&!labTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
-  {!floatingTools&&options}
+  {!floatingTools&&!labTools&&options}
  </div>
 }

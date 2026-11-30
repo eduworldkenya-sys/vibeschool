@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState} from 'react'
 import {EditableSlideCanvas} from './EditableSlideCanvas'
+import {VibeCanvasSlide} from './VibeCanvasSlide'
 import {decodeSlide,encodeSlide,decodeAssessment,decodePhotoSlide,validSlide,type LiveSlide} from './LiveSlideProtocol'
 import styles from './LiveClassroom.module.css'
 
@@ -18,8 +19,8 @@ function readPendingEdit(key:string,body:string){
  return null
 }
 
-type Props={body:string;roomId:string;promptId:string;active:boolean;busy:boolean;floatingTools?:boolean;onSync:(expected:string,next:string)=>Promise<string|undefined>;onClose:()=>void}
-export function LiveCurrentSlideEditor({body,roomId,promptId,active,busy,floatingTools,onSync,onClose}:Props){
+type Props={body:string;roomId:string;promptId:string;active:boolean;busy:boolean;floatingTools?:boolean;labTools?:boolean;onSync:(expected:string,next:string)=>Promise<string|undefined>;onClose:()=>void}
+export function LiveCurrentSlideEditor({body,roomId,promptId,active,busy,floatingTools,labTools,onSync,onClose}:Props){
  const initial=decodeSlide(body)!
  const storageKey='vibe-live-edit:'+roomId+':'+promptId
  const [draft,setDraft]=useState<LiveSlide>(()=>readPendingEdit(storageKey,body)??initial)
@@ -65,7 +66,7 @@ export function LiveCurrentSlideEditor({body,roomId,promptId,active,busy,floatin
   </div>
   <small role="status">{sending?'Sharing changes…':conflict?'The displayed slide changed elsewhere. Reopen it before editing.':!active?'Live updates paused.':!encoded?'Shorten or complete the slide.':error?'Not shared':dirty?'Changes pending…':'Shared with class'}</small>
   {error&&<div role="alert">{error}<button type="button" disabled={busy||disabled} onClick={()=>setError('')}>Retry</button></div>}
-  <EditableSlideCanvas slide={draft} number={initial.number} total={initial.total} roomId={roomId} disabled={disabled} allowActivities={false} floatingTools={floatingTools} onChange={patch}/>
+  {labTools?<VibeCanvasSlide slide={draft} number={initial.number} total={initial.total} roomId={roomId} roomStatus={active?'active':'paused'} disabled={disabled} onChange={patch}/>:<EditableSlideCanvas slide={draft} number={initial.number} total={initial.total} roomId={roomId} disabled={disabled} allowActivities={false} floatingTools={floatingTools} onChange={patch}/>}
   <small>Edits apply to this live lesson.</small>
  </div>
 }
