@@ -10,6 +10,8 @@ import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
 import VibeClassLaunch from './VibeClassLaunch'
 import VibeClassRoom from './VibeClassRoom'
+import {VibePresentationControls} from './VibePresentationControls'
+import presentationStyles from './VibePresentation.module.css'
 import EndedTeacherWorkspace from './EndedTeacherWorkspace'
 import type {ScheduledBookingContext} from './ScheduledBookingContext'
 import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
@@ -778,6 +780,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       accept(next)
       if(startLinkFailure)setLinkedPlanError(startLinkFailure)
       if(action==='publish'){
+        setVibePresentationView('program')
         pendingTeacherViewport.current=null;pendingPublish.current=null;setReviewId(null)
         if(!contentTab&&panel==='compose'){delete composerDrafts.current[mode];setBody('');setKey('')}
         const presented=next.prompt?.kind==='teach'?decodeSlide(next.prompt.body):null
@@ -1110,6 +1113,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   function editSlide(patch:Partial<LiveSlide>){setSlides(items=>items.map((item,i)=>i===slideIndex?{...item,...patch}:item))}
   const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
   const [vibeSlideRailOpen,setVibeSlideRailOpen]=useState(false)
+  const [vibePresentationView,setVibePresentationView]=useState<'program'|'draft'|'preview'>('program')
   const [photoPreparing,setPhotoPreparing]=useState(false)
   const photoLock=useRef(false)
   async function preparePhotoSlide(index:number,revealCount?:number){
@@ -1379,6 +1383,11 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const locked=busy||draftLoading||photoPreparing||!!conflictDraft
     const editingLive=panel==='live-slide'&&liveEditTarget.current?.roomId===room.id&&liveEditTarget.current?.promptId===prompt?.id&&prompt&&canEditCurrentSlide(prompt.body)
     const selectedLive=!!liveSlide&&liveSlide.number===slideIndex+1&&liveSlide.total===slides.length
+    const view=editingLive?'draft':vibePresentationView==='program'&&!prompt?'draft':vibePresentationView
+    const previewSlide=view==='preview'&&slideText?decodeSlide(slideText):null
+    const openDraft=(workspace:'slides'|'board')=>{setVibePresentationView('draft');setVibeSlideRailOpen(false);if(workspace==='board')chooseMode('board');else{setEditingBoard(false);setPanel(null)}}
+    const programTitle=liveSlide?.title||(prompt?.kind==='board'?'Whiteboard':prompt?labels[prompt.kind]:'Nothing presented')
+    const canLiveEdit=!!prompt&&!!liveSlide&&canEditCurrentSlide(prompt.body)&&!locked&&online&&room.status==='active'&&process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED==='true'
     return createPortal(<VibeClassRoom key={room.id} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
       online={online} busy={busy} error={error} focusMode={focusMode}
       participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} privateChat={(recipient,onClose)=><LivePrivateChat key={room.id+':'+recipient.studentId} roomId={room.id} teacher recipient={recipient} status={room.status} command={call} onClose={onClose}/>} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
@@ -1391,12 +1400,27 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
       resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
-      resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setContentFeedback('Inserted privately into the canvas.');setResourceInserted(n=>n+1);setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
-      onOpenWorkspace={workspace=>{if(workspace==='board'){setVibeSlideRailOpen(false);chooseMode('board')}else{setEditingBoard(false);setPanel(null)}}}
+      resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setVibePresentationView('draft');setContentFeedback('Inserted privately into the canvas.');setResourceInserted(n=>n+1);setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
+      onOpenWorkspace={openDraft}
       chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
-      content={editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
+      content={<div className={presentationStyles.workspace}>
+        <VibePresentationControls view={view} editingLive={!!editingLive} title={programTitle} version={room.version}
+          hasProgram={!!prompt} canPreview={!editingBoard&&!!slideText&&!editingLive} canPresent={!locked&&!!canNavigateSlides&&!!slideText&&!editingBoard&&!editingLive}
+          canPrevious={onPreparedPage&&previousLiveSlide!==null&&!locked&&!!canNavigateSlides}
+          canNext={onPreparedPage&&nextLiveSlide!==null&&!locked&&!!canNavigateSlides}
+          canReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} canLiveEdit={canLiveEdit}
+          onProgram={()=>{setPanel(null);setVibePresentationView('program')}}
+          onDraft={()=>openDraft(editingBoard?'board':'slides')} onPreview={()=>setVibePresentationView('preview')}
+          onPresent={()=>presentSlide(slideIndex)} onPrevious={()=>{if(previousLiveSlide!==null)presentSlide(previousLiveSlide)}}
+          onNext={()=>{if(nextLiveSlide!==null)presentSlide(nextLiveSlide)}} onReturn={()=>void returnToPreparedSlide()}
+          onEditLive={()=>{setVibePresentationView('draft');openCurrentSlide()}}/>
+        {view==='program'&&prompt&&<section className={presentationStyles.program} aria-label="Public program">
+          <LiveStageInk key={room.id+':'+prompt.id+':program'} roomId={room.id} promptId={prompt.id} currentId={prompt.id} teacher={teacher} status={room.status} online={online} participants={participants} command={call} version={room.version}><SharedPrompt prompt={prompt} roomId={room.id}/></LiveStageInk>
+        </section>}
+        {view==='preview'&&previewSlide&&<section className={presentationStyles.program} aria-label="Private presentation preview"><SlideCanvas slide={previewSlide} number={previewSlide.number} total={previewSlide.total} roomId={room.id} ownerPhotoPreview/></section>}
+        <div className={presentationStyles.editor} hidden={view!=='draft'}>{editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
         <div className={styles.vibeSlideBar}>
-          <button type="button" onClick={()=>{setEditingBoard(false);setPanel(null)}}><PanelTop size={17}/> Slides</button>
+          <button type="button" onClick={()=>openDraft('slides')}><PanelTop size={17}/> Slides</button>
           <strong>Whiteboard</strong>
           <button type="button" aria-label="Previous board page" disabled={locked||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button>
           <small aria-live="polite">{boardPage+1} / {boardPages.length}</small>
@@ -1413,7 +1437,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
         <div className={styles.vibeSlideBar}>
           <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}><PanelTop size={17}/> Slides</button>
-          <button type="button" disabled={locked||!!editingLive} onClick={()=>{setVibeSlideRailOpen(false);chooseMode('board')}}><Pencil size={17}/> Whiteboard</button>
+          <button type="button" disabled={locked||!!editingLive} onClick={()=>openDraft('board')}><Pencil size={17}/> Whiteboard</button>
           <button type="button" disabled={locked||!!editingLive||slides.length>=30} onClick={()=>addSlide()}>+ Add slide</button>
           <button type="button" aria-label="Previous slide" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>‹</button>
           <small>{slideIndex+1} / {slides.length}</small>
@@ -1426,10 +1450,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         <div className={styles.vibeSlideGrid} onKeyDown={e=>{if(e.key==='Escape'&&vibeSlideRailOpen){e.stopPropagation();setVibeSlideRailOpen(false)}}}>
           {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
           <section className={styles.vibeSlideCanvas} aria-label="Slide canvas">
-            {editingLive&&prompt?<LiveCurrentSlideEditor labTools key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<VibeCanvasSlide insertRef={resourceInsertRef} key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} onChange={editSlide}/>}
+            {editingLive&&prompt?<LiveCurrentSlideEditor labTools key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>{setPanel(null);setVibePresentationView('program')}}/>:slide&&<VibeCanvasSlide insertRef={resourceInsertRef} key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} onChange={editSlide}/>}
           </section>
         </div>
-      </div>}
+      </div>}</div></div>}
     />,document.body)
   }
   if(immersive&&room){
