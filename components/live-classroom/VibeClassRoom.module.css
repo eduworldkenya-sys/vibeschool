@@ -30,3 +30,6 @@
 :global([data-vs-theme="dark"]) .popup[data-panel=chat]>section{background:#111827!important;color:#f8fafc!important}
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button{color:#f8fafc;border-color:#334155}
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button:hover{background:#243b58}
+
+/* Approved icon-first dock: selected control is blue, ordinary invite is neutral. */
+.room .footer>button.invite{background:transparent;color:#25354f}.room .footer>button.invite:hover,.room .footer>button.invite[aria-expanded=true]{background:#e7efff;color:#0754d1}
