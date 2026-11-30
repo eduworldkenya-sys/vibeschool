@@ -4,7 +4,6 @@ import { identityClient } from '@/lib/identity/server'
 const source = 'online_vibetutor'
 const response = (body:object,status=200) => NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const publishingEnabled=()=>process.env.VIBE_ONLINE_MARKETPLACE_PUBLISH_ENABLED==='true'
-const fields = 'display_name,subjects,bio,rate_kes,status,source'
 async function account(){
  const db=await identityClient()
  const {data:{user},error}=await db.auth.getUser()
@@ -17,9 +16,16 @@ export async function GET(){
  try{
   const a=await account()
   if(!a)return response({error:'Sign in with an active account.'},401)
-  const {data,error}=await a.db.from('vibetutor_tutors').select(publishingEnabled()?fields+',online_published':fields).eq('profile_id',a.id).maybeSingle()
+  const enabled=publishingEnabled()
+  const {data,error}=await a.db.from('vibetutor_tutors').select('display_name,subjects,bio,rate_kes,status,source').eq('profile_id',a.id).maybeSingle()
+  let onlinePublished=false
+  if(enabled&&data){
+   const publication=await a.db.from('vibetutor_tutors').select('online_published').eq('profile_id',a.id).maybeSingle()
+   if(publication.error)return response({error:'Could not load your publication status.'},503)
+   onlinePublished=publication.data?.online_published===true
+  }
   if(error)return response({error:'Could not load your profile.'},503)
-  return response({publishingEnabled:publishingEnabled(),profile:data?{name:data.display_name,topics:data.subjects,bio:data.bio??'',rate:data.rate_kes,status:data.status,onlinePublished:publishingEnabled()&&data.online_published===true,editable:data.source===source&&data.status==='paused'}:null})
+  return response({publishingEnabled:enabled,profile:data?{name:data.display_name,topics:data.subjects,bio:data.bio??'',rate:data.rate_kes,status:data.status,onlinePublished,editable:data.source===source&&data.status==='paused'}:null})
  }catch{return response({error:'Could not load your profile.'},503)}
 }
 export async function POST(req:NextRequest){
