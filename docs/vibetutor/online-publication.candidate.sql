@@ -50,10 +50,12 @@ create or replace view public.vibetutor_online_public_tutors
         t.available_days,t.bio,t.created_at,null::text as avatar_url
  from public.vibetutor_tutors t
  join public.profiles p on p.id=t.profile_id
+ join public.mini_creator_clearances c on c.profile_id=t.profile_id
  where t.source='online_vibetutor' and t.status='paused' and t.online_published
    and t.teaching_mode='online' and p.account_status::text='active'
    and p.is_anonymized=false
-   and public.mini_verified_adult(t.profile_id);
+   and c.revoked_at is null
+   and c.verified_birthdate <= (current_date - interval '18 years')::date;
 revoke all on public.vibetutor_online_public_tutors from public,anon,authenticated;
 grant select on public.vibetutor_online_public_tutors to anon,authenticated;
 commit;
