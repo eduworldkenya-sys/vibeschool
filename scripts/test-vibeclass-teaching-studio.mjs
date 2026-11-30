@@ -33,3 +33,15 @@ test('private notes and sequence reuse the existing draft and public preview nev
  assert.match(preview,/Spotlight \(private preview\)/)
  assert.ok(!/supabase|fetch\(|localStorage|sessionStorage|command\(/.test(preview))
 })
+
+test('freeze holds the public program while opening the existing private draft',()=>{
+ const classroom=read('LiveClassroom.tsx')
+ const controls=read('VibePresentationControls.tsx')
+ assert.match(controls,/label="Freeze presentation"/)
+ assert.match(controls,/Unfreeze presentation/)
+ const freeze=classroom.slice(classroom.indexOf('onFreeze={()=>'),classroom.indexOf('canCue={canCue}'))
+ assert.ok(freeze.includes('openDraft('))
+ assert.ok(freeze.includes('setCueSelection(null)'))
+ assert.ok(!/act\(|call\(|pause|publish/.test(freeze))
+ assert.match(classroom,/if\(action==='publish'\)\{\s*setFrozenProgram\(null\)/)
+})
