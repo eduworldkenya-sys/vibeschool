@@ -115,7 +115,7 @@ export async function GET(req: NextRequest) {
 
   if (intent === 'recovery') {
     logStage('recovery_session_established', flowId)
-    return redirectWithCookies(req, onlineDestination && !requestedRole ? '/onlineteacherv1?account=reset' : '/auth/reset-password', pendingCookies)
+    return redirectWithCookies(req, '/auth/reset-password', pendingCookies)
   }
 
   const resolveAccess = async (): Promise<AccessState | null> => {
@@ -143,6 +143,16 @@ export async function GET(req: NextRequest) {
   }
 
   if (onlineDestination && !requestedRole) {
+    // Online entry supports Google only; normal role-specific auth journeys are unchanged.
+    const email = user.email?.trim().toLowerCase()
+    const verifiedGoogle = Boolean(email && user.email_confirmed_at &&
+      user.identities?.some(identity => identity.provider === 'google' &&
+        identity.identity_data?.email_verified === true &&
+        String(identity.identity_data?.email ?? '').trim().toLowerCase() === email))
+    if (!verifiedGoogle) {
+      await supabase.auth.signOut()
+      return redirectWithCookies(req, onlineDestination, pendingCookies)
+    }
     if (!user.email_confirmed_at || access.status !== 'active' || access.anonymized ||
       (!access.role && access.reasonCode !== 'ROLE_UNCLAIMED')) {
       await supabase.auth.signOut()
