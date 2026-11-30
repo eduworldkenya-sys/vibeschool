@@ -4,6 +4,7 @@ import {createLiveFixture} from './live-classroom-test-fixture.mjs'
 const {db,rpc,id,teacher,solo,outsider}=await createLiveFixture({learning:true,publicStudio:true})
 try{
  await db.exec(readFileSync(new URL('../supabase/migrations/20261130140000_live_presentation_cue.sql',import.meta.url),'utf8'))
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261130140100_live_presentation_cue_blank.sql',import.meta.url),'utf8'))
  const call=(who,action,room=null,version=null,payload={})=>rpc(who,action,room,version,payload,null)
  let room=await call(teacher,'start',null,null,{mode:'open',title:'Cue test',host:true})
  const sid=room.id
@@ -32,5 +33,27 @@ try{
  room=await call(teacher,'publish',sid,room.version,{host:true,kind:'teach',body:'Next page',answerKey:null})
  assert.equal((await call(solo,'get',sid)).presentationCue,null)
  assert.equal((await call(teacher,'presentation_cue',sid,null,{...cue,host:true})).ignored,true)
- console.log('PASS: host-only live cues, authorized Viber delivery, validation, expiry, clearing and prompt isolation')
+ const blankPayload={promptId:room.prompt.id,blank:true,host:true}
+ const version=room.version
+ await assert.rejects(call(solo,'presentation_blank',sid,version,blankPayload),/not_authorized|teacher_required/)
+ await assert.rejects(call(outsider,'presentation_blank',sid,version,blankPayload),/not_authorized|join_required|teacher_required/)
+ await assert.rejects(call(teacher,'presentation_blank',sid,version,{...blankPayload,blank:'true'}),/live_invalid_presentation_blank/)
+ await assert.rejects(call(teacher,'presentation_blank',sid,version,{...blankPayload,promptId}),/live_stale_presentation/)
+ assert.equal((await call(teacher,'presentation_blank',sid,version,blankPayload)).ok,true)
+ snapshot=await call(solo,'get',sid)
+ assert.equal(snapshot.presentationBlank,true)
+ assert.equal(snapshot.prompt.id,room.prompt.id)
+ assert.equal(snapshot.history.length,room.history.length)
+ assert.equal(snapshot.version,version+1)
+ assert.equal(snapshot.presentationCue,null)
+ await assert.rejects(call(teacher,'presentation_blank',sid,version,{...blankPayload,blank:false}),/live_stale_version/)
+ await call(teacher,'presentation_blank',sid,snapshot.version,{...blankPayload,blank:false})
+ snapshot=await call(solo,'get',sid)
+ assert.equal(snapshot.presentationBlank,false)
+ assert.equal(snapshot.prompt.id,room.prompt.id)
+ await call(teacher,'presentation_blank',sid,snapshot.version,blankPayload)
+ room=await call(teacher,'get',sid,null,{host:true})
+ room=await call(teacher,'publish',sid,room.version,{host:true,kind:'teach',body:'Restored by next scene',answerKey:null})
+ assert.equal((await call(solo,'get',sid)).presentationBlank,false)
+ console.log('PASS: host-only live cues and prompt-scoped blank/restore, unchanged history, stale version protection')
 }finally{await db.close()}
