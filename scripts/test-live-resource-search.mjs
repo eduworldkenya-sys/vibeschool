@@ -43,3 +43,24 @@ test('replaced, cancelled and unmounted requests cannot publish results',()=>{
   assert.equal(resourceRequestIsCurrent(1,2,true),false)
   assert.equal(resourceRequestIsCurrent(2,2,false),false)
 })
+
+const {appendResourceObjects,emptyBoard,decodeBoard,resourceInsertObjects,BOARD_COLORS}=await import('../components/live-classroom/LiveBoardProtocol.ts')
+const {setStudioResource,setStudioFile}=await import('../components/live-classroom/LiveSlideProtocol.ts')
+const ids=()=>{let index=0;return ()=> 'new-'+(++index)}
+test('insert copies editable objects without modifying an existing draft',()=>{
+ const original={id:'existing',kind:'rectangle',x:4,y:4,w:40,h:25,angle:0,color:BOARD_COLORS[0],stroke:3}
+ const destination={...emptyBoard(),objects:[original]}
+ const raw=appendResourceObjects(destination,{title:'Example',body:'Two equal parts.'},ids())
+ assert.ok(raw);const doc=decodeBoard(raw);assert.equal(doc.objects.length,3);assert.deepEqual(doc.objects[0],original);assert.equal(destination.objects.length,1);assert.equal(new Set(doc.objects.map(x=>x.id)).size,3)
+ assert.equal(doc.objects[1].text,'Example');assert.equal(doc.objects[2].text,'Two equal parts.')
+ assert.ok(doc.objects[1].y>=original.y+original.h+3)
+})
+test('protected references, oversized content and occupied destinations cannot be flattened or overwritten',()=>{
+ const plain={title:'Resource',body:'Text'}
+ const notes=setStudioResource(plain,{id:'00000000-0000-4000-8000-000000000001',version:'00000000-0000-4000-8000-000000000002',page:0});assert.ok(notes)
+ assert.equal(resourceInsertObjects({...plain,notes},ids()),null)
+ const file=setStudioFile(plain,{hash:'a'.repeat(64),mime:'application/pdf'});assert.ok(file);assert.equal(resourceInsertObjects({...plain,notes:file},ids()),null)
+ assert.equal(resourceInsertObjects({...plain,body:'a'.repeat(181)},ids()),null)
+ const full={...emptyBoard(),objects:[{id:'full',kind:'rectangle',x:0,y:0,w:320,h:220,angle:0,color:BOARD_COLORS[0],stroke:3}]}
+ assert.equal(appendResourceObjects(full,plain,ids()),null);assert.equal(full.objects.length,1)
+})
