@@ -1,4 +1,5 @@
 'use client'
+import ClassroomIconButton from './ClassroomIconButton'
 
 import { useEffect, useRef, useState } from 'react'
 import { Hand, Headphones, Mic, MicOff } from 'lucide-react'
@@ -473,11 +474,11 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       <Headphones size={17} aria-hidden="true" />
       <strong>Voice</strong>
       <span className={styles.phase} role="status">{phase}</span>
-      <button type="button" aria-pressed={micState === 'on'} disabled={!allowed}
+      {compact?<ClassroomIconButton type="button" label={micState === 'on' ? 'Mute microphone' : micState === 'requesting' ? 'Cancel microphone request' : micState === 'error' ? 'Retry microphone' : !allowed ? 'Microphone unavailable' : 'Unmute microphone'} aria-pressed={micState === 'on'} disabled={!allowed} onClick={() => void micClick.current?.()}>{micState === 'on' ? <Mic size={17} aria-hidden="true"/> : <MicOff size={17} aria-hidden="true"/>}</ClassroomIconButton>:<button type="button" aria-pressed={micState === 'on'} disabled={!allowed}
         onClick={() => void micClick.current?.()}>
         {micState === 'on' ? <Mic size={17} /> : <MicOff size={17} />}
         {micState === 'on' ? 'Mute' : micState === 'requesting' ? 'Cancel' : micState === 'error' ? 'Retry mic' : 'Unmute'}
-      </button>
+      </button>}
       {status === 'active' && failure &&
         <button type="button" disabled={busy||phase==='Reconnecting…'||!navigator.onLine} onClick={() => setRetry(value => value + 1)}>Retry audio</button>}
       {status === 'active' && teacher && onFallback && (failure || (!simple && admitted)) &&
