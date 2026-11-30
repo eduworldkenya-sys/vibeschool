@@ -33,6 +33,7 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
         {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Prepare a session</button>}
         {onRehearse&&<button type="button" onClick={onRehearse} disabled={busy}>Rehearse privately</button>}
         <Link href="/onlineteacherv1/join">Join Live</Link>
+        <Link href="/onlineteacherv1?marketplace=1">VibeTutor Marketplace</Link>
       </div>
       {busy&&<p role="status">Connecting…</p>}
       {!online&&<p role="status">Reconnect to go live.</p>}
