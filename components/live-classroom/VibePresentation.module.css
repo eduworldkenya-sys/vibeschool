@@ -1,0 +1,18 @@
+.workspace{width:100%;height:100%;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--vs-surface,#fff)}
+.controls{min-height:40px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 8px;border-bottom:1px solid #e0e6ef;background:var(--vs-surface,#fff);color:#17263d}
+.status,.actions{display:flex;align-items:center;gap:6px;min-width:0}
+.status{flex:1;overflow:hidden}.actions{flex-shrink:0}
+.mode{font-size:10px;font-weight:750;letter-spacing:.035em;text-transform:uppercase;color:#1764e8;background:#eef4ff;border-radius:4px;padding:5px 6px;white-space:nowrap}
+.mode[data-private=true]{color:#946416;background:#fff5dd}
+.title{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.actions>button{width:32px;height:32px;min-width:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;border:1px solid #e0e6ef;border-radius:5px;color:#42536a;background:transparent}
+.actions>button:hover:not(:disabled){background:#eaf2ff;color:#1764e8}.actions>button:disabled{opacity:.38}
+.actions>.present{width:auto;padding:0 10px;background:#1764e8;color:white;border-color:#1764e8;font-weight:650}
+.editor,.program{flex:1;min-width:0;min-height:0;position:relative;overflow:auto}.editor[hidden]{display:none!important}
+.editor{display:flex;flex-direction:column}.editor>div{flex:1;min-height:0}
+.program{display:flex;align-items:center;justify-content:center;background:#edf1f6;padding:8px}
+.program>div{max-width:100%;min-width:0;max-height:100%}
+:global([data-vs-theme=dark]) .controls{background:#111827;color:#e5edf9;border-color:#334155}
+:global([data-vs-theme=dark]) .actions>button:not(.present){color:#d9e5f6;border-color:#334155}
+:global([data-vs-theme=dark]) .program{background:#162030}
+@media(max-width:600px){.controls{gap:3px;padding:3px 4px}.actions{gap:2px}.actions>button{width:30px;height:34px;min-width:30px}.mode{font-size:9px;padding:4px}.title{font-size:10px}.program{padding:3px}}
