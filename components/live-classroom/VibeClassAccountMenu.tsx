@@ -26,7 +26,7 @@ function callback(intent:'signin'|'signup'|'recovery',destination:string){
   return url.href
 }
 
-export default function VibeClassAccountMenu({request,signedIn=false}:{request?:AccountRequest;signedIn?:boolean}){
+export default function VibeClassAccountMenu({request,signedIn=false,defaultDestination=HOME}:{request?:AccountRequest;signedIn?:boolean;defaultDestination?:string}){
   const [account,setAccount]=useState<Account|null>(null)
   const [mode,setMode]=useState<Mode>('login')
   const [destination,setDestination]=useState(HOME)
@@ -36,7 +36,7 @@ export default function VibeClassAccountMenu({request,signedIn=false}:{request?:
   const [showPassword,setShowPassword]=useState(false)
   const dialog=useRef<HTMLDialogElement>(null)
   const trigger=useRef<HTMLElement|null>(null)
-  function open(next:Mode,target=HOME){
+  function open(next:Mode,target=defaultDestination){
     if(!dialog.current?.open)trigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null
     setMode(next);setDestination(target);setError('');setNotice('');setShowPassword(false)
     if(!dialog.current?.open)dialog.current?.showModal()
@@ -138,7 +138,7 @@ export default function VibeClassAccountMenu({request,signedIn=false}:{request?:
         <div className={styles.lockup}><Video size={24}/> VibeSchool · VibeClass</div>
         <h1 id="vibeclass-account-title">{title}</h1>
         {auth&&<><p className={styles.muted}>{mode==='signup'?'One account to teach and learn.':'Sign in to continue to VibeClass.'}</p><button className={styles.outline} type="button" disabled={busy} onClick={()=>void google()}><svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.2 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.6 27.5a12 12 0 0 1 0-7.1v-5.3H5.8a20 20 0 0 0 0 17.7Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3l5.9-5.9A19.2 19.2 0 0 0 24 4 20 20 0 0 0 5.8 15.1l6.8 5.3C14.2 15.6 18.7 12 24 12Z"/></svg>Continue with Google</button><div className={styles.divider}>or continue with email</div></>}
-        {mode==='account'&&account?<><div className={styles.profile}><span className={styles.initial}>{account.name.charAt(0).toUpperCase()}</span><div><strong>{account.name}</strong><small>{account.email}</small></div></div><p className={styles.muted}>One account to teach and learn.</p><button className={styles.setting} onClick={()=>open('edit')}><UserRound size={20}/>Edit profile <ChevronRight size={17}/></button><button className={styles.setting} onClick={()=>open('reset')}><Lock size={20}/>Password and security <ChevronRight size={17}/></button><a className={styles.setting} href="/legal/privacy" target="_blank" rel="noopener noreferrer"><Shield size={20}/>Privacy and safety <ChevronRight size={17}/></a><button className={styles.logout} disabled={busy} onClick={()=>void logout()}><LogOut size={20}/>Log out <ChevronRight size={17}/></button></>:<form key={mode} onSubmit={event=>void submit(event)}>
+        {mode==='account'&&account?<><div className={styles.profile}><span className={styles.initial}>{account.name.charAt(0).toUpperCase()}</span><div><strong>{account.name}</strong><small>{account.email}</small></div></div><p className={styles.muted}>One account to teach and learn.</p><button className={styles.setting} onClick={()=>open('edit')}><UserRound size={20}/>Edit profile <ChevronRight size={17}/></button><a className={styles.setting} href="/onlineteacherv1?marketplace=1"><UserRound size={20}/>My VibeTutor profile <ChevronRight size={17}/></a><button className={styles.setting} onClick={()=>open('reset')}><Lock size={20}/>Password and security <ChevronRight size={17}/></button><a className={styles.setting} href="/legal/privacy" target="_blank" rel="noopener noreferrer"><Shield size={20}/>Privacy and safety <ChevronRight size={17}/></a><button className={styles.logout} disabled={busy} onClick={()=>void logout()}><LogOut size={20}/>Log out <ChevronRight size={17}/></button></>:<form key={mode} onSubmit={event=>void submit(event)}>
           {(mode==='signup'||mode==='edit')&&<label className={styles.field}>Display name<input name="name" autoComplete="name" required maxLength={60} defaultValue={mode==='edit'?account?.name:undefined} placeholder="Your name"/></label>}
           {(auth||mode==='reset')&&<label className={styles.field}>Email address<input name="email" type="email" autoComplete="email" required defaultValue={mode==='reset'?account?.email:undefined} placeholder="you@example.com"/></label>}
           {(auth||mode==='newPassword')&&passwordField}
