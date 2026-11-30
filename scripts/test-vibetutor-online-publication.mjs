@@ -65,5 +65,33 @@ try{
  await as('anon',null,async()=>assert.deepEqual(await publicOnline(),[school]))
  await db.exec(`update public.profiles set is_anonymized=false where id='${creator}'`)
  await as('authenticated',creator,async()=>{await db.exec(`update public.vibetutor_tutors set online_published=false where profile_id='${creator}'`);assert.deepEqual(await publicOnline(),[school])})
- console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation and private field exclusion')
+ // Minimal fixture for the canonical chat authority: the full engine is tested
+ // independently by the existing VibeChat suite. This test checks the handoff.
+ await db.exec(`
+ alter table public.profiles add column vc_id text;
+ create schema private;
+ create table public.vs_identities(auth_user_id uuid,username text,kind text);
+ create table public.global_public_profiles(profile_id uuid,username text,is_public boolean);
+ create table private.contact_consent(profile_id uuid primary key,allowed boolean);
+ create function private.vibechat_direct_allowed(a uuid,b uuid) returns boolean language sql stable as $ select a<>b and exists(select 1 from private.contact_consent where profile_id=b and allowed) $;
+ create function public.vibechat_search_handles(q text) returns table(handle text) language sql stable as $ select '@'||i.username from public.vs_identities i where i.username=q and private.vibechat_direct_allowed(auth.uid(),i.auth_user_id) $;
+ insert into public.vs_identities values ('${school}','existing_tutor','person'),('${creator}','custom_creator','person');
+ insert into private.contact_consent values ('${school}',true),('${creator}',true);
+ `)
+ await db.exec(readFileSync('docs/vibetutor/online-contact.candidate.sql','utf8'))
+ const handle=async(expert)=>(await db.query('select public.vibetutor_online_contact_handle($1) as handle',[expert])).rows[0].handle
+ await as('anon',null,async()=>await assert.rejects(handle(school)))
+ await as('authenticated',other,async()=>{
+  assert.equal(await handle(school),'@existing_tutor')
+  assert.equal(await handle(creator),null) // still unpublished
+  assert.equal(await handle(other),null)
+  assert.equal(await handle(physical),null)
+ })
+ await as('authenticated',creator,async()=>db.exec(`update public.vibetutor_tutors set online_published=true where profile_id='${creator}'`))
+ await as('authenticated',other,async()=>assert.equal(await handle(creator),'@custom_creator'))
+ await db.exec(`update private.contact_consent set allowed=false where profile_id='${creator}'`)
+ await as('authenticated',other,async()=>assert.equal(await handle(creator),null))
+ await db.exec(`update private.contact_consent set allowed=true where profile_id='${creator}';update public.profiles set vc_id='@custom_creator' where id='${physical}'`)
+ await as('authenticated',other,async()=>assert.equal(await handle(creator),null))
+ console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation, private field exclusion and consent-aware contact handoff')
 }finally{await db.close()}
