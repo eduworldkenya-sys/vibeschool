@@ -956,3 +956,28 @@
 .viberActivityHistory{display:grid;gap:6px;list-style:none;padding:0;margin:0}.viberActivityHistory li{display:grid;gap:3px;border:1px solid #cbd5e1;padding:8px;overflow-wrap:anywhere}.viberActivityHistory time{font-size:11px;color:inherit}.viberActivityHistory [data-outcome=correct]{color:#15803d}.viberActivityHistory [data-outcome=incorrect]{color:#b91c1c}
 
 .managerGrid .managerTile[data-state=recent]{background:#dcfce7;border-color:#16a34a}.managerGrid .managerTile[data-state=interrupted]{background:#fef3c7;border-color:#d97706}
+
+.presentedBoard, .presentedBoardViewer {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+  background: #fff;
+}
+.presentedBoard > .objectBoard, .presentedBoardViewer > .board {
+  flex: 1 1 0;
+  min-height: 0;
+  max-height: none;
+  width: 100%;
+  border-radius: 0;
+}
+.presentedBoardStatus {
+  flex-shrink: 0;
+  min-height: 24px;
+  padding-inline: 6px;
+  color: #172033;
+  font-size: 12px;
+}
