@@ -39,3 +39,5 @@
 
 .actions>button[aria-pressed=true]{background:#eaf2ff;color:#1764e8;border-color:#1764e8}
 @media(max-width:600px){.controls{flex-wrap:wrap}.status{min-width:60px}.actions{max-width:100%;flex-wrap:wrap;justify-content:flex-end}}
+
+.blankProgram{flex:1 1 0;min-height:120px;width:100%;background:#111827;align-self:stretch}
