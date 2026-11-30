@@ -1044,11 +1044,21 @@ try{
    for(const invite of changedInvites)await fixture.db.query("update public.vibetutor_student_invitations set status='accepted' where id=$1",[invite.id])
  }
  const oldTrial=await fixture.rpc(fixture.teacher,'start',null,null,{mode:'tuition',title:'Earlier invited class'},null)
- // The public VibeClass entry has one action and resumes without duplicating a live room.
+ // The VibeClass entry retains one classroom action plus the account control and resumes without duplicating a live room.
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
  await lp.getByRole('main',{name:'VibeClass'}).waitFor()
  await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
- assert.deepEqual(await lp.getByRole('button').allTextContents(),['Go Live'])
+ const accountButton=lp.getByRole('button',{name:'Your account',exact:true})
+ await accountButton.waitFor()
+ assert.equal(await lp.getByRole('button').count(),2,'Only the account and Go Live controls are exposed')
+ await accountButton.click()
+ const accountDialog=lp.getByRole('dialog',{name:'Your account',exact:true})
+ await accountDialog.waitFor()
+ await accountDialog.getByText('One account to teach and learn.',{exact:true}).waitFor()
+ await accountDialog.getByRole('button',{name:'Log out',exact:true}).waitFor()
+ await accountDialog.getByRole('button',{name:'Close account',exact:true}).click()
+ await accountDialog.waitFor({state:'hidden'})
+ assert.equal(await accountButton.evaluate(el=>document.activeElement===el),true,'Closing account restores keyboard focus')
  assert.equal(await lp.getByRole('navigation').count(),0)
  await noPageOverflow(lp)
  await button(lp,'Go Live').click()
