@@ -249,6 +249,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<Pinch|null>(null)
+ const pendingTouchSelection=useRef<{pointerId:number;objectId:string}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const photoClipboard=useRef<{token:string;objects:BoardObject[]}|null>(null)
  const [extendSelection,setExtendSelection]=useState(false)
@@ -413,23 +414,36 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   commit({...doc,objects:[...doc.objects,o]});setSelected(o.id);setTool('select')
  }
  const point=(e:PointerEvent<SVGSVGElement>):Point=>{const root=e.currentTarget,m=root.getScreenCTM();if(!m)return {x:0,y:0};const p=root.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const r=p.matrixTransform(m.inverse());return {x:clamp(r.x,-320,640),y:clamp(r.y,-220,440)}}
- function start(e:PointerEvent<SVGSVGElement>){
-  if(disabled||e.button!==0)return
-  if(e.pointerType==='touch'){
-   touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY});e.currentTarget.setPointerCapture(e.pointerId)
-   if(touches.current.size>=2){
-    if(touches.current.size===2){
-     const [[first,a],[second,b]]=[...touches.current]
-     const screenToWorld=e.currentTarget.getScreenCTM()?.inverse()
-     if(screenToWorld)pinch.current={
-      ids:[first,second],distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,
-      cameraCenter:{x:160+pan.x,y:110+pan.y},anchor:midpoint(a,b).matrixTransform(screenToWorld),screenToWorld,
-     }
-     gesture.current=null;latest.current=null;setPreview(null)
+ // Observe contacts before nested instruments can consume the bubbling event.
+ // Keep single-finger instrument interaction; two contacts control the camera.
+ function startTouch(e:PointerEvent<SVGSVGElement>){
+  if(disabled||e.pointerType!=='touch')return
+  if((e.target as Element).closest('textarea,input,select,button'))return
+  touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  if(touches.current.size>=2){
+   if(touches.current.size===2){
+    const [[first,a],[second,b]]=[...touches.current]
+    const screenToWorld=e.currentTarget.getScreenCTM()?.inverse()
+    if(screenToWorld)pinch.current={
+     ids:[first,second],distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,
+     cameraCenter:{x:160+pan.x,y:110+pan.y},anchor:midpoint(a,b).matrixTransform(screenToWorld),screenToWorld,
     }
-    return
+    pendingTouchSelection.current=null
+    gesture.current=null;latest.current=null;setPreview(null)
+    if(pinch.current){
+     e.currentTarget.setPointerCapture(first)
+     e.currentTarget.setPointerCapture(second)
+    }
+   }
+   if(pinch.current){
+    e.currentTarget.setPointerCapture(e.pointerId)
+    e.stopPropagation()
    }
   }
+ }
+ function start(e:PointerEvent<SVGSVGElement>){
+  if(disabled||e.button!==0)return
+  if(e.pointerType==='touch'&&touches.current.has(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId)
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
@@ -450,7 +464,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
     setSelectionIds(selection.has(o.id)?selectedObjects.filter(object=>!memberIds.has(object.id)).map(object=>object.id):[...selection,o.id])
     return
    }
-   if(!selection.has(o.id))setSelected(o.id)
+   if(!selection.has(o.id)){
+    // A first touch must not open the contextual popup over a second contact.
+    if(e.pointerType==='touch')pendingTouchSelection.current={pointerId:e.pointerId,objectId:o.id}
+    else setSelected(o.id)
+   }
    moving=selection.has(o.id)?selectedObjects:members
    if(moving.some(object=>object.locked))return
   }else{
@@ -461,11 +479,12 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   const scale=e.currentTarget.getScreenCTM()?.a
   gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,moving,transform:tool==='select'?((e.target as Element).hasAttribute('data-rotate-handle')?'rotate':(e.target as Element).hasAttribute('data-resize-handle')?'resize':undefined):undefined,pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
  }
- function move(e:PointerEvent<SVGSVGElement>){
+ function moveTouch(e:PointerEvent<SVGSVGElement>){
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
    const active=pinch.current
    if(active){
+    e.stopPropagation()
     const a=touches.current.get(active.ids[0]),b=touches.current.get(active.ids[1])
     if(!a||!b)return
     const nextZoom=Math.max(1,Math.min(4,active.zoom*Math.hypot(a.x-b.x,a.y-b.y)/active.distance))
@@ -480,6 +499,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
     return
    }
   }
+ }
+ function move(e:PointerEvent<SVGSVGElement>){
   const g=gesture.current;if(!g||g.id!==e.pointerId)return
   if(g.pan){
    const {origin,client,unitsPerPixel}=g.pan
@@ -528,8 +549,18 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   touches.current.delete(id)
   if(pinch.current?.ids.includes(id))pinch.current=null
  }
- function stop(e:PointerEvent<SVGSVGElement>){
+ function endTouch(e:PointerEvent<SVGSVGElement>){
+  if(e.pointerType!=='touch')return
+  const wasPinching=!!pinch.current
   releaseTouch(e.pointerId)
+  const pending=pendingTouchSelection.current
+  if(pending?.pointerId===e.pointerId){
+   pendingTouchSelection.current=null
+   if(!wasPinching&&!disabled&&e.type==='pointerup')setSelected(pending.objectId)
+  }
+  if(wasPinching)e.stopPropagation()
+ }
+ function stop(e:PointerEvent<SVGSVGElement>){
   const g=gesture.current;if(g?.id!==e.pointerId)return
   if(disabled||g.sourceValue!==value)setMessage('The board changed during this edit. Try again.')
   else if(latest.current)commit(latest.current)
@@ -537,6 +568,9 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   gesture.current=null;latest.current=null;setPreview(null)
  }
  function cancel(e:PointerEvent<SVGSVGElement>){
+  // A nested instrument losing capture during transfer is not a lost canvas contact.
+  if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return
+  if(pendingTouchSelection.current?.pointerId===e.pointerId)pendingTouchSelection.current=null
   releaseTouch(e.pointerId)
   if(gesture.current?.id!==e.pointerId)return
   gesture.current=null;latest.current=null;setPreview(null)
@@ -676,7 +710,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    event.stopPropagation()
    const step=event.shiftKey?10:1
    commit(moveObjects(doc,selectedObjects,direction[0]*step,direction[1]*step))
-  }} onCopy={copyObjects} onPaste={pasteObjects} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
+  }} onCopy={copyObjects} onPaste={pasteObjects} onPointerDownCapture={startTouch} onPointerMoveCapture={moveTouch} onPointerUpCapture={endTouch} onPointerCancelCapture={endTouch} onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={cancel} onLostPointerCapture={cancel} onDoubleClick={floatingTools&&!disabled?event=>{
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id);if(labTools){setCategory('text');setContextOpen(true)}}
