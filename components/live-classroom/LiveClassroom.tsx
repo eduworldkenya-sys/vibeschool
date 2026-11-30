@@ -799,6 +799,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       accept(next)
       if(startLinkFailure)setLinkedPlanError(startLinkFailure)
       if(action==='publish'){
+        setFrozenProgram(null)
         setVibePresentationView('program')
         pendingTeacherViewport.current=null;pendingPublish.current=null;setReviewId(null)
         if(!contentTab&&panel==='compose'){delete composerDrafts.current[mode];setBody('');setKey('')}
@@ -1154,6 +1155,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
   const [vibeSlideRailOpen,setVibeSlideRailOpen]=useState(false)
   const [vibePresentationView,setVibePresentationView]=useState<'program'|'draft'|'preview'>('program')
+  const [frozenProgram,setFrozenProgram]=useState<{roomId:string;promptId:string}|null>(null)
   const [cueSelection,setCueSelection]=useState<{promptId:string;mode:CueMode}|null>(null)
   const [photoPreparing,setPhotoPreparing]=useState(false)
   const photoLock=useRef(false)
@@ -1425,6 +1427,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const selectedLive=!!liveSlide&&liveSlide.number===slideIndex+1&&liveSlide.total===slides.length
     const view=editingLive?'draft':vibePresentationView==='program'&&!prompt?'draft':vibePresentationView
     const previewSlide=view==='preview'&&slideText?decodeSlide(slideText):null
+    const frozen=view!=='program'&&!!prompt&&frozenProgram?.roomId===room.id&&frozenProgram?.promptId===prompt.id
     const canCue=room.mode==='open'&&room.status==='active'&&online&&view==='program'&&!!prompt&&(!!liveSlide||prompt.kind==='board'&&!!decodeBoard(prompt.body))
     const cueMode=canCue&&cueSelection?.promptId===prompt?.id?cueSelection.mode:null
     const openDraft=(workspace:'slides'|'board')=>{setVibePresentationView('draft');setVibeSlideRailOpen(false);if(workspace==='board')chooseMode('board');else{setEditingBoard(false);setPanel(null)}}
@@ -1464,8 +1467,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           canPrevious={onPreparedPage&&previousLiveSlide!==null&&!locked&&!!canNavigateSlides}
           canNext={onPreparedPage&&nextLiveSlide!==null&&!locked&&!!canNavigateSlides}
           canReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} canLiveEdit={canLiveEdit}
+          frozen={frozen} canFreeze={!!prompt&&!locked&&room.status==='active'} onFreeze={()=>{if(!prompt)return;setFrozenProgram({roomId:room.id,promptId:prompt.id});setCueSelection(null);openDraft(editingBoard?'board':'slides')}}
           canCue={canCue} cueMode={cueMode} onCueMode={mode=>setCueSelection(mode&&prompt?{promptId:prompt.id,mode}:null)}
-          onProgram={()=>{setPanel(null);setVibePresentationView('program')}}
+          onProgram={()=>{setFrozenProgram(null);setPanel(null);setVibePresentationView('program')}}
           onDraft={()=>openDraft(editingBoard?'board':'slides')} onPreview={()=>setVibePresentationView('preview')}
           onPresent={()=>presentSlide(slideIndex)} onPrevious={()=>{if(previousLiveSlide!==null)presentSlide(previousLiveSlide)}}
           onNext={()=>{if(nextLiveSlide!==null)presentSlide(nextLiveSlide)}} onReturn={()=>void returnToPreparedSlide()}
