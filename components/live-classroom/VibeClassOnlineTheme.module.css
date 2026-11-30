@@ -1,0 +1,8 @@
+/* Canonical Online VibeClass palette; derived from the approved Go Live screen. */
+.theme{
+ --vco-background:radial-gradient(ellipse at 95% 105%,#087cf5 0%,transparent 47%),radial-gradient(ellipse at 0% 110%,#104ee9 0%,transparent 48%),linear-gradient(155deg,#07122f 0%,#091b50 60%,#0b2b82 100%);
+ --vco-wave:linear-gradient(135deg,#1035b9,#0077ed 70%,#16a0ff);
+ --vco-action:linear-gradient(180deg,#0871e8,#0644d7);
+ --vco-blue:#0754d1;--vco-focus:#60a5fa;--vco-ink:#17233e;--vco-workspace:#f1f4f8;--vco-muted:#52617a;--vco-line:#e2e8f0;--vco-selected:#e7efff;--vco-selected-line:#aac6ff;
+ --vco-font:var(--font-jakarta),system-ui,sans-serif;
+}
