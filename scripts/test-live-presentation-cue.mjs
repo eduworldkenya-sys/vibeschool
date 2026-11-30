@@ -10,6 +10,7 @@ try{
  await call(solo,'wait_request',sid)
  await call(teacher,'wait_decide',sid,null,{host:true,studentId:id(33),admit:true})
  await call(solo,'join',sid)
+ room=await call(teacher,'get',sid,null,{host:true})
  room=await call(teacher,'publish',sid,room.version,{host:true,kind:'teach',body:'A presented page',answerKey:null})
  const promptId=room.prompt.id
  const cue={promptId,mode:'pointer',x:250,y:750}

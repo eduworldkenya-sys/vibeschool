@@ -50,8 +50,11 @@ $cue$;
    RAISE EXCEPTION 'Unexpected presenter action anchor';
  END IF;
  src:=replace(src,anchor,replacement||anchor);
- anchor := $a$ return result;$a$;
+ anchor := $a$
+    'presentedSeq',room.presented_seq);
+  return result;$a$;
  replacement := $projection$
+    'presentedSeq',room.presented_seq);
  result := result || jsonb_build_object('presentationCue',
    case when room.mode='open' and room.status='active' and room.presentation_cue->>'promptId'=room.current_prompt::text
       and room.presentation_cue_at>clock_timestamp()-interval '3 seconds'
