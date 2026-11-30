@@ -1,8 +1,11 @@
+import OnlineMarketplace from '@/components/vibetutor/OnlineMarketplace'
 import LiveClassroom from '@/components/live-classroom/LiveClassroom'
 import VibeClassLaunch from '@/components/live-classroom/VibeClassLaunch'
 import { identityClient } from '@/lib/identity/server'
 
-export default async function OnlineTeacherV1() {
+export default async function OnlineTeacherV1({searchParams}: {searchParams: Promise<{marketplace?: string}>}) {
+  const params=await searchParams
+  if(params.marketplace==='1') return <OnlineMarketplace/>
   if (process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED !== 'true') {
     return <main><h1>VibeClass</h1><p role="status">Live classroom is not enabled.</p></main>
   }
