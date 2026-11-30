@@ -33,7 +33,8 @@ export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,scheme
    const panel=panelRef.current,handle=dragRef.current,workspace=panel?.parentElement
    if(!panel||!handle||!workspace)return
    const trigger=document.activeElement
-   (panel.querySelector<HTMLInputElement>('input[type=search]')??handle).focus({preventScroll:true})
+   const focusTarget=compact&&window.matchMedia('(max-width:600px), (pointer:coarse)').matches?panel.querySelector<HTMLButtonElement>('[aria-label="Close resources"]')??handle:handle
+   focusTarget.focus({preventScroll:true})
    const media=window.matchMedia('(min-width: 601px) and (pointer: fine)')
    let controller:ReturnType<typeof attachCanvasOverlay>|null=null
    const configure=()=>{controller?.dispose();controller=null;if(media.matches)controller=attachCanvasOverlay(workspace,panel,handle)}
