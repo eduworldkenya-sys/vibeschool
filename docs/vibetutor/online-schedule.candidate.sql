@@ -17,6 +17,18 @@ alter table vibe_live.online_class_events enable row level security;
 revoke all on vibe_live.online_class_events from public,anon,authenticated,service_role;
 create index if not exists online_class_events_host_time on vibe_live.online_class_events(host_id,starts_at,ends_at) where cancelled_at is null;
 
+-- access: service-only vibe_live.online_class_rsvps
+-- authorization-test: scripts/test-vibetutor-online-room-integration.mjs
+create table if not exists vibe_live.online_class_rsvps (
+ event_id uuid not null references vibe_live.online_class_events(id) on delete cascade,
+ profile_id uuid not null references public.profiles(id) on delete cascade,
+ created_at timestamptz not null default now(),
+ primary key(event_id,profile_id)
+);
+alter table vibe_live.online_class_rsvps enable row level security;
+revoke all on vibe_live.online_class_rsvps from public,anon,authenticated,service_role;
+create index if not exists online_class_rsvps_profile on vibe_live.online_class_rsvps(profile_id,event_id);
+
 -- Public projection contains only the event and its already-public host name.
 -- No classroom ID or private audience data is exposed.
 create or replace view public.vibetutor_online_upcoming_classes
@@ -26,6 +38,7 @@ select e.id,e.host_id,t.display_name as host_name,e.title,e.description,e.starts
 from vibe_live.online_class_events e
 join public.vibetutor_online_public_tutors t on t.profile_id=e.host_id
 where e.cancelled_at is null and e.ends_at>now()
+ and (e.room_id is null or exists(select 1 from vibe_live.sessions s where s.id=e.room_id and s.status in ('active','paused') and s.expires_at>now()))
  and exists(select 1 from public.profiles p where p.id=e.host_id and p.account_status::text='active' and not p.is_anonymized);
 -- Host eligibility is tested by the command below. The public projection uses
 -- the existing public listing and active-profile gate without exposing private data.
@@ -44,6 +57,30 @@ begin
  if p_action='mine' then
   return coalesce((select jsonb_agg(jsonb_build_object('id',x.id,'title',x.title,'description',x.description,'starts_at',x.starts_at,'ends_at',x.ends_at,'cancelled_at',x.cancelled_at,'room_id',x.room_id) order by x.starts_at)
    from (select * from vibe_live.online_class_events where host_id=caller and ends_at>now()-interval '1 day' order by starts_at limit 100) x),'[]'::jsonb);
+ end if;
+ if p_action='my_rsvps' then
+  return coalesce((select jsonb_agg(r.event_id order by r.created_at desc)
+   from vibe_live.online_class_rsvps r join public.vibetutor_online_upcoming_classes v on v.id=r.event_id
+   where r.profile_id=caller),'[]'::jsonb);
+ end if;
+ if p_action='unrsvp' then
+  delete from vibe_live.online_class_rsvps where event_id=p_event and profile_id=caller;
+  return jsonb_build_object('id',p_event,'saved',false);
+ end if;
+ if p_action='rsvp' then
+  select * into e from vibe_live.online_class_events where id=p_event for update;
+  if not found or e.host_id=caller or e.cancelled_at is not null or e.starts_at<=now()
+   or not exists(select 1 from public.vibetutor_online_upcoming_classes where id=e.id) then
+   raise exception 'online_schedule_not_authorized' using errcode='42501';
+  end if;
+  -- Attendance intent is private, idempotent and never an admission grant.
+  perform pg_advisory_xact_lock(hashtextextended('online-class-rsvp:'||caller::text,0));
+  if not exists(select 1 from vibe_live.online_class_rsvps where event_id=e.id and profile_id=caller)
+    and (select count(*) from vibe_live.online_class_rsvps r join public.vibetutor_online_upcoming_classes v on v.id=r.event_id where r.profile_id=caller)>=100 then
+   raise exception 'online_schedule_limit' using errcode='22023';
+  end if;
+  insert into vibe_live.online_class_rsvps(event_id,profile_id) values(e.id,caller) on conflict do nothing;
+  return jsonb_build_object('id',e.id,'saved',true);
  end if;
  if p_action='join_link' then
   select * into e from vibe_live.online_class_events where id=p_event and cancelled_at is null and ends_at>now();

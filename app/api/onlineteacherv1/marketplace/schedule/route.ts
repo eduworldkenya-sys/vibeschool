@@ -10,9 +10,10 @@ export async function GET(){
   const {data:events,error}=await db.from('vibetutor_online_upcoming_classes').select('id,host_id,host_name,title,description,starts_at,ends_at,is_live').order('starts_at',{ascending:true}).limit(100)
   if(error)return reply({error:'Upcoming classes could not be loaded.'},503)
   const {data:{user}}=await db.auth.getUser()
-  if(!user)return reply({events:events??[],mine:[],signedIn:false})
-  const own=await db.rpc('vibetutor_online_schedule',{p_action:'mine'})
-  return reply({events:events??[],mine:!own.error&&Array.isArray(own.data)?own.data:[],signedIn:true,canManage:!own.error})
+  if(!user)return reply({events:events??[],mine:[],rsvps:[],signedIn:false})
+  const [own,rsvps]=await Promise.all([db.rpc('vibetutor_online_schedule',{p_action:'mine'}),db.rpc('vibetutor_online_schedule',{p_action:'my_rsvps'})])
+  if(rsvps.error)return reply({error:'Your saved classes could not be loaded.'},503)
+  return reply({events:events??[],mine:!own.error&&Array.isArray(own.data)?own.data:[],rsvps:Array.isArray(rsvps.data)?rsvps.data:[],signedIn:true,canManage:!own.error})
  }catch{return reply({error:'Upcoming classes could not be loaded.'},503)}
 }
 export async function POST(req:NextRequest){
@@ -26,7 +27,7 @@ export async function POST(req:NextRequest){
   if(raw.length>10000)return reply({error:'Request is too long.'},400)
   let body:Record<string,unknown>
   try{body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))throw Error()}catch{return reply({error:'Invalid request.'},400)}
-  if(body.action!=='create'&&body.action!=='cancel'&&body.action!=='start'&&body.action!=='join_link')return reply({error:'Invalid action.'},400)
+  if(body.action!=='create'&&body.action!=='cancel'&&body.action!=='start'&&body.action!=='join_link'&&body.action!=='rsvp'&&body.action!=='unrsvp')return reply({error:'Invalid action.'},400)
   if(body.action!=='create'&&(typeof body.id!=='string'||!uuid.test(body.id)))return reply({error:'Invalid class.'},400)
   const title=typeof body.title==='string'?body.title.trim():''
   const description=typeof body.description==='string'?body.description.trim():''

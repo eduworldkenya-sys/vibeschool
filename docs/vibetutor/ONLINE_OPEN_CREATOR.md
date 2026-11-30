@@ -34,3 +34,7 @@ The schedule, publication and contact SQL candidates must be tested in order, co
 ## Scheduled room handoff
 
 The host explicitly starts the event within its start window through the canonical VibeClass command, with a durable one-event/one-room binding, no unrelated active-room reuse and idempotent resume. Public discovery exposes only a live boolean. Authenticated joining resolves the bound room only through the canonical learner list and retains normal admission. A started event cannot be cancelled as an announcement; the host ends the actual classroom instead. The host enters the existing launch page and resumes the live studio using Go Live. Private reservations and full canonical room integration testing remain outstanding. The fixture now exercises binding and denial, but uses a stand-in room command; do not treat it as end-to-end production proof.
+
+## Public saved classes
+
+An authenticated active account may save and remove upcoming public classes through the existing schedule command. RSVP records are private to the account, idempotent, and never a paid seat reservation or an admission grant. Cancelled or ended events are excluded. No participant list is publicly exposed. This is not a substitute for private appointment scheduling; private bookings need an identity-based audience contract integrated with canonical VibeClass admission before being enabled. The exact prior commit be587e5 passed the isolated marketplace and real classroom command steps before these changes; full current-head verification is pending.

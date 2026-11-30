@@ -21,6 +21,20 @@ try{
  const end=new Date(+start+2400000)
  const details={title:'Photography for everyone',description:'A public class',starts_at:start.toISOString(),ends_at:end.toISOString()}
  const event=(await schedule(host,'create',null,details)).id
+ assert.deepEqual(await schedule(cpa,'my_rsvps'),[])
+ await assert.rejects(schedule(host,'rsvp',event),/not_authorized/)
+ assert.equal((await schedule(cpa,'rsvp',event)).saved,true)
+ await schedule(cpa,'rsvp',event)
+ assert.deepEqual(await schedule(cpa,'my_rsvps'),[event])
+ assert.deepEqual(await schedule(otherTeacher,'my_rsvps'),[])
+ await schedule(otherTeacher,'unrsvp',event)
+ assert.deepEqual(await schedule(cpa,'my_rsvps'),[event])
+ await db.exec('set role authenticated')
+ try{await assert.rejects(db.query('select * from vibe_live.online_class_rsvps'),/permission denied/)}
+ finally{await db.exec('reset role')}
+ assert.equal((await schedule(cpa,'unrsvp',event)).saved,false)
+ assert.deepEqual(await schedule(cpa,'my_rsvps'),[])
+ await schedule(cpa,'rsvp',event)
  await assert.rejects(schedule(otherTeacher,'start',event),/not_authorized/)
  const room=(await schedule(host,'start',event)).room_id
  assert.ok(room)
@@ -40,6 +54,7 @@ try{
  const current=await rpc(host,'get',room,null,{host:true},null)
  await rpc(host,'end',room,current.version,{host:true},null)
  await assert.rejects(schedule(cpa,'join_link',event),/not_live/)
+ assert.deepEqual(await schedule(cpa,'my_rsvps'),[])
  await assert.rejects(schedule(host,'start',event),/room_closed/)
  console.log('PASS: scheduled public class with role-neutral host, real canonical room, expiry, waiting room, learner admission and end')
 }finally{await db.close()}
