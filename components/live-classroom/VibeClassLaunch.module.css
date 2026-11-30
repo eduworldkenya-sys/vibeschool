@@ -25,3 +25,7 @@
 .actions button,.actions a{background:transparent;border-color:transparent;color:#2563eb;min-height:40px}
 .actions button:hover,.actions a:hover{background:#edf4ff}
 @media(max-height:560px){.hero{margin:16px auto}}
+
+/* Keep the studio card and its form within the actual phone viewport. */
+.hero,.lesson,.lesson input,.hero .go,.actions,.actions button,.actions a,.header{box-sizing:border-box;min-width:0}
+@media(max-width:420px){.header{gap:10px;padding-inline:12px}.brand{font-size:18px}.product{padding-left:10px}.hero{padding:24px 16px}}
