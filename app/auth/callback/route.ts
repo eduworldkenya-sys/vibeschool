@@ -69,6 +69,11 @@ export async function GET(req: NextRequest) {
   const code = searchParams.get('code')
   const next = safeInternalPath(searchParams.get('next'))
   const requestedRole = safeRequestedRole(searchParams.get('role'))
+  // Standalone VibeClass reuses authentication without granting a school role.
+  const onlineDestination = next && (
+    next === '/onlineteacherv1' || next === '/onlineteacherv1/join' ||
+    /^\/onlineteacherv1\/join\?room=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(next)
+  ) ? next : null
   const intent = safeIntent(searchParams.get('intent'))
   const flowId = safeFlowId(searchParams.get('flow'))
   const pendingCookies: PendingCookie[] = []
@@ -135,6 +140,25 @@ export async function GET(req: NextRequest) {
     if (initialFailure === 'account_unavailable') await supabase.auth.signOut()
     logStage(initialFailure, flowId, access.reasonCode ?? undefined)
     return authError(req, initialFailure, pendingCookies)
+  }
+
+  if (onlineDestination && !requestedRole) {
+    // Online entry supports Google only; normal role-specific auth journeys are unchanged.
+    const email = user.email?.trim().toLowerCase()
+    const verifiedGoogle = Boolean(email && user.email_confirmed_at &&
+      user.identities?.some(identity => identity.provider === 'google' &&
+        identity.identity_data?.email_verified === true &&
+        String(identity.identity_data?.email ?? '').trim().toLowerCase() === email))
+    if (!verifiedGoogle) {
+      await supabase.auth.signOut()
+      return redirectWithCookies(req, onlineDestination, pendingCookies)
+    }
+    if (!user.email_confirmed_at || access.status !== 'active' || access.anonymized ||
+      (!access.role && access.reasonCode !== 'ROLE_UNCLAIMED')) {
+      await supabase.auth.signOut()
+      return authError(req, 'account_unavailable', pendingCookies)
+    }
+    return redirectWithCookies(req, onlineDestination, pendingCookies)
   }
 
   // A provider may return an existing account even when the user started at
