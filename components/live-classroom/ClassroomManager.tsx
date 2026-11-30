@@ -6,7 +6,7 @@ import {liveResponseOutcome,liveResponseLabel,type LiveActivityPrompt,type Viber
 import styles from './LiveClassroom.module.css'
 import panel from './VibersPanel.module.css'
 import ClassroomIconButton from './ClassroomIconButton'
-import {Search,Filter,Mic,MicOff,Clock,ClipboardList,Calendar,Info,RotateCcw,Check,X,Link2} from 'lucide-react'
+import {Search,Filter,Mic,MicOff,Clock,ClipboardList,Calendar,Info,RotateCcw,Check,X,Link2,Grid2X2} from 'lucide-react'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
 export type ClassroomViber={studentId:string;name:string;needsHelp:boolean;answer:string|null;unreadDm?:number;joinedAt?:string;lastSeenAt?:string|null;observedAttendanceSeconds?:number|null;connection?:'recent'|'interrupted'|'unknown'|'ended'}
@@ -19,7 +19,7 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
  const view=compact?.view??legacyView
  const setView=(v:'roster'|'heatmap')=>compact?compact.onView(v):setLegacyView(v)
  const [query,setQuery]=useState('')
- const [showFilters,setShowFilters]=useState(false)
+ const [sortName,setSortName]=useState(false)
  const [mode,setMode]=useState<'connection'|'response'|'assessment'>('connection')
  const [filter,setFilter]=useState<'all'|'help'|'answered'>('all')
  const [selectedId,setSelectedId]=useState<string|null>(null)
@@ -64,6 +64,12 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
    if(mode==='assessment'&&(state==='correct'||state==='incorrect'))return state
    return activityActive&&p.answer!==null?'answered':'joined'
  }
+ const recent=stale?null:participants.filter(p=>p.connection==='recent').length
+ const rosterGroups=sortName?[{label:'Vibers',people:[...visible].sort((a,b)=>a.name.localeCompare(b.name))}]:[
+   {label:'Raised hands',people:visible.filter(p=>p.needsHelp)},
+   {label:'In class',people:visible.filter(p=>!p.needsHelp&&p.connection==='recent'&&!stale)},
+   {label:'Other connection states',people:visible.filter(p=>!p.needsHelp&&(p.connection!=='recent'||stale))}
+ ]
  const historyRecord=selectedViberId&&!stale&&record?.studentId===selectedViberId?record:null
  const seconds=selected?.observedAttendanceSeconds
  const observedSeconds=!stale&&typeof seconds==='number'&&Number.isSafeInteger(seconds)&&seconds>=0?seconds:null
@@ -83,50 +89,60 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
        return <li key={entry.promptId}><strong>{item?.body.split('\n')[0].slice(0,120)||'Recorded activity'}</strong>{entry.answer!==null&&<small data-outcome={state}>{liveResponseLabel[state]}</small>}{entry.workbookStatus&&<small>{workbookLabels[entry.workbookStatus]}</small>}{entry.submittedAt&&<time dateTime={entry.submittedAt}>{new Date(entry.submittedAt).toLocaleString()}</time>}</li>
      })}</ul>}</>:null}
    </div>:compact?<><div className={panel.tabs} role="group" aria-label="Viber views">
-     {(['roster','waiting','heatmap'] as const).map(v=><button key={v} type="button" aria-pressed={view===v} onClick={()=>{compact.onView(v);setQuery('');setFilter('all')}}>{v==='roster'?'Vibers':v==='waiting'?<>Waiting{waitingCount>0&&<span className={panel.count}>{waitingCount}</span>}</>:'Heatmap'}</button>)}
+     <button type="button" aria-pressed={view!=='heatmap'} onClick={()=>{compact.onView('roster');setQuery('');setFilter('all')}}><Users size={16}/> Vibers <span className={panel.count}>{participants.length}</span></button>
+     <button type="button" aria-pressed={view==='heatmap'} onClick={()=>{compact.onView('heatmap');setQuery('');setFilter('all')}}><Grid2X2 size={16}/> Heatmap</button>
    </div>
+   {view!=='heatmap'&&<div className={panel.rosterTop}>
+     <div className={panel.metrics}>
+       <Metric icon={<Users size={14}/>} value={recent} total={participants.length} label="Recently synced"/>
+       <Metric icon={<Hand size={14}/>} value={stale?null:raised} label="Hands up"/>
+       <Metric icon={<CheckCircle2 size={14}/>} value={stale?null:answered} total={participants.length} label="Responses"/>
+     </div>
+     <div className={panel.search}><label><Search size={16}/><input aria-label="Find a Viber" placeholder="Search Vibers" value={query} onChange={e=>setQuery(e.target.value)}/></label><ClassroomIconButton type="button" label={sortName?'Sort by class priority':'Sort by name'} aria-pressed={sortName} onClick={()=>setSortName(v=>!v)}><Filter size={17}/></ClassroomIconButton></div>
+     <div className={panel.filters} role="group" aria-label="Filter Vibers">
+       {(['all','help','answered'] as const).map(f=><button key={f} type="button" disabled={f==='answered'&&!activityActive} aria-pressed={view==='roster'&&effectiveFilter===f} onClick={()=>{compact.onView('roster');setFilter(f)}}>{f==='all'?'All':f==='help'?'Hands up':'Answered'} {f==='all'?participants.length:f==='help'?(raised||''):(answered||'')}</button>)}
+       <button type="button" aria-pressed={view==='waiting'} onClick={()=>{compact.onView('waiting');setQuery('')}}>Waiting {waitingCount||''}</button>
+     </div>
+   </div>}
    {view==='waiting'?<div className={panel.scroll} aria-label="Waiting room">
      {compact.waitingError&&<p role="alert">{compact.waitingError}</p>}
-     {!compact.waiting.length?<div className={panel.empty}><Clock size={28}/><strong>No pending requests.</strong></div>:compact.waiting.map(p=><div className={panel.waitRow} key={p.studentId}><span className={panel.avatar}>{initials(p.name)}</span><div className={panel.person}><strong>{p.name}</strong><small>Wants to join the class</small></div><div className={panel.admission}><button type="button" disabled={busy||stale} onClick={()=>compact.onAdmission(p.studentId,true)}><Check size={15}/> Admit</button><button type="button" disabled={busy||stale} onClick={()=>compact.onAdmission(p.studentId,false)}><X size={15}/> Decline</button></div></div>)}
+     {!compact.waiting.length?<div className={panel.empty}><Clock size={28}/><strong>No pending requests.</strong></div>:compact.waiting.filter(p=>p.name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).map(p=><div className={panel.waitRow} key={p.studentId}><span className={panel.avatar}>{initials(p.name)}</span><div className={panel.person}><strong>{p.name}</strong><small>Wants to join the class</small></div><div className={panel.admission}><button type="button" disabled={busy||stale} onClick={()=>compact.onAdmission(p.studentId,true)}><Check size={15}/> Admit</button><button type="button" disabled={busy||stale} onClick={()=>compact.onAdmission(p.studentId,false)}><X size={15}/> Decline</button></div></div>)}
    </div>:view==='heatmap'?<div className={panel.scroll}>
-     <div className={panel.heatHeader}><strong>Class heatmap</strong><ClassroomIconButton type="button" label="Participation evidence information" onClick={()=>setShowFilters(v=>!v)}><Info size={16}/></ClassroomIconButton></div>
-     {showFilters&&<small>Joined is not official attendance. Observed syncs are not proof of attention. No response is not incorrect.</small>}
+     <div className={panel.heatHeader}><strong>Class heatmap</strong><select aria-label="Heatmap metric" value={mode} onChange={e=>{const v=e.target.value;if(v==='connection'||v==='response'||v==='assessment')setMode(v)}}><option value="connection">Connection</option><option value="response">Current prompt</option><option value="assessment">Assessment</option></select></div>
+     <small>{mode==='connection'?'Current classroom sync status':mode==='response'?(activityActive?'Current activity response':'No active prompt. Responses are not measured.'):'Recorded assessment outcomes'}</small>
+     <div className={panel.heatMetrics}>
+       <Metric icon={<CheckCircle2 size={14}/>} label={mode==='connection'?'Recently synced':mode==='response'?'Responded':'Correct'} value={stale?null:mode==='connection'?recent:mode==='response'?answered:correct} total={mode==='assessment'?correct+incorrect:participants.length}/>
+       <Metric icon={<Clock size={14}/>} label={mode==='connection'?'Interrupted':mode==='response'?'No recorded response':'Incorrect'} value={stale?null:mode==='connection'?participants.filter(p=>p.connection==='interrupted').length:mode==='response'?(answered===null?null:participants.length-answered):incorrect}/>
+     </div>
+     {participants.length?<div className={panel.heatGrid}>{participants.map(p=><button key={p.studentId} type="button" className={panel.heatCell} data-state={stale?'joined':tileState(p)} aria-label={p.name+', '+status(p)} onClick={()=>setSelectedId(p.studentId)}><span className={panel.avatar}>{initials(p.name)}</span><strong>{p.name}</strong><small>{status(p)}</small>{p.needsHelp&&<Hand size={14} aria-label="Hand raised"/>}</button>)}</div>:<div className={panel.empty}><Grid2X2 size={28}/><strong>No class activity yet</strong><small>The heatmap will populate when Vibers join.</small></div>}
+     <div className={panel.legend}>{(mode==='connection'?['Recently synced','Sync interrupted','Unknown']:mode==='response'?['Submitted','No recorded response']:['Correct','Incorrect','Unscored']).map((label,i)=><span key={label}><i data-legend={i}/>{label}</span>)}</div>
+     <div className={panel.heatInfo}><Info size={14}/> Activity reflects observed classroom events, not attention, understanding or official attendance.</div>
      <EvidenceRow icon={<Calendar size={18}/>} label="Observed attendance" value={stale||!participants.some(p=>typeof p.observedAttendanceSeconds==='number')?null:participants.filter(p=>typeof p.observedAttendanceSeconds==='number'&&p.observedAttendanceSeconds>0).length} total={participants.length} tone="green"/>
-     <EvidenceRow icon={<Hand size={18}/>} label="Current hand requests" value={stale?null:raised} total={participants.length} tone="blue"/>
-     <EvidenceRow icon={<CheckCircle2 size={18}/>} label="Activity response" value={stale?null:answered} total={participants.length} tone="purple"/>
      <EvidenceRow icon={<ClipboardList size={18}/>} label="Submitted work" value={null} total={participants.length} tone="amber"/>
      <small>Written work evidence is available in individual Viber history.</small>
-     <div className={panel.tabs} role="group" aria-label="Heatmap view">{(['connection','response','assessment'] as const).map(v=><button type="button" key={v} aria-pressed={mode===v} onClick={()=>setMode(v)}>{v==='connection'?'Connection':v==='response'?'Responses':'Assessment'}</button>)}</div>
-     <small>{mode==='connection'?'Recent classroom sync / interrupted / unknown.':mode==='response'?'Submitted / no recorded response.':correct+incorrect===0?'No mechanically scorable responses.':correct+' correct / '+(correct+incorrect)+' scorable responses.'}</small>
-     <div className={styles.managerGrid}>{participants.map(p=><button key={p.studentId} type="button" className={styles.managerTile} data-state={tileState(p)} onClick={()=>setSelectedId(p.studentId)}><strong>{p.name}</strong><small>{status(p)}</small>{p.needsHelp&&<small><Hand size={14}/> Hand up</small>}</button>)}</div>
-   </div>:<>
-     <div className={panel.search}><label><Search size={16}/><input aria-label="Find a Viber" placeholder="Find a Viber" value={query} onChange={e=>setQuery(e.target.value)}/></label><ClassroomIconButton type="button" label="Filter Vibers" aria-expanded={showFilters} onClick={()=>setShowFilters(v=>!v)}><Filter size={18}/></ClassroomIconButton></div>
-     {showFilters&&<div className={panel.tabs} role="group" aria-label="Filter Vibers">{(['all','help','answered'] as const).map(f=><button key={f} type="button" disabled={f==='answered'&&!activityActive} aria-pressed={effectiveFilter===f} onClick={()=>setFilter(f)}>{f==='all'?'All':f==='help'?'Hands up':'Answered'}</button>)}</div>}
-     <div className={panel.metrics}>
-       <Metric icon={<Users size={18}/>} value={participants.length} label="Joined"/>
-       <Metric icon={<Hand size={18}/>} value={raised} label="Hands"/>
-       <Metric icon={<Mic size={18}/>} value={compact.voice&&!stale?Number(!!compact.voice.permittedId):null} label="Speech turn"/>
-       <Metric icon={<Clock size={18}/>} value={waitingCount} label="Awaiting"/>
-     </div>
-     <div className={panel.scroll}>
-       {!visible.length?<div className={panel.empty}><Users size={30}/><strong>{participants.length?'No Vibers match this filter.':'No Vibers have joined yet.'}</strong>{!participants.length&&<small>Invite someone to join your class.</small>}</div>:visible.map(p=>{
-         const voice=stale?null:compact.voice
-         const connected=!!voice?.connectedIds.includes(p.studentId)
-         const permitted=connected&&voice?.permittedId===p.studentId
-         const canGrant=connected&&p.needsHelp&&!permitted
-         return <div className={panel.row} key={p.studentId}>
-           <span className={panel.avatar}>{initials(p.name)}</span>
-           <button type="button" className={panel.person} onClick={()=>setSelectedId(p.studentId)}><strong>{p.name}</strong><small data-tone={permitted?'blue':p.needsHelp?'amber':connected?'green':'neutral'}>{permitted?'Speech permitted':p.needsHelp?'Hand raised':connected?'Audio connected':connection(p)}</small></button>
-           <div className={panel.actions}>
-             {voice&&connected?<ClassroomIconButton type="button" label={permitted?'End speaking turn for '+p.name:'Allow '+p.name+' to speak'} disabled={busy||voice.busy||(!permitted&&!canGrant)} onClick={()=>permitted?voice.revoke(p.studentId):voice.grant(p.studentId)}>{permitted?<Mic size={17}/>:<MicOff size={17}/>}</ClassroomIconButton>:p.needsHelp?<ClassroomIconButton type="button" label={'Acknowledge hand for '+p.name} disabled={busy||stale} onClick={()=>onAcknowledge(p.studentId)}><Hand size={17}/></ClassroomIconButton>:null}
-             <ClassroomIconButton type="button" label={'Message privately: '+p.name} disabled={busy||stale} onClick={()=>onMessage(p)}><MessageSquare size={17}/>{!!p.unreadDm&&<span>{p.unreadDm}</span>}</ClassroomIconButton>
-             <ClassroomIconButton type="button" label={'View evidence: '+p.name} onClick={()=>setSelectedId(p.studentId)}><ClipboardList size={17}/></ClassroomIconButton>
-           </div>
-         </div>})}
-     </div>
-     {!!participants.length&&<div className={panel.utilities}><small>{pendingQuestions} private questions</small><ClassroomIconButton type="button" label="Pick Viber" disabled={busy||stale||!participants.some(p=>!picked.includes(p.studentId))} onClick={pick}><Shuffle size={17}/></ClassroomIconButton>{!!picked.length&&<ClassroomIconButton type="button" label="Reset round" onClick={()=>setPicked([])}><RotateCcw size={17}/></ClassroomIconButton>}</div>}
-   </>}
-   <button type="button" className={panel.invite} onClick={compact.onInvite}><Link2 size={18}/> Invite Vibers</button>
+   </div>:<div className={panel.scroll}>
+     {!visible.length?<div className={panel.empty}><Users size={30}/><strong>{participants.length?'No Vibers match this filter.':'No Vibers have joined yet.'}</strong>{!participants.length&&<><small>Invite Vibers to join your live classroom. They will appear here.</small><button type="button" className={panel.invite} onClick={compact.onInvite}>Invite Vibers</button></>}</div>:rosterGroups.filter(g=>g.people.length).map(g=><div key={g.label}><div className={panel.groupLabel}>{g.label}<span>{g.people.length}</span></div>{g.people.map(p=>{
+       const voice=stale?null:compact.voice
+       const connected=!!voice?.connectedIds.includes(p.studentId)
+       const permitted=connected&&voice?.permittedId===p.studentId
+       const canGrant=connected&&p.needsHelp&&!permitted
+       return <div className={panel.row} key={p.studentId}>
+         <span className={panel.avatar} data-recent={!stale&&p.connection==='recent'}>{initials(p.name)}</span>
+         <button type="button" className={panel.person} onClick={()=>setSelectedId(p.studentId)}><strong>{p.name}</strong><small data-tone={permitted?'blue':p.needsHelp?'amber':connected?'green':'neutral'}>{permitted?'Speech permitted':p.needsHelp?'Hand raised':connected?'Audio connected':connection(p)}</small></button>
+         <div className={panel.actions}>
+           {p.needsHelp&&<ClassroomIconButton type="button" label={'Acknowledge hand for '+p.name} disabled={busy||stale} onClick={()=>onAcknowledge(p.studentId)}><Hand size={17}/></ClassroomIconButton>}
+           {voice&&connected&&<ClassroomIconButton type="button" label={permitted?'End speaking turn for '+p.name:'Allow '+p.name+' to speak'} disabled={busy||voice.busy||(!permitted&&!canGrant)} onClick={()=>permitted?voice.revoke(p.studentId):voice.grant(p.studentId)}>{permitted?<Mic size={17}/>:<MicOff size={17}/>}</ClassroomIconButton>}
+           <ClassroomIconButton type="button" label={'Message privately: '+p.name} disabled={busy||stale} onClick={()=>onMessage(p)}><MessageSquare size={17}/>{!!p.unreadDm&&<span>{p.unreadDm}</span>}</ClassroomIconButton>
+           <ClassroomIconButton type="button" label={'View evidence: '+p.name} onClick={()=>setSelectedId(p.studentId)}><ClipboardList size={17}/></ClassroomIconButton>
+         </div>
+       </div>})}</div>)}
+   </div>}
+   <div className={panel.footer}><div className={panel.utilities}>
+     <ClassroomIconButton type="button" label="End current speaking turn" disabled={busy||stale||!compact.voice?.permittedId||compact.voice.busy} onClick={()=>{const voice=compact.voice;if(voice?.permittedId)voice.revoke(voice.permittedId)}}><MicOff size={17}/></ClassroomIconButton>
+     <ClassroomIconButton type="button" label="Pick Viber" disabled={busy||stale||!participants.some(p=>!picked.includes(p.studentId))} onClick={pick}><Shuffle size={17}/></ClassroomIconButton>
+     {!!picked.length&&<ClassroomIconButton type="button" label="Reset round" onClick={()=>setPicked([])}><RotateCcw size={17}/></ClassroomIconButton>}
+     <small>{pendingQuestions>0?pendingQuestions+' private questions':''}</small>
+   </div><button type="button" className={panel.invite} onClick={compact.onInvite}><Link2 size={16}/> Invite</button></div>
    </>:<>
    <div className={styles.managerFilters} role="group" aria-label="Viber views">
      <button type="button" aria-pressed={view==='roster'} onClick={()=>setView('roster')}>Vibers</button>
@@ -167,7 +183,7 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
 }
 
 function initials(name:string){return name.trim().split(/\s+/).slice(0,2).map(s=>s[0]?.toUpperCase()??'').join('')||'V'}
-function Metric({icon,value,label}:{icon:ReactNode;value:number|null;label:string}){return <div>{icon}<span><strong>{value??'—'}</strong><small>{label}</small></span></div>}
+function Metric({icon,value,label,total}:{icon:ReactNode;value:number|null;label:string;total?:number}){return <div className={panel.metric}><span>{icon}<small>{label}</small></span><strong>{value??'—'}{value!==null&&total!==undefined&&<small> / {total}</small>}</strong></div>}
 function EvidenceRow({icon,label,value,total,tone}:{icon:ReactNode;label:string;value:number|null;total:number;tone:string}){
  const known=value!==null&&total>0
  const count=value!==null&&total>0?Math.round(value/total*10):0
