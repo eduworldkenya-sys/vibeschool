@@ -15,7 +15,7 @@ import type {ScheduledBookingContext} from './ScheduledBookingContext'
 import {encodeDemo, adjacentSlide, buildTextRevealSlides, decodeAssessment, assessmentPrompt, visualSlideBody, visualSlidePayload, slideAssessment, preparedAssessment, presenterNotes, studioMinutes } from './LiveSlideProtocol'
 import { ExecutiveDialog } from './ExecutiveDialog'
 import { ExecutiveCommandPalette } from './ExecutiveCommandPalette'
-import { LiveContentDrawer, type ContentTab } from './LiveContentDrawer'
+import { LiveContentDrawer, type ContentTab, type ResourceHistory } from './LiveContentDrawer'
 import { StudioRehearsal } from './StudioRehearsal'
 import { SlideCanvas, encodeSlide, decodeSlide, validSlide, diagramLabel, SLIDE_DIAGRAMS, SLIDE_THEMES, type LiveSlide, type SlideDiagram, type SlideTheme } from './LiveSlideCanvas'
 import { ObjectBoard, SharedObjectBoard } from './LiveObjectBoard'
@@ -317,6 +317,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [commandOpen,setCommandOpen]=useState(false)
   const [contentTab,setContentTab]=useState<ContentTab|null>(null)
   const resourceInsertRef=useRef<VibeCanvasInsert|null>(null)
+  const [resourceHistory,setResourceHistory]=useState<ResourceHistory>({decks:[],library:[]})
+  const [resourceInserted,setResourceInserted]=useState(0)
   const [contentFeedback,setContentFeedback]=useState('')
   const [executiveInvite,setExecutiveInvite]=useState(false)
   const [endConfirm,setEndConfirm]=useState(false)
@@ -339,7 +341,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [shareLink,setShareLink]=useState('')
   const [inviteFeedback,setInviteFeedback]=useState('')
   const [room,setRoom] = useState<Room|null>(null)
-  useEffect(()=>{setCommandOpen(false);setExecutiveInvite(false);setPremiumMenu(null);setContentTab(null);setContentFeedback('')},[room?.id])
+  useEffect(()=>{setCommandOpen(false);setExecutiveInvite(false);setPremiumMenu(null);setContentTab(null);setContentFeedback('');setResourceHistory({decks:[],library:[]});setResourceInserted(0)},[room?.id])
   const [error,setError] = useState('')
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
@@ -1388,8 +1390,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
-      resourcesOpen={!!contentTab} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab('resources')}}}
-      resourceOverlay={contentTab&&<LiveContentDrawer compact tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setContentFeedback('Inserted privately into the canvas.');setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
+      resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
+      resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setContentFeedback('Inserted privately into the canvas.');setResourceInserted(n=>n+1);setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
       onOpenWorkspace={workspace=>{if(workspace==='board'){setVibeSlideRailOpen(false);chooseMode('board')}else{setEditingBoard(false);setPanel(null)}}}
       chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
       content={editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">

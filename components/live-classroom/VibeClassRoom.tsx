@@ -11,15 +11,16 @@ import panel from './VibersPanel.module.css'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
-type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;resourceInserted:number;onResources:()=>void;resourceOverlay?:ReactNode;onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
-export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,onOpenWorkspace}:Props){
+export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,resourceInserted,onResources,resourceOverlay,onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|null>(null)
   const [voicePanel,setVoicePanel]=useState<ViberVoicePanel|null>(null)
   const [viberView,setViberView]=useState<'roster'|'waiting'|'heatmap'>('roster')
   const [privateId,setPrivateId]=useState<string|null>(null)
   const privateViber=participants.find(p=>p.studentId===privateId)
   const [showContent,setShowContent]=useState(false)
+  useEffect(()=>{if(resourceInserted>0)setShowContent(true)},[resourceInserted])
   const [hideDock,setHideDock]=useState(false)
   const showStage=showContent||hasSharedContent
   const dockRef=useRef<HTMLDivElement>(null)
