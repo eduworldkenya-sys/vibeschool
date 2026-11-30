@@ -25,10 +25,17 @@ export type LiveListings = {
   signedIn: boolean
 }
 
-export async function fetchLiveListings(): Promise<LiveListings> {
+export async function fetchLiveListings(onlinePublication=false): Promise<LiveListings> {
   const client = getSupabaseClient()
   const [tutorsRes, sessionRes] = await Promise.all([
-    client.from('vibetutor_public_tutors').select('*').order('created_at', { ascending: false }),
+    onlinePublication
+      ? fetch('/api/onlineteacherv1/marketplace/listings',{cache:'no-store'}).then(async response=>{
+          if(!response.ok)throw new Error('Online tutor listings could not be loaded.')
+          const result=await response.json()
+          if(!Array.isArray(result.tutors))throw new Error('Invalid Online listings response.')
+          return {data:result.tutors as TutorRow[],error:null}
+        })
+      : client.from('vibetutor_public_tutors').select('*').order('created_at', { ascending: false }),
     client.auth.getSession(),
   ])
 
@@ -67,8 +74,8 @@ export async function fetchLiveListings(): Promise<LiveListings> {
 
   const tutors: DemoTutor[] = ((tutorsRes.data ?? []) as TutorRow[]).map(row => ({
     id: row.profile_id, name: row.display_name, initials: initialsOf(row.display_name), avatarUrl: vibeMePath(codeFromAvatar(row.avatar_url) ?? defaultCharacter(row.profile_id)),
-    subjects: row.subjects, levels: row.levels, mode: row.teaching_mode, area: row.area ?? '',
-    rateKes: row.rate_kes ?? 0, holidayAvailable: row.holiday_available, days: row.available_days,
+    subjects: row.subjects, levels: row.levels ?? [], mode: row.teaching_mode, area: row.area ?? '',
+    rateKes: row.rate_kes ?? 0, holidayAvailable: row.holiday_available ?? false, days: row.available_days,
     bio: row.bio ?? '', experience: '', formatNote: '', real: true,
   }))
   const requests: DemoRequest[] = requestRows.map(row => ({
