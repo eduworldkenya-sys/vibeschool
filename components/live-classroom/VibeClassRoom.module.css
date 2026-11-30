@@ -30,3 +30,10 @@
 :global([data-vs-theme="dark"]) .popup[data-panel=chat]>section{background:#111827!important;color:#f8fafc!important}
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button{color:#f8fafc;border-color:#334155}
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button:hover{background:#243b58}
+
+/* Chat panel uses its own scoped presentation, not the generic popup padding. */
+.popup[data-panel=chat]{width:min(382px,calc(100vw - 20px));height:min(620px,calc(100dvh - 124px));padding:0;border-radius:12px}
+.popup[data-panel=chat]>section{position:relative;inset:auto;border:0;box-shadow:none;width:100%;max-height:none}
+@media(max-width:600px){.popup[data-panel=chat]{width:calc(100vw - 16px);height:min(80dvh,calc(100dvh - 112px));max-height:calc(100dvh - 112px)}}
+@media(min-width:601px) and (pointer:fine){.popup[data-panel=chat]{position:fixed;top:68px;right:20px;bottom:auto;resize:both;min-width:300px;min-height:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 124px)}}
+@media(max-width:600px), (pointer:coarse){.popup[data-panel=chat]{position:fixed;top:auto!important;left:8px!important;right:8px!important;bottom:76px!important;width:auto;max-height:calc(100dvh - 132px);resize:none}}
