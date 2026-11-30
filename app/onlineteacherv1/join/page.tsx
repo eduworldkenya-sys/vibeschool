@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import VibeClassLaunch from '@/components/live-classroom/VibeClassLaunch'
 import LiveClassroom from '@/components/live-classroom/LiveClassroom'
 import { identityClient } from '@/lib/identity/server'
 
@@ -10,11 +10,9 @@ export default async function JoinVibeClass({ searchParams }: { searchParams: Pr
   const { data: { user } } = await client.auth.getUser()
   if (!user) {
     const { room } = await searchParams
-    const destination = room && /^[0-9a-f-]{36}$/i.test(room)
+    const destination = room && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(room)
       ? '/onlineteacherv1/join?room=' + room : '/onlineteacherv1/join'
-    return <main><h1>Join VibeClass</h1>
-      <Link href={'/login/student?redirect=' + encodeURIComponent(destination)}>Sign in to join</Link>
-    </main>
+    return <VibeClassLaunch initialJoinDestination={destination}/>
   }
   return <LiveClassroom classId={null} teacher={false} back="/onlineteacherv1" launchOnly />
 }
