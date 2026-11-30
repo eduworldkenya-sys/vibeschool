@@ -1384,7 +1384,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       onEnd={async()=>{const next=await act('end');return next?.status==='ended'}}
       onResume={()=>void act('resume')}
       getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
-      audio={<LiveVoice compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
+      audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
       onOpenWorkspace={workspace=>{if(workspace==='board'){setVibeSlideRailOpen(false);chooseMode('board')}else{setEditingBoard(false);setPanel(null)}}}
       chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}

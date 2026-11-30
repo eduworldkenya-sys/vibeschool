@@ -1,18 +1,22 @@
 'use client'
 import {useEffect,useRef,useState,type ReactNode,type Ref} from 'react'
-import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp} from 'lucide-react'
+import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,Video,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp,BarChart3,Minus} from 'lucide-react'
 import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
 import ClassroomIconButton from './ClassroomIconButton'
 import {attachCanvasOverlay} from './CanvasOverlayController'
+import panel from './VibersPanel.module.css'
+import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
-type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
 export default function VibeClassRoom({stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|null>(null)
+  const [voicePanel,setVoicePanel]=useState<ViberVoicePanel|null>(null)
+  const [viberView,setViberView]=useState<'roster'|'waiting'|'heatmap'>('roster')
   const [privateId,setPrivateId]=useState<string|null>(null)
   const privateViber=participants.find(p=>p.studentId===privateId)
   const [showContent,setShowContent]=useState(false)
@@ -92,7 +96,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     </section>
     <div ref={dockRef} className={styles.dockWrap} data-docked={showStage}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
-        <div className={styles.audio}>{audio}</div>
+        <div className={styles.audio}>{audio(setVoicePanel)}</div>
         <ClassroomIconButton type="button" label={`Vibers (${participants.length})`} aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20} aria-hidden="true"/><span aria-hidden="true">{participants.length}</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</ClassroomIconButton>
         <ClassroomIconButton type="button" className={styles.invite} label={'Invite'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>
         <ClassroomIconButton type="button" label={'Chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>
@@ -103,11 +107,11 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
         <ClassroomIconButton type="button" label="Hide controls" disabled={status==='paused'} onClick={()=>{setDialog(null);setHideDock(true)}}><ChevronDown size={20} aria-hidden="true"/></ClassroomIconButton>
       </footer>
       {hideDock&&<button className={styles.retrieve} type="button" onClick={()=>setHideDock(false)}><ChevronUp size={18}/> Show controls</button>}
-      {dialog&&dialog!=='end'&&<div key={dialog} ref={popupRef} className={styles.popup} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
-        {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><strong>{dialog==='learners'?'Vibers':dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':'More tools'}</strong><button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
+      {dialog&&dialog!=='end'&&<div key={dialog} ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
+        {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><strong className={dialog==='learners'?panel.heading:undefined}>{dialog==='learners'?<>Vibers <span className={panel.count}>{participants.length}</span></>:dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':'More tools'}</strong>{dialog==='learners'&&<div className={panel.headerActions}><ClassroomIconButton type="button" label="Open heatmap" onClick={()=>{setPrivateId(null);setViberView('heatmap')}}><BarChart3 size={18}/></ClassroomIconButton><ClassroomIconButton type="button" label="Minimize Vibers" onClick={closePopup}><Minus size={18}/></ClassroomIconButton></div>}<button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
         {dialog==='learners'&&<>{privateViber?privateChat(privateViber,()=>setPrivateId(null)):<>
-          <ClassroomManager participants={participants} activityActive={activityActive} currentPrompt={currentPrompt} history={history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>
-          {waitingError&&<p role="alert">{waitingError}</p>}{waiting.length>0&&<><h3>Waiting room</h3><ul className={styles.roster}>{waiting.map(p=><li key={p.studentId}><span>{p.name}</span><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,true)}>Admit</button><button type="button" disabled={busy||!online} onClick={()=>onAdmission(p.studentId,false)}>Decline</button></li>)}</ul></>}<button type="button" onClick={()=>toggle('invite')}>Invite Vibers</button>
+          <ClassroomManager compact={{view:viberView,onView:setViberView,waiting,waitingError,onAdmission,onInvite:()=>toggle('invite'),voice:voicePanel}} participants={participants} activityActive={activityActive} currentPrompt={currentPrompt} history={history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>
+
         </>}</>}
         {dialog==='hands'&&<>{!online&&<p role="status">Last available roster. Reconnect for updates.</p>}{participants.some(p=>p.needsHelp)?<ul className={styles.roster}>{participants.filter(p=>p.needsHelp).map(p=><li key={p.studentId}><span>{p.name}</span><button type="button" disabled={busy||!online} onClick={()=>onAcknowledge(p.studentId)}><Hand size={16}/> Acknowledge hand</button></li>)}</ul>:<p>No raised hands.</p>}</>}
         {dialog==='invite'&&<><p>Share with eligible Vibers. Existing access permissions apply.</p><label>Lesson link<input readOnly value={link} onFocus={e=>e.target.select()}/></label><button type="button" onClick={()=>void invite()}>Copy link</button><a href={'https://wa.me/?text='+encodeURIComponent(link)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><small role="status">{feedback}</small></>}

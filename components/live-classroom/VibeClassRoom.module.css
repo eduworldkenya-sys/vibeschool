@@ -31,6 +31,12 @@
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button{color:#f8fafc;border-color:#334155}
 :global([data-vs-theme="dark"]) .popup[data-panel=chat] button:hover{background:#243b58}
 
+/* Approved icon-first dock: selected control is blue, ordinary invite is neutral. */
+.room .footer>button.invite{background:transparent;color:#25354f}.room .footer>button.invite:hover,.room .footer>button.invite[aria-expanded=true]{background:#e7efff;color:#0754d1}
+
+.popup[data-panel=learners]>section[data-vibers-compact=true]{min-height:0!important;max-height:100%!important;overflow:hidden!important;flex:1}
+.popup[data-panel=learners]>section:not([data-vibers-compact=true]){overflow:auto!important;min-height:0!important}
+
 /* Chat panel uses its own scoped presentation, not the generic popup padding. */
 .popup[data-panel=chat]{width:min(382px,calc(100vw - 20px));height:min(620px,calc(100dvh - 124px));padding:0;border-radius:12px}
 .popup[data-panel=chat]>section{position:relative;inset:auto;border:0;box-shadow:none;width:100%;max-height:none}
