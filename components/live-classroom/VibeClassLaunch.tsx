@@ -15,13 +15,12 @@ type Props = {
   preparedTitle?: string
   resuming?: boolean
   initialJoinDestination?: string
-  accountRecovery?: boolean
 }
 
-export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,onPrepare,onRehearse,preparedTitle,resuming,initialJoinDestination,accountRecovery=false}:Props){
-  const [request,setRequest]=useState<AccountRequest | undefined>(accountRecovery?{mode:'newPassword'}:initialJoinDestination ? {mode:'login',destination:initialJoinDestination} : undefined)
+export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,onPrepare,onRehearse,preparedTitle,resuming,initialJoinDestination}:Props){
+  const [request,setRequest]=useState<AccountRequest | undefined>(initialJoinDestination ? {mode:'login',destination:initialJoinDestination} : undefined)
   return <main className={styles.launch} aria-label="VibeClass">
-    <header className={styles.header}><span className={styles.brand}>VibeSchool</span><span className={styles.product}>VibeClass</span><VibeClassAccountMenu request={request} signedIn={!!onGoLive||accountRecovery}/></header>
+    <header className={styles.header}><span className={styles.brand}>VibeSchool</span><span className={styles.product}>VibeClass</span><VibeClassAccountMenu request={request} signedIn={!!onGoLive}/></header>
     <section className={styles.hero} aria-label="Teach and learn live">
       <button className={styles.go} type="button" disabled={busy||!online} aria-busy={busy} title={resuming?'Resume your live class':undefined} onClick={()=>onGoLive?onGoLive(preparedTitle||''):setRequest({mode:'login',destination:'/onlineteacherv1'})}><Video aria-hidden="true"/>Go Live</button>
       <button className={styles.join} type="button" onClick={()=>setRequest({mode:'join'})}><Users size={20} aria-hidden="true"/>Join a class</button>
