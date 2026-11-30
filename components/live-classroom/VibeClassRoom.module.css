@@ -21,3 +21,25 @@
 .dockWrap{position:relative;align-self:center;max-width:calc(100% - 16px);margin:0 8px max(10px,env(safe-area-inset-bottom));z-index:8;flex:none}.dockWrap[data-docked=true]{margin:5px 8px max(5px,env(safe-area-inset-bottom))}.footer{display:flex;align-items:center;justify-content:center;gap:4px;min-height:0;padding:5px 7px;background:#fff;border:1px solid #e0e8f2;border-radius:12px;box-shadow:0 5px 22px #17357420;flex-wrap:wrap}.footer[hidden]{display:none!important}.room .footer>button{border:0;border-radius:6px;min-height:44px;padding:5px 9px;color:#25354f;font-size:12px;font-weight:600}.room .footer>button:hover,.room .footer>button[aria-expanded=true]{background:#e7efff;color:#0754d1}.room .footer>button.invite{background:#1264e7;color:white}.audio{color:#17233e}.room .audio button{color:inherit;border-color:#d4e0f2}.room .retrieve{background:#fff;color:#1748b2;min-height:40px;box-shadow:0 3px 14px #16388425}
 .popup{position:absolute;bottom:calc(100% + 9px);width:min(340px,calc(100vw - 24px));max-height:min(60dvh,440px);overflow:auto;overscroll-behavior:contain;background:#fff;color:#17233e;border:1px solid #d8e3f3;border-radius:12px;padding:14px;box-shadow:0 12px 32px #14274730;display:grid;gap:10px}.popupHead{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e8f0;padding-bottom:5px}.popup p{margin:0}.popup label{display:grid;gap:5px}.popup input{width:100%;min-width:0;border:1px solid #cbd5e1;border-radius:6px;padding:8px}.room .popup button{border-color:#d7e1ed;color:#17345f;min-height:36px}.room .popup button:hover{background:#eaf1ff}.popup a{color:#0756cf}.popup small{color:#52617a}.popup>section{position:static!important;inset:auto!important;width:100%!important;max-height:none!important;min-width:0!important;box-shadow:none!important;margin:0!important;overflow:visible!important;transform:none!important;background:#fff!important;color:#17233e!important;border:0!important;padding:0!important}.notice{background:#eab308}
 @media(max-width:560px){.header{margin: max(4px,env(safe-area-inset-top)) 5px 0;padding:4px 7px;gap:5px}.header .brand,.brandDivider{display:none}.header strong{font-size:14px}.connection{display:flex}.connection span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.footer{gap:2px;padding:4px}.footer>button{flex:0 1 auto}.room .footer>button{font-size:11px;padding:4px 5px;min-height:44px;gap:3px}.footer .audio{flex-basis:auto}.dockWrap{width:max-content}.popup{position:absolute;bottom:calc(100% + 6px);max-height:55dvh;width:min(340px,calc(100vw - 20px))}.readyIcon{width:58px;height:58px}.ready h1{font-size:25px}}
+
+/* Chat stays in the floating layer. Only the conversation and expanded tools scroll. */
+.popup[data-panel=chat]{width:min(360px,calc(100vw - 20px));height:min(480px,calc(100dvh - 124px));max-height:calc(100dvh - 124px);overflow:hidden;display:flex;flex-direction:column;padding:10px}
+.popup[data-panel=chat]>section{display:flex!important;flex-direction:column;height:100%;min-height:0!important;overflow:hidden!important}
+
+:global([data-vs-theme="dark"]) .popup[data-panel=chat]{background:#111827;color:#f8fafc;border-color:#334155}
+:global([data-vs-theme="dark"]) .popup[data-panel=chat]>section{background:#111827!important;color:#f8fafc!important}
+:global([data-vs-theme="dark"]) .popup[data-panel=chat] button{color:#f8fafc;border-color:#334155}
+:global([data-vs-theme="dark"]) .popup[data-panel=chat] button:hover{background:#243b58}
+
+/* Approved icon-first dock: selected control is blue, ordinary invite is neutral. */
+.room .footer>button.invite{background:transparent;color:#25354f}.room .footer>button.invite:hover,.room .footer>button.invite[aria-expanded=true]{background:#e7efff;color:#0754d1}
+
+.popup[data-panel=learners]>section[data-vibers-compact=true]{min-height:0!important;max-height:100%!important;overflow:hidden!important;flex:1}
+.popup[data-panel=learners]>section:not([data-vibers-compact=true]){overflow:auto!important;min-height:0!important}
+
+/* Chat panel uses its own scoped presentation, not the generic popup padding. */
+.popup[data-panel=chat]{width:min(382px,calc(100vw - 20px));height:min(620px,calc(100dvh - 124px));padding:0;border-radius:12px}
+.popup[data-panel=chat]>section{position:relative;inset:auto;border:0;box-shadow:none;width:100%;max-height:none}
+@media(max-width:600px){.popup[data-panel=chat]{width:calc(100vw - 16px);height:min(80dvh,calc(100dvh - 112px));max-height:calc(100dvh - 112px)}}
+@media(min-width:601px) and (pointer:fine){.popup[data-panel=chat]{position:fixed;top:68px;right:20px;bottom:auto;resize:both;min-width:300px;min-height:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 124px)}}
+@media(max-width:600px), (pointer:coarse){.popup[data-panel=chat]{position:fixed;top:auto!important;left:8px!important;right:8px!important;bottom:76px!important;width:auto;max-height:calc(100dvh - 132px);resize:none}}

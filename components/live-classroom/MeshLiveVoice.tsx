@@ -1,4 +1,6 @@
 'use client'
+import ClassroomIconButton from './ClassroomIconButton'
+import type {ViberVoicePanel} from './ViberVoicePanel'
 
 import { useEffect, useRef, useState } from 'react'
 import { Hand, Headphones, Mic, MicOff } from 'lucide-react'
@@ -17,6 +19,7 @@ type Props = {
   compact?: boolean
   simple?: boolean
   onFallback?: () => void
+  onVoicePanel?: (value:ViberVoicePanel|null)=>void
 }
 
 type MicState = 'muted' | 'requesting' | 'on' | 'error'
@@ -76,7 +79,7 @@ class HostMixer {
   }
 }
 
-export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onFallback, compact=false, simple=false }: Props) {
+export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onFallback, onVoicePanel, compact=false, simple=false }: Props) {
   const [audioDetails,setAudioDetails]=useState(false)
   const [phase, setPhase] = useState('Connecting…')
   const [micState, setMicState] = useState<MicState>('muted')
@@ -95,6 +98,11 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
   const controls = useRef<((action: Control, studentId?: string) => Promise<void>) | null>(null)
   const fallback = useRef(onFallback)
   fallback.current = onFallback
+  useEffect(()=>{
+    if(!onVoicePanel||!teacher||!enabled||status!=='active'||!admitted||failure){onVoicePanel?.(null);return}
+    onVoicePanel({connectedIds,permittedId:speaker,busy,grant:id=>{if(!busy&&connectedIds.includes(id)&&learners.some(p=>p.studentId===id&&p.needsHelp))void controls.current?.('allow',id)},revoke:id=>{if(!busy&&speaker===id)void controls.current?.('revoke',id)}})
+  },[onVoicePanel,teacher,enabled,status,admitted,failure,connectedIds,speaker,busy,learners])
+  useEffect(()=>()=>onVoicePanel?.(null),[onVoicePanel])
 
   useEffect(() => {
     setAllowed(false)
@@ -473,11 +481,11 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       <Headphones size={17} aria-hidden="true" />
       <strong>Voice</strong>
       <span className={styles.phase} role="status">{phase}</span>
-      <button type="button" aria-pressed={micState === 'on'} disabled={!allowed}
+      {compact?<ClassroomIconButton type="button" label={micState === 'on' ? 'Mute microphone' : micState === 'requesting' ? 'Cancel microphone request' : micState === 'error' ? 'Retry microphone' : !allowed ? 'Microphone unavailable' : 'Unmute microphone'} aria-pressed={micState === 'on'} disabled={!allowed} onClick={() => void micClick.current?.()}>{micState === 'on' ? <Mic size={17} aria-hidden="true"/> : <MicOff size={17} aria-hidden="true"/>}</ClassroomIconButton>:<button type="button" aria-pressed={micState === 'on'} disabled={!allowed}
         onClick={() => void micClick.current?.()}>
         {micState === 'on' ? <Mic size={17} /> : <MicOff size={17} />}
         {micState === 'on' ? 'Mute' : micState === 'requesting' ? 'Cancel' : micState === 'error' ? 'Retry mic' : 'Unmute'}
-      </button>
+      </button>}
       {status === 'active' && failure &&
         <button type="button" disabled={busy||phase==='Reconnecting…'||!navigator.onLine} onClick={() => setRetry(value => value + 1)}>Retry audio</button>}
       {status === 'active' && teacher && onFallback && (failure || (!simple && admitted)) &&

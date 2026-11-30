@@ -944,6 +944,13 @@
 .vibeWhiteboard .boardTools button[aria-pressed=true]{background:#eaf1ff;color:#0b5cff;border-color:#0b5cff}
 .vibeWhiteboard .boardTools button:disabled{opacity:.5}
 
+.sheet.chatSheet{display:flex;flex-direction:column;min-height:0;height:min(480px,75dvh);gap:6px;background:var(--vc-shell,#fff);color:var(--vc-ink,#14263d);border-color:var(--vc-border,#e2e8f0)}
+.chatSheet>div,.chatSheet>small,.chatSheet>form,.chatSheet>button{flex-shrink:0}
+.chatSheet>div[role=log]{flex:1 1 0;min-height:64px}
+.chatSheet>small{color:var(--vc-muted,#475569);line-height:1.35}
+.chatSheet>section{max-height:35%;overflow:auto;flex-shrink:0}
+.chatSheet .classChatHeader small{color:var(--vc-muted,#475569)}
+.chatSheet .classChatActions button{color:var(--vc-ink,#14263d)}
 .managerRoster{display:grid;gap:6px}.managerRoster>.managerTile{display:flex;align-items:center;flex-wrap:wrap;text-align:left;gap:8px;min-width:0}.managerDetail dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;font-size:12px}.managerDetail dd{margin:0;overflow-wrap:anywhere}.managerTile strong{overflow-wrap:anywhere}
 
 .viberActivityHistory{display:grid;gap:6px;list-style:none;padding:0;margin:0}.viberActivityHistory li{display:grid;gap:3px;border:1px solid #cbd5e1;padding:8px;overflow-wrap:anywhere}.viberActivityHistory time{font-size:11px;color:inherit}.viberActivityHistory [data-outcome=correct]{color:#15803d}.viberActivityHistory [data-outcome=incorrect]{color:#b91c1c}

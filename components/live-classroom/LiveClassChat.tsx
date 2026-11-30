@@ -1,13 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Flag, ShieldCheck, X } from 'lucide-react'
+import { ArrowLeft, Flag, GripVertical, MessageCircle, MoreHorizontal, Search, Settings2, Users, UserRound, X } from 'lucide-react'
+import {getSupabaseClient} from '@/lib/supabase'
 import styles from './LiveClassroom.module.css'
+import VibeChatComposer from '../vibechat/VibeChatComposer'
+import VibeChatMessageBubble from '../vibechat/VibeChatMessageBubble'
+import chatStyles from '../vibechat/VibeChat.module.css'
 import {LiveBreakoutDiscussion} from './LiveBreakoutDiscussion'
+import {LivePrivateChat} from './LivePrivateChat'
+import ui from './VibeClassChatPanel.module.css'
+import {useLiveChatOutbox} from '../vibechat/useVibeChatOutbox'
 
-type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number}
+type Message={id:string;body:string;author:string;own:boolean;hidden:boolean;sentAt:string;reports:number;canonical?:boolean}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
-type ChatResponse={enabled?:boolean;messages?:unknown}
+type ChatResponse={enabled?:boolean;messages?:unknown;conversationId?:string;scopeDenied?:boolean}
 
 function isMessage(m:unknown):m is Message {
  const v=m as Partial<Message>|null
@@ -15,21 +22,31 @@ function isMessage(m:unknown):m is Message {
    &&typeof v.own==='boolean'&&typeof v.hidden==='boolean'&&typeof v.sentAt==='string'
 }
 
-export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
+export function LiveClassChat({roomId,version,teacher,status,command,onClose,participants=[]}:{
  roomId:string
  version:number
  teacher:boolean
  status:'active'|'paused'|'ended'
  command:Command
  onClose:()=>void
+ participants?:readonly {studentId:string;name:string;unreadDm?:number}[]
 }) {
+ const [tab,setTab]=useState<'everyone'|'private'|'groups'>('everyone')
+ const [settingsOpen,setSettingsOpen]=useState(false)
+ const [privateId,setPrivateId]=useState<string|null>(null)
+ const [search,setSearch]=useState('')
+ const [messageMenu,setMessageMenu]=useState<string|null>(null)
+ const privateRecipient=participants.find(p=>p.studentId===privateId)
+ const everyoneVisible=tab==='everyone'&&!settingsOpen
  const [messages,setMessages]=useState<Message[]>([])
+ const [conversation,setConversation]=useState<{room:string;id:string}|null>(null)
+ const acknowledged=useRef('')
  const [enabled,setEnabled]=useState(false)
+ const [scopeDenied,setScopeDenied]=useState(false)
  const [draft,setDraft]=useState('')
  const [busy,setBusy]=useState(false)
  const [error,setError]=useState('')
  const [reported,setReported]=useState<string[]>([])
- const pending=useRef<{body:string;requestId:string}|null>(null)
  const inFlight=useRef(false)
  const alive=useRef(true)
 
@@ -40,12 +57,23 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
      const result=await command('chat_list',roomId) as ChatResponse
      if(!Array.isArray(result.messages)||typeof result.enabled!=='boolean')throw Error('Chat is not available')
      if(!alive.current)return
-     setEnabled(result.enabled)
+     const denied=result.scopeDenied===true
+     setScopeDenied(denied)
+     setEnabled(result.enabled&&!denied)
+     if(denied){
+       setMessages([]);setConversation(null);setDraft('');setReported([]);acknowledged.current='';setError('')
+       return
+     }
      setMessages(result.messages.filter(isMessage))
+     setConversation(typeof result.conversationId==='string'?{room:roomId,id:result.conversationId}:null)
      setError('')
    }catch(e){
-     if(alive.current)setError(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'
-       ?'Your class access has changed.':'Class chat could not sync. Check your connection.')
+     if(alive.current){
+       if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED'){
+         setScopeDenied(true);setEnabled(false);setMessages([]);setConversation(null);setDraft('');setReported([]);acknowledged.current=''
+         setError('Your class access has changed.')
+       }else setError('Class chat could not sync. Check your connection.')
+     }
    }finally {inFlight.current=false}
  },[command,roomId])
 
@@ -60,22 +88,39 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
  },[refresh])
  useEffect(()=>{void refresh()},[version,refresh])
 
- async function send(){
+ // Only acknowledge canonical messages actually rendered in a visible, focused
+ // classroom chat. Legacy message IDs never enter the VibeChat acknowledgement RPC.
+ useEffect(()=>{
+   if(!everyoneVisible||conversation?.room!==roomId)return
+   const latest=messages.filter(m=>m.canonical===true&&!m.hidden).at(-1)
+   if(!latest)return
+   const key=conversation.id+':'+latest.id
+   let cancelled=false, busy=false
+   const ack=async()=>{
+     if(cancelled||busy||acknowledged.current===key||document.visibilityState!=='visible'||!document.hasFocus()||!navigator.onLine)return
+     busy=true
+     try{
+       const {data,error}=await getSupabaseClient().rpc('vibechat_group_ack',{p_room:conversation.id,p_message:latest.id})
+       if(!cancelled&&!error&&data===true)acknowledged.current=key
+     }catch{/* A later refresh/focus event retries the existing watermark. */}
+     finally{busy=false}
+   }
+   void ack()
+   window.addEventListener('focus',ack)
+   window.addEventListener('online',ack)
+   document.addEventListener('visibilitychange',ack)
+   return()=>{cancelled=true;window.removeEventListener('focus',ack);window.removeEventListener('online',ack);document.removeEventListener('visibilitychange',ack)}
+ },[conversation,messages,roomId,everyoneVisible])
+
+ const outbox=useLiveChatOutbox(roomId,'group',null,command,()=>void refresh())
+ function send(){
    const body=draft.trim()
-   if(!body||!enabled||busy||status!=='active'||!navigator.onLine)return
-   if(pending.current?.body!==body)pending.current={body,requestId:crypto.randomUUID()}
-   setBusy(true);setError('')
-   try{
-     await command('chat_send',roomId,null,{body,requestId:pending.current.requestId})
-     pending.current=null;setDraft('')
-     await refresh()
-   }catch(e){
-     const msg=e instanceof Error?e.message:''
-     setError(msg.includes('rate_limit')?'Send less often. Try again shortly.':msg.includes('limit')?'This class chat has reached its message limit.':'Message not sent. Retry when connected.')
-   }finally{setBusy(false)}
+   if(!body||!enabled||scopeDenied||busy||status!=='active')return
+   if(outbox.enqueue(body)){setDraft('');setError('')}
+   else setError('Could not queue message. Your draft is preserved.')
  }
  async function toggle(){
-   if(!teacher||status==='ended'||busy)return
+   if(!teacher||scopeDenied||status==='ended'||busy)return
    setBusy(true)
    try{
      const result=await command('chat_toggle',roomId,null,{enabled:!enabled}) as {enabled?:boolean}
@@ -100,30 +145,59 @@ export function LiveClassChat({roomId,version,teacher,status,command,onClose}:{
    finally{setBusy(false)}
  }
 
- return <section className={styles.sheet} role="dialog" aria-label="Class chat" aria-modal="false">
-   <div className={styles.sheetTitle}><strong><ShieldCheck size={17} aria-hidden="true"/> Class chat</strong>
-     <button type="button" aria-label="Close class chat" onClick={onClose}><X size={18}/></button></div>
-   <small>Only learners admitted to this Live class can participate. The teacher can close chat or hide messages.</small>
-   {teacher&&<button type="button" disabled={busy||status==='ended'} onClick={()=>void toggle()}>{enabled?'Close learner chat':'Enable class chat'}</button>}
-   <LiveBreakoutDiscussion roomId={roomId} teacher={teacher} status={status} command={command}/>
-   {!enabled&&<p role="status">Class chat is closed by the teacher.</p>}
-   <div className={styles.chatMessages} role="log" aria-live="polite" aria-relevant="additions text">
-     {enabled&&!messages.length&&<p>There are no class messages yet.</p>}
-     {messages.map(m=><div key={m.id} className={styles.classChatEntry}>
-       <div className={styles.classChatHeader}><strong>{m.author}{m.own?' · You':''}</strong>
+ return <section className={styles.sheet+" "+styles.chatSheet+" "+chatStyles.embedded+" "+ui.panel} role="dialog" aria-label="Class chat" aria-modal="false">
+   <header className={ui.header}>
+     <button type="button" className={ui.dragHandle} data-chat-drag-handle aria-label="Move chat popup with arrow keys" title="Move chat popup"><GripVertical size={17}/></button>
+     {settingsOpen||privateRecipient?<button type="button" className={ui.icon} aria-label="Back" title="Back" onClick={()=>{if(settingsOpen)setSettingsOpen(false);else setPrivateId(null)}}><ArrowLeft size={19}/></button>:<MessageCircle size={21} className={ui.blue} aria-hidden="true"/>}
+     <div className={ui.heading}><strong>{settingsOpen?'Chat settings':privateRecipient?.name??(tab==='private'&&!teacher?'Teacher':'Class chat')}</strong><small>{settingsOpen?'Permissions':privateRecipient||tab==='private'&&!teacher?'Private conversation':'Live classroom'}</small></div>
+     {teacher&&!settingsOpen&&<button type="button" className={ui.icon} aria-label="Chat settings" title="Chat settings" onClick={()=>setSettingsOpen(true)}><Settings2 size={19}/></button>}
+     <button type="button" className={ui.icon} aria-label="Close class chat" title="Close popup" onClick={onClose}><X size={19}/></button>
+   </header>
+   {!settingsOpen&&!privateRecipient&&<nav className={ui.tabs} aria-label="Chat channels">
+     <button type="button" aria-pressed={tab==='everyone'} onClick={()=>{setTab('everyone');setMessageMenu(null)}}><MessageCircle size={15}/>Everyone</button>
+     <button type="button" aria-pressed={tab==='private'} onClick={()=>{setTab('private');setMessageMenu(null)}}><UserRound size={15}/>Private</button>
+     <button type="button" aria-pressed={tab==='groups'} onClick={()=>{setTab('groups');setMessageMenu(null)}}><Users size={15}/>Groups</button>
+   </nav>}
+   {settingsOpen?<div className={ui.view}>
+     <div className={ui.section}>Permissions</div>
+     <div className={ui.setting}><div><strong>Class messaging</strong><small>Allow Vibers to message everyone</small></div><button type="button" className={ui.switch} role="switch" aria-label="Class messaging" aria-checked={enabled} disabled={busy||scopeDenied||status==='ended'} onClick={()=>void toggle()}/></div>
+     {error&&<p className={ui.notice} role="alert">{error}</p>}
+     <div className={ui.footer}><button type="button" className={ui.primary} onClick={()=>setSettingsOpen(false)}>Done</button></div>
+   </div>:tab==='private'?<div className={ui.view}>
+     {teacher&&!privateRecipient?<><div className={ui.search}><Search size={16}/><input aria-label="Search Vibers" placeholder="Search Vibers" value={search} onChange={e=>setSearch(e.target.value)}/></div>
+       <div className={ui.list}>{participants.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())).map(p=><button key={p.studentId} type="button" className={ui.listRow} onClick={()=>setPrivateId(p.studentId)}><span className={ui.avatar}>{p.name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()}</span><span className={ui.detail}><strong>{p.name}</strong><small>In class</small></span>{!!p.unreadDm&&<span className={ui.badge}>{p.unreadDm}</span>}</button>)}
+       {!participants.filter(p=>p.name.toLowerCase().includes(search.toLowerCase())).length&&<div className={ui.empty}><UserRound size={25}/><strong>{search?'No matching Vibers':'No Vibers yet'}</strong><small>{search?'Try another name.':'Joined Vibers appear here.'}</small></div>}</div></>:<div className={ui.privateThread}><LivePrivateChat key={roomId+':'+(privateRecipient?.studentId??'self')} roomId={roomId} teacher={teacher} recipient={privateRecipient??null} status={status} command={command} onClose={()=>{setPrivateId(null);if(!teacher)setTab('everyone')}}/></div>}
+   </div>:tab==='groups'?<LiveBreakoutDiscussion roomId={roomId} teacher={teacher} status={status} command={command}/>:<>
+   {scopeDenied?<p className={ui.notice} role="status">Class chat is unavailable for this account.</p>:!enabled&&<p className={ui.notice} role="status">Class messaging is paused.</p>}
+   <div className={chatStyles.messages} role="log" aria-live="polite" aria-relevant="additions text">
+     {enabled&&!messages.length&&!outbox.items.length&&<div className={ui.empty}><MessageCircle size={27}/><strong>No messages yet</strong><small>Start the conversation.</small></div>}
+     {messages.map(m=><VibeChatMessageBubble key={m.id} mine={m.own}>
+       <div className={styles.classChatHeader}><strong>{m.own?'You':m.author}</strong>
          <small>{Number.isFinite(Date.parse(m.sentAt))?new Date(m.sentAt).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'}):''}</small></div>
        <p>{m.hidden?<em>Hidden by teacher</em>:m.body}</p>
-       {teacher?<div className={styles.classChatActions}>{m.reports>0&&<small>{m.reports} reported</small>}{!m.hidden&&<button type="button" disabled={busy} onClick={()=>void hide(m.id)}>Hide message</button>}</div>
-         :!m.own&&!reported.includes(m.id)&&<button type="button" disabled={busy} onClick={()=>void report(m.id)}><Flag size={13}/> Report</button>}
+       {((teacher&&!m.hidden)||(!teacher&&!m.own&&!reported.includes(m.id)))&&<div className={ui.actions}>
+         <button type="button" className={ui.icon} aria-label="Message actions" title="Message actions" aria-expanded={messageMenu===m.id} onClick={()=>setMessageMenu(v=>v===m.id?null:m.id)}><MoreHorizontal size={16}/></button>
+         {messageMenu===m.id&&<div className={ui.actionMenu}>
+           {!m.hidden&&<button type="button" onClick={()=>{void navigator.clipboard.writeText(m.body).catch(()=>setError('Could not copy message.'));setMessageMenu(null)}}>Copy</button>}
+           {teacher?<button type="button" disabled={busy} onClick={()=>{setMessageMenu(null);void hide(m.id)}}>Hide message</button>:<button type="button" disabled={busy} onClick={()=>{setMessageMenu(null);void report(m.id)}}><Flag size={13}/> Report</button>}
+         </div>}
+       </div>}
+       {teacher&&m.reports>0&&<small>{m.reports} reported</small>}
        {!teacher&&reported.includes(m.id)&&<small role="status">Reported to teacher</small>}
-     </div>)}
+     </VibeChatMessageBubble>)}
+     {outbox.items.map(item=><VibeChatMessageBubble key={item.id} mine>
+       <p>{item.body}</p><small>{item.failed?'Needs attention':!outbox.online?'Queued offline':item.attempts?'Retrying…':'Sending…'}</small>
+       {item.failed&&<div className={styles.classChatActions}><button type="button" disabled={scopeDenied||!enabled||status!=='active'} onClick={()=>outbox.retry(item.id)}>Retry</button><button type="button" onClick={()=>outbox.discard(item.id)}>Remove</button></div>}
+     </VibeChatMessageBubble>)}
    </div>
+   {!outbox.online&&<small role="status">Offline · messages will send when you reconnect.</small>}
+   {!outbox.storageAvailable&&outbox.items.length>0&&<p role="alert">Messages are queued in memory only. Keep this tab open until they send.</p>}
    {error&&<p role="alert">{error}</p>}
-   {enabled&&status==='active'&&<form onSubmit={e=>{e.preventDefault();void send()}}>
-     <label>Message the class<textarea maxLength={500} required value={draft} disabled={busy} onChange={e=>setDraft(e.target.value)} placeholder="Ask or share with your class…"/></label>
-     <button type="submit" className={styles.primary} disabled={busy||!draft.trim()}>{busy?'Sending…':'Send to class'}</button>
-   </form>}
+   {enabled&&!scopeDenied&&status==='active'&&<VibeChatComposer label="Message the class" sendLabel="Send to class" maxLength={500} body={draft}
+     disabled={busy} sending={busy||!outbox.ready} onChange={setDraft} placeholder="Message the class…"
+     onSubmit={e=>{e.preventDefault();void send()}}/>}
    {status==='paused'&&<small>Sending is paused until the teacher resumes the session.</small>}
    {status==='ended'&&<small>The class has ended. Chat is read-only.</small>}
+   </>}
  </section>
 }
