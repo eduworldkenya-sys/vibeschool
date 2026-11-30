@@ -1,16 +1,14 @@
-
-.launch{min-height:100dvh;display:flex;flex-direction:column;color:#15243a;background:#f1f4f8;font-family:var(--font-jakarta),system-ui,sans-serif}
-.header{display:flex;align-items:center;gap:16px;padding:18px clamp(18px,4vw,52px);border-bottom:1px solid #e2e8f0;background:#fff}
-.brand{font-size:20px;font-weight:800}
-.product{color:#1955cb;font-weight:700;border-left:1px solid #d6dfeb;padding-left:16px}
-.hero{display:grid;justify-items:center;align-content:center;flex:1;gap:16px;padding:36px 20px;text-align:center}
-.hero h1{margin:0;font-size:clamp(32px,6vw,62px);line-height:1.1;letter-spacing:-.04em}
-.hero p{max-width:36rem;margin:0;color:#475569;overflow-wrap:anywhere}
-.lesson{width:min(100%,360px);display:grid;gap:10px}
-.lesson label{display:grid;gap:6px;text-align:left;font-weight:600}
-.lesson input{width:100%;min-height:44px;padding:9px 12px;border:1px solid #aab9cc;border-radius:8px;background:#fff;color:inherit;font:inherit}
-.go,.actions a,.actions button{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 16px;border:1px solid #aab9cc;border-radius:8px;background:#fff;color:#15243a;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
-.hero .go{background:#1955cb;border-color:#1955cb;color:#fff}
-.go:disabled,.actions button:disabled{opacity:.6;cursor:default}
+.launch{min-height:100dvh;position:relative;isolation:isolate;display:flex;flex-direction:column;color:white;overflow:hidden;font-family:var(--font-jakarta),system-ui,sans-serif;background:radial-gradient(ellipse at 95% 105%,#087cf5 0%,transparent 47%),radial-gradient(ellipse at 0% 110%,#104ee9 0%,transparent 48%),linear-gradient(155deg,#07122f 0%,#091b50 60%,#0b2b82 100%)}
+.launch:after{content:'';position:absolute;z-index:-1;bottom:-18%;left:-12%;width:124%;height:35%;background:linear-gradient(135deg,#1035b9,#0077ed 70%,#16a0ff);border-radius:55% 70% 0 0;transform:rotate(-7deg);opacity:.75;pointer-events:none}
+.header{display:flex;align-items:center;gap:clamp(12px,2vw,24px);padding:clamp(16px,3vw,28px) clamp(18px,4vw,52px);border-bottom:1px solid #ffffff24}
+.brand{font-size:clamp(19px,2.5vw,29px);font-weight:800;letter-spacing:-.04em}
+.product{font-weight:650;font-size:clamp(16px,2vw,24px);border-left:1px solid #ffffff40;padding-left:clamp(12px,2vw,24px)}
+.hero{display:grid;justify-items:center;align-content:center;flex:1;gap:16px;padding:32px 20px 12vh;text-align:center}
+.go{display:flex;align-items:center;justify-content:center;gap:16px;width:min(420px,100%);min-height:88px;padding:18px 24px;border:1px solid #56a7ff;border-radius:16px;background:linear-gradient(180deg,#0871e8,#0644d7);color:white;font:inherit;font-size:clamp(26px,5vw,42px);font-weight:800;box-shadow:0 12px 60px #0057ff50;cursor:pointer}
+.go svg{width:34px;height:34px}
+.join,.actions button{color:white;background:transparent;font:inherit;font-weight:650;padding:12px 22px;border:1px solid #ffffff45;border-radius:10px;display:flex;gap:8px;align-items:center;cursor:pointer}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
-.go:focus-visible,.actions a:focus-visible,.actions button:focus-visible,.lesson input:focus-visible{outline:3px solid #1955cb;outline-offset:3px}
+.hero p{max-width:36rem;margin:0;overflow-wrap:anywhere}
+.go:disabled,.actions button:disabled{opacity:.6;cursor:default}
+.go:focus-visible,.join:focus-visible,.actions button:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+@media(max-width:560px){.header{gap:9px;padding:15px 12px}.header .brand{font-size:19px}.product{font-size:14px;padding-left:9px}.hero{padding-bottom:10vh}.go{min-height:76px;border-radius:12px}}
