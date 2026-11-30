@@ -981,3 +981,18 @@
   color: #172033;
   font-size: 12px;
 }
+
+/* Private VibeStudio — shared preparation editor, quiet white/blue workspace. */
+.studioPage[data-vibe-studio=true]{padding:0;background:#f1f4f8;color:#17233e}
+.studioPage[data-vibe-studio=true]>.teachingLibrary{width:100%;max-width:none;gap:0;min-height:100dvh;padding:0 18px 18px;box-sizing:border-box}
+.studioPage[data-vibe-studio=true] .studioHeader{position:sticky;top:0;z-index:12;min-height:59px;background:#fff;margin:0 -18px;padding:8px 18px;border-bottom:1px solid #e2e8f0;box-sizing:border-box}
+.studioPage[data-vibe-studio=true] .studioHeader h1{font-size:20px;letter-spacing:-.03em}
+.studioPage[data-vibe-studio=true] .studioHomeNav,.studioPage[data-vibe-studio=true] .studioTabs{background:white;border:1px solid #e2e8f0;border-radius:7px;padding:5px;margin:8px 0}
+.studioPage[data-vibe-studio=true] .studioTabs button[aria-pressed=true],.studioPage[data-vibe-studio=true] .studioHomeNav button[aria-pressed=true]{background:#e7efff;color:#0754d1;border-color:#aac6ff}
+.studioPage[data-vibe-studio=true] .studioCanvasArea{border:1px solid #e2e8f0;background:#eef2f6;border-radius:0;min-height:0;padding:6px}
+.studioPage[data-vibe-studio=true] .studioSection[data-studio-editor=true]:not([hidden]){gap:8px}
+.studioPage[data-vibe-studio=true] .studioFooter{position:sticky;bottom:0;background:#fff;border-top:1px solid #e2e8f0;padding:8px;z-index:11}
+.studioPage[data-vibe-studio=true] .studioFooter .primary{background:#2563eb;color:white;border-color:#2563eb}
+@media(max-width:600px){.studioPage[data-vibe-studio=true]>.teachingLibrary{padding:0 8px 8px}.studioPage[data-vibe-studio=true] .studioHeader{margin:0 -8px;padding:6px 8px}.studioPage[data-vibe-studio=true] .studioTabs{overflow:auto}}
+:global([data-vs-theme=dark]) .studioPage[data-vibe-studio=true]{background:#162030;color:#e5edf9}
+:global([data-vs-theme=dark]) .studioPage[data-vibe-studio=true] :is(.studioHeader,.studioHomeNav,.studioTabs,.studioFooter){background:#111827;border-color:#334155}

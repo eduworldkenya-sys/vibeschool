@@ -36,3 +36,17 @@ test('whiteboard uses canonical board state and sharing; resources are an overla
  const css=readFileSync('components/live-classroom/LiveClassroom.module.css','utf8')
  assert.match(css,/\.objectBoard\[data-floating-tools\]>\.board\{[^}]*max-height:none/)
 })
+
+test('Teaching Studio entry and live shell use real actions, not prototype simulations',()=>{
+ const launch=readFileSync('components/live-classroom/VibeClassLaunch.tsx','utf8')
+ const shell=readFileSync('components/live-classroom/VibeClassRoom.tsx','utf8')
+ const css=readFileSync('components/live-classroom/VibeClassRoom.module.css','utf8')
+ assert.match(launch,/Open private studio/)
+ assert.match(launch,/onGoLive\(typeof title/)
+ assert.match(launch,/\/onlineteacherv1\/join/)
+ assert.match(shell,/label="Open slides workspace"[^\n]*onOpenWorkspace\('slides'\)/)
+ assert.match(shell,/label="Open whiteboard workspace"[^\n]*onOpenWorkspace\('board'\)/)
+ assert.match(shell,/Nothing is being presented/)
+ assert.match(css,/--studio-bg:#f1f4f8/)
+ assert.match(css,/\.dockWrap,\.dockWrap\[data-docked=true\]\{width:100%/)
+})

@@ -1048,7 +1048,7 @@ try{
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
  await lp.getByRole('main',{name:'VibeClass'}).waitFor()
  await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
- await button(lp,'Prepare a session').waitFor()
+ await button(lp,'Open private studio').waitFor()
  await lp.getByRole('button',{name:'Join a class'}).click()
  const joinDialog=lp.getByRole('dialog',{name:'Join a class',exact:true})
  await joinDialog.getByRole('textbox',{name:'Class link or room ID'}).fill('https://example.invalid/onlineteacherv1/join?room=11111111-1111-1111-1111-111111111111')
