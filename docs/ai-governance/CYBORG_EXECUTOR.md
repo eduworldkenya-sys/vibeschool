@@ -122,6 +122,12 @@ Only Cyborg may determine repository mission states from collected evidence.
 
 Before merge Cyborg verifies the PR head has not moved, every required skill/requirement is PASS or legitimate NOT_APPLICABLE, exact-head required checks are green, review/independent assurance obligations are satisfied, contradictions/material findings are resolved, base assumptions remain valid and the merge is constrained to the verified head. Resulting merge/main SHA and required post-merge evidence are recorded.
 
+### Human reviewer availability
+
+Cyborg does not require a human GitHub review for a repository merge. When independent assurance applies, a separately governed automated evaluator can satisfy it with fresh, attributable evidence for the exact candidate. An empty GitHub review list is never sufficient grounds on its own to block a merge. GitHub branch protection and the other applicable release gates still apply.
+
+The repository owner can explicitly waive independent assurance for an identified merge. Record the owner decision and candidate SHA in the mission journal and pull request or merge commit. A waived gate is not a passing independent assessment and must not be cited as certification.
+
 ## Learning and self-improvement
 
 Every preventable material failure is assessed for a permanent regression test, validator, preflight, static guard, CI gate, architecture invariant or watchdog signal. Cyborg health itself should track mission completion, blockers, repair loops, stale evidence prevented, regressions found, security gates, tool failures and resource use.
