@@ -51,17 +51,15 @@ $cue$;
  END IF;
  src:=replace(src,anchor,replacement||anchor);
  anchor := $a$
-    'presentedSeq',room.presented_seq);
-  return result;$a$;
+    'presentedSeq',room.presented_seq);$a$;
  replacement := $projection$
     'presentedSeq',room.presented_seq);
  result := result || jsonb_build_object('presentationCue',
-   case when room.mode='open' and room.status='active' and room.presentation_cue->>'promptId'=room.current_prompt::text
+   case when room.mode='open' and room.status='active' and room.expires_at>now() and room.presentation_cue->>'promptId'=room.current_prompt::text
       and room.presentation_cue_at>clock_timestamp()-interval '3 seconds'
       then room.presentation_cue||jsonb_build_object('remainingMs',
          greatest(0,floor(extract(epoch from room.presentation_cue_at+interval '3 seconds'-clock_timestamp())*1000))::integer)
-      else null end);
- return result;$projection$;
+      else null end);$projection$;
  IF (length(src)-length(replace(src,anchor,'')))/length(anchor)<>1 THEN
    RAISE EXCEPTION 'Unexpected canonical snapshot projection';
  END IF;
