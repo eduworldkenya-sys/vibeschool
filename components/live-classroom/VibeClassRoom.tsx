@@ -6,6 +6,7 @@ import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
 import ClassroomIconButton from './ClassroomIconButton'
+import {attachCanvasOverlay} from './CanvasOverlayController'
 import panel from './VibersPanel.module.css'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
@@ -33,7 +34,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     setPrivateId(null);setDialog(next)
   }
   useEffect(()=>{
-    if(!dialog||dialog==='end')return
+    if(!dialog||dialog==='end'||dialog==='chat')return
     const position=()=>{
       const dock=dockRef.current,popup=popupRef.current,trigger=activeTrigger.current
       if(!dock||!popup)return
@@ -49,12 +50,27 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     return()=>{window.removeEventListener('resize',position);observer.disconnect()}
   },[dialog])
   useEffect(()=>{
-    if(!dialog||dialog==='end')return
+    if(!dialog||dialog==='end'||dialog==='chat')return
     const outside=(event:PointerEvent)=>{
       if(event.target instanceof Node&&!dockRef.current?.contains(event.target)){setPrivateId(null);setDialog(null)}
     }
     document.addEventListener('pointerdown',outside)
     return()=>document.removeEventListener('pointerdown',outside)
+  },[dialog])
+  useEffect(()=>{
+    if(dialog!=='chat')return
+    const popup=popupRef.current,room=popup?.closest('main')
+    const handle=popup?.querySelector<HTMLElement>('[data-chat-drag-handle]')
+    if(!popup||!room||!handle)return
+    const media=window.matchMedia('(min-width: 601px) and (pointer: fine)')
+    let controller:ReturnType<typeof attachCanvasOverlay>|null=null
+    const configure=()=>{
+      controller?.dispose();controller=null
+      popup.style.left='auto';popup.style.top='';popup.style.right='';popup.style.bottom=''
+      if(media.matches)controller=attachCanvasOverlay(room,popup,handle)
+    }
+    configure();media.addEventListener('change',configure)
+    return()=>{controller?.dispose();media.removeEventListener('change',configure)}
   },[dialog])
   const [link,setLink]=useState('')
   const [feedback,setFeedback]=useState('')
@@ -91,7 +107,7 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
         <ClassroomIconButton type="button" label="Hide controls" disabled={status==='paused'} onClick={()=>{setDialog(null);setHideDock(true)}}><ChevronDown size={20} aria-hidden="true"/></ClassroomIconButton>
       </footer>
       {hideDock&&<button className={styles.retrieve} type="button" onClick={()=>setHideDock(false)}><ChevronUp size={18}/> Show controls</button>}
-      {dialog&&dialog!=='end'&&<div ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
+      {dialog&&dialog!=='end'&&<div key={dialog} ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog}>
         {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><strong className={dialog==='learners'?panel.heading:undefined}>{dialog==='learners'?<>Vibers <span className={panel.count}>{participants.length}</span></>:dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':'More tools'}</strong>{dialog==='learners'&&<div className={panel.headerActions}><ClassroomIconButton type="button" label="Open heatmap" onClick={()=>{setPrivateId(null);setViberView('heatmap')}}><BarChart3 size={18}/></ClassroomIconButton><ClassroomIconButton type="button" label="Minimize Vibers" onClick={closePopup}><Minus size={18}/></ClassroomIconButton></div>}<button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
         {dialog==='learners'&&<>{privateViber?privateChat(privateViber,()=>setPrivateId(null)):<>
           <ClassroomManager compact={{view:viberView,onView:setViberView,waiting,waitingError,onAdmission,onInvite:()=>toggle('invite'),voice:voicePanel}} participants={participants} activityActive={activityActive} currentPrompt={currentPrompt} history={history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>
