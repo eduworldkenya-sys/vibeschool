@@ -20,6 +20,9 @@ begin
   if new.status <> 'paused' or new.teaching_mode <> 'online' then
    raise exception 'Online-only listings cannot grant school publication' using errcode='42501';
   end if;
+  if new.online_published and not public.mini_verified_adult(new.profile_id) then
+   raise exception 'Public creator age eligibility required' using errcode='42501';
+  end if;
  elsif new.online_published then
   raise exception 'Online-only publication flag requires an Online listing' using errcode='42501';
  end if;
