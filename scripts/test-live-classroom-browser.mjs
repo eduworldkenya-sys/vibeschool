@@ -1490,6 +1490,7 @@ try{
  await button(st,'Exit rehearsal').click()
  await button(st,'Resume Earlier invited class').click()
  await dialog(st).waitFor()
+ await button(st,'Preview slides').click()
  await button(st,'Prepare slides').click()
  await st.getByRole('heading',{name:'Untitled slide',exact:true}).first().waitFor()
  assert.equal(await st.getByRole('heading',{name:'Equivalent fractions',exact:true}).count(),0)
