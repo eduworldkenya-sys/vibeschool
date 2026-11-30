@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag } from 'lucide-react'
+import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag, Plus } from 'lucide-react'
 import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/listings'
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
 import VibeClassAccountMenu from '@/components/live-classroom/VibeClassAccountMenu'
@@ -31,6 +31,38 @@ export default function OnlineMarketplace() {
  const [selected,setSelected]=useState<DemoTutor|null>(null)
  const [saved,setSaved]=useState<string[]>([])
  const dialog=useRef<HTMLDialogElement>(null)
+ const editor=useRef<HTMLDialogElement>(null)
+ const [profile,setProfile]=useState({name:'',topics:'',bio:'',rate:''})
+ const [profileBusy,setProfileBusy]=useState(false)
+ const [profileEditable,setProfileEditable]=useState(false)
+ const [profileMessage,setProfileMessage]=useState('')
+ const endpoint='/api/onlineteacherv1/marketplace/profile'
+ async function editProfile(){
+  if(!data?.signedIn){window.location.assign('/login?redirect='+encodeURIComponent(route));return}
+  if(profileBusy)return
+  setProfileBusy(true);setProfileEditable(false);setProfileMessage('Loading your profile…');editor.current?.showModal()
+  try{
+   const response=await fetch(endpoint,{cache:'no-store'})
+   const result=await response.json()
+   if(!response.ok)throw Error(result.error||'Could not load profile.')
+   const p=result.profile
+   setProfile(p?{name:p.name,topics:p.topics.join(', '),bio:p.bio,rate:p.rate===null?'':String(p.rate)}:{name:'',topics:'',bio:'',rate:''})
+   setProfileEditable(!p||p.editable===true)
+   setProfileMessage(p&&!p.editable?'Your existing shared listing is preserved. Online editing will be available when the two marketplace surfaces are isolated.':'Describe your own expertise. Your draft is private until public publishing is enabled.')
+  }catch(e){setProfileMessage(e instanceof Error?e.message:'Could not load profile.')}
+  finally{setProfileBusy(false)}
+ }
+ async function saveProfile(){
+  if(profileBusy||!profileEditable)return
+  setProfileBusy(true);setProfileMessage('')
+  try{
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:profile.name,topics:profile.topics.split(',').map(t=>t.trim()).filter(Boolean),bio:profile.bio,rate:profile.rate===''?null:Number(profile.rate)})})
+   const result=await response.json()
+   if(!response.ok)throw Error(result.error||'Could not save your profile.')
+   setProfileMessage('Your private VibeTutor profile draft was saved.')
+  }catch(e){setProfileMessage(e instanceof Error?e.message:'Could not save profile.')}
+  finally{setProfileBusy(false)}
+ }
  useEffect(()=>{
   let active=true
   setError(false);setData(null)
@@ -76,7 +108,7 @@ export default function OnlineMarketplace() {
    <Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu/>{data&&!data.signedIn&&<Link className={styles.button} href={signIn}>Sign in</Link>}
   </div></header>
   <main className={styles.wrap}>
-   <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div></div>
+   <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div><button type="button" className={styles.button} onClick={()=>void editProfile()}><Plus size={17}/> My VibeTutor profile</button></div>
    {view!=='Classes'&&view!=='Saved'&&<><div className={styles.searchRow}><label className={styles.search}><Search size={20}/><input aria-label="Search marketplace" placeholder="Search a topic, skill, question or expert" value={query} onChange={e=>setQuery(e.target.value)} type="search"/></label><button type="button" className={styles.button} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={18}/> Filters</button></div>
     <div className={styles.categories} aria-label="Topics"><button type="button" aria-pressed={!category} onClick={()=>setCategory('')}><Globe size={17}/>All topics</button>{topics.map(([key,topic])=><button type="button" key={key} aria-pressed={key===category} onClick={()=>setCategory(category===key?'':key)}><Tag size={17}/>{topic.label}</button>)}</div>
     {filters&&<div className={styles.filters}><label>Maximum hourly rate (KSh)<input type="number" min="0" value={maxRate} onChange={e=>setMaxRate(e.target.value)}/></label><label>Sort<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Default</option><option value="price">Price: low to high</option><option value="name">Name A–Z</option></select></label><button type="button" className={styles.button} onClick={()=>{setQuery('');setCategory('');setMaxRate('');setSort('recommended')}}>Reset</button></div>}</>}
@@ -89,5 +121,19 @@ export default function OnlineMarketplace() {
   </main>
   <nav className={styles.mobile} aria-label="Mobile marketplace navigation">{tabs.map(([t,Icon])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}><Icon size={21}/>{t}</button>)}</nav>
   <dialog className={styles.dialog} ref={dialog} onClose={()=>setSelected(null)} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-labelledby="online-expert-title">{selected&&<><div className={styles.dialogTop}><h2 id="online-expert-title">{selected.name}</h2><button className={styles.button} aria-label="Close profile" onClick={close}><X size={20}/></button></div><div className={styles.dialogBody}><p className={styles.credential}><Shield size={15}/> Profile information is self-described.</p><h3>About</h3><p>{selected.bio||'No biography provided.'}</p><h3>Topics</h3><div className={styles.tags}>{selected.subjects.map((s,i)=><span key={i}>{s}</span>)}</div><h3>Availability</h3><p>{selected.days.join(', ')||'Contact for availability'}</p><p><strong>{price(selected.rateKes)}</strong></p><div className={styles.foot}>{!data?.signedIn?<Link className={styles.primary} href={signIn}>Sign in</Link>:null}<button className={styles.button} onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove saved expert':'Save expert'}</button></div></div></>}</dialog>
+  <dialog className={styles.dialog} ref={editor} aria-labelledby="online-profile-title" onCancel={e=>{if(profileBusy)e.preventDefault()}}>
+   <div className={styles.dialogTop}><h2 id="online-profile-title">My VibeTutor profile</h2><button type="button" className={styles.button} disabled={profileBusy} aria-label="Close profile editor" onClick={()=>editor.current?.close()}><X size={20}/></button></div>
+   <div className={styles.dialogBody}><p role="status">{profileMessage}</p>
+    <form className={styles.editor} onSubmit={e=>{e.preventDefault();void saveProfile()}}>
+     <fieldset disabled={profileBusy||!profileEditable}>
+      <label>Display name<input required maxLength={70} value={profile.name} onChange={e=>setProfile({...profile,name:e.target.value})}/></label>
+      <label>Topics you teach<input required maxLength={1620} placeholder="Your own topics, separated by commas" value={profile.topics} onChange={e=>setProfile({...profile,topics:e.target.value})}/></label>
+      <label>About you<textarea maxLength={1200} rows={5} placeholder="Introduce yourself, your title, experience and expertise in your own words" value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})}/></label>
+      <label>Hourly rate (KSh, optional)<input type="number" min={1} max={1000000} value={profile.rate} onChange={e=>setProfile({...profile,rate:e.target.value})}/></label>
+      <button className={styles.primary} type="submit">Save profile draft</button>
+     </fieldset>
+    </form>
+   </div>
+  </dialog>
  </div>
 }
