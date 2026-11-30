@@ -78,6 +78,7 @@ begin
   if bound_room is null or not exists(select 1 from vibe_live.sessions where id=bound_room and teacher_id=caller and mode='open' and class_id is null and status='active') then
    raise exception 'online_schedule_invalid_room';
   end if;
+  update vibe_live.sessions set expires_at=least(expires_at,e.ends_at) where id=bound_room;
   update vibe_live.online_class_events set room_id=bound_room where id=e.id;
   return jsonb_build_object('room_id',bound_room);
  end if;

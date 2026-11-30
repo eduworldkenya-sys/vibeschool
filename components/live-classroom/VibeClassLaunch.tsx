@@ -26,7 +26,7 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
       <button className={styles.go} type="button" disabled={busy||!online} aria-busy={busy} title={resuming?'Resume your live class':undefined} onClick={()=>onGoLive?onGoLive(preparedTitle||''):setRequest({mode:'login',destination:'/onlineteacherv1'})}><Video aria-hidden="true"/>Go Live</button>
       <button className={styles.join} type="button" onClick={()=>setRequest({mode:'join'})}><Users size={20} aria-hidden="true"/>Join a class</button>
       {(onPrepare||onRehearse)&&<div className={styles.actions}>
-        {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Prepare a session</button>}
+        {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Open private studio</button>}
         {onRehearse&&<button type="button" onClick={onRehearse} disabled={busy}>Rehearse privately</button>}
       </div>}
       <Link href="/onlineteacherv1?marketplace=1">VibeTutor Marketplace</Link>

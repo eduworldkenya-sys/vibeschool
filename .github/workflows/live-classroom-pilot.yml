@@ -33,13 +33,16 @@ on:
       - 'scripts/test-live-tuition-booking.mjs'
       - 'scripts/test-vibetutor-online-publication.mjs'
       - 'scripts/test-vibetutor-online-live-discovery.mjs'
+      - 'scripts/test-vibetutor-online-room-integration.mjs'
       - 'components/vibetutor/OnlineLiveDiscovery.ts'
       - 'components/vibetutor/OnlineMarketplace.tsx'
-      - 'docs/vibetutor/online-publication.candidate.sql'
+      - 'docs/vibetutor/online-*.candidate.sql'
       - 'components/vibetutor/ScheduledLiveClassroom.tsx'
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-presentation-cue.mjs'
+      - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
       - 'supabase/migrations/20261130132000_live_public_studio_access.sql'
       - 'scripts/test-vibechat-classroom-authority.mjs'
@@ -56,9 +59,10 @@ on:
       - 'scripts/test-live-tuition-booking.mjs'
       - 'scripts/test-vibetutor-online-publication.mjs'
       - 'scripts/test-vibetutor-online-live-discovery.mjs'
+      - 'scripts/test-vibetutor-online-room-integration.mjs'
       - 'components/vibetutor/OnlineLiveDiscovery.ts'
       - 'components/vibetutor/OnlineMarketplace.tsx'
-      - 'docs/vibetutor/online-publication.candidate.sql'
+      - 'docs/vibetutor/online-*.candidate.sql'
       - 'components/vibetutor/ScheduledLiveClassroom.tsx'
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
@@ -74,6 +78,8 @@ on:
       - 'scripts/test-live-mesh.mjs'
       - 'scripts/test-live-mesh-browser.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-presentation-cue.mjs'
+      - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
       - 'supabase/migrations/20261130132000_live_public_studio_access.sql'
       - 'scripts/test-vibechat-classroom-authority.mjs'
@@ -98,8 +104,14 @@ jobs:
         run: node --experimental-strip-types scripts/test-vibetutor-online-live-discovery.mjs
       - name: Verify isolated Online VibeTutor public listing authority
         run: node scripts/test-vibetutor-online-publication.mjs
+      - name: Verify scheduled events through the canonical classroom command
+        run: node scripts/test-vibetutor-online-room-integration.mjs
       - name: Exercise actual SQL migration and adversarial access paths
         run: node scripts/test-live-classroom-pilot.mjs
+      - name: Verify authorized ephemeral presentation cues
+        run: node scripts/test-live-presentation-cue.mjs
+      - name: Verify native Teaching Studio controls and private draft contract
+        run: node --test scripts/test-vibeclass-teaching-studio.mjs
       - name: Verify public hosting and adult learner admission
         run: node --test scripts/test-live-public-studio.mjs
       - name: Verify private persistent VibeChat class scope and group binding
