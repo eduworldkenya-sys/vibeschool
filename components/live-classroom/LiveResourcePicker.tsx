@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { LIVE_LEARNER_ASSET_KINDS, LIVE_SCHOOL_GRADE_LABELS, liveResourcePages, readableLiveResourceText } from '@/lib/live/resourcePresentation'
 import styles from './LiveResourcePicker.module.css'
 import design from './VibeResourcePanel.module.css'
-import {BookOpen,Search,ChevronLeft,ChevronRight,Lock} from 'lucide-react'
+import {BookOpen,ChevronLeft,ChevronRight,Lock} from 'lucide-react'
 import ClassroomIconButton from './ClassroomIconButton'
 import {resourcePageRange,resourceSearchFilter,splitResourcePage,certifiedVersionId,resourceRequestIsCurrent} from '@/lib/live/resourceSearch'
 import { TeachingDiagram, SLIDE_DIAGRAMS, diagramLabel, encodeSlide, type LiveSlide, type SlideDiagram } from './LiveSlideCanvas'
@@ -36,7 +36,7 @@ type SchemeLink = { scheme_lesson_id: string | null; resource_id: string | null;
 type ReleasedRoot = { id: string; title: string; subject: string | null; grade: string | null; learning_resource_versions: unknown }
 
 export function LiveResourcePicker({
-  classId, lessonPlanId, schemeLessonId, canPresent, onPresent, onClose, onPrepare, dualActions=false, canPrepare=true, linkedOnly=false, compact=false,onPresentSlide,
+  classId, lessonPlanId, schemeLessonId, canPresent, onPresent, onClose, onPrepare, dualActions=false, canPrepare=true, linkedOnly=false, compact=false,onPresentSlide,initialQuery='',
 }: {
   classId: string | null
   lessonPlanId: string | null
@@ -49,10 +49,11 @@ export function LiveResourcePicker({
   canPrepare?: boolean
   linkedOnly?: boolean
   compact?: boolean
+  initialQuery?: string
   onPresentSlide?: (slide:LiveSlide)=>Promise<void>
 }) {
   const [items, setItems] = useState<ResourceChoice[]>([])
-  const [query, setQuery] = useState('')
+  const [query, setQuery] = useState(initialQuery)
   const [cataloguePage, setCataloguePage] = useState(0)
   const [hasNext, setHasNext] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -372,9 +373,9 @@ export function LiveResourcePicker({
     {schemeWarning && <p role="status" className={styles.warning}>{schemeWarning}</p>}
     <div className={styles.layout+(compact?' '+design.layout:'')}>
       {(!compact||!selected)&&<div className={styles.library+(compact?' '+design.library:'')}>
-        <label className={compact?design.search:undefined}>{compact?<Search size={17}/>: 'Search resources'}
-          <input aria-label="Search resources" value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder={compact?'Find a resource…':'Topic, subject or grade'} />
-        </label>
+        {!compact&&<label>Search resources
+          <input aria-label="Search resources" value={query} onChange={e => {listRequest.current++;request.current++;setSelected(null);setOpening(false);setLoading(true);setItems([]);setCataloguePage(0);setQuery(e.target.value)}} placeholder="Topic, subject or grade" />
+        </label>}
         {loading ? <p role="status">Loading available resources…</p> :
           listError ? <div><p role="alert" className={styles.error}>{listError}</p><button type="button" onClick={() => setRetryCount(count => count + 1)}>Retry search</button></div> :
           filtered.length === 0 ? <p>No released text resources found for this search.</p> :
