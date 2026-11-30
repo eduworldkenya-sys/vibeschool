@@ -18,7 +18,7 @@ function categoryMatch(topic:string, topics:string[]) {
 const price = (n:number) => n>0 ? 'KSh '+n.toLocaleString('en-KE') : 'Rate on request'
 const online = (mode:string) => mode==='online'||mode==='either'
 
-export default function OnlineMarketplace() {
+export default function OnlineMarketplace({publishingEnabled=false}:{publishingEnabled?:boolean}) {
  const [view,setView]=useState<View>('Discover')
  const [category,setCategory]=useState('')
  const [query,setQuery]=useState('')
@@ -33,6 +33,7 @@ export default function OnlineMarketplace() {
  const dialog=useRef<HTMLDialogElement>(null)
  const editor=useRef<HTMLDialogElement>(null)
  const [profile,setProfile]=useState({name:'',topics:'',bio:'',rate:''})
+ const [profilePublished,setProfilePublished]=useState(false)
  const [profileBusy,setProfileBusy]=useState(false)
  const [profileEditable,setProfileEditable]=useState(false)
  const [profileMessage,setProfileMessage]=useState('')
@@ -48,27 +49,30 @@ export default function OnlineMarketplace() {
    const p=result.profile
    setProfile(p?{name:p.name,topics:p.topics.join(', '),bio:p.bio,rate:p.rate===null?'':String(p.rate)}:{name:'',topics:'',bio:'',rate:''})
    setProfileEditable(!p||p.editable===true)
-   setProfileMessage(p&&!p.editable?'Your existing shared listing is preserved. Online editing will be available when the two marketplace surfaces are isolated.':'Describe your own expertise. Your draft is private until public publishing is enabled.')
+   setProfilePublished(p?.onlinePublished===true)
+   setProfileMessage(p&&!p.editable?'Your existing shared listing is preserved. You can continue teaching with your existing profile.':publishingEnabled?'Describe your own expertise. Choose whether your listing is public.':'Describe your own expertise. Your draft is private until public publishing is enabled.')
   }catch(e){setProfileMessage(e instanceof Error?e.message:'Could not load profile.')}
   finally{setProfileBusy(false)}
  }
- async function saveProfile(){
+ async function saveProfile(publish=profilePublished){
   if(profileBusy||!profileEditable)return
   setProfileBusy(true);setProfileMessage('')
   try{
-   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:profile.name,topics:profile.topics.split(',').map(t=>t.trim()).filter(Boolean),bio:profile.bio,rate:profile.rate===''?null:Number(profile.rate)})})
+   const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:profile.name,topics:profile.topics.split(',').map(t=>t.trim()).filter(Boolean),bio:profile.bio,rate:profile.rate===''?null:Number(profile.rate),publish})})
    const result=await response.json()
    if(!response.ok)throw Error(result.error||'Could not save your profile.')
-   setProfileMessage('Your private VibeTutor profile draft was saved.')
+   setProfilePublished(result.published===true)
+   setProfileMessage(result.published?'Your VibeTutor profile is published in Online.':'Your private VibeTutor profile draft was saved.')
+   if(publishingEnabled)setAttempt(x=>x+1)
   }catch(e){setProfileMessage(e instanceof Error?e.message:'Could not save profile.')}
   finally{setProfileBusy(false)}
  }
  useEffect(()=>{
   let active=true
   setError(false);setData(null)
-  fetchLiveListings().then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError(true)})
+  fetchLiveListings(publishingEnabled).then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError(true)})
   return()=>{active=false}
- },[attempt])
+ },[attempt,publishingEnabled])
  useEffect(()=>{try {const s=JSON.parse(sessionStorage.getItem('online-vibetutor-saved')||'[]');if(Array.isArray(s))setSaved(s.filter(x=>typeof x==='string'))}catch{}},[])
  useEffect(()=>{if(selected&&!dialog.current?.open)dialog.current?.showModal()},[selected])
  const toggleSave=(id:string)=>{const next=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];setSaved(next);try{sessionStorage.setItem('online-vibetutor-saved',JSON.stringify(next))}catch{}}
@@ -130,7 +134,8 @@ export default function OnlineMarketplace() {
       <label>Topics you teach<input required maxLength={1620} placeholder="Your own topics, separated by commas" value={profile.topics} onChange={e=>setProfile({...profile,topics:e.target.value})}/></label>
       <label>About you<textarea maxLength={1200} rows={5} placeholder="Introduce yourself, your title, experience and expertise in your own words" value={profile.bio} onChange={e=>setProfile({...profile,bio:e.target.value})}/></label>
       <label>Hourly rate (KSh, optional)<input type="number" min={1} max={1000000} value={profile.rate} onChange={e=>setProfile({...profile,rate:e.target.value})}/></label>
-      <button className={styles.primary} type="submit">Save profile draft</button>
+      <button className={styles.primary} type="submit">{profilePublished?'Save public profile':'Save profile draft'}</button>
+      {publishingEnabled&&<button className={styles.button} type="button" onClick={()=>void saveProfile(!profilePublished)}>{profilePublished?'Unpublish':'Publish to Online'}</button>}
      </fieldset>
     </form>
    </div>
