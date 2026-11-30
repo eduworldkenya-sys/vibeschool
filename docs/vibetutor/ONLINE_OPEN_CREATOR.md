@@ -42,3 +42,7 @@ An authenticated active account may save and remove upcoming public classes thro
 ## Following and live alerts
 
 Online follows reuse public.global_profile_follows, without granting chat or room admission. The signed-in foreground marketplace polls the canonical room discovery every 15 seconds for eligible active public sessions from followed creators or saved classes. Alerts are dismissible and vanish when a room is ended or eligibility is lost. No new push infrastructure or background notification delivery is introduced. Follow/alert changes are candidates until exact-head tests and migrations pass.
+
+## Private appointments and safety boundary
+
+Private appointment metadata is separate from public announcements but uses the existing account and VibeChat consent authority, the same scheduling lock namespace, and owner/participant-only request/accept/decline/cancel actions. Public and accepted private appointments cannot overlap for either participant. No payment, school identity, or private-room admission grant is created by a booking. The separate VIBE_ONLINE_PRIVATE_BOOKING_ENABLED switch remains off: a genuine universal private-room participant contract is still needed, since current canonical room participant identity is student-record based. Do not describe the appointment workflow as completed private delivery. The publication trigger additionally prevents non-teacher legacy publication after deletion/recreation and filters inactive legacy accounts from the Online view.

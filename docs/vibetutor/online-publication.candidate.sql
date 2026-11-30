@@ -25,6 +25,8 @@ begin
   end if;
  elsif new.online_published then
   raise exception 'Online-only publication flag requires an Online listing' using errcode='42501';
+ elsif new.status='published' and not exists(select 1 from public.profiles p where p.id=new.profile_id and p.role::text='teacher' and p.account_status::text='active' and not coalesce(p.is_anonymized,false)) then
+  raise exception 'Legacy school tutor publication requires an active teacher' using errcode='42501';
  end if;
  return new;
 end;
@@ -44,7 +46,8 @@ create or replace view public.vibetutor_online_public_tutors
  select t.profile_id,t.display_name,t.subjects,t.teaching_mode,t.rate_kes,
         t.available_days,t.bio,t.created_at,t.avatar_url
  from public.vibetutor_public_tutors t
- where t.teaching_mode in ('online','either')
+ join public.profiles p on p.id=t.profile_id
+ where t.teaching_mode in ('online','either') and p.account_status::text='active' and not coalesce(p.is_anonymized,false)
  union all
  select t.profile_id,t.display_name,t.subjects,t.teaching_mode,t.rate_kes,
         t.available_days,t.bio,t.created_at,null::text as avatar_url

@@ -29,6 +29,27 @@ alter table vibe_live.online_class_rsvps enable row level security;
 revoke all on vibe_live.online_class_rsvps from public,anon,authenticated,service_role;
 create index if not exists online_class_rsvps_profile on vibe_live.online_class_rsvps(profile_id,event_id);
 
+-- access: service-only vibe_live.online_private_bookings
+-- authorization-test: scripts/test-vibetutor-online-publication.mjs
+-- Private appointment metadata only. No private-room capability is created here.
+create table if not exists vibe_live.online_private_bookings (
+ id uuid primary key default gen_random_uuid(),
+ expert_id uuid not null references public.profiles(id) on delete cascade,
+ requester_id uuid not null references public.profiles(id) on delete cascade,
+ title text not null check(char_length(btrim(title)) between 1 and 120),
+ starts_at timestamptz not null,
+ ends_at timestamptz not null,
+ status text not null default 'requested' check(status in ('requested','accepted','declined','cancelled')),
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ check(expert_id<>requester_id),
+ check(ends_at>starts_at and ends_at<=starts_at+interval '2 hours')
+);
+alter table vibe_live.online_private_bookings enable row level security;
+revoke all on vibe_live.online_private_bookings from public,anon,authenticated,service_role;
+create index if not exists online_private_bookings_expert_time on vibe_live.online_private_bookings(expert_id,starts_at) where status in ('requested','accepted');
+create index if not exists online_private_bookings_requester_time on vibe_live.online_private_bookings(requester_id,starts_at) where status in ('requested','accepted');
+
 -- Public projection contains only the event and its already-public host name.
 -- No classroom ID or private audience data is exposed.
 create or replace view public.vibetutor_online_upcoming_classes
@@ -141,7 +162,8 @@ begin
  -- Serialize per-host scheduling to reject overlapping announcements.
  perform pg_advisory_xact_lock(hashtextextended('online-class-event:'||caller::text,0));
  if exists(select 1 from vibe_live.online_class_events where host_id=caller and cancelled_at is null
-   and starts_at<end_time and ends_at>start_time) then raise exception 'online_schedule_conflict' using errcode='23505'; end if;
+   and starts_at<end_time and ends_at>start_time)
+   or exists(select 1 from vibe_live.online_private_bookings where status='accepted' and (expert_id=caller or requester_id=caller) and starts_at<end_time and ends_at>start_time) then raise exception 'online_schedule_conflict' using errcode='23505'; end if;
  if (select count(*) from vibe_live.online_class_events where host_id=caller and cancelled_at is null and ends_at>now())>=30 then
   raise exception 'online_schedule_limit' using errcode='22023';
  end if;

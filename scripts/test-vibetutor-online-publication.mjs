@@ -11,6 +11,7 @@ try{
  create schema auth;
  create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
  grant usage on schema auth to anon,authenticated;
+ grant usage on schema public to authenticated;
  create table public.profiles(id uuid primary key,role text,account_status text not null default 'active',is_anonymized boolean not null default false,avatar_url text);
  create table public.mini_creator_clearances(profile_id uuid primary key references public.profiles(id),verified_birthdate date not null,revoked_at timestamptz);
  alter table public.mini_creator_clearances enable row level security;
@@ -18,6 +19,7 @@ try{
  create function public.mini_verified_adult(p_user uuid) returns boolean language sql stable security definer set search_path='' as $$ select exists(select 1 from public.profiles p join public.mini_creator_clearances c on c.profile_id=p.id where p.id=p_user and p.account_status='active' and not p.is_anonymized and c.revoked_at is null and c.verified_birthdate <= (current_date-interval '18 years')::date) $$;
  revoke all on function public.mini_verified_adult(uuid) from public,anon,authenticated;
  grant execute on function public.mini_verified_adult(uuid) to authenticated;
+ grant select on public.profiles to authenticated;
  insert into public.profiles(id,role) values ('${school}','teacher'),('${physical}','teacher'),('${creator}',null),('${restricted}',null),('${other}',null);
  insert into public.mini_creator_clearances values ('${creator}','1990-01-01',null);
  `)
@@ -37,6 +39,7 @@ try{
   await assert.rejects(db.query('select * from public.vibetutor_tutors'))
   await assert.rejects(db.query('select * from public.mini_creator_clearances'))
  })
+ await as('authenticated',other,async()=>await assert.rejects(db.exec(`insert into public.vibetutor_tutors(profile_id,display_name,status) values ('${other}','Unauthorized legacy tutor','published')`),/Legacy school tutor publication/))
  await as('authenticated',creator,async()=>{
   await db.exec(`insert into public.vibetutor_tutors(profile_id,display_name,subjects,bio,status,source,teaching_mode) values ('${creator}','Self-described creator',array['Wood carving','Custom subject'],'Independent knowledge', 'paused','online_vibetutor','online')`)
   assert.deepEqual(await publicOnline(),[school])
@@ -169,6 +172,25 @@ try{
  await db.exec("update vibe_live.sessions set status='active'")
  await as('authenticated',other,async()=>assert.equal((await social('notices')).length,1))
  await as('authenticated',other,async()=>{await social('unfollow',creator);assert.deepEqual(await social('mine'),[]);assert.deepEqual(await social('notices'),[])})
+ await db.exec(readFileSync('docs/vibetutor/online-booking.candidate.sql','utf8'))
+ const book=async(action,id=null,payload={})=>(await db.query('select public.vibetutor_online_booking($1,$2,$3::jsonb) as result',[action,id,JSON.stringify(payload)])).rows[0].result
+ const bookingStart=new Date(Date.now()+172800000),bookingEnd=new Date(+bookingStart+1800000)
+ const bookingDetails={title:'Private lesson request',starts_at:bookingStart.toISOString(),ends_at:bookingEnd.toISOString()}
+ let bookingId
+ await as('anon',null,async()=>await assert.rejects(book('mine')))
+ await as('authenticated',other,async()=>{
+  bookingId=(await book('request',creator,bookingDetails)).id
+  assert.equal((await book('request',creator,bookingDetails)).id,bookingId)
+  await assert.rejects(book('accept',bookingId),/not_authorized/)
+ })
+ await as('authenticated',physical,async()=>{assert.deepEqual(await book('mine'),[]);await assert.rejects(book('cancel',bookingId),/not_authorized/)})
+ await as('authenticated',creator,async()=>{
+  assert.equal((await book('mine'))[0].id,bookingId)
+  assert.equal((await book('accept',bookingId)).status,'accepted')
+  await assert.rejects(schedule('create',null,bookingDetails),/schedule_conflict/)
+ })
+ await as('authenticated',other,async()=>{assert.equal((await book('cancel',bookingId)).status,'cancelled');assert.equal((await book('mine'))[0].status,'cancelled')})
+ console.log('PASS: private appointment consent, participant isolation, idempotency, acceptance, cancellation and conflict checks')
  console.log('PASS: canonical follows, owner isolation and live alerts scoped to authorized rooms')
  console.log('PASS: role-neutral public scheduling, time conflicts, owner-only cancellations and public listing isolation')
  console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation, private field exclusion and consent-aware contact handoff')
