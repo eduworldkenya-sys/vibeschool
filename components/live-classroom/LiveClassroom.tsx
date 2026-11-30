@@ -24,6 +24,7 @@ import {LiveSelfPacedReview} from './LiveSelfPacedReview'
 import {copyPhotoDeck,hasSlidePhotos,shareSlidePhotos} from './LivePhotoDeckReuse'
 import {PrivateSlideFields} from './LivePreparedAssessment'
 import {EditableSlideCanvas} from './EditableSlideCanvas'
+import {VibeCanvasSlide} from './VibeCanvasSlide'
 import {LiveCurrentSlideEditor,canEditCurrentSlide} from './LiveCurrentSlideEditor'
 import { TeachingLibrary, isMaterial } from './LiveTeachingLibrary'
 import {validateStudioResources} from './LiveStudioResourceValidation'
@@ -1387,7 +1388,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
       onOpenWorkspace={workspace=>{if(workspace==='board'){setVibeSlideRailOpen(false);chooseMode('board')}else{setEditingBoard(false);setPanel(null)}}}
-      chat={onClose=><LiveClassChat key={room.id} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
+      chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
       content={editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
         <div className={styles.vibeSlideBar}>
           <button type="button" onClick={()=>{setEditingBoard(false);setPanel(null)}}><PanelTop size={17}/> Slides</button>
@@ -1400,7 +1401,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
-          <ObjectBoard floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
+          <ObjectBoard labTools floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </section>
       </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
@@ -1420,7 +1421,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         <div className={styles.vibeSlideGrid} onKeyDown={e=>{if(e.key==='Escape'&&vibeSlideRailOpen){e.stopPropagation();setVibeSlideRailOpen(false)}}}>
           {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
           <section className={styles.vibeSlideCanvas} aria-label="Slide canvas">
-            {editingLive&&prompt?<LiveCurrentSlideEditor key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<EditableSlideCanvas key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} allowActivities={false} floatingTools onChange={editSlide}/>}
+            {editingLive&&prompt?<LiveCurrentSlideEditor labTools key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>setPanel(null)}/>:slide&&<VibeCanvasSlide key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} onChange={editSlide}/>}
           </section>
         </div>
       </div>}
@@ -1516,7 +1517,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         </>:teacher&&!viewedPrompt?<section className={styles.startPanel} aria-label="Start teaching"><div className={styles.startEmblem}><BookOpen size={24} aria-hidden="true"/></div><h2>{instantEntry?(room.status==='paused'?'Class paused':'Class is live · ready to teach'):'Ready to teach'}</h2><p>{instantEntry?'Share your first teaching material to start the lesson timer.':'Choose a prepared lesson or share something with your class.'}</p><div className={styles.startActions}><button type="button" className={styles.primary} onClick={()=>{setReviewId(null);setEditingBoard(false);if(instantEntry)openContent(linkedPlan?'lesson':'resources');else setPanel(linkedPlan?'plan':'resources')}}>{instantEntry?'Start teaching · add content':linkedPlan?'Open lesson plan':'Open resources'}</button>{instantEntry&&slides.some((item,i)=>!!encodeSlide(item,i+1,slides.length))&&<button type="button" disabled={!canNavigateSlides||photoPreparing||!!conflictDraft} onClick={()=>{const first=slides.findIndex((item,i)=>!!encodeSlide(item,i+1,slides.length));if(first>=0)presentSlide(first)}}>Present first slide</button>}<button type="button" onClick={openSlides}>Prepare slides</button><button type="button" onClick={()=>setPanel('interactive')}>Interactive tools</button><button type="button" onClick={()=>setPanel('kit')}>Teaching Kit</button><button type="button" onClick={()=>chooseMode('board')}>Whiteboard</button></div>{linkedPlan&&<small>Prepared: {linkedPlan.title}</small>}</section>:viewedPrompt?<LiveStageInk key={room.id+":"+viewedPrompt.id+":"+teacher} roomId={room.id} promptId={viewedPrompt.id} currentId={prompt?.id} teacher={teacher} status={room.status} online={online} participants={participants} command={call} version={room.version}><SharedPrompt prompt={viewedPrompt} roomId={room.id} learner={!teacher} onQuote={!teacher ? quote=>{if(noteDraft.length+quote.length+4>8000){setError('Your private notes are full. Shorten them before adding this passage.');return}setNoteDraft(value=>value.trim()?value+'\n\n“'+quote+'”':'“'+quote+'”');noteDirty.current=true;setPrivateOpen(false);setClassChatOpen(false);setLearnerTool('notes')} : undefined}/></LiveStageInk>:<SharedPrompt prompt={null}/>}
       </section>
       {((teacher&&privateTarget&&panel===null)||(!teacher&&privateOpen&&!learnerTool))&&<LivePrivateChat key={room.id+':'+(privateTarget?.studentId??'self')} roomId={room.id} teacher={teacher} recipient={privateTarget} status={room.status} command={call} onClose={()=>{setPrivateOpen(false);setPrivateTarget(null)}}/>}
-      {((teacher&&panel==='chat')||(!teacher&&classChatOpen&&!learnerTool))&&<LiveClassChat key={room.id} roomId={room.id} version={room.version} teacher={teacher} status={room.status} command={call} onClose={()=>{if(teacher)setPanel(null);else setClassChatOpen(false)}}/>}
+      {((teacher&&panel==='chat')||(!teacher&&classChatOpen&&!learnerTool))&&<LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher={teacher} status={room.status} command={call} onClose={()=>{if(teacher)setPanel(null);else setClassChatOpen(false)}}/>}
       {!teacher&&learnerMenu&&<section className={styles.sheet} aria-label="More learner tools">
          <div className={styles.sheetTitle}><strong>More tools</strong><button type="button" aria-label="Close more tools" onClick={()=>setLearnerMenu(false)}><X size={18}/></button></div>
          <div className={styles.learnerMenuGrid}>

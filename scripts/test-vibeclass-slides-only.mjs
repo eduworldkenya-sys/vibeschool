@@ -10,8 +10,11 @@ test('standalone routes share the launch-only canonical classroom',()=>{
  assert.ok(start>0&&end>start)
 })
 test('focused workspace retains the canonical room, slide and session actions without other teaching panels',()=>{
- for(const name of ['VibeClassRoom','EditableSlideCanvas','LiveCurrentSlideEditor','presentSlide(slideIndex)','syncCurrentSlide','LiveVoice compact simple','onAdmission','onResume'])assert.ok(focused.includes(name),name)
- assert.match(focused,/allowActivities=\{false\}/)
+ for(const name of ['VibeClassRoom','VibeCanvasSlide','LiveCurrentSlideEditor labTools','presentSlide(slideIndex)','syncCurrentSlide','LiveVoice onVoicePanel','onAdmission','onResume'])assert.ok(focused.includes(name),name)
+ assert.ok(!focused.includes('<EditableSlideCanvas'))
+ assert.ok(focused.includes('<ObjectBoard labTools'))
+ const dock=readFileSync('components/live-classroom/VibeCanvasDock.tsx','utf8')
+ for(const name of ['Select','Draw','Text','Shapes','Instruments','Media'])assert.ok(dock.includes("'"+name+"'"),name)
  for(const name of ['ExecutiveCommandPalette','TeachingLibrary','openContent(','studioReturn','setCommandOpen','LiveResourcePicker'])assert.ok(!focused.includes(name),name)
 })
 test('viewport layout reserves remaining space for slides',()=>{
