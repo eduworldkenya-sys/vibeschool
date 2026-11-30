@@ -93,5 +93,30 @@ try{
  await as('authenticated',other,async()=>assert.equal(await handle(creator),null))
  await db.exec(`update private.contact_consent set allowed=true where profile_id='${creator}';update public.profiles set vc_id='@custom_creator' where id='${physical}'`)
  await as('authenticated',other,async()=>assert.equal(await handle(creator),null))
+ // Schedule metadata fixture: use the same active-account gate as public VibeClass.
+ await db.exec(`
+ create role service_role;
+ create schema vibe_live;
+ create function vibe_live.host_allowed(p_host uuid,p_mode text,p_class uuid,p_school uuid,p_group uuid) returns boolean language sql stable as $gate$ select exists(select 1 from public.profiles where id=p_host and account_status='active' and not is_anonymized) and p_mode='open' and p_class is null and p_school is null and p_group is null $gate$;
+ `)
+ await db.exec(readFileSync('docs/vibetutor/online-schedule.candidate.sql','utf8'))
+ const schedule=async(action,event=null,payload={})=>(await db.query('select public.vibetutor_online_schedule($1,$2,$3::jsonb) as result',[action,event,JSON.stringify(payload)])).rows[0].result
+ const upcoming=async()=>(await db.query('select id from public.vibetutor_online_upcoming_classes')).rows.map(r=>r.id)
+ const future=new Date(Date.now()+86400000),end=new Date(+future+3600000)
+ const details={title:'Wood carving for everyone',description:'Open class',starts_at:future.toISOString(),ends_at:end.toISOString()}
+ let eventId
+ await as('anon',null,async()=>{assert.deepEqual(await upcoming(),[]);await assert.rejects(schedule('create',null,details))})
+ await as('authenticated',other,async()=>await assert.rejects(schedule('create',null,details),/public_profile_required/))
+ await as('authenticated',creator,async()=>{
+  eventId=(await schedule('create',null,details)).id
+  assert.ok(eventId)
+  assert.equal((await schedule('mine'))[0].id,eventId)
+  await assert.rejects(schedule('create',null,details),/schedule_conflict/)
+  await assert.rejects(schedule('create',null,{...details,ends_at:new Date(+future+10800000).toISOString()}),/invalid_details/)
+ })
+ await as('anon',null,async()=>assert.deepEqual(await upcoming(),[eventId]))
+ await as('authenticated',other,async()=>{assert.deepEqual(await schedule('mine'),[]);await assert.rejects(schedule('cancel',eventId),/not_authorized/)})
+ await as('authenticated',creator,async()=>{await schedule('cancel',eventId);assert.deepEqual(await upcoming(),[]);assert.ok((await schedule('mine'))[0].cancelled_at)})
+ console.log('PASS: role-neutral public scheduling, time conflicts, owner-only cancellations and public listing isolation')
  console.log('PASS: Online publication isolation, owner boundaries, anonymous reads, arbitrary expertise, revocation, private field exclusion and consent-aware contact handoff')
 }finally{await db.close()}
