@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { PanelTop, Video } from 'lucide-react'
 import styles from './VibeClassLaunch.module.css'
+import VibeClassAccountMenu from './VibeClassAccountMenu'
 
 type Props = {
   busy?: boolean
@@ -15,7 +16,7 @@ type Props = {
 
 export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,onPrepare,onRehearse,preparedTitle,resuming}:Props){
   return <main className={styles.launch} aria-label="VibeClass">
-    <header className={styles.header}><span className={styles.brand}>VibeSchool</span><span className={styles.product}>VibeClass</span></header>
+    <header className={styles.header}><span className={styles.brand}>VibeSchool</span><span className={styles.product}>VibeClass</span><VibeClassAccountMenu/></header>
     <section className={styles.hero} aria-labelledby="vibeclass-title">
       <h1 id="vibeclass-title">Teach and learn live</h1>
       <p>Host a session or join one. No school needed.</p>

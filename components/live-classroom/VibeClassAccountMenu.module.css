@@ -1,0 +1,12 @@
+.avatar{margin-left:auto;flex:none;display:grid;place-items:center;width:42px;height:42px;background:#fff;color:#1458d8;border:0;border-radius:50%;font:inherit;font-weight:800;cursor:pointer}
+.avatar:focus-visible,.dialog button:focus-visible,.dialog a:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+.dialog{border:0;border-radius:20px;padding:0;width:min(430px,calc(100vw - 32px));max-height:calc(100dvh - 32px);background:#fff;color:#17233e;box-shadow:0 20px 70px #07132b55;font-family:var(--font-jakarta),system-ui,sans-serif}
+.dialog::backdrop{background:#07132b88;backdrop-filter:blur(8px)}
+.content{position:relative;padding:28px}.close{position:absolute;top:13px;right:13px;border:0;background:#f1f5f9;color:#536178;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+.lockup{display:flex;align-items:center;gap:9px;color:#1458d8;font-weight:800;font-size:18px;letter-spacing:-.04em;margin:0 35px 25px 0}
+.content h1{font-size:27px;letter-spacing:-.035em;line-height:1.16;margin:0 0 16px}
+.profile{display:flex;align-items:center;gap:12px;margin-bottom:20px;overflow-wrap:anywhere}.profile strong,.profile small{display:block}.profile small{color:#64748b;margin-top:4px}
+.initial{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;background:#e4edff;color:#1458d8;font-size:22px;font-weight:800}
+.info,.setting,.logout{display:flex;align-items:center;gap:12px;text-align:left;width:100%;min-height:50px;padding:10px 0;border:0;border-bottom:1px solid #e9eef5;background:#fff;color:#17233e;font:inherit;font-size:14px;text-decoration:none;box-sizing:border-box}
+.info{color:#64748b}.setting,.logout{cursor:pointer}.setting:hover,.logout:hover{color:#1264e7}.setting svg:last-child,.logout svg:last-child{margin-left:auto}.logout{color:#b91c2c}.error{color:#b91c2c;font-size:13px}.dialog button:disabled{cursor:wait;opacity:.6}
+@media(max-width:560px){.content{padding:24px 20px}.dialog{border-radius:16px}.avatar{width:38px;height:38px}.lockup{font-size:16px}}
