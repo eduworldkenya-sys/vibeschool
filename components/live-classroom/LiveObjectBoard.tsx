@@ -430,6 +430,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
   if(labTools&&tool==='text'){
+   // Keep the newly mounted inline field focused: the SVG's default pointer focus would otherwise blur it immediately.
+   e.preventDefault()
    if(newText||inlineTextObject){releaseTouch(e.pointerId);return}
    if(o?.kind==='text'&&!o.locked){setSelected(o.id);setTextEditing(o.id);setCategory('text');setContextOpen(true);releaseTouch(e.pointerId);return}
    if(o){releaseTouch(e.pointerId);return}
