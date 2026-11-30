@@ -54,6 +54,21 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
   return()=>{active=false}
  },[view,roomAttempt])
  const [selected,setSelected]=useState<DemoTutor|null>(null)
+ const [contactBusy,setContactBusy]=useState(false)
+ const [contactMessage,setContactMessage]=useState('')
+ async function contactExpert(expertId:string){
+  if(contactBusy)return
+  if(!data?.signedIn){dialog.current?.close();setSelected(null);openLogin();return}
+  setContactBusy(true);setContactMessage('')
+  try{
+   const res=await fetch('/api/onlineteacherv1/marketplace/contact?expert='+encodeURIComponent(expertId),{cache:'no-store'})
+   const result=await res.json()
+   if(!res.ok)throw Error(result.error||'Contact is not available.')
+   if(typeof result.handle!=='string'||!/^@[a-z0-9][a-z0-9._]{2,30}$/.test(result.handle))throw Error('Contact is not available.')
+   window.location.assign('/vibechat?from=online-marketplace&tab=contacts&find='+encodeURIComponent(result.handle))
+  }catch(e){setContactMessage(e instanceof Error?e.message:'Contact is not available.')}
+  finally{setContactBusy(false)}
+ }
  const [saved,setSaved]=useState<string[]>([])
  const dialog=useRef<HTMLDialogElement>(null)
  const editor=useRef<HTMLDialogElement>(null)
@@ -127,7 +142,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
   <div className={styles.portrait}>{t.avatarUrl?<img src={t.avatarUrl} alt="" />:t.initials}</div><h3>{t.name}</h3>
   <p className={styles.muted}>VibeTutor · Online</p>
   <div className={styles.tags}>{t.subjects.slice(0,5).map((s,i)=><span key={i}>{s}</span>)}</div>
-  <p className={styles.bio}>{t.bio}</p><div className={styles.foot}><strong>{price(t.rateKes)}{t.rateKes>0&&<small> / hr</small>}</strong><button className={styles.button} type="button" onClick={()=>setSelected(t)}>View profile <ArrowRight size={15}/></button></div>
+  <p className={styles.bio}>{t.bio}</p><div className={styles.foot}><strong>{price(t.rateKes)}{t.rateKes>0&&<small> / hr</small>}</strong><button className={styles.button} type="button" onClick={()=>{setContactMessage('');setSelected(t)}}>View profile <ArrowRight size={15}/></button></div>
  </article>}
  function request(r:DemoRequest){return <article className={styles.card} key={r.id}><p className={styles.muted}>Learning request · Online</p><h3>{r.subjects.join(' · ')||'Learning request'}</h3><div className={styles.foot}><strong>{r.budgetKes>0?'Budget '+price(r.budgetKes):'Budget on request'}</strong></div></article>}
  const empty=(label:string)=><div className={styles.empty}>{label}</div>
@@ -154,7 +169,7 @@ export default function OnlineMarketplace({publishingEnabled=false}:{publishingE
    <footer className={styles.footer}>VibeTutor · Knowledge has no limits. <span>Users describe their own expertise. Do not share sensitive personal information.</span></footer>
   </main>
   <nav className={styles.mobile} aria-label="Mobile marketplace navigation">{tabs.map(([t,Icon])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}><Icon size={21}/>{t}</button>)}</nav>
-  <dialog className={styles.dialog} ref={dialog} onClose={()=>setSelected(null)} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-labelledby="online-expert-title">{selected&&<><div className={styles.dialogTop}><h2 id="online-expert-title">{selected.name}</h2><button className={styles.button} aria-label="Close profile" onClick={close}><X size={20}/></button></div><div className={styles.dialogBody}><p className={styles.credential}><Shield size={15}/> Profile information is self-described.</p><h3>About</h3><p>{selected.bio||'No biography provided.'}</p><h3>Topics</h3><div className={styles.tags}>{selected.subjects.map((s,i)=><span key={i}>{s}</span>)}</div><h3>Availability</h3><p>{selected.days.join(', ')||'Contact for availability'}</p><p><strong>{price(selected.rateKes)}</strong></p><div className={styles.foot}>{!data?.signedIn?<button className={styles.primary} onClick={()=>{close();openLogin()}}>Sign in</button>:null}<button className={styles.button} onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove saved expert':'Save expert'}</button></div></div></>}</dialog>
+  <dialog className={styles.dialog} ref={dialog} onClose={()=>setSelected(null)} onClick={e=>{if(e.target===e.currentTarget)close()}} aria-labelledby="online-expert-title">{selected&&<><div className={styles.dialogTop}><h2 id="online-expert-title">{selected.name}</h2><button className={styles.button} aria-label="Close profile" onClick={close}><X size={20}/></button></div><div className={styles.dialogBody}><p className={styles.credential}><Shield size={15}/> Profile information is self-described.</p><h3>About</h3><p>{selected.bio||'No biography provided.'}</p><h3>Topics</h3><div className={styles.tags}>{selected.subjects.map((s,i)=><span key={i}>{s}</span>)}</div><h3>Availability</h3><p>{selected.days.join(', ')||'Contact for availability'}</p><p><strong>{price(selected.rateKes)}</strong></p><div className={styles.foot}>{publishingEnabled?<button type="button" className={styles.primary} disabled={contactBusy} onClick={()=>void contactExpert(selected.id)}><MessageCircle size={16}/>{contactBusy?'Checking contact…':'Contact expert'}</button>:!data?.signedIn?<button className={styles.primary} onClick={()=>{close();openLogin()}}>Sign in</button>:null}<button className={styles.button} onClick={()=>toggleSave(selected.id)}>{saved.includes(selected.id)?'Remove saved expert':'Save expert'}</button></div>{contactMessage&&<p role="status">{contactMessage}</p>}</div></>}</dialog>
   <dialog className={styles.dialog} ref={editor} aria-labelledby="online-profile-title" onCancel={e=>{if(profileBusy)e.preventDefault()}}>
    <div className={styles.dialogTop}><h2 id="online-profile-title">My VibeTutor profile</h2><button type="button" className={styles.button} disabled={profileBusy} aria-label="Close profile editor" onClick={()=>editor.current?.close()}><X size={20}/></button></div>
    <div className={styles.dialogBody}><p role="status">{profileMessage}</p>
