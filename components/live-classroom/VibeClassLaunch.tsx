@@ -18,8 +18,9 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
   return <main className={styles.launch} aria-label="VibeClass">
     <header className={styles.header}><span className={styles.brand}>VibeSchool</span><span className={styles.product}>VibeClass</span><VibeClassAccountMenu/></header>
     <section className={styles.hero} aria-labelledby="vibeclass-title">
-      <h1 id="vibeclass-title">Teach and learn live</h1>
-      <p>Host a session or join one. No school needed.</p>
+      <span className={styles.launchLogo}><Video aria-hidden="true" size={30}/></span>
+      <h1 id="vibeclass-title">VibeClass</h1>
+      <p>Your entire teaching studio.</p>
       {onGoLive?<form className={styles.lesson} onSubmit={event=>{
         event.preventDefault()
         const title=new FormData(event.currentTarget).get('title')
@@ -30,7 +31,7 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
         <button className={styles.go} disabled={busy||!online} aria-busy={busy}><Video aria-hidden="true" size={22}/>Go Live</button>
       </form>:<Link className={styles.go} href="/login?redirect=%2Fonlineteacherv1">Sign in to go live</Link>}
       <div className={styles.actions}>
-        {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Prepare a session</button>}
+        {onPrepare&&<button type="button" onClick={onPrepare} disabled={busy}><PanelTop aria-hidden="true" size={18}/>Open private studio</button>}
         {onRehearse&&<button type="button" onClick={onRehearse} disabled={busy}>Rehearse privately</button>}
         <Link href="/onlineteacherv1/join">Join Live</Link>
       </div>

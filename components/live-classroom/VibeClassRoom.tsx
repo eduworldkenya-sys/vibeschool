@@ -89,15 +89,20 @@ export default function VibeClassRoom({stageRef,status,online,busy,error,focusMo
     if(e.key==='Escape'){if(dialog&&dialog!=='end'){e.stopPropagation();closePopup();return}if(hideDock){setHideDock(false);return}if(focusMode)onFullscreen()}
     if(e.key==='Tab'){const controls=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls.at(-1);if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
   }}>
-    <header className={styles.header}><strong className={styles.brand}>VibeSchool</strong><span className={styles.brandDivider}/><strong>VibeClass</strong><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span><button type="button" className={styles.end} disabled={busy} onClick={()=>setDialog('end')}>End class</button></header>
+    <header className={styles.header}><span className={styles.roomLogo}><Video size={21} aria-hidden="true"/></span><strong>VibeClass</strong><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span><button type="button" className={styles.end} disabled={busy} onClick={()=>setDialog('end')}>End class</button></header>
     {error&&<div className={styles.alert} role="alert">{error} <button type="button" onClick={onRetry}>Retry</button></div>}
+    {!showStage&&<div className={styles.statusbar} role="status"><span className={styles.stateBadge}>Ready</span><span>Nothing is being presented</span></div>}
     <section className={styles.canvas} aria-label="Teaching canvas" data-show-content={showStage}>
       <div className={styles.contentLayer} hidden={!showStage}>{content}</div>
-      {!showStage&&<div className={styles.ready}><div className={styles.readyIcon}><Video size={32} aria-hidden="true"/></div><h1>VibeClass ready</h1></div>}
+      {!showStage&&<div className={styles.ready}><div className={styles.readyIcon}><Video size={32} aria-hidden="true"/></div><h1>VibeClass ready</h1><p>Open slides or whiteboard to start teaching.</p></div>}
       {resourceOverlay}
     </section>
     <div ref={dockRef} className={styles.dockWrap} data-docked={showStage}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
+        <div className={styles.teachingTools}>
+          <ClassroomIconButton type="button" label="Open slides workspace" onClick={()=>{onOpenWorkspace('slides');setShowContent(true);setPrivateId(null);setDialog(null)}}><PanelTop size={20} aria-hidden="true"/></ClassroomIconButton>
+          <ClassroomIconButton type="button" label="Open whiteboard workspace" onClick={()=>{onOpenWorkspace('board');setShowContent(true);setPrivateId(null);setDialog(null)}}><Pencil size={20} aria-hidden="true"/></ClassroomIconButton>
+        </div>
         <div className={styles.audio}>{audio(setVoicePanel)}</div>
         <ClassroomIconButton type="button" label={`Vibers (${participants.length})`} aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20} aria-hidden="true"/><span aria-hidden="true">{participants.length}</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</ClassroomIconButton>
         <ClassroomIconButton type="button" className={styles.invite} label={'Invite'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>

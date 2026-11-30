@@ -14,3 +14,14 @@
 .go:disabled,.actions button:disabled{opacity:.6;cursor:default}
 .actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 .go:focus-visible,.actions a:focus-visible,.actions button:focus-visible,.lesson input:focus-visible{outline:3px solid #1955cb;outline-offset:3px}
+
+/* Match the uploaded Teaching Studio entry while retaining account and join actions. */
+.header{min-height:59px;padding:8px 18px}
+.hero{align-self:center;flex:0 0 auto;margin:auto;width:min(420px,calc(100% - 32px));padding:30px 24px;gap:14px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 12px 40px #172d4b20}
+.launchLogo{display:grid;place-items:center;width:62px;height:62px;background:#2563eb;color:white;border-radius:16px}
+.hero h1{font-size:32px;letter-spacing:-.04em}
+.hero .go{background:#2563eb;border-color:#2563eb;width:100%;border-radius:8px}
+.actions{width:100%;flex-direction:column;align-items:stretch}
+.actions button,.actions a{background:transparent;border-color:transparent;color:#2563eb;min-height:40px}
+.actions button:hover,.actions a:hover{background:#edf4ff}
+@media(max-height:560px){.hero{margin:16px auto}}

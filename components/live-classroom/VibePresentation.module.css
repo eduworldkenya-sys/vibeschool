@@ -26,3 +26,11 @@
   padding: 4px 6px;
   background: #fff;
 }
+
+/* Compact second row, matching the studio's status bar. */
+.controls{min-height:39px;padding:3px 18px}
+.mode{border-radius:20px;padding:4px 9px;text-transform:none;letter-spacing:0;font-size:11px}
+.program{background:#f1f4f8;padding:16px 20px}
+.actions>.present{background:#2563eb;border-color:#2563eb}
+@media(max-width:600px){.controls{padding:3px 4px}.mode{padding:4px 5px;font-size:10px}.program{padding:4px}}
+:global([data-vs-theme=dark]) .program{background:#162030}

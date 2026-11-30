@@ -1048,7 +1048,7 @@ try{
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
  await lp.getByRole('main',{name:'VibeClass'}).waitFor()
  await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
- await button(lp,'Prepare a session').waitFor()
+ await button(lp,'Open private studio').waitFor()
  await lp.getByRole('link',{name:'Join Live'}).waitFor()
  const accountButton=lp.getByRole('button',{name:'Your account',exact:true})
  await accountButton.waitFor()
