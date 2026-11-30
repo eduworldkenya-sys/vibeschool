@@ -341,6 +341,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [publicSubject,setPublicSubject]=useState('Mathematics')
   const [scope,setScope]=useState<'all'|ClassroomMode>('all')
   const [sharedId,setSharedId]=useState('')
+  const [sharedWaiting,setSharedWaiting]=useState<Summary['waitingStatus']>(null)
   const [shareLink,setShareLink]=useState('')
   const [inviteFeedback,setInviteFeedback]=useState('')
   const [room,setRoom] = useState<Room|null>(null)
@@ -691,6 +692,20 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const id=params.get('room')
     if(!teacher&&id&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))setSharedId(id)
   },[classId,teacher,hostModeKey,launchOnly])
+  const listedSharedRoom=rooms.some(item=>item.id===sharedId)
+  useEffect(()=>{
+    if(!launchOnly||teacher||room||!sharedId||listedSharedRoom||!online)return
+    let cancelled=false
+    const check=async()=>{
+      try{
+        const result=await call('wait_status',sharedId) as {status:Summary['waitingStatus']}
+        if(!cancelled)setSharedWaiting(result.status??null)
+      }catch{}
+    }
+    void check()
+    const timer=window.setInterval(()=>void check(),4000)
+    return()=>{cancelled=true;window.clearInterval(timer)}
+  },[call,launchOnly,listedSharedRoom,online,room,sharedId,teacher])
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
@@ -817,7 +832,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     if(busy||!online)return
     setBusy(true);setError('')
     try{
-      await call('wait_request',sessionId)
+      const result=await call('wait_request',sessionId) as {status:Summary['waitingStatus']}
+      if(launchOnly&&sessionId===sharedId)setSharedWaiting(result.status??null)
       await refresh()
     }catch(e){setError(e instanceof Error?e.message:'Could not request admission. Retry.')}
     finally{setBusy(false)}
@@ -873,9 +889,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const subjects=['Mathematics','English','Kiswahili','Science','Creative Arts','CRE','IRE','Social Studies','Agriculture','Pre-Technical Studies'] as const
   const grades=['PP1','PP2',...Array.from({length:9},(_,i)=>'Grade '+(i+1)),...Array.from({length:4},(_,i)=>'Form '+(i+1))]
   const matchLabel=(title:string,label:string)=>(' '+title.toLocaleLowerCase('en').split(/[^a-z0-9]+/).join(' ')+' ').includes(' '+label.toLocaleLowerCase('en')+' ')
-  const linkedRooms=rooms.filter(item=>item.mode!=='open'&&item.canJoin)
+  const linkedRooms=launchOnly?[]:rooms.filter(item=>item.mode!=='open'&&item.canJoin)
   const visibleRooms=rooms.filter(item=>teacher||(
-    (scope==='all'||item.mode===scope)
+    (!launchOnly||item.mode==='open')&&(scope==='all'||item.mode===scope)
     &&(subjectFilter==='all'||matchLabel(item.title,subjectFilter))
     &&(gradeFilter==='all'||matchLabel(item.title,gradeFilter))
     &&(!search.trim()||[item.title,item.teacherName??''].some(text=>text.toLowerCase().includes(search.trim().toLowerCase())))
@@ -1390,15 +1406,14 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     setBeforeLibrary(false)
   }
 
-  if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking){
+  if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking&&!beforeLibrary&&!rehearsalOpen){
     const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
-    return <VibeClassLaunch busy={busy||loading} online={online} error={error} onGoLive={()=>{
-      if(error){void refresh();return}
-      if(currentClass){void act('get',currentClass.id);return}
-      // Published tutors may open a room before any learner accepts an invitation.
-      // Keep the existing open-class admission checks on the server.
-      void act('start',null,{title:'Untitled lesson',mode:'open',groupId:null})
-    }}/>
+    return <VibeClassLaunch busy={busy||loading} online={online} error={error} resuming={!!currentClass}
+      preparedTitle={preparedTitle} onPrepare={()=>setBeforeLibrary(true)}
+      onRehearse={preparedTitle?()=>setRehearsalOpen(true):undefined} onGoLive={sessionTitle=>{
+        if(currentClass){void act('get',currentClass.id);return}
+        void act('start',null,{title:preparedTitle||sessionTitle||'Untitled lesson',mode:'open',groupId:null})
+      }}/>
   }
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
   if(launchOnly&&instantEntry&&teacher&&!classId&&immersive&&room&&!scheduledBooking){
@@ -1418,7 +1433,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       onFullscreen={toggleFocus} onRetry={()=>void refresh()}
       onEnd={async()=>{const next=await act('end');return next?.status==='ended'}}
       onResume={()=>void act('resume')}
-      getInviteLink={()=>new URL('/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
+      getInviteLink={()=>new URL((room.mode==='open'?'/onlineteacherv1/join':'/student/live')+'?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
       resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
@@ -1781,22 +1796,27 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       </form></div>}
       {!teacher&&<div className={styles.controls}>
         <label>Find live lessons<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search lessons or teachers"/></label>
-        <label>Audience<select value={scope} onChange={e=>setScope(e.target.value as 'all'|ClassroomMode)}><option value="all">All lessons</option>{Object.entries(classroomLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+        {!launchOnly&&<><label>Audience<select value={scope} onChange={e=>setScope(e.target.value as 'all'|ClassroomMode)}><option value="all">All lessons</option>{Object.entries(classroomLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
         <label>Subject<select aria-label="Filter by subject" value={subjectFilter} onChange={e=>setSubjectFilter(e.target.value)}><option value="all">All subjects</option>{subjects.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
         <label>Grade<select aria-label="Filter by grade" value={gradeFilter} onChange={e=>setGradeFilter(e.target.value)}><option value="all">All grades</option>{grades.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-        {sharedId&&!rooms.some(item=>item.id===sharedId)&&<button disabled={busy} onClick={()=>void act('join',sharedId)}>Join shared lesson</button>}
+        </>}
+        {sharedId&&!listedSharedRoom&&(launchOnly
+          ?sharedWaiting==='pending'?<span role="status">Request sent · Waiting for the host</span>
+            :sharedWaiting==='denied'?<span>Admission declined</span>
+            :<button type="button" disabled={busy||!online} onClick={()=>void (sharedWaiting==='admitted'?act('join',sharedId):requestAdmission(sharedId))}>{sharedWaiting==='admitted'?'Join shared session':'Request to join shared session'}</button>
+          :<button disabled={busy} onClick={()=>void act('join',sharedId)}>Join shared lesson</button>)}
       </div>}
       {!teacher&&linkedRooms.length>0&&<p>My Live Lessons · {linkedRooms.length}</p>}
       {teacher&&visibleRooms.length>0&&<small className={styles.entryCaption}>Current session</small>}
       {visibleRooms.length>0?<div className={styles.rooms}>{visibleRooms.map(item=>
         teacher?<button type="button" key={item.id} disabled={busy} onClick={()=>void act('get',item.id)}><strong>{item.title}<small>{classroomLabels[item.mode]}</small></strong><span>Resume</span></button>
         :!item.canJoin?<div key={item.id} className={styles.discover}><strong>{item.title}<small>{classroomLabels[item.mode]}</small></strong><Link href="/student/tutoring">Connect to teacher</Link></div>
-        :item.mode==='open'&&item.waitingStatus!=='admitted'?<div key={item.id} className={styles.discover}><strong>{item.title}<small>{item.teacherName||'Verified teacher'} · Public · Teacher approval required</small></strong>
+        :item.mode==='open'&&item.waitingStatus!=='admitted'?<div key={item.id} className={styles.discover}><strong>{item.title}<small>{item.teacherName||'Host'} · Public · Teacher approval required</small></strong>
           {item.waitingStatus==='pending'?<span role="status">Request sent · Waiting for teacher</span>:item.waitingStatus==='denied'?<span>Admission declined</span>:<button type="button" disabled={busy||!online} onClick={()=>void requestAdmission(item.id)}>Request to join</button>}
         </div>
         :<button type="button" key={item.id} disabled={busy} onClick={()=>void act('join',item.id)}><strong>{item.title}<small>{item.teacherName||'Teacher'} · {classroomLabels[item.mode]}</small></strong><span>Join Live</span></button>
-      )}</div>:<p>{teacher?'No active session':rooms.length?'No matching lessons':'Waiting for your teacher to go live.'}</p>}
-      <LiveIndependentStudy key={(classId??'all')+':'+String(teacher)} classId={classId} teacher={teacher} mode={hostMode} groupId={groupId||null}/>
+      )}</div>:<p>{teacher?'No active session':rooms.length?'No matching lessons':launchOnly?'No public sessions are live.':'Waiting for your teacher to go live.'}</p>}
+      {(!launchOnly||teacher)&&<LiveIndependentStudy key={(classId??'all')+':'+String(teacher)} classId={classId} teacher={teacher} mode={hostMode} groupId={groupId||null}/>}
       {pastAvailable&&<button type="button" aria-expanded={pastOpen} disabled={pastLoading} onClick={()=>void togglePastClasses()}>{pastOpen?'Hide Past Classes':'Past Classes'}</button>}
       {pastAvailable&&pastOpen&&<section aria-label="Past Classes">
         {pastLoading&&<p role="status">Loading saved lessons…</p>}

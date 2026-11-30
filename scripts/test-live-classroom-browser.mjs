@@ -1044,11 +1044,12 @@ try{
    for(const invite of changedInvites)await fixture.db.query("update public.vibetutor_student_invitations set status='accepted' where id=$1",[invite.id])
  }
  const oldTrial=await fixture.rpc(fixture.teacher,'start',null,null,{mode:'tuition',title:'Earlier invited class'},null)
- // The public VibeClass entry has one action and resumes without duplicating a live room.
+ // The public VibeClass entry resumes without duplicating a live room.
  const launch=await open('teacher',360,780,'?executive=1&standalone=1&launch=1&studio=1'),lp=launch.page
  await lp.getByRole('main',{name:'VibeClass'}).waitFor()
  await lp.getByRole('button',{name:'Go Live',exact:true}).waitFor()
- assert.deepEqual(await lp.getByRole('button').allTextContents(),['Go Live'])
+ await button(lp,'Prepare a session').waitFor()
+ await lp.getByRole('link',{name:'Join Live'}).waitFor()
  assert.equal(await lp.getByRole('navigation').count(),0)
  await noPageOverflow(lp)
  await button(lp,'Go Live').click()
