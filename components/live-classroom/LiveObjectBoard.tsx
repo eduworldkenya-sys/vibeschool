@@ -258,8 +258,12 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const selection=new Set(selectedObjects.map(object=>object.id))
  const selectedObject=selectedObjects.length===1?selectedObjects[0]:undefined
  const selected=selectedObject?.id
- function setSelected(id:string|null){setSelectionIds(id?[id]:[])}
- useEffect(()=>{if(labTools&&selectionIds.length)setContextOpen(true)},[labTools,selectionIds])
+ function setSelected(id:string|null){
+  setSelectionIds(id?[id]:[])
+  // Only explicit single-object selection opens the toolbar. Multi-select gestures
+  // must preserve its visibility, not race with an effect that reopens it.
+  if(labTools&&id)setContextOpen(true)
+ }
  const [textEditing,setTextEditing]=useState<string|null>(null)
  const inlineEmphasis=useRef<((bit:number)=>void)|null>(null)
  const inlineTextObject=!disabled?(newText??doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked)):undefined
