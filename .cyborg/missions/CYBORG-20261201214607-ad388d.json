@@ -17,7 +17,8 @@
     "RUN_TESTS",
     "EDIT_CODE",
     "CREATE_BRANCH",
-    "CREATE_PR"
+    "CREATE_PR",
+    "WRITE_DB_REVERSIBLE"
   ],
   "scope": {
     "mission": [
@@ -26,10 +27,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "scripts/test-pro-professional-portfolio-db.mjs",
-      "supabase/migrations/20261201214122_pro_professional_portfolio.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -138,9 +136,11 @@
       "id": "R11-independent_assurance_when_required",
       "description": "independent assurance when required",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "NOT_APPLICABLE",
       "minimumEvidenceGrade": "E6",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "92dd1416-7127-42fd-9fe1-de4fe31e8259"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -158,9 +158,11 @@
       "id": "R13-post_merge_verification_when_required",
       "description": "post merge verification when required",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "bafe1fc5-5e74-47c0-9b89-d8fe2ce344c4"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -366,6 +368,44 @@
       "result": "PASS",
       "grade": "E1",
       "source": "current main checkout; protected PR lease registries inspected; prior sandbox candidate lost on timeout"
+    },
+    {
+      "id": "92dd1416-7127-42fd-9fe1-de4fe31e8259",
+      "headSha": "e4d7461e294143de787357a1ae4802b0dcaa1866",
+      "createdAt": "2026-12-01T22:45:12.364Z",
+      "fresh": true,
+      "producer": "repository owner",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "170483395f7c7ff8f960af8b069e2ab69ab61f31",
+        "mergeSha": "ed28fe838ec2a15f3471657da9b279031a8ec6f6"
+      },
+      "requirementId": "R11-independent_assurance_when_required",
+      "kind": "owner-waiver",
+      "result": "NOT_APPLICABLE",
+      "grade": "E1",
+      "source": "Explicit owner instruction in release chat Dec 2 2026: independent assurance waived for merged PR #2253",
+      "reason": "Owner waiver for exact candidate 170483395f7c7ff8f960af8b069e2ab69ab61f31 merged as ed28fe838ec2a15f3471657da9b279031a8ec6f6 under CYBORG_EXECUTOR.md; not independent PASS or certification"
+    },
+    {
+      "id": "bafe1fc5-5e74-47c0-9b89-d8fe2ce344c4",
+      "headSha": "e4d7461e294143de787357a1ae4802b0dcaa1866",
+      "createdAt": "2026-12-01T22:49:52.925Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "170483395f7c7ff8f960af8b069e2ab69ab61f31",
+        "mergeSha": "ed28fe838ec2a15f3471657da9b279031a8ec6f6",
+        "databaseMigrationVersion": "20261201224523",
+        "sqlMd5": "e08b2f92e42afa2a708d16a5c8975e2b",
+        "scope": "database-only role-context and trigger verification"
+      },
+      "requirementId": "R13-post_merge_verification_when_required",
+      "kind": "production-database-verification",
+      "result": "PASS",
+      "grade": "E7",
+      "source": "Production Supabase yauqsxggtuxuykcbrtzf migration 20261201214122_pro_professional_portfolio applied successfully as 20261201224523; stored SQL md5 e08b2f92e42afa2a708d16a5c8975e2b matches merged file; actual RLS, grants and rollback-only two-account role tests passed; response guard temporary-table test passed; no fixtures persisted. Candidate 170483395f7c7ff8f960af8b069e2ab69ab61f31, merged ed28fe838ec2a15f3471657da9b279031a8ec6f6. Public opt-in and verified creator accounts absent; signed-in browser and public content journey not verified. Owner waived independent assurance, not certified."
     }
   ],
   "contradictions": [],
@@ -376,7 +416,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-01T21:46:07.775Z",
-  "updatedAt": "2026-12-01T21:46:07.979Z",
+  "updatedAt": "2026-12-01T22:49:53.028Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201214607-ad388d.ndjson",
   "activation": {
     "runtime": false,
@@ -385,5 +425,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b3100c115329c107198feb6f9b52ff986f25af1a1992397c4fb82d1afd808982"
+  "lastJournalHash": "e6a410330ab755d7352de23d38a361b691069ffaaf97a13b944f10147e78c4fc"
 }
