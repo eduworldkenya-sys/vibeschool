@@ -154,9 +154,9 @@ export async function submitMini({
   if(voice)validateMiniVoice(new Uint8Array(await voice.arrayBuffer()))
   const coverPath=edit?.reuseCover?existing?.cover_path??null:photo?userId+'/'+crypto.randomUUID()+'.'+ext:null
   const newCover=photo&&!edit?.reuseCover?coverPath:null
-  if (photo && newCover) {
+  if (photo && newCover && coverPath) {
     const { error: uploadError } = await supabase.storage.from('mini-covers')
-      .upload(coverPath!, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
+      .upload(coverPath, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
     if (uploadError) throw Error('Unable to upload this image. Please try again.')
   }
 
