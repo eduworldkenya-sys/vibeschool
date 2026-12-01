@@ -7,7 +7,7 @@ export type Profile = { enabled: boolean; interests: Interest[]; teachingFormat:
 export type Candidate = { id: string; title: string; teacherName?: string | null; topics?: readonly string[]; waitingStatus?: string | null }
 export const defaults: Profile = { enabled: false, interests: [], teachingFormat: 'mixed', learningLevel: 'any', language: '' }
 export const signalWeights: Record<Signal, number> = { search: 1, join_intent: 2, useful: 4, not_interested: -4 }
-export function normalize(value: string): string { return value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/\s+/g, ' ') }
+export function normalize(value: string): string { return value.normalize('NFKC').toLowerCase().replace(new RegExp('[^\\p{L}\\p{N}]+', 'gu'), ' ').trim().replace(/\s+/g, ' ') }
 export function normalizeTopics(values: unknown): string[] {
   if (!Array.isArray(values)) return []
   return [...new Set(values.filter((x): x is string => typeof x === 'string').map(x => normalize(x.slice(0, 80))).filter(x => x.length >= 2 && x.length <= 48))].slice(0, 12)

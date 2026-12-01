@@ -3,7 +3,7 @@ begin read only;
 do $verify$
 declare name text; rel regclass; fn regprocedure;
 begin
-  foreach name in array array['vibe_online_intelligence','vibe_online_verified_quiz_map','vibe_online_followup_map'] loop
+  foreach name in array array['vibe_online_intelligence_config','vibe_online_intelligence','vibe_online_verified_quiz_map','vibe_online_followup_map'] loop
     rel:=to_regclass('public.'||name);
     if rel is null then raise exception 'Missing table: %',name; end if;
     if not exists(select 1 from pg_class c where c.oid=rel and c.relrowsecurity) then raise exception 'RLS disabled: %',name; end if;

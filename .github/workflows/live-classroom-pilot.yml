@@ -50,6 +50,11 @@ on:
       - 'scripts/live-classroom-test-fixture.mjs'
       - 'scripts/test-live-classroom-browser.mjs'
       - 'scripts/test-live-learner-notice.mjs'
+      - 'lib/vibe-intelligence/**'
+      - 'app/api/onlineteacherv1/intelligence/**'
+      - 'supabase/migrations/*vibe_intelligence*'
+      - 'scripts/test-vibe-online-intelligence*.mjs'
+      - 'scripts/verify-online-adaptation.sql'
       - '.github/workflows/live-classroom-pilot.yml'
   push:
     branches: [main]
@@ -87,6 +92,11 @@ on:
       - 'scripts/live-classroom-test-fixture.mjs'
       - 'scripts/test-live-classroom-browser.mjs'
       - 'scripts/test-live-learner-notice.mjs'
+      - 'lib/vibe-intelligence/**'
+      - 'app/api/onlineteacherv1/intelligence/**'
+      - 'supabase/migrations/*vibe_intelligence*'
+      - 'scripts/test-vibe-online-intelligence*.mjs'
+      - 'scripts/verify-online-adaptation.sql'
       - '.github/workflows/live-classroom-pilot.yml'
 permissions:
   contents: read
@@ -116,6 +126,8 @@ jobs:
         run: node --test scripts/test-live-public-studio.mjs
       - name: Verify private persistent VibeChat class scope and group binding
         run: node scripts/test-vibechat-classroom-authority.mjs
+      - name: Verify adaptive intelligence SQL in disposable PostgreSQL
+        run: node scripts/test-vibe-online-intelligence-db.mjs
       - name: Verify authorized Viber attendance and assessment evidence
         run: node scripts/test-live-viber-evidence.mjs
       - name: Verify booked-room authorization, isolation and cancellation
@@ -126,6 +138,8 @@ jobs:
         run: node scripts/test-live-slide-study.mjs
       - name: Install exact locked application dependencies for voice policy tests
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify adaptive intelligence decision algorithms
+        run: node scripts/test-vibe-online-intelligence.mjs
       - name: Verify Live Voice server authorization and media policy contracts
         run: npm run test:live-voice
 

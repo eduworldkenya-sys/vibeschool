@@ -1,4 +1,17 @@
 -- Isolated Online personalization; no raw searches, email, messages or recordings.
+-- access: service-only public.vibe_online_intelligence_config
+-- authorization-test: public.vibe_online_intelligence_config scripts/test-vibe-online-intelligence-db.mjs
+create table if not exists public.vibe_online_intelligence_config (
+ singleton boolean primary key default true check(singleton),
+ enabled boolean not null default false
+);
+alter table public.vibe_online_intelligence_config enable row level security;
+revoke all on public.vibe_online_intelligence_config from public,anon,authenticated,service_role;
+grant select,update on public.vibe_online_intelligence_config to service_role;
+insert into public.vibe_online_intelligence_config(singleton,enabled) values(true,false) on conflict do nothing;
+
+-- access: service-only public.vibe_online_intelligence
+-- authorization-test: public.vibe_online_intelligence scripts/test-vibe-online-intelligence-db.mjs
 create table if not exists public.vibe_online_intelligence (
   user_id uuid primary key references auth.users(id) on delete cascade,
   enabled boolean not null default false,
@@ -26,6 +39,9 @@ begin
  if uid is null then raise exception 'Authentication required' using errcode='42501'; end if;
  if not exists(select 1 from public.profiles p where p.id=uid and p.account_status::text='active' and not coalesce(p.is_anonymized,false)) then raise exception 'Account unavailable' using errcode='42501'; end if;
  if p_action not in ('get','preferences','signal','tool','reset') or p_action is null or p_payload is null or jsonb_typeof(p_payload)<>'object' or pg_column_size(p_payload)>4096 then raise exception 'Invalid action' using errcode='22023'; end if;
+ -- Direct PostgREST callers must not bypass server-side feature gating.
+ -- Reset remains available even while the feature is disabled.
+ if p_action<>'reset' and not exists(select 1 from public.vibe_online_intelligence_config where singleton and enabled) then raise exception 'Personalization unavailable' using errcode='42501'; end if;
  if p_action='get' then
    select * into r from public.vibe_online_intelligence where user_id=uid;
    if not found then return jsonb_build_object('enabled',false,'interests','[]'::jsonb,'teachingFormat','mixed','learningLevel','any','language','','evidence','[]'::jsonb,'decisions','[]'::jsonb,'toolUsage','[]'::jsonb); end if;
@@ -106,6 +122,7 @@ begin
  if jsonb_typeof(p_event->time_key) is distinct from 'number' then raise exception 'Invalid event time' using errcode='22023'; end if;
  at_ms:=(p_event->>time_key)::numeric;
  if at_ms<>floor(at_ms) or at_ms>extract(epoch from stamp)*1000 or at_ms<extract(epoch from stamp-interval '90 days')*1000 then return false; end if;
+ if not exists(select 1 from public.vibe_online_intelligence_config where singleton and enabled) then return false; end if;
  select * into r from public.vibe_online_intelligence where user_id=p_user for update;
  if not found or not r.enabled or r.enabled_since is null or at_ms<floor(extract(epoch from r.enabled_since)*1000) then return false; end if;
  if p_kind='evidence' then
@@ -125,6 +142,8 @@ revoke all on function public.vibe_online_intelligence_verified_event(uuid,text,
 grant execute on function public.vibe_online_intelligence_verified_event(uuid,text,jsonb) to service_role;
 
 -- Canonical live assessment evidence bridge. Map only reviewed, non-sensitive skills.
+-- access: service-only public.vibe_online_verified_quiz_map
+-- authorization-test: public.vibe_online_verified_quiz_map scripts/test-vibe-online-intelligence-db.mjs
 create table if not exists public.vibe_online_verified_quiz_map (
  prompt_id uuid primary key references vibe_live.prompts(id) on delete cascade,
  skill_id text not null check (skill_id ~ '^[a-zA-Z0-9_-]{1,100}$'),
@@ -183,6 +202,7 @@ begin
  if not exists(select 1 from public.profiles p where p.id=uid and p.account_status::text='active' and not coalesce(p.is_anonymized,false)) then return 0; end if;
  select * into r from public.vibe_online_intelligence where user_id=uid for update;
  if not found or not r.enabled or r.enabled_since is null then return 0; end if;
+ if not exists(select 1 from public.vibe_online_intelligence_config where singleton and enabled) then return 0; end if;
  for row_data in
    select q.id,m.skill_id,m.difficulty,a.submitted_at,
           public.vibe_online_exact_quiz_result(q.body,q.answer_key,a.body) as correct
@@ -215,6 +235,7 @@ revoke all on function public.vibe_online_sync_assessments() from public, anon, 
 grant execute on function public.vibe_online_sync_assessments() to authenticated;
 
 -- Reviewed mapping of exact certified resource versions.
+-- authorization-test: public.vibe_online_followup_map scripts/test-vibe-online-intelligence-db.mjs
 create table if not exists public.vibe_online_followup_map (
  version_id uuid primary key references public.learning_resource_versions(id) on delete restrict,
  skill_id text not null check(skill_id ~ '^[a-zA-Z0-9_-]{1,100}$'),
@@ -224,7 +245,12 @@ alter table public.vibe_online_followup_map enable row level security;
 revoke all on public.vibe_online_followup_map from public,anon,authenticated;
 grant select on public.vibe_online_followup_map to authenticated;
 grant select,insert,update,delete on public.vibe_online_followup_map to service_role;
-create policy vibe_online_followup_read on public.vibe_online_followup_map for select to authenticated using (true);
+create policy vibe_online_followup_read on public.vibe_online_followup_map for select to authenticated using (
+ exists(select 1 from public.learning_resource_versions v join public.learning_resources r on r.id=v.resource_id
+ where v.id=version_id and r.status='active' and r.visibility='public' and r.owner_type='platform'
+ and r.asset_kind in ('learner_notes','worked_example','revision','remedial','enrichment')
+ and v.lifecycle_status='certified' and v.certified_at is not null and v.rights_status in ('cleared','not_applicable'))
+);
 -- Invoker: canonical resource/version RLS always applies, in addition to explicit release gates.
 create or replace function public.vibe_online_followup_catalogue(p_version uuid default null)
 returns jsonb language sql security invoker set search_path='' as $$
@@ -254,6 +280,7 @@ returns boolean language plpgsql security definer set search_path='' as $$
 declare uid uuid:=auth.uid(); m record; r public.vibe_online_intelligence%rowtype; stamp timestamptz:=statement_timestamp();
 begin
  if uid is null or p_version is null then return false; end if;
+ if not exists(select 1 from public.vibe_online_intelligence_config where singleton and enabled) then return false; end if;
  select * into r from public.vibe_online_intelligence where user_id=uid for update;
  if not found or not r.enabled or r.enabled_since is null then return false; end if;
  if not exists(select 1 from public.profiles p where p.id=uid and p.account_status::text='active' and not coalesce(p.is_anonymized,false)) then return false; end if;
