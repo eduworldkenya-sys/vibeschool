@@ -40,20 +40,32 @@
       "lib/pro-publishing/server.ts",
       "scripts/test-v3-publishing-db.mjs",
       "scripts/test-v3-publishing.mjs",
-      "supabase/migrations/20261201174642_vibepress_pro_free_release.sql"
+      "supabase/migrations/20261201174642_vibepress_pro_free_release.sql",
+      "app/about/page.tsx",
+      "app/institutions/page.tsx",
+      "app/page.tsx",
+      "app/product/page.tsx",
+      "config/public-content-governance.json",
+      "docs/PUBLIC-CONTENT-REVIEW-20261201.md"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-publishing.yml",
+      "app/about/page.tsx",
       "app/api/pro-publishing/route.ts",
+      "app/institutions/page.tsx",
       "app/onlineteacherv3/publishing/edit/[id]/page.tsx",
       "app/onlineteacherv3/publishing/minis/page.tsx",
       "app/onlineteacherv3/publishing/page.tsx",
+      "app/page.tsx",
+      "app/product/page.tsx",
       "components/global/publish/ContentBlockEditor.tsx",
       "components/global/publish/PublicationEditor.tsx",
       "components/global/publish/PublicationSetupDrawer.tsx",
       "components/public/MiniLiveExplore.tsx",
+      "config/public-content-governance.json",
+      "docs/PUBLIC-CONTENT-REVIEW-20261201.md",
       "lib/minis/actions.ts",
       "lib/minis/data.ts",
       "lib/minis/public-server.ts",
@@ -402,7 +414,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-01T18:03:14.916Z",
-  "updatedAt": "2026-12-01T18:03:14.939Z",
+  "updatedAt": "2026-12-01T19:37:47.161Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201180314-cf2249.ndjson",
   "activation": {
     "runtime": false,
@@ -411,5 +423,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "1f18698974eab48c5fe8c9ce606919473238ee82d476cc15c4444530e6d95b2f"
+  "lastJournalHash": "f9aaa9f57618008e14c1f4d86af4b8003fb2b3c37834789ea16e15b7e96a7bca"
 }

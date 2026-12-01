@@ -106,7 +106,7 @@ export default function InstitutionsPage() {
           <div className={styles.container}>
             <div className={styles.sectionHeading}>
               <div><p className={styles.kicker}>WHAT A SCHOOL CAN BRING TOGETHER</p><h2 id="institutions-platform">Your school, brought together.</h2></div>
-              <p>Four parts of school life. Connected instead of scattered across separate tools.</p>
+              <p>Four parts of school life we aim to connect. Confirm the available workflows for your school during guided setup.</p>
             </div>
             <div className={styles.pillarGrid}>
               {pillars.map(({ title, description, Icon }) => (

@@ -46,7 +46,7 @@ export default function AboutPage() {
             <h1 id="about-title">Making teaching easier. <em>Making learning better.</em></h1>
             <p className="about-lead">
               VibeSchool is a Kenyan education platform being built for the people who teach,
-              learn and support children every day.
+              learn and support children every day. The school workflows described here are our direction; availability depends on the current product and verified school setup.
             </p>
             <Link href="/product" className="about-primary">Explore VibeSchool</Link>
           </div>
