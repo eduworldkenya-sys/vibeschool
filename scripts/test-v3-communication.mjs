@@ -25,6 +25,7 @@ function fixture(){
         case 'vibechat_my_inbox_state':data=[{room_id:room,kind:'vc',unread:owner===b?messages.size:0}];break
         case 'vibechat_group_list':data=owner===c?[]:[{id:group,name:'Group'}];break
         case 'vibechat_search_handles':data=[{handle:'@peerb',display_name:'Peer B'}];break
+        case 'vibechat_open_global_contact':return {data:null,error:{code:'PGRST202'}}
         case 'vibechat_message_page':case 'vibechat_group_messages':data=[...messages.values()].filter(m=>m.room===p.p_room).map(m=>({...m,mine:m.owner===owner}));break
         case 'vibechat_send_rich':case 'vibechat_group_send':
           assert.equal(p.p_owner,owner)
