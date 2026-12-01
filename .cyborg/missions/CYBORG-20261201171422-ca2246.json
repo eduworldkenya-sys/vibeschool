@@ -25,7 +25,9 @@
       "app/api/onlineteacherv3/studio/route.ts",
       "app/onlineteacherv3/studio/page.tsx",
       "lib/onlineteacherv3/studio-commands.ts",
-      "scripts/test-onlineteacherv3-studio.mjs"
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+      "components/live-classroom/LiveObjectBoard.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -33,6 +35,8 @@
       ".github/workflows/live-classroom-pilot.yml",
       "app/api/onlineteacherv3/studio/route.ts",
       "app/onlineteacherv3/studio/page.tsx",
+      "components/live-classroom/LiveObjectBoard.tsx",
+      "components/onlineteacherv3/CreatorCanvasSurface.tsx",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-onlineteacherv3-studio.mjs"
     ]
@@ -365,7 +369,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-01T17:14:22.675Z",
-  "updatedAt": "2026-12-01T17:14:22.685Z",
+  "updatedAt": "2026-12-01T20:45:27.805Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201171422-ca2246.ndjson",
   "activation": {
     "runtime": false,
@@ -374,5 +378,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a6a78f1a6d6093ffaa9276c249bffb6f965978e4ed296cd02ba827d64d96e780"
+  "lastJournalHash": "8eb3f28a5972922c4239c5d077e53ce3381753e5820111a67409f1e587edef8f"
 }

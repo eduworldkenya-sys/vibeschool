@@ -11,12 +11,12 @@ const preparedPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/
 const preparedHash=createHash('sha256').update(Buffer.from(preparedPng,'base64')).digest('hex')
 const bundle=await build({
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:
-    "import React from 'react';import {createRoot} from 'react-dom/client';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
-    "if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='creator-fixture' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'creator-fixture',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
+    "import React from 'react';import {createRoot} from 'react-dom/client';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
+    "if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='creator-fixture'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='creator-fixture' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'creator-fixture',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
-    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={auth:{getUser:async()=>({data:{user:{id:'creator-fixture'}}})},storage:{from:bucket=>({download:async path=>{if(bucket!=='vibe-live-studio-private'||path!=='creator-fixture/"+preparedHash+".png')return {error:{message:'Unauthorized'}};return {data:new Blob([Uint8Array.from(atob('"+preparedPng+"'),c=>c.charCodeAt(0))],{type:'image/png'})}}})}};"}))
+    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={auth:{getUser:async()=>({data:{user:{id:'creator-fixture'}}})},storage:{from:bucket=>({upload:async()=>({error:{message:'Already exists'}}),download:async path=>{if(bucket!=='vibe-live-studio-private'||path!=='creator-fixture/"+preparedHash+".png')return {error:{message:'Unauthorized'}};return {data:new Blob([Uint8Array.from(atob('"+preparedPng+"'),c=>c.charCodeAt(0))],{type:'image/png'})}}})}};"}))
   }}]
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
@@ -201,5 +201,60 @@ try{
  assert.deepEqual(actualErrors,[])
  console.log('PASS: actual approved shell Show current, open audience, scene/ratio sync, private notes and draft edit isolation, hide output.')
  await approvedContext.close()
+ }
+ {
+ const ctx=await browser.newContext({viewport:{width:1400,height:900}})
+ const shell=await ctx.newPage()
+ const errors=[];shell.on('pageerror',e=>errors.push(e.message))
+ await shell.goto(origin+'/onlineteacherv3')
+ await shell.locator('[data-do="universal:tools"]:visible').first().click()
+ await shell.locator('[data-u="slides"]').click()
+ await shell.locator('#slideTitle').fill('Canonical rich lesson')
+ await shell.locator('#slideBody').fill('Canonical selected text')
+ await shell.locator('[data-mode="Canvas"]').click()
+ await shell.locator('[data-tool="Ruler"]').click()
+ const frame=shell.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
+ await frame.getByRole('img',{name:'Editable drawing board'}).waitFor()
+ await frame.getByLabel('Teaching diagram',{exact:true}).selectOption('ruler')
+ await frame.getByRole('button',{name:'Insert diagram',exact:true}).click()
+ await shell.waitForFunction(()=>{const s=window.__v3CanvasPublicSnapshot('draft');return s?.ownerBoard?.includes('ruler')})
+ await frame.getByRole('button',{name:'Media',exact:true}).click()
+ await frame.locator('input[type=file]').setInputFiles({name:'prepared.png',mimeType:'image/png',buffer:Buffer.from(preparedPng,'base64')})
+ await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.ownerBoard?.includes('preparedImage'))
+ await frame.getByLabel('Slide title',{exact:true}).fill('Canonical audience slide')
+ await shell.locator('#roleSwitch').click()
+ await shell.locator('[data-do="universal:tools"]:visible').first().click()
+ await shell.locator('[data-u="broadcast"]').click()
+ await shell.locator('[data-u="output-show"]').click()
+ const opened=shell.waitForEvent('popup')
+ await shell.locator('[data-u="output-open"]').click()
+ const out=await opened
+ await out.getByText('Canonical audience slide',{exact:true}).waitFor()
+ await out.getByText('Canonical selected text',{exact:true}).waitFor()
+ await out.waitForFunction(()=>{const img=document.querySelector('img[alt="Prepared photo"]');return img?.complete&&img.naturalWidth>0})
+ await shell.locator('[data-u="tools"]').click()
+ await shell.locator('[data-u="slides"]').click()
+ await frame.getByLabel('Slide title',{exact:true}).fill('PRIVATE CANONICAL DRAFT')
+ await out.getByText('Canonical audience slide',{exact:true}).waitFor()
+ assert.equal(await out.getByText('PRIVATE CANONICAL DRAFT').count(),0)
+ await shell.locator('#roleSwitch').click()
+ await shell.locator('[data-do="universal:tools"]:visible').first().click()
+ await shell.locator('[data-u="board"]').click()
+ await frame.getByRole('img',{name:'Editable drawing board'}).waitFor()
+ await frame.getByRole('button',{name:'Instruments',exact:true}).click()
+ await frame.getByLabel('Teaching diagram',{exact:true}).selectOption('protractor')
+ await frame.getByRole('button',{name:'Insert diagram',exact:true}).click()
+ await shell.waitForFunction(()=>{const s=window.__v3CanvasPublicSnapshot('draft');return s?.kind==='board'&&s.body.includes('protractor')})
+ await shell.locator('#roleSwitch').click()
+ await shell.locator('[data-do="universal:tools"]:visible').first().click()
+ await shell.locator('[data-u="broadcast"]').click()
+ await shell.locator('[data-u="output-show"]').click()
+ await out.getByRole('img',{name:'Shared board page 1 of 1'}).waitFor()
+ assert.equal(await out.getByText('PRIVATE CANONICAL DRAFT').count(),0)
+ await shell.locator('[data-u="output-hide"]').click()
+ await out.getByRole('img',{name:'Shared board page 1 of 1'}).waitFor({state:'hidden'})
+ assert.deepEqual(errors,[])
+ console.log('PASS: approved UI -> canonical editor -> rich slide, instruments, prepared image, draft isolation, whiteboard and hide -> actual audience.')
+ await ctx.close()
  }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}

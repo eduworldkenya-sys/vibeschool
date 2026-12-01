@@ -4,6 +4,9 @@ on:
     paths:
       - 'lib/onlineteacherv3/creator-*'
       - 'components/onlineteacherv3/CreatorOutput.tsx'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'app/onlineteacherv3/studio/page.tsx'
       - 'app/onlineteacherv3/output/**'
       - 'app/onlineteacherv3/route.ts'
       - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
@@ -15,6 +18,9 @@ on:
     paths:
       - 'lib/onlineteacherv3/creator-*'
       - 'components/onlineteacherv3/CreatorOutput.tsx'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'app/onlineteacherv3/studio/page.tsx'
       - 'app/onlineteacherv3/output/**'
       - 'app/onlineteacherv3/route.ts'
       - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'

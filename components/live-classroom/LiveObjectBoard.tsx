@@ -606,15 +606,16 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   <button type="button" title="Redo" aria-label="Redo" disabled={disabled||!canRedo} onClick={onRedo}><Redo2 aria-hidden="true"/></button>
  </div>
  const settings=<div className={styles.boardTools}><label>Colour<select aria-label="Colour" disabled={disabled} value={color} onChange={e=>{const c=e.target.value as BoardColor;setColor(c)}}>{BOARD_COLORS.map((c,i)=><option key={c} value={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><label>Width<select aria-label="Width" disabled={disabled} value={width} onChange={e=>{setWidth(+e.target.value)}}>{[1,3,5,8,12].map(n=><option key={n}>{n}</option>)}</select></label><label>Background<select aria-label="Background" value={doc.background} disabled={disabled} onChange={e=>commit({...doc,background:e.target.value as BoardDocument['background']})}><option value="plain">Plain</option><option value="grid">Grid</option><option value="ruled">Ruled</option></select></label></div>
- const controls=<>
-  {allowAdjustable&&!roomId&&<label className={styles.boardTextEditor}>Upload photo to canvas
+ const preparedPhotoControl=allowAdjustable&&!roomId&&<label className={styles.boardTextEditor}>Upload photo to canvas
    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={disabled||uploading} onChange={event=>{
     const file=event.currentTarget.files?.[0]
     event.currentTarget.value=''
     if(file)void addPreparedPhoto(file)
    }}/>
    {uploading&&<small role="status">Uploading private photo…</small>}
-  </label>}
+  </label>
+ const controls=<>
+  {preparedPhotoControl}
   {allowRoomPhotos&&roomId&&roomStatus==='active'&&<div className={styles.boardTools}><button type="button" disabled={disabled} aria-expanded={photoPicker} onClick={()=>setPhotoPicker(open=>!open)}>Insert photo</button></div>}
   {photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:addImage}/>}
   {settings}
@@ -699,14 +700,14 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  </>:actualCategory==='shapes'?<>{shapeTools.map(([k,label,Icon])=><button type="button" key={k} aria-label={label} aria-pressed={tool===k} disabled={disabled} onClick={()=>setTool(k)}><Icon size={18}/></button>)}</>:actualCategory==='instruments'?<>
   <select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>setDemoKind(e.target.value as DemoKind)}><TeachingModelOptions/></select><button type="button" disabled={disabled} onClick={()=>{addDemo();setCategory('select')}}>Insert tool</button>
   <select aria-label="Teaching diagram" value={diagram} disabled={disabled} onChange={e=>setDiagram(e.target.value as typeof diagram)}>{BOARD_DIAGRAMS.map(d=><option key={d} value={d}>{diagramLabel(d)}</option>)}</select><button type="button" disabled={disabled} onClick={()=>{add('diagram');setCategory('select')}}>Insert diagram</button>
- </>:actualCategory==='media'?<>{photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:id=>{addImage(id);setCategory('select')}}/>}</>:<>
+ </>:actualCategory==='media'?<>{preparedPhotoControl}{photoPicker&&roomId&&roomStatus==='active'&&<LiveClassFiles roomId={roomId} status={roomStatus} teacher onInsertPhoto={disabled?undefined:id=>{addImage(id);setCategory('select')}}/>}</>:<>
   {context}{multiple}
   <details><summary>Canvas settings</summary>{settings}<div className={styles.boardTools}><button type="button" aria-label="Zoom out" onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button><button type="button" aria-label="Fit canvas" onClick={()=>{setZoom(1);setPan({x:0,y:0})}}>{Math.round(zoom*100)}%</button><button type="button" aria-label="Zoom in" onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button><button type="button" disabled={disabled||!doc.objects.length} onClick={()=>{if(window.confirm('Clear this draft page?'))commit({...doc,objects:[]})}}>Clear</button></div>{!doc.objects.some(o=>o.kind==='image')&&<><button type="button" onClick={()=>exportCurrent('svg')}>Export SVG</button><button type="button" onClick={()=>exportCurrent('png')}>Export PNG</button></>}</details>
   <button type="button" aria-label="Multi-select" aria-pressed={extendSelection} disabled={disabled} onClick={()=>setExtendSelection(v=>!v)}>Multi-select</button>
  </>:null
 
  return <div className={styles.objectBoard+(labTools?' '+labStyles.board:'')} data-lab-canvas={labTools||undefined} data-floating-tools={floatingTools||undefined}>
-  {labTools?<VibeCanvasDock category={actualCategory} onCategory={next=>{if(next==='select'&&category==='select'){setContextOpen(v=>!v);return}chooseCategory(next)}} disabled={disabled} onUndo={onUndo} onRedo={onRedo} canUndo={canUndo} canRedo={canRedo} context={labContext} onClose={()=>{setContextOpen(false);setPhotoPicker(false)}} mediaAvailable={allowRoomPhotos&&!!roomId&&roomStatus==='active'} instrumentsAvailable={allowInstruments}/>:toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
+  {labTools?<VibeCanvasDock category={actualCategory} onCategory={next=>{if(next==='select'&&category==='select'){setContextOpen(v=>!v);return}chooseCategory(next)}} disabled={disabled} onUndo={onUndo} onRedo={onRedo} canUndo={canUndo} canRedo={canRedo} context={labContext} onClose={()=>{setContextOpen(false);setPhotoPicker(false)}} mediaAvailable={allowAdjustable&&!roomId||allowRoomPhotos&&!!roomId&&roomStatus==='active'} instrumentsAvailable={allowInstruments}/>:toolsHost?createPortal(floatingTools?popupContents:toolbar,toolsHost):floatingTools?<CanvasToolPopup label="Whiteboard tools">{popupContents}</CanvasToolPopup>:toolbar}
   <svg ref={svg} className={styles.board} role="img" aria-label="Editable drawing board" viewBox={`${160-160/zoom+pan.x} ${110-110/zoom+pan.y} ${320/zoom} ${220/zoom}`} tabIndex={disabled?undefined:0} onKeyDown={event=>{
    if(event.target!==event.currentTarget||tool!=='select'||gesture.current||disabled||!selectedObjects.length||selectedObjects.some(object=>object.locked)||event.altKey||event.ctrlKey||event.metaKey)return
    const direction=({ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]} as Record<string,number[]>)[event.key]

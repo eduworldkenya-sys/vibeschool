@@ -92,6 +92,8 @@
       ".github/workflows/live-classroom-pilot.yml",
       "app/api/onlineteacherv3/studio/route.ts",
       "app/onlineteacherv3/studio/page.tsx",
+      "components/live-classroom/LiveObjectBoard.tsx",
+      "components/onlineteacherv3/CreatorCanvasSurface.tsx",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-onlineteacherv3-studio.mjs"
     ],
