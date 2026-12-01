@@ -9,6 +9,9 @@ import ClassroomManager from './ClassroomManager'
 import {TeachingElapsed,ActivityCountdown} from './LiveDeliveryTimers'
 import OnlineTeacherWorkspace from '@/components/timetable/OnlineTeacherWorkspace'
 import VibeClassLaunch from './VibeClassLaunch'
+import AdaptiveTeachingCue from './AdaptiveTeachingCue'
+import {useIntelligence} from '@/lib/vibe-intelligence/useIntelligence'
+import {learnedTool} from '@/lib/vibe-intelligence/closedLoop'
 import VibeClassRoom from './VibeClassRoom'
 import {VibePresentationControls} from './VibePresentationControls'
 import {LiveCueSurface,type CueMode,type PresentationCue} from './LiveCueSurface'
@@ -243,6 +246,7 @@ function TeacherSticker({prompt,hidden,onHide}:{prompt:Prompt|null|undefined;hid
 }
 
 export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext}) {
+  const onlineIntelligence=useIntelligence(launchOnly&&teacher&&!classId)
   const scheduledId=scheduledBooking?.id
   const bookedRoomRef=useRef<string|null>(scheduledBooking?.roomId??null)
   useEffect(()=>{if(scheduledBooking?.roomId)bookedRoomRef.current=scheduledBooking.roomId},[scheduledBooking?.roomId])
@@ -1467,7 +1471,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       hasSharedContent={!!prompt}
       resourcesOpen={!!contentTab} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
       resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setVibePresentationView('draft');setContentFeedback('Inserted privately into the canvas.');setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
-      onOpenWorkspace={openDraft}
+      preferredWorkspace={room.mode==='open'&&onlineIntelligence.profile.enabled&&learnedTool(onlineIntelligence.profile.teachingFormat,onlineIntelligence.profile.toolUsage??[])==='whiteboard'?'board':'slides'}
+      onOpenWorkspace={workspace=>{if(room.mode==='open')onlineIntelligence.rememberTool(workspace==='board'?'whiteboard':'slides');openDraft(workspace)}}
       slideSettings={!editingBoard&&!editingLive&&slide&&<div className={connected.liveSlideSettings}><strong>Slide</strong><label>Theme<select aria-label="Live slide theme" value={slide.theme??'paper'} disabled={locked} onChange={e=>editSlide({theme:e.target.value as SlideTheme})}>{SLIDE_THEMES.map(theme=><option key={theme} value={theme}>{theme}</option>)}</select></label><label>Layout<select aria-label="Live slide layout" value={slide.layout??'wide'} disabled={locked} onChange={e=>editSlide({layout:e.target.value==='portrait'?'portrait':'wide'})}><option value="wide">Wide</option><option value="portrait">Portrait</option></select></label><label>Text size<select aria-label="Live slide text size" value={slide.font??'normal'} disabled={locked} onChange={e=>editSlide({font:e.target.value==='large'?'large':'normal'})}><option value="normal">Normal</option><option value="large">Large</option></select></label><button type="button" disabled={locked||!!studioFile(slide)||!!studioResource(slide)} onClick={()=>{setLiveActivityError('');setLiveActivityEdit({roomId:room.id,index:slideIndex})}}> {slideAssessment(slide)?'Edit quiz / poll':'Add quiz / poll'}</button></div>}
       activityEditor={liveActivityEdit?.roomId===room.id&&liveActivityEdit.index===slideIndex&&slide&&!editingBoard&&view==='draft'&&!editingLive&&<AssessmentEditor initial={slideAssessment(slide)??{kind:'quiz',question:'',options:['','']}} disabled={locked} error={liveActivityError} onApply={body=>{if(locked)return;if(decodeAssessment(slide.body)){editSlide({body});setLiveActivityEdit(null);return}const notes=setSlideActivity(slide,body);if(notes===null){setLiveActivityError('Shorten the private notes before adding this activity.');return}editSlide({notes});setLiveActivityEdit(null)}} onCancel={()=>setLiveActivityEdit(null)}/>}
 
@@ -1478,6 +1483,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         <label>Planned minutes<select value={studioMinutes(slide)} disabled={locked||!!editingLive} onChange={e=>{const notes=setStudioMinutes(slide,Number(e.target.value));if(notes===null)setError('Shorten the private notes before adding a duration.');else editSlide({notes})}}><option value={0}>Not set</option>{Array.from({length:120},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>
       </div>}
       flowPanel={<div className={presentationStyles.privatePanel}>
+        {room.mode==='open'&&<AdaptiveTeachingCue participants={participants} activity={prompt??null} online={online&&!error&&room.status==='active'} profile={onlineIntelligence.profile}/>}
         <strong>{slides.length} slides · {slides.reduce((sum,item)=>sum+studioMinutes(item),0)} min planned</strong>
         <small>Select or reorder a private scene. Nothing is presented until you choose Present.</small>
         <ol>{slides.map((item,i)=><li key={i}><button type="button" aria-current={i===slideIndex?'step':undefined} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);openDraft('slides')}}><span>{i+1}. {item.title||'Untitled slide'}</span><small>{studioMinutes(item)||'—'} min</small></button></li>)}</ol>
