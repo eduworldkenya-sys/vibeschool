@@ -16,6 +16,8 @@ const mkdir=()=>{fs.mkdirSync(missionsDir,{recursive:true});fs.mkdirSync(journal
 const missionPath=id=>`${missionsDir}/${id}.json`, journalPath=id=>`${journalDir}/${id}.ndjson`
 const readJson=(p,fallback=null)=>fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):fallback
 const writeJson=(p,v)=>{fs.mkdirSync(p.slice(0,p.lastIndexOf('/'))||'.',{recursive:true});fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n')}
+function restoreFile(p,raw){const temp=`${p}.${crypto.randomUUID()}.rollback`;try{const fd=fs.openSync(temp,'wx',0o600);try{fs.writeFileSync(fd,raw);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(temp,p)}finally{if(fs.existsSync(temp))fs.rmSync(temp,{force:true})}}
+function persistLeaseTransition(m,event){const mp=missionPath(m.missionId),jp=journalPath(m.missionId),oldMission=fs.readFileSync(mp),oldJournal=fs.readFileSync(jp),before=structuredClone(m);try{appendJournal(m,event);save(m)}catch(error){try{restoreFile(mp,oldMission);restoreFile(jp,oldJournal);Object.assign(m,before)}catch(rollbackError){throw new Error('LEASE_JOURNAL_ROLLBACK_FAILED',{cause:rollbackError})}throw error}}
 const gradeRank=g=>Number(String(g||'E0').slice(1))||0
 function id(){return `CYBORG-${new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)}-${crypto.randomBytes(3).toString('hex')}`}
 function load(id){const m=readJson(missionPath(id));if(!m)throw new Error(`Unknown mission ${id}`);return m}
@@ -39,19 +41,15 @@ function learn(){const m=load(args[0]),item=JSON.parse(args[1]||'{}');if(!item.t
 function closeLearning(){const m=load(args[0]);m.learningClosure=true;appendJournal(m,{action:'LEARNING_CLOSURE',result:'PASS'});save(m);return m}
 function lease(){
  const m=load(args[0]);let r;
- try{r=acquireLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2])}
+ try{r=acquireLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2],result=>{m.scope.mission=[...new Set([...m.scope.mission,...result.paths])];m.scope.activeMutationPaths=result.paths;persistLeaseTransition(m,{action:'SCOPE_LEASE_ACQUIRED',result:'PASS',paths:result.paths,registryRevision:result.revision})})}
  catch(error){if(error instanceof Error&&error.message.startsWith('SCOPE_COLLISION:'))throw new Error(error.message+'; narrow or release the conflicting scope before retrying',{cause:error});throw error}
- m.scope.mission=[...new Set([...m.scope.mission,...r.paths])];m.scope.activeMutationPaths=r.paths;
- appendJournal(m,{action:'SCOPE_LEASE_ACQUIRED',result:'PASS',paths:r.paths,registryRevision:r.revision});save(m);return r.paths
+ return r.paths
 }
 function narrow(){
- const m=load(args[0]);const r=narrowLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2]);
- m.scope.activeMutationPaths=r.paths;
- appendJournal(m,{action:'SCOPE_LEASE_NARROWED',result:'PASS',previousPaths:r.previousPaths,paths:r.paths,registryRevision:r.revision});save(m);return r
+ const m=load(args[0]);return narrowLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2],r=>{m.scope.activeMutationPaths=r.paths;persistLeaseTransition(m,{action:'SCOPE_LEASE_NARROWED',result:'PASS',previousPaths:r.previousPaths,paths:r.paths,registryRevision:r.revision})})
 }
 function release(){
- const m=load(args[0]);const r=releaseLease(leasesPath,m,'explicit-release',args[1]);
- m.scope.activeMutationPaths=[];appendJournal(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',paths:r.paths,registryRevision:r.revision});save(m);return true
+ const m=load(args[0]);releaseLease(leasesPath,m,'explicit-release',args[1],r=>{m.scope.activeMutationPaths=[];persistLeaseTransition(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',paths:r.paths,registryRevision:r.revision})});return true
 }
 function verifyCompletedMission(m){
  if(m.state!=='COMPLETE'||!m.completedAt)return false;
@@ -60,9 +58,7 @@ function verifyCompletedMission(m){
  return rows.some(r=>r.action==='COMPLETION_GATE'&&r.result==='PASS'&&r.state==='COMPLETE'&&r.runId===m.runId&&r.headSha===m.headSha)
 }
 function releaseCompleted(m){
- const r=releaseCompletedLease(leasesPath,m,verifyCompletedMission);
- if(r.changed){m.scope.activeMutationPaths=[];appendJournal(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',reason:'verified-completion',paths:r.paths,registryRevision:r.revision});save(m)}
- return r
+ return releaseCompletedLease(leasesPath,m,verifyCompletedMission,undefined,r=>{if(r.changed){m.scope.activeMutationPaths=[];persistLeaseTransition(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',reason:'verified-completion',paths:r.paths,registryRevision:r.revision})}})
 }
 function leaseStatus(){return {revision:leaseSnapshot(leasesPath).revision,candidates:inspectLeaseCandidates(leasesPath,id=>readJson(missionPath(id)))}}
 function capability(){const m=load(args[0]),cap=args[1],op=args[2]||'check';if(!kernel.capabilities.includes(cap))throw new Error(`Unknown capability ${cap}`);if(op==='check')return {capability:cap,granted:m.capabilities.includes(cap)};if(op!=='grant')throw new Error('Capability operation must be check or grant');if(kernel.defaultDeniedCapabilities.includes(cap)&&!(process.env.CYBORG_OWNER_AUTHORIZED==='true'&&process.env.CYBORG_SECURITY_GATE_PASS==='true'))throw new Error(`BLOCKED_AUTHORITY: ${cap} requires explicit owner authorization and security gate`);if(!m.capabilities.includes(cap))m.capabilities.push(cap);appendJournal(m,{action:'CAPABILITY_GRANTED',result:'PASS',capability:cap});save(m);return {capability:cap,granted:true}}

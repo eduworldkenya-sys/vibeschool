@@ -59,6 +59,17 @@ if(stagnant.count!==3||stagnant.strategy!=='dependency_root_cause')throw new Err
 const replay=json(run(['replay',m.missionId]))
 if(replay.replayOf!==m.missionId||replay.requirements.some(r=>r.state!=='UNKNOWN')||replay.selectedSkills.filter(s=>s.required).some(s=>s.result!=='PENDING'))throw new Error('Mission replay failed')
 
+const c=json(run(['compile','Prove journal write failures cannot change a lease','REPAIR']))
+run(['lease',c.missionId,JSON.stringify(['app/workspace'])])
+const beforeFailure=json(run(['lease-status'])),journalFile=path.join(root,'journal',`${c.missionId}.ndjson`),journalBackup=journalFile+'.backup'
+fs.renameSync(journalFile,journalBackup);fs.mkdirSync(journalFile)
+const failedNarrow=run(['lease-narrow',c.missionId,JSON.stringify(['app/workspace/resource.ts']),beforeFailure.revision],false)
+if(!failedNarrow.stderr.includes('EISDIR'))throw new Error('Injected journal failure was not observed')
+const afterFailure=json(run(['lease-status'])),cLease=afterFailure.candidates.find(x=>x.missionId===c.missionId)
+if(afterFailure.revision!==beforeFailure.revision||cLease.paths[0]!=='app/workspace')throw new Error('Lease changed without its journal event')
+fs.rmSync(journalFile,{recursive:true,force:true});fs.renameSync(journalBackup,journalFile)
+if(!json(run(['journal-verify',c.missionId])).valid)throw new Error('Restored journal failed integrity check')
+
 console.log('Cyborg supervisor adversarial tests PASSED')
 console.log(JSON.stringify({mission:m.missionId,journalEvents:journal.events,authorityDefaultDeny:true,leaseCollisionProtected:true,stagnationEscalated:true,replay:true},null,2))
 
