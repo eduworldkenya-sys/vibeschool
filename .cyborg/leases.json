@@ -69,6 +69,26 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261201214607-ad388d",
+    "runId": "44582e85-5b40-4c5e-82fd-458153e05050",
+    "paths": [
+      "scripts/test-pro-professional-portfolio-db.mjs",
+      "supabase/migrations/20261201214122_pro_professional_portfolio.sql"
+    ],
+    "acquiredAt": "2026-12-01T21:46:07.939Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261201215152-363bc8",
+    "runId": "a036b069-fa03-487d-a55d-18acf1325d3c",
+    "paths": [
+      "scripts/test-pro-viberequests-db.mjs",
+      "supabase/migrations/20261201215132_pro_viberequests_resolution.sql"
+    ],
+    "acquiredAt": "2026-12-01T21:51:52.208Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261201220937-c83245",
     "runId": "cfb31113-7db8-4a59-8650-181f64046d81",
     "paths": [
