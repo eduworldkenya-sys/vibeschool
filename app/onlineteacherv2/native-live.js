@@ -12,7 +12,7 @@ rooms=function(){return priorRooms().filter(r=>!realHost()||r.id!=='own-live')};
 const priorJoin=join;join=function(id){if(realHost()&&id==='own-live')return toast('Use a separate signed-in Viber account to join.');return priorJoin(id)};
 showProgram=function(){
   priorShowProgram();
-  if(realHost()&&view==='program'&&!programBlank&&liveRoom.prompt&&!liveRoom.prompt.slide){
+  if(realHost()&&view==='program'&&!programBlank&&liveRoom.prompt&&!liveRoom.prompt.slide&&!liveRoom.prompt.board){
     $('programStage').innerHTML='<div class="programEmpty"><h2>Shared content</h2><p>This content uses the existing classroom renderer.</p><button class="secondary" id="nativeProgramHandoff">Open classroom</button></div>';
     $('nativeProgramHandoff').onclick=liveHandoff;
   }
@@ -34,7 +34,7 @@ function projectLive(room){
     const page={id:room.prompt.id,title:esc(s.title),body:esc(s.body),theme:s.theme==='night'?'dark':'paper',layout:s.layout==='portrait'?'portrait':'text',size:s.font==='large'?'large':'normal',objects:[],ink:[]};
     program={kind:'slide',slide:page,index:s.number-1};programBlank=room.presentationBlank===true;
     if(prev?.prompt?.id!==room.prompt.id)session.slides.add(s.number);
-  }else{program=null;programBlank=room.presentationBlank===true}
+  }else if(room.prompt?.board){const b=room.prompt.board;program={kind:'board',slide:{id:room.prompt.id,title:'',body:'',theme:'plain',layout:'text',size:'normal',objects:[],ink:b.ink},index:b.page-1};programBlank=room.presentationBlank===true;if(prev?.prompt?.id!==room.prompt.id)session.boards.add(b.page)}else{program=null;programBlank=room.presentationBlank===true}
   if(room.status==='ended'&&studioMode==='live'){priorFinish();return}
   if(studioMode==='live'){
     $('modeChip').innerHTML='<i></i> '+(session.paused?'Paused':'Live');
@@ -57,7 +57,7 @@ async function mutateLive(action,extra={}){
 openReady=function(){
   if(!user)return toast('Sign in to start a live class.');
   priorReady();
-  const hint=$('modalBody').querySelector('.hint');if(hint)hint.textContent='Your prepared material stays private until you present. Vibers request admission. Audio and chat currently use the existing classroom controls.';
+  const hint=$('modalBody').querySelector('.hint');if(hint)hint.textContent='Your prepared material stays private until you present. Vibers request admission. Audio currently uses the existing classroom controls.';
   const access=$('roomAccess');if(access){access.innerHTML='<option value="waiting">Waiting room · admit Vibers</option>';access.disabled=true}
   // Retain the original footer layout; replace the demo and extra handoff buttons.
   const foot=$('modalFoot');for(const b of [...foot.querySelectorAll('button')])if(!['modalDone','startDemo'].includes(b.id))b.remove();
@@ -77,7 +77,7 @@ openReady=function(){
 updateMode=function(){priorUpdateMode();if(realHost()){$('modeChip').innerHTML='<i></i> '+(session.paused?'Paused':'Live');R.hidden=true}};
 renderFooter=function(){
   priorFooter();if(!realHost())return;
-  const mic=$('liveMic'),chat=$('liveChat');if(mic){mic.onclick=liveHandoff;mic.title='Open canonical classroom audio controls'}if(chat){chat.onclick=liveHandoff;chat.title='Open canonical classroom chat'}
+  const mic=$('liveMic'),chat=$('liveChat');if(mic){mic.onclick=liveHandoff;mic.title='Open canonical classroom audio controls'}if(chat){chat.onclick=chatModal;chat.title='VibeChat classroom messages'}
   $('liveMore').onclick=e=>menuAt(e.currentTarget,[{label:session.paused?'Resume session':'Pause session',icon:'pause',fn:()=>void mutateLive(session.paused?'live-resume':'live-pause').then(ok=>{if(ok)updateMode()})},{label:'Invite Vibers',icon:'link',fn:inviteModal},{label:'Open audio and chat controls',icon:'mic',fn:liveHandoff},{label:'Private notes',icon:'note',fn:()=>openTab('Notes')}]);
 };
 renderLiveInspector=function(){
@@ -95,6 +95,12 @@ presentCurrent=async function(){
   if(!realHost())return priorPresent();if(liveBusy||session.paused)return;
   const s=cur();
   try{
+    if(surface==='board'){
+      if(s.objects?.length)throw Error('Board objects are not connected yet. Your draft stays private.');
+      save(false);const number=idx+1,total=deck.slides.length;
+      if(await mutateLive('live-board',{ink:s.ink,number,total,requestId:crypto.randomUUID()})){view='program';updateMode();logEvent('board','Whiteboard '+number);toast('Whiteboard shared')}
+      return;
+    }
     if(surface!=='slides'||s.objects?.length||s.ink?.length||!['paper','dark'].includes(s.theme)||!['text','portrait'].includes(s.layout)||s.diagram&&s.diagram!=='none')throw Error('This visual format is not connected yet. Your draft stays private.');
     const slide={title:simpleText(s.title),body:simpleText(s.body),theme:s.theme==='dark'?'night':'paper',layout:s.layout==='portrait'?'portrait':'wide',font:s.size==='large'?'large':'normal'};
     const number=idx+1,total=deck.slides.length;

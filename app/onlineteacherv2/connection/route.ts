@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   if (req.headers.get('origin') !== req.nextUrl.origin || !req.headers.get('content-type')?.startsWith('application/json')) return reply({ error: 'Invalid request' }, 403)
   try {
     const body = await req.text()
-    if (body.length > 18000) return reply({ error: 'Request too large' }, 413)
+    if (body.length > 180000) return reply({ error: 'Request too large' }, 413)
     const input = JSON.parse(body)
     if (input.action === 'google') {
       const client = await identityClient()
@@ -37,8 +37,8 @@ export async function POST(req: NextRequest) {
     if (typeof input?.action === 'string' && input.action.startsWith('live-')) {
       const { client, account } = await onlineIdentity()
       if (!account) return reply({ error: 'Sign in again' },401)
-      const result = await v2LiveCommand(client,input)
-      if (input.action === 'live-end' && 'status' in result && result.status === 'ended' &&
+      const result = await v2LiveCommand(client,input,account.id)
+      if (input.action === 'live-end' && 'status' in result && result.status === 'ended' && 'id' in result && typeof result.id === 'string' &&
           process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED === 'true') {
         // Reuse the existing media ejection endpoint, which independently verifies
         // the verified caller, ended room and commissioned provider permissions.
