@@ -1100,6 +1100,7 @@ try{
  await dialog(lp).waitFor()
  assert.equal(new URL(lp.url()).searchParams.get('resumeRoom'),oldTrial.id,'Go Live resumes the existing room')
  const minimal=dialog(lp)
+ assert.equal(await minimal.getAttribute('data-vibestudio-connected'),'true','Live delivery uses the flagship studio shell')
  await minimal.getByRole('heading',{name:'VibeClass ready'}).waitFor()
  await minimal.getByRole('button',{name:'Vibers (0)',exact:true}).waitFor()
  await minimal.getByRole('button',{name:'Invite',exact:true}).waitFor()
@@ -1486,6 +1487,7 @@ try{
  await hideContext()
 
 
+ assert.equal(await minimal.locator('[data-studio-workspace=board]').count(),1,'Whiteboard stays in the connected studio')
  const beforeBoardPresent=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
  await minimal.getByRole('button',{name:'Share board',exact:true}).click()
  const liveProgram=minimal.getByRole('region',{name:'Public program',exact:true})

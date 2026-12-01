@@ -21,6 +21,8 @@ import { ExecutiveDialog } from './ExecutiveDialog'
 import { ExecutiveCommandPalette } from './ExecutiveCommandPalette'
 import { LiveContentDrawer, type ContentTab, type ResourceHistory } from './LiveContentDrawer'
 import { StudioRehearsal } from './StudioRehearsal'
+import {LiveStudioRehearsal} from './LiveStudioRehearsal'
+import connected from './VibeStudioPro.module.css'
 import { SlideCanvas, encodeSlide, decodeSlide, validSlide, diagramLabel, SLIDE_DIAGRAMS, SLIDE_THEMES, type LiveSlide, type SlideDiagram, type SlideTheme } from './LiveSlideCanvas'
 import { ObjectBoard, SharedObjectBoard } from './LiveObjectBoard'
 import {LiveIndependentStudy} from './LiveIndependentStudy'
@@ -1425,6 +1427,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         void act('start',null,{title:preparedTitle||sessionTitle||'Untitled lesson',mode:'open',groupId:null})
       }}/>
   }
+  if(teacher&&launchOnly&&rehearsalOpen&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={true} aria-label="Private rehearsal"><LiveStudioRehearsal vibeStudio title={preparedTitle||'Untitled session'} slides={preparedDeck.current?.slides??[]} initialIndex={0} exitLabel="Exit rehearsal" onClose={()=>setRehearsalOpen(false)} onPrepare={()=>setRehearsalOpen(false)} saveDisabled={false} prepareLabel="Prepare for Live" status="Prepared presentation" error=""/></main>
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
   if(launchOnly&&instantEntry&&teacher&&!classId&&immersive&&room&&!scheduledBooking){
     const locked=busy||draftLoading||photoPreparing||!!conflictDraft
@@ -1439,7 +1442,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const openDraft=(workspace:'slides'|'board')=>{setVibePresentationView('draft');setVibeSlideRailOpen(false);if(workspace==='board')chooseMode('board');else{setEditingBoard(false);setPanel(null)}}
     const programTitle=liveSlide?.title||(prompt?.kind==='board'?'Whiteboard':prompt?labels[prompt.kind]:'Nothing presented')
     const canLiveEdit=!blank&&!!prompt&&!!liveSlide&&canEditCurrentSlide(prompt.body)&&!locked&&online&&room.status==='active'&&process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED==='true'
-    return createPortal(<VibeClassRoom key={room.id} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
+    return createPortal(<VibeClassRoom key={room.id} sessionTitle={room.title} workspace={editingBoard?'board':'slides'} presentationView={view} programTitle={programTitle} hasReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} onReturnToSlide={()=>void returnToPreparedSlide()} onProgram={()=>{setFrozenProgram(null);setPanel(null);setVibePresentationView('program')}} onPreparedActivity={currentAssessment&&canNavigateSlides&&!locked?startPreparedActivity:undefined} preparedActivityLabel={currentAssessment?.kind} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
       online={online} busy={busy} error={error} focusMode={focusMode}
       participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} privateChat={(recipient,onClose)=><LivePrivateChat key={room.id+':'+recipient.studentId} roomId={room.id} teacher recipient={recipient} status={room.status} command={call} onClose={onClose}/>} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
       onAdmission={(studentId,admit)=>void decideAdmission(studentId,admit)}
@@ -1467,7 +1470,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       </div>}
       previewPanel={prompt?<PrivateViberPreview key={room.id+':public-preview:'+prompt.id} label="Current shared content preview">{blank?<div className={presentationStyles.blankProgram} role="status" aria-label="Presentation blank"/>:<SharedPrompt prompt={{...prompt,answerKey:prompt.revealed?prompt.answerKey:null}} roomId={room.id} learner/>}</PrivateViberPreview>:<p>Nothing is being presented. Use private preview to check your prepared slide.</p>}
       chat={onClose=><LiveClassChat key={room.id} participants={teacher?participants:[]} roomId={room.id} version={room.version} teacher status={room.status} command={call} onClose={onClose}/>}
-      content={<div className={presentationStyles.workspace}>
+      content={<div className={presentationStyles.workspace+' '+connected.liveWorkspace} data-studio-workspace={editingBoard?'board':'slides'} data-presentation-view={view}>
         <VibePresentationControls view={view} editingLive={!!editingLive} title={programTitle} version={room.version}
           hasProgram={!!prompt} canPreview={!editingBoard&&!!slideText&&!editingLive} canPresent={!locked&&!!canNavigateSlides&&!!slideText&&!editingBoard&&!editingLive}
           canPrevious={onPreparedPage&&previousLiveSlide!==null&&!locked&&!!canNavigateSlides}
@@ -1488,10 +1491,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           </LiveCueSurface>
         </section>}
         {view==='preview'&&previewSlide&&<section className={presentationStyles.program} aria-label="Private presentation preview"><PrivateViberPreview key={room.id+':draft-preview:'+slideIndex} label="Private slide preview"><SlideCanvas slide={previewSlide} number={previewSlide.number} total={previewSlide.total} roomId={room.id} explore/></PrivateViberPreview></section>}
-        <div className={presentationStyles.editor} hidden={view!=='draft'}>{editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard} aria-label="Whiteboard workspace">
+        <div className={presentationStyles.editor} hidden={view!=='draft'}>{editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard+' '+connected.liveDraft} aria-label="Whiteboard workspace">
         <div className={styles.vibeSlideBar}>
           <button type="button" onClick={()=>openDraft('slides')}><PanelTop size={17}/> Slides</button>
-          <strong>Whiteboard</strong>
+          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}>Boards</button><strong>Whiteboard</strong>
           <button type="button" aria-label="Previous board page" disabled={locked||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button>
           <small aria-live="polite">{boardPage+1} / {boardPages.length}</small>
           <button type="button" aria-label="Next board page" disabled={locked||boardPage===boardPages.length-1} onClick={()=>switchBoardPage(boardPage+1)}>›</button>
@@ -1499,10 +1502,12 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <span className={styles.vibeSlideSpacer}/>
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
+        <div className={styles.vibeSlideGrid+' '+connected.boardGrid}>
+        {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail+' '+connected.boardRail} aria-label="Whiteboard pages">{boardPages.map((value,i)=><button type="button" key={i} aria-pressed={i===boardPage} aria-label={'Board page '+(i+1)} disabled={locked} onClick={()=>{switchBoardPage(i);setVibeSlideRailOpen(false)}}><span>Board {i+1}</span><small>{(i===boardPage?board:value).trim()?'Saved drawing':'Blank page'}</small></button>)}</nav>}
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
           <ObjectBoard labTools floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
-        </section>
-      </div>:<div className={styles.vibeSlides} aria-label="Slides workspace">
+        </section></div>
+      </div>:<div className={styles.vibeSlides+' '+connected.liveDraft} aria-label="Slides workspace">
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
         <div className={styles.vibeSlideBar}>

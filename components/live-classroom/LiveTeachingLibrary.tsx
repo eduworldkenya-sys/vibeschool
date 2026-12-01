@@ -203,6 +203,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  if(resourceOpen&&edit)return <LiveResourcePicker classId={null} lessonPlanId={null} schemeLessonId={null} canPresent={!exclusiveBusy&&edit.slides.length<30} onPresent={()=>{}} onPrepare={page=>{if(lock.current||saveLock.current||edit.slides.length>=30)return;changeDeck([...edit.slides,page],edit.slides.length);setResourceOpen(false);if(vibeStudio)setStudioTab('Slides')}} onClose={()=>setResourceOpen(false)}/>
  if(rehearsing&&edit)return <LiveStudioRehearsal
   vibeStudio={vibeStudio}
+  title={edit.title}
   slides={edit.slides}
   initialIndex={index}
   onClose={selected=>{setIndex(selected);setStudioTab('Slides');setRehearsing(false)}}
