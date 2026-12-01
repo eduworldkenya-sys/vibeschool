@@ -1,5 +1,10 @@
 'use client'
-import {useEffect,useState,useRef,useCallback} from 'react'
+import {useEffect,useState,useRef,useCallback,type ReactNode} from 'react'
+import {ArrowLeft,CloudUpload,Eye,Presentation,FolderOpen,WandSparkles,Workflow,NotebookPen,ChevronLeft,ChevronRight,Plus,MoreHorizontal,PanelLeftClose,PanelRightClose,Maximize,Minimize,Settings2,GraduationCap,Palette,LayoutTemplate,HelpCircle,SquarePen,Play,Radio,CheckCircle2,MousePointer2,Focus,Pen,Shapes,Ruler,X,Type,Minus,ZoomIn,Image as ImageIcon} from 'lucide-react'
+import pro from './VibeStudioPro.module.css'
+import {VibeCanvasSlide,canUseVibeCanvas} from './VibeCanvasSlide'
+import {AssessmentEditor} from './LiveSlideAssessmentEditor'
+import type {CanvasCategory} from './VibeCanvasDock'
 import {SlideCanvas,validSlide,diagramLabel,SLIDE_DIAGRAMS,SLIDE_THEMES,type LiveSlide,type SlideDiagram,type SlideTheme} from './LiveSlideCanvas'
 import styles from './LiveClassroom.module.css'
 import {SlidePrintPreview} from './LiveSlidePrintPreview'
@@ -11,13 +16,20 @@ import {LiveResourcePicker} from './LiveResourcePicker'
 import {validateStudioResources} from './LiveStudioResourceValidation'
 import {StudioFilePreview,uploadStudioFile,validateStudioFiles} from './LiveStudioFiles'
 import {importPresentationFile} from './LivePresentationImport'
-import {exportDeck,buildTextRevealSlides,isPhotoBody,studioMinutes,setStudioMinutes,studioResource,studioFile,setStudioFile,encodeSlide,type SlideDemo} from './LiveSlideProtocol'
+import {exportDeck,buildTextRevealSlides,isPhotoBody,studioMinutes,setStudioMinutes,studioResource,studioFile,setStudioFile,encodeSlide,visualSlidePayload,decodeAssessment,slideAssessment,setSlideActivity,type SlideDemo} from './LiveSlideProtocol'
 import {composeVisualSlide} from './LiveBoardProtocol'
 type Summary={id:string;title:string;revision:number;slideCount:number;updatedAt:string}
 type Version=Omit<Summary,'id'>
 type Material={id:string;title:string;revision:number;slides:LiveSlide[]}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
 const blank=()=>({title:'',body:''})
+const studioTabs=[['Slides',Presentation],['Resources',FolderOpen],['Tools',WandSparkles],['Flow',Workflow],['Notes',NotebookPen]] as const
+const themeNames:Record<SlideTheme,string>={paper:'Paper',ocean:'Ocean blue',forest:'Forest',night:'Night'}
+function StudioDialog({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
+ const dialog=useRef<HTMLDialogElement>(null)
+ useEffect(()=>{const node=dialog.current;node?.showModal();return()=>{if(node?.open)node.close()}},[])
+ return <dialog ref={dialog} className={pro.dialog} aria-label={title} onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className={pro.dialogHead}><h2>{title}</h2><button type="button" aria-label="Close dialog" onClick={onClose}><X size={20}/></button></div><div className={pro.dialogBody}>{children}</div><footer className={pro.dialogFoot}><button type="button" onClick={onClose}>Done</button></footer></dialog>
+}
 export function isMaterial(v:unknown):v is Material{
  if(!v||typeof v!=='object')return false
  const m=v as Material
@@ -25,7 +37,20 @@ export function isMaterial(v:unknown):v is Material{
 }
 export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=false,vibeStudio=false}:{command:Command;currentDeck:LiveSlide[]|null;onUse:(m:Material)=>void|Promise<void>;onClose?:()=>void;attachToPlan?:boolean;vibeStudio?:boolean}){
  const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
+ const [inspector,setInspector]=useState<'Slide'|'Teaching'>('Slide')
+ const [inspectorCollapsed,setInspectorCollapsed]=useState(false)
+ const [focusCanvas,setFocusCanvas]=useState(false)
+ const [mobilePanel,setMobilePanel]=useState<'slides'|'settings'|null>(null)
+ const [studioDialog,setStudioDialog]=useState<'Theme'|'Options'|'Canvas'|null>(null)
+ const [slideMenu,setSlideMenu]=useState<number|null>(null)
+ const [activityOpen,setActivityOpen]=useState(false)
+ const [activityError,setActivityError]=useState('')
+ const [spotlight,setSpotlight]=useState(false)
+ const [toolRequest,setToolRequest]=useState<{category:CanvasCategory;serial:number}|undefined>(undefined)
+ const [zoomRequest,setZoomRequest]=useState<{zoom:number;serial:number}|undefined>(undefined)
+ const [studioZoom,setStudioZoom]=useState(1)
  const [items,setItems]=useState<Summary[]>([]),[edit,setEdit]=useState<Material|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ useEffect(()=>{setToolRequest(undefined);setZoomRequest(undefined);setStudioZoom(1);setSpotlight(false)},[index])
  const [generation,setGeneration]=useState(0),[savedGeneration,setSavedGeneration]=useState(0)
  const generationRef=useRef(0)
  const markDirty=()=>{generationRef.current++;setGeneration(generationRef.current)}
@@ -44,7 +69,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  const [search,setSearch]=useState('')
  const entryTab=useRef<'Slides'|'Resources'>('Slides')
  const dragSlide=useRef<number|null>(null)
- useEffect(()=>{setStudioTab(entryTab.current);entryTab.current='Slides';setTool('Content')},[edit?.id])
+ useEffect(()=>{setStudioTab(entryTab.current);entryTab.current='Slides';setTool('Content');setStudioDialog(null);setActivityOpen(false);setSlideMenu(null);setToolRequest(undefined);setZoomRequest(undefined);setStudioZoom(1);setSpotlight(false);setMobilePanel(null)},[edit?.id])
  const [rehearsing,setRehearsing]=useState(false)
  const [resourceOpen,setResourceOpen]=useState(false)
  const [history,setHistory]=useState<{id:string;versions:Version[]}|null>(null)
@@ -157,7 +182,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
   void run(async()=>{const ref=await uploadStudioFile(file);if(!alive.current)return
    const stage:LiveSlide={title:file.name.replace(/\.[^.]+$/,'').trim().slice(0,120)||'Prepared file',body:'Prepared teaching file'}
    const notes=setStudioFile(stage,ref);if(!notes)throw Error('Could not attach the file.')
-   setEdit({...edit,slides:[...edit.slides,{...stage,notes}]});setIndex(edit.slides.length);markDirty()
+   setEdit({...edit,slides:[...edit.slides,{...stage,notes}]});setIndex(edit.slides.length);markDirty();if(vibeStudio)setStudioTab('Slides')
   })
  }
  function changeDeck(slides:LiveSlide[],nextIndex:number){if(lock.current)return;setEdit(m=>m?{...m,slides}:m);setIndex(nextIndex);markDirty()}
@@ -175,7 +200,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  function move(delta:number){if(!edit)return;const target=index+delta;if(target<0||target>=edit.slides.length)return;const next=[...edit.slides];[next[index],next[target]]=[next[target],next[index]];changeDeck(next,target)}
  const slide=edit?.slides[index]
  if(history)return <section className={styles.slideFields} aria-label="Presentation versions"><div className={styles.controls}><strong>Version history</strong><button type="button" disabled={exclusiveBusy} onClick={()=>setHistory(null)}>Back to preparation</button></div>{error&&<p role="alert">{error}</p>}<small>Latest version and up to ten earlier saves. Restore creates a separate copy.</small>{history.versions.map(v=><div key={v.revision} className={styles.controls}><span>Version {v.revision} · {v.title} · {v.slideCount} slides</span><button type="button" disabled={exclusiveBusy} onClick={()=>restoreVersion(v.revision)}>Restore as copy</button></div>)}</section>
- if(resourceOpen&&edit)return <LiveResourcePicker classId={null} lessonPlanId={null} schemeLessonId={null} canPresent={!exclusiveBusy&&edit.slides.length<30} onPresent={()=>{}} onPrepare={page=>{if(lock.current||saveLock.current||edit.slides.length>=30)return;changeDeck([...edit.slides,page],edit.slides.length);setResourceOpen(false)}} onClose={()=>setResourceOpen(false)}/>
+ if(resourceOpen&&edit)return <LiveResourcePicker classId={null} lessonPlanId={null} schemeLessonId={null} canPresent={!exclusiveBusy&&edit.slides.length<30} onPresent={()=>{}} onPrepare={page=>{if(lock.current||saveLock.current||edit.slides.length>=30)return;changeDeck([...edit.slides,page],edit.slides.length);setResourceOpen(false);if(vibeStudio)setStudioTab('Slides')}} onClose={()=>setResourceOpen(false)}/>
  if(rehearsing&&edit)return <LiveStudioRehearsal
   vibeStudio={vibeStudio}
   slides={edit.slides}
@@ -188,6 +213,98 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
   status={saving?'Saving…':dirty?'Unsaved changes':'All changes saved'}
   error={saveProblem}
  />
+
+ if(onClose&&vibeStudio&&edit&&slide){
+  const hasContent=edit.slides.some(s=>s.title.trim()||s.body.trim()||!!slideAssessment(s)||!!studioFile(s)||!!studioResource(s))
+  const file=studioFile(slide),linked=studioResource(slide)
+  const regular=!file&&!linked
+  const canvasAvailable=regular&&canUseVibeCanvas(slide)
+  const activity=slideAssessment(slide)
+  const closeTab=()=>setStudioTab('Slides')
+  const closeEditor=()=>{if(mayReplace()){setEdit(null);markClean();setSaveProblem('');setLibraryTab('Presentations');setStudioTab('Slides');setStudioDialog(null)}}
+  const chooseSlide=(i:number)=>{setIndex(i);setSlideMenu(null);setMobilePanel(null);setToolRequest(undefined);setZoomRequest(undefined);setStudioZoom(1);setSpotlight(false)}
+  const addAfter=()=>{if(busy||edit.slides.length>=30)return;changeDeck([...edit.slides.slice(0,index+1),blank(),...edit.slides.slice(index+1)],index+1);setSlideMenu(null);setMobilePanel(null);setToolRequest(undefined)}
+  const askTool=(category:CanvasCategory)=>{if(!canvasAvailable)return;setSpotlight(false);setStudioDialog(null);setToolRequest(previous=>({category,serial:(previous?.serial??0)+1}))}
+  const openQuiz=()=>{setActivityError('');setActivityOpen(true)}
+  const nav=(delta:number)=>chooseSlide(Math.max(0,Math.min(edit.slides.length-1,index+delta)))
+  const remove=(i:number)=>{if(busy||edit.slides.length<=1||!window.confirm('Delete this slide from the draft?'))return;changeDeck(edit.slides.filter((_,j)=>j!==i),Math.max(0,Math.min(index-(i<index?1:0),edit.slides.length-2)));setSlideMenu(null)}
+  const copy=(i:number)=>{if(busy||edit.slides.length>=30)return;changeDeck([...edit.slides.slice(0,i+1),{...edit.slides[i]},...edit.slides.slice(i+1)],i+1);setSlideMenu(null)}
+  const reorder=(i:number,delta:number)=>{if(busy)return;const j=i+delta;if(j<0||j>=edit.slides.length)return;const next=[...edit.slides];[next[i],next[j]]=[next[j],next[i]];changeDeck(next,j);setSlideMenu(null)}
+  const applyQuiz=(body:string)=>{if(decodeAssessment(slide.body)){patch({body});setActivityOpen(false);return}const next=setSlideActivity(slide,body);if(next===null){setActivityError('Shorten the private notes before adding this activity.');return}patch({notes:next});setActivityOpen(false)}
+  const stageMinutes=studioMinutes(slide)
+  const status=saving?'Saving…':saveProblem?'Save failed':dirty?'Unsaved changes':edit.revision>0?'All changes saved':'New presentation'
+  return <div className={pro.shell} data-vibestudio-pro="true">
+   <header className={pro.header}>
+    <button type="button" aria-label="My presentations" title="My presentations" disabled={exclusiveBusy} onClick={closeEditor}><ArrowLeft size={19}/></button>
+    <div className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</div>
+    <label className={pro.title}><span className={pro.sr}>Presentation name</span><input aria-label="Presentation name" value={edit.title} maxLength={120} disabled={busy} onChange={e=>{if(lock.current)return;const title=e.target.value;setEdit(m=>m?{...m,title}:m);markDirty()}}/><SquarePen size={16}/></label>
+    <span className={pro.status} data-saved={!dirty&&!saving&&!saveProblem} role="status">{!dirty&&!saving&&!saveProblem&&<CheckCircle2 size={15}/>}<span>{status}</span></span>
+    <button type="button" className={pro.headerAction} aria-label="Save presentation" disabled={exclusiveBusy||!edit.title.trim()} onClick={()=>void save()}><CloudUpload size={18}/><span>Save</span></button>
+    <button type="button" className={pro.headerAction} aria-label="Preview" disabled={busy||!hasContent} onClick={()=>setRehearsing(true)}><Eye size={18}/><span>Preview</span></button>
+    <button type="button" aria-label="Presentation options" title="Presentation options" onClick={()=>setStudioDialog('Options')}><MoreHorizontal size={22}/></button>
+   </header>
+   <nav className={pro.tabs} aria-label="Private studio tools">{studioTabs.map(([tab,Icon])=><button type="button" key={tab} aria-pressed={studioTab===tab} onClick={()=>{setStudioTab(tab);setMobilePanel(null);setSlideMenu(null)}}><Icon size={19}/><span>{tab}</span></button>)}</nav>
+   <section className={pro.work} aria-label="VibeStudio workspace" data-rail-closed={slideRailCollapsed} data-inspector-closed={inspectorCollapsed} data-focus={focusCanvas} data-mobile-panel={mobilePanel??''}>
+    <aside className={pro.rail} aria-label="Slides">
+     <div className={pro.panelHead}><strong>Slides ({edit.slides.length})</strong><button type="button" aria-label="Toggle slides" title="Toggle slides" aria-expanded={!slideRailCollapsed} onClick={()=>{setSlideRailCollapsed(v=>!v);setMobilePanel(null)}}><PanelLeftClose size={18}/></button></div>
+     <button className={pro.add} type="button" disabled={busy||edit.slides.length>=30} onClick={addAfter}><Plus size={18}/>Add slide</button>
+     <nav className={pro.thumbs} aria-label="Presentation thumbnails">{edit.slides.map((item,i)=><div className={pro.thumbRow} key={i} draggable={!busy} onDragStart={e=>{dragSlide.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}} onDragEnd={()=>{dragSlide.current=null}} onDragOver={e=>{if(dragSlide.current!==null&&!busy)e.preventDefault()}} onDrop={e=>{e.preventDefault();const from=dragSlide.current;dragSlide.current=null;if(from===null||from===i||busy||from<0||from>=edit.slides.length)return;const next=[...edit.slides];const [moved]=next.splice(from,1);next.splice(i,0,moved);changeDeck(next,i);setSlideMenu(null)}}>
+      <span>{i+1}</span><div className={pro.thumbWrap}><button type="button" className={pro.thumb} aria-label={'Slide '+(i+1)+': '+(item.title||'Untitled')} aria-pressed={i===index} disabled={busy} onClick={()=>chooseSlide(i)}><SlideCanvas slide={item} number={i+1} total={edit.slides.length} mini ownerPhotoPreview/></button><button type="button" className={pro.dots} aria-label={'Actions for slide '+(i+1)} title="Slide actions" aria-expanded={slideMenu===i} disabled={busy} onClick={()=>setSlideMenu(i)}><MoreHorizontal size={17}/></button></div>
+     </div>)}</nav>
+    </aside>
+    <section className={pro.center} aria-label="Slide workspace">
+     <div className={pro.toolstrip} role="group" aria-label="Studio tools">
+      <button type="button" aria-pressed={!spotlight&&toolRequest?.category!=='draw'} disabled={busy||!canvasAvailable} onClick={()=>askTool('select')}><MousePointer2 size={18}/>Pointer</button>
+      <button type="button" aria-pressed={spotlight} onClick={()=>setSpotlight(v=>!v)}><Focus size={18}/>Spotlight</button>
+      <button type="button" aria-pressed={!spotlight&&toolRequest?.category==='draw'} disabled={busy||!canvasAvailable} onClick={()=>askTool('draw')}><Pen size={18}/>Draw</button>
+      <button type="button" disabled={busy||!canvasAvailable} onClick={()=>setStudioDialog('Canvas')}><Shapes size={18}/>Canvas</button>
+      <button type="button" disabled={busy||!regular} onClick={openQuiz}><HelpCircle size={18}/>Quiz</button>
+      <button type="button" onClick={()=>setStudioTab('Notes')}><NotebookPen size={18}/>Note</button>
+     </div>
+     <div className={pro.stage}>
+      <div className={pro.viewport}>
+       <div className={pro.canvasFrame} data-layout={slide.layout??'wide'} data-theme={slide.theme??'paper'} data-font={slide.font??'normal'}>
+        {regular?<VibeCanvasSlide key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} disabled={busy} onChange={patch} studioMode studioToolRequest={toolRequest} studioZoomRequest={zoomRequest} onStudioZoomChange={setStudioZoom}/>:<EditableSlideCanvas key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} titleLabel="Slide title" disabled={busy} floatingTools={false} allowActivities={false} onChange={patch} preview={file?<StudioFilePreview reference={file} title={slide.title}/>:undefined}/>}
+        {spotlight&&<div className={pro.spotlight} role="group" aria-label="Private spotlight" tabIndex={0} onPointerMove={e=>{const bounds=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--x',(e.clientX-bounds.left)+'px');e.currentTarget.style.setProperty('--y',(e.clientY-bounds.top)+'px')}} onKeyDown={e=>{if(e.key==='Escape'){setSpotlight(false);return}const delta:Record<string,[number,number]>={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]};const d=delta[e.key];if(!d)return;e.preventDefault();const node=e.currentTarget,r=node.getBoundingClientRect();const x=parseFloat(node.style.getPropertyValue('--x'))||r.width/2,y=parseFloat(node.style.getPropertyValue('--y'))||r.height/2;node.style.setProperty('--x',Math.min(r.width,Math.max(0,x+d[0]))+'px');node.style.setProperty('--y',Math.min(r.height,Math.max(0,y+d[1]))+'px')}}/>}
+       </div>
+      </div>
+      <div className={pro.stageFoot}><div className={pro.pill}><button type="button" className={pro.mobileOnly} aria-label="Open slide list" onClick={()=>setMobilePanel(v=>v==='slides'?null:'slides')}><Presentation size={17}/></button><button type="button" aria-label="Previous slide" disabled={busy||index===0} onClick={()=>nav(-1)}><ChevronLeft size={17}/></button><span>Slide {index+1} of {edit.slides.length}</span><button type="button" aria-label="Next slide" disabled={busy||index===edit.slides.length-1} onClick={()=>nav(1)}><ChevronRight size={17}/></button></div><div className={pro.pill}>{canvasAvailable&&<><button type="button" aria-label="Zoom out" title="Zoom out" disabled={studioZoom<=1} onClick={()=>setZoomRequest(v=>({zoom:Math.max(1,studioZoom-.25),serial:(v?.serial??0)+1}))}><Minus size={16}/></button><button type="button" aria-label="Fit slide" title="Fit slide" onClick={()=>setZoomRequest(v=>({zoom:1,serial:(v?.serial??0)+1}))}>{Math.round(studioZoom*100)}%</button><button type="button" aria-label="Zoom in" title="Zoom in" disabled={studioZoom>=4} onClick={()=>setZoomRequest(v=>({zoom:Math.min(4,studioZoom+.25),serial:(v?.serial??0)+1}))}><ZoomIn size={16}/></button></>}<button type="button" aria-label={focusCanvas?'Exit focus canvas':'Focus canvas'} title="Focus canvas" aria-pressed={focusCanvas} onClick={()=>{setFocusCanvas(v=>!v);setMobilePanel(null)}}>{focusCanvas?<Minimize size={18}/>:<Maximize size={18}/>}</button><button type="button" className={pro.mobileOnly} aria-label="Open slide settings" onClick={()=>setMobilePanel(v=>v==='settings'?null:'settings')}><Settings2 size={18}/></button></div></div>
+     </div>
+    </section>
+    <aside className={pro.inspector} aria-label="Slide settings">
+     <div className={pro.panelHead}><div className={pro.switcher}><button type="button" aria-pressed={inspector==='Slide'} onClick={()=>setInspector('Slide')}><Settings2 size={16}/>Slide</button><button type="button" aria-pressed={inspector==='Teaching'} onClick={()=>setInspector('Teaching')}><GraduationCap size={17}/>Teaching</button></div><button type="button" aria-label="Toggle settings" title="Toggle settings" aria-expanded={!inspectorCollapsed} onClick={()=>{setInspectorCollapsed(v=>!v);setMobilePanel(null)}}><PanelRightClose size={18}/></button></div>
+     <div className={pro.inspectorBody}>{inspector==='Slide'?<>
+      <div className={pro.field}><strong><Palette size={16}/>Theme</strong><button type="button" className={pro.themeButton} aria-label="Theme" disabled={busy} onClick={()=>setStudioDialog('Theme')}><span className={pro.themeSwatch} data-theme={slide.theme??'paper'}/><span>{themeNames[slide.theme??'paper']}</span><ChevronRight size={16}/></button></div>
+      <div className={pro.field}><strong><LayoutTemplate size={16}/>Layout</strong><div className={pro.layouts}>{(['wide','portrait'] as const).map(layout=><button type="button" key={layout} aria-label={layout==='wide'?'Wide layout':'Portrait layout'} aria-pressed={(slide.layout??'wide')===layout} disabled={busy} onClick={()=>patch({layout})}><span data-orientation={layout}/>{layout==='wide'?'Wide':'Portrait'}</button>)}</div></div>
+      <div className={pro.two}><label className={pro.field}><strong>Text size</strong><select aria-label="Text size" disabled={busy} value={slide.font??'normal'} onChange={e=>patch({font:e.target.value==='large'?'large':'normal'})}><option value="normal">Normal</option><option value="large">Large</option></select></label><label className={pro.field}><strong>Diagram</strong><select aria-label="Diagram" disabled={busy||!regular||visualSlidePayload(slide.body)!==null} value={slide.diagram??'none'} onChange={e=>patch({diagram:e.target.value as SlideDiagram})}>{SLIDE_DIAGRAMS.map(d=><option value={d} key={d}>{diagramLabel(d)}</option>)}</select></label></div>
+      <button type="button" className={pro.tile} disabled={busy||!regular} onClick={openQuiz}><HelpCircle size={20}/><span><strong>{activity?'Edit quiz / poll':'Quiz / Poll'}</strong><small>{activity?'Activity attached':'Add an activity'}</small></span><ChevronRight size={16}/></button>
+      <button type="button" className={pro.tile} disabled={busy||!canvasAvailable} onClick={()=>setStudioDialog('Canvas')}><Shapes size={20}/><span><strong>Interactive Canvas</strong><small>Text, drawing and instruments</small></span><ChevronRight size={16}/></button>
+      <button type="button" className={pro.tile} disabled={busy||!regular} onClick={()=>setStudioTab('Tools')}><Play size={20}/><span><strong>Demonstration</strong><small>Choose a teaching model</small></span><ChevronRight size={16}/></button>
+      <div className={pro.ready}><CheckCircle2 size={19}/><span><strong>{hasContent?'Ready to preview':'Add slide content'}</strong><small>{hasContent?'Rehearse privately before preparing live.':'Add text, resources or an activity.'}</small></span></div>
+     </>:<>
+      <PrivateSlideFields key={edit.id+':inspector:'+index} slide={slide} disabled={busy} onChange={notes=>patch({notes})}/>
+      <label className={pro.field}><strong>Stage duration (minutes)</strong><input aria-label="Stage duration" type="number" min={0} max={120} value={stageMinutes} disabled={busy} onChange={e=>{const next=setStudioMinutes(slide,Math.max(0,Math.min(120,Math.trunc(Number(e.target.value)||0))));if(next===null)setError('Shorten the private notes before adding duration.');else patch({notes:next})}}/></label>
+      <button type="button" className={pro.tile} onClick={()=>setStudioTab('Flow')}><Workflow size={19}/><span>Session flow</span><ChevronRight size={16}/></button>
+     </>}</div>
+    </aside>
+   </section>
+   <footer className={pro.footer}><button type="button" className={pro.secondary} disabled={exclusiveBusy||!hasContent} onClick={()=>setRehearsing(true)}><Play size={19}/>Rehearse</button><button type="button" className={pro.primary} disabled={exclusiveBusy||!edit.title.trim()} onClick={()=>void save(true)}><Radio size={21}/>{attachToPlan?'Save & attach':'Prepare for Live'}</button></footer>
+   {(error||saveProblem)&&<div className={pro.alert} role="alert"><span>{saveProblem?.includes('live_material_conflict')?'A newer version exists. Your draft is intact. Recover as a new copy or reopen the latest saved version.':saveProblem||error}</span>{saveProblem&&<button type="button" disabled={exclusiveBusy} onClick={()=>void save()}>Retry save</button>}{saveProblem.includes('live_material_conflict')&&<button type="button" disabled={exclusiveBusy} onClick={preserveCopy}>Recover as new copy</button>}{error&&!saveProblem&&<button type="button" onClick={()=>setError('')}>Dismiss</button>}</div>}
+   {slideMenu!==null&&edit.slides[slideMenu]&&<StudioDialog title={'Slide '+(slideMenu+1)+' actions'} onClose={()=>setSlideMenu(null)}><div className={pro.menu}><button type="button" disabled={busy||edit.slides.length>=30} onClick={()=>copy(slideMenu)}>Duplicate slide</button><button type="button" disabled={busy||slideMenu===0} onClick={()=>reorder(slideMenu,-1)}>Move earlier</button><button type="button" disabled={busy||slideMenu===edit.slides.length-1} onClick={()=>reorder(slideMenu,1)}>Move later</button><button type="button" disabled={busy||edit.slides.length<=1} onClick={()=>remove(slideMenu)}>Delete slide</button><button type="button" disabled={busy||buildTextRevealSlides(edit.slides[slideMenu],31-edit.slides.length).length===0} onClick={()=>{const steps=buildTextRevealSlides(edit.slides[slideMenu],31-edit.slides.length);if(steps.length&&window.confirm('Replace this slide with '+steps.length+' progressive teaching steps?')){changeDeck([...edit.slides.slice(0,slideMenu),...steps,...edit.slides.slice(slideMenu+1)],slideMenu);setSlideMenu(null)}}}>Build reveal steps</button>{slideMenu===index&&<label>Quick template<select value="" disabled={busy} onChange={e=>{const value=e.target.value;if(!value)return;if((slide.title||slide.body)&&!window.confirm('Replace slide text with this template?'))return;const templates:Record<string,Partial<LiveSlide>>={goal:{title:'Learning goal',body:'By the end of this lesson, you will be able to…'},example:{title:'Worked example',body:'Problem:\nStep 1:\nStep 2:\nAnswer:'},question:{title:'Try it',body:'Question:\nThink about your answer.'},summary:{title:'Remember',body:'Key idea:\nExample:'}};patch(templates[value]??{})}}><option value="">Choose a template</option><option value="goal">Learning goal</option><option value="example">Worked example</option><option value="question">Question</option><option value="summary">Summary</option></select></label>}</div></StudioDialog>}
+   {studioTab==='Resources'&&<StudioDialog title="Resources" onClose={closeTab}><div className={pro.panelFields}><><button type="button" disabled={exclusiveBusy||edit.slides.length>=30} onClick={()=>setResourceOpen(true)}>Add approved resource page</button><label>Add private photo or PDF<input aria-label="Add private photo or PDF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" disabled={exclusiveBusy||edit.slides.length>=30} onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)attachFile(file)}}/><small>8 MB maximum · private until presented</small></label></></div></StudioDialog>}
+   {studioTab==='Tools'&&<StudioDialog title="Teaching tools" onClose={closeTab}><TeachingToolsLibrary onPrepare={prepareDemo} disabled={busy}/>{error&&<p role="alert">{error}</p>}</StudioDialog>}
+   {studioTab==='Flow'&&<StudioDialog title="Session flow" onClose={closeTab}><div className={pro.panelFields}><section aria-label="Lesson flow"><strong>Lesson flow · {edit.slides.reduce((sum,s)=>sum+studioMinutes(s),0)} min planned</strong><ol>{edit.slides.map((step,i)=><li key={i}><button type="button" disabled={busy} aria-current={i===index?'step':undefined} onClick={()=>setIndex(i)}>{step.title||'Untitled stage'} · {studioMinutes(step)||'—'} min</button></li>)}</ol><div className={styles.controls}><button type="button" disabled={exclusiveBusy||index===0} onClick={()=>move(-1)}>Move earlier</button><button type="button" disabled={exclusiveBusy||index===edit.slides.length-1} onClick={()=>move(1)}>Move later</button></div><label>Stage duration (minutes)<select value={studioMinutes(slide)} disabled={busy} onChange={e=>{const notes=setStudioMinutes(slide,Number(e.target.value));if(notes===null)setError('Shorten the private notes before adding a duration.');else patch({notes})}}><option value={0}>Not set</option>{Array.from({length:120},(_,i)=>i+1).map(n=><option key={n} value={n}>{n}</option>)}</select></label>{studioResource(slide)&&<small>Linked certified resource · checked before use.</small>}</section></div></StudioDialog>}
+   {studioTab==='Notes'&&<StudioDialog title="Private presenter notes" onClose={closeTab}><div className={pro.panelFields}>
+   <PrivateSlideFields key={edit.id+':private:'+index} slide={slide} disabled={busy} onChange={notes=>patch({notes})}/>
+   </div></StudioDialog>}
+   {studioDialog==='Theme'&&<StudioDialog title="Slide theme" onClose={()=>setStudioDialog(null)}><div className={pro.themeGrid}>{SLIDE_THEMES.map(theme=><button type="button" key={theme} aria-pressed={(slide.theme??'paper')===theme} disabled={busy} onClick={()=>{patch({theme});setStudioDialog(null)}}><span className={pro.themeSwatch} data-theme={theme}/>{themeNames[theme]}</button>)}</div></StudioDialog>}
+   {studioDialog==='Canvas'&&<StudioDialog title="Canvas tools" onClose={()=>setStudioDialog(null)}><div className={pro.themeGrid}>{([['text','Text',Type],['draw','Drawing',Pen],['shapes','Shapes',Shapes],['instruments','Instruments',Ruler]] as const).map(([key,label,Icon])=><button type="button" key={key} onClick={()=>askTool(key)}><Icon size={23}/>{label}</button>)}<button type="button" onClick={()=>{setStudioDialog(null);setStudioTab('Resources')}}><ImageIcon size={23}/>Photo / PDF</button><button type="button" onClick={()=>{setStudioDialog(null);setStudioTab('Tools')}}><Play size={23}/>Demonstration</button></div></StudioDialog>}
+   {studioDialog==='Options'&&<StudioDialog title="Presentation options" onClose={()=>setStudioDialog(null)}><div className={pro.menu}><label><input type="checkbox" checked={autoSave} disabled={exclusiveBusy} onChange={e=>setAutoSave(e.target.checked)}/> Auto-save</label><button type="button" disabled={exclusiveBusy||!edit.title.trim()} onClick={download}>Export slides (without private notes)</button><button type="button" disabled={exclusiveBusy||!edit.title.trim()||edit.slides.some(s=>isPhotoBody(s.body))} onClick={()=>{setStudioDialog(null);setPrintDeck(edit)}}>Print / Save PDF</button><button type="button" disabled={exclusiveBusy||!edit.title.trim()} onClick={downloadPowerPoint}>Export PowerPoint text</button><button type="button" disabled={exclusiveBusy} onClick={closeEditor}>My presentations</button></div></StudioDialog>}
+   {activityOpen&&<AssessmentEditor initial={activity??{kind:'quiz',question:'',options:['','']}} disabled={busy} error={activityError} onApply={applyQuiz} onCancel={()=>setActivityOpen(false)}/>}
+   {printDeck&&<SlidePrintPreview title={printDeck.title} slides={printDeck.slides} onClose={()=>setPrintDeck(null)}/>}
+  </div>
+ }
+
  return <div className={styles.teachingLibrary}>
   {onClose&&<header className={styles.studioHeader}><button type="button" aria-label="Back to Go Live" disabled={exclusiveBusy} onClick={()=>{if(mayReplace())onClose()}}>←</button><div><h1>{vibeStudio?'VibeStudio':'Live Studio'}</h1><small>{edit?.title||(vibeStudio?'Private teaching preparation':'Prepare a lesson')}</small></div></header>}
  {printDeck&&<SlidePrintPreview title={printDeck.title} slides={printDeck.slides} onClose={()=>setPrintDeck(null)}/>}

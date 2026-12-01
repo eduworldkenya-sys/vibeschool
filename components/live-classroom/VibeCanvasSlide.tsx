@@ -5,8 +5,9 @@ import {EditableSlideCanvas} from './EditableSlideCanvas'
 import {composeVisualSlide,decodeBoard,encodeBoard,appendResourceObjects} from './LiveBoardProtocol'
 import {encodeSlide,visualSlideBody,visualSlidePayload,studioFile,studioResource,type LiveSlide} from './LiveSlideProtocol'
 import styles from './VibeCanvasDock.module.css'
+import type {CanvasCategory} from './VibeCanvasDock'
 export type VibeCanvasInsert={insert:(source:LiveSlide)=>boolean}
-type Props={insertRef?:Ref<VibeCanvasInsert>;slide:LiveSlide;number:number;total:number;disabled:boolean;roomId?:string;roomStatus?:'active'|'paused'|'ended';onChange:(patch:Partial<LiveSlide>)=>void}
+type Props={studioMode?:boolean;studioZoomRequest?:{zoom:number;serial:number};onStudioZoomChange?:(zoom:number)=>void;studioToolRequest?:{category:CanvasCategory;serial:number};insertRef?:Ref<VibeCanvasInsert>;slide:LiveSlide;number:number;total:number;disabled:boolean;roomId?:string;roomStatus?:'active'|'paused'|'ended';onChange:(patch:Partial<LiveSlide>)=>void}
 function canonicalValue(slide:LiveSlide){
  const raw=visualSlidePayload(slide.body)
  if(raw!==null)return decodeBoard(raw)?raw:null
@@ -16,7 +17,8 @@ function canonicalValue(slide:LiveSlide){
  const converted=composeVisualSlide(slide.body,undefined,()=> 'import-'+(++count))
  return converted===null?null:visualSlidePayload(converted)
 }
-export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,onChange,insertRef}:Props){
+export function canUseVibeCanvas(slide:LiveSlide){return canonicalValue(slide)!==null}
+export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,onChange,insertRef,studioMode=false,studioToolRequest,studioZoomRequest,onStudioZoomChange}:Props){
  const [undo,setUndo]=useState<string[]>([]),[redo,setRedo]=useState<string[]>([]),[error,setError]=useState('')
  const value=canonicalValue(slide)
  function accept(next:string){
@@ -30,10 +32,10 @@ export function VibeCanvasSlide({slide,number,total,disabled,roomId,roomStatus,o
  useImperativeHandle(insertRef,()=>({insert(source){if(disabled||value===null||studioFile(slide)||studioResource(slide))return false;const doc=decodeBoard(value);const next=doc&&appendResourceObjects(doc,source,()=>crypto.randomUUID());if(!next||!accept(next))return false;setUndo(items=>[...items.slice(-29),slide.body]);setRedo([]);return true}}))
  function back(){if(disabled||!undo.length)return;const body=undo[undo.length-1];onChange({body});setRedo(items=>[...items.slice(-29),slide.body]);setUndo(items=>items.slice(0,-1));setError('')}
  function forward(){if(disabled||!redo.length)return;const body=redo[redo.length-1];onChange({body});setUndo(items=>[...items.slice(-29),slide.body]);setRedo(items=>items.slice(0,-1));setError('')}
- if(value===null)return <div className={styles.legacy}><p className={styles.warning}>Existing lesson format preserved. This slide needs its original editing controls until it can be converted without loss.</p><EditableSlideCanvas slide={slide} number={number} total={total} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={false} floatingTools onChange={onChange}/></div>
+ if(value===null)return <div className={styles.legacy}><p className={styles.warning}>Existing lesson format preserved. This slide needs its original editing controls until it can be converted without loss.</p><EditableSlideCanvas slide={slide} number={number} total={total} disabled={disabled} roomId={roomId} roomStatus={roomStatus} allowActivities={false} floatingTools={!studioMode} onChange={onChange}/></div>
  return <div className={styles.workspace} aria-label="VibeCanvas workspace">
-  <input className={styles.title} aria-label="Title" placeholder="Slide title" maxLength={120} value={slide.title} disabled={disabled} onChange={e=>onChange({title:e.target.value})}/>
-  <ObjectBoard value={value} page={1} total={1} onChange={change} disabled={disabled} onUndo={back} onRedo={forward} canUndo={undo.length>0} canRedo={redo.length>0} allowAdjustable allowInstruments allowRoomPhotos floatingTools labTools roomId={roomId} roomStatus={roomStatus}/>
+  <input className={styles.title} aria-label={studioMode?"Slide title":"Title"} placeholder="Slide title" maxLength={120} value={slide.title} disabled={disabled} onChange={e=>onChange({title:e.target.value})}/>
+  <ObjectBoard value={value} page={1} total={1} onChange={change} disabled={disabled} onUndo={back} onRedo={forward} canUndo={undo.length>0} canRedo={redo.length>0} allowAdjustable allowInstruments allowRoomPhotos floatingTools labTools studioMode={studioMode} studioToolRequest={studioToolRequest} studioZoomRequest={studioZoomRequest} onStudioZoomChange={onStudioZoomChange} roomId={roomId} roomStatus={roomStatus}/>
   {error&&<p role="alert" className={styles.warning}>{error}</p>}
  </div>
 }

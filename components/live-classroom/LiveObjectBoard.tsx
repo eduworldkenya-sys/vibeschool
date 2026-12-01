@@ -226,13 +226,13 @@ function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:Board
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;labTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
+type ObjectBoardProps={studioMode?:boolean;studioZoomRequest?:{zoom:number;serial:number};onStudioZoomChange?:(zoom:number)=>void;studioToolRequest?:{category:CanvasCategory;serial:number};value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;labTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
 export function ObjectBoard(props:ObjectBoardProps){
  const doc=boardFromLegacy(props.value,props.page,props.total)
  if(!doc)return <p role="alert">This saved board could not be opened. Its contents have been preserved.</p>
  return <EditableObjectBoard {...props} doc={doc}/>
 }
-function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,labTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
+function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,labTools=false,toolsHost,roomId,roomStatus,doc,studioMode=false,studioToolRequest,studioZoomRequest,onStudioZoomChange}:ObjectBoardProps&{doc:BoardDocument}){
  const [tool,setTool]=useState<Tool>(labTools?'select':'pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const [category,setCategory]=useState<CanvasCategory>('select')
  const [contextOpen,setContextOpen]=useState(false)
@@ -447,13 +447,13 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
-  if(labTools&&tool==='text'){
+  if(labTools&&(tool==='text'||studioMode&&tool==='select'&&!doc.objects.length&&!o)){
    // Keep the newly mounted inline field focused: the SVG's default pointer focus would otherwise blur it immediately.
    e.preventDefault()
    if(newText||inlineTextObject){releaseTouch(e.pointerId);return}
    if(o?.kind==='text'&&!o.locked){setSelected(o.id);setTextEditing(o.id);setCategory('text');setContextOpen(true);releaseTouch(e.pointerId);return}
    if(o){releaseTouch(e.pointerId);return}
-   releaseTouch(e.pointerId);setSelected(null);setNewText({...createObject('text',{x:clamp(xy.x,0,300),y:clamp(xy.y,0,200)}),w:Math.max(40,Math.min(180,320-xy.x)),h:36,text:'',textStyle:{size:18}});setContextOpen(true);return
+   releaseTouch(e.pointerId);setSelected(null);if(studioMode){setCategory('text');setTool('text')}setNewText({...createObject('text',{x:clamp(xy.x,0,300),y:clamp(xy.y,0,200)}),w:Math.max(40,Math.min(180,320-xy.x)),h:36,text:'',textStyle:{size:18}});setContextOpen(true);return
   }
   if(tool==='text'||tool==='diagram'||tool==='image')return
   let moving:BoardObject[]=[]
@@ -673,6 +673,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(next==='instruments')setTool('diagram')
   if(next==='media'){setTool('select');setPhotoPicker(true)}
  }
+ const chooseCategoryRef=useRef(chooseCategory)
+ chooseCategoryRef.current=chooseCategory
+ useEffect(()=>{if(studioToolRequest&&!disabled)chooseCategoryRef.current(studioToolRequest.category)},[studioToolRequest,disabled])
+ useEffect(()=>{if(studioZoomRequest){const z=Math.max(1,Math.min(4,studioZoomRequest.zoom));setZoom(z);if(z===1)setPan({x:0,y:0})}},[studioZoomRequest])
+ useEffect(()=>{onStudioZoomChange?.(zoom)},[zoom,onStudioZoomChange])
  const textTarget=inlineTextObject??selectedObject
  const actualCategory=inlineTextObject||selectedObject?.kind==='text'&&category==='select'?'text':category
  const labContext=contextOpen||inlineTextObject?actualCategory==='text'?<>
