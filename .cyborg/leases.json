@@ -72,6 +72,7 @@
     "missionId": "CYBORG-20261201220422-bf978b",
     "runId": "65341fec-4b5e-495f-bc27-41de84606f87",
     "paths": [
+      ".github/workflows/tbl011-clean-rebuild.yml",
       "app/api/onlineteacherv3/communities/route.ts",
       "docs/engineering/pro-vibecommunities-api.md",
       "scripts/sql/pro_vibecommunities_authorization.sql",

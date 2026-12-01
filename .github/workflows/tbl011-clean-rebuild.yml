@@ -9,6 +9,8 @@ on:
       - "supabase/reconciliation/tbl012_production_core_schema_hashes.json"
       - "supabase/reconciliation/tbl012_pending_forward_deltas.json"
       - "scripts/sql/tbl011_clean_rebuild_verify.sql"
+      - "scripts/sql/pro_vibecommunities_authorization.sql"
+      - "scripts/sql/pro_vibepods_authorization.sql"
       - "scripts/sql/verify_worker_engine_authority_plane.sql"
       - "scripts/sql/certify_task12_observability.sql"
       - "scripts/sql/tbl012_core_schema_snapshot.sql"
@@ -190,6 +192,22 @@ jobs:
             -f scripts/sql/certify_task12_observability.sql \
             2>&1 \
             | tee .tbl011-artifacts/task12-observability-contract.log
+
+      - name: Verify V3 Communities authorization on reconstructed database
+        shell: bash
+        run: |
+          set -euo pipefail
+          PGPASSWORD=postgres psql "postgresql://postgres@127.0.0.1:54322/postgres" \
+            -v ON_ERROR_STOP=1 -f scripts/sql/pro_vibecommunities_authorization.sql \
+            2>&1 | tee .tbl011-artifacts/pro-vibecommunities-authorization.log
+
+      - name: Verify V3 Pods authorization on reconstructed database
+        shell: bash
+        run: |
+          set -euo pipefail
+          PGPASSWORD=postgres psql "postgresql://postgres@127.0.0.1:54322/postgres" \
+            -v ON_ERROR_STOP=1 -f scripts/sql/pro_vibepods_authorization.sql \
+            2>&1 | tee .tbl011-artifacts/pro-vibepods-authorization.log
 
       - name: Capture rebuilt timetable schema
         shell: bash

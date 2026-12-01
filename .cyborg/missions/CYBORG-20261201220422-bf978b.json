@@ -24,11 +24,13 @@
       "app/api/onlineteacherv3/communities/route.ts",
       "docs/engineering/pro-vibecommunities-api.md",
       "scripts/sql/pro_vibecommunities_authorization.sql",
-      "supabase/migrations/20261202010000_pro_vibecommunities.sql"
+      "supabase/migrations/20261202010000_pro_vibecommunities.sql",
+      ".github/workflows/tbl011-clean-rebuild.yml"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      ".github/workflows/tbl011-clean-rebuild.yml",
       "app/api/onlineteacherv3/communities/route.ts",
       "docs/engineering/pro-vibecommunities-api.md",
       "scripts/sql/pro_vibecommunities_authorization.sql",
@@ -441,7 +443,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-01T22:04:22.602Z",
-  "updatedAt": "2026-12-01T22:11:37.990Z",
+  "updatedAt": "2026-12-01T22:34:28.979Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201220422-bf978b.ndjson",
   "activation": {
     "runtime": false,
@@ -450,5 +452,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "f93bee1b2d081f0d5b57532d2fb8558863eb90acefced79f416b1b4af19c1fa9"
+  "lastJournalHash": "c1df48f8502e2504ea966fad91dfa2091dabf8b9f9f8bcff48b8fd8b96f1d734"
 }
