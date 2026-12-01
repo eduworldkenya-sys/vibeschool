@@ -437,7 +437,8 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
       if (consent && teacherProfile) setTeacherProfile({ ...teacherProfile, isPublic:true })
       pendingPost.current = null
       setDraftPreview('');setDraftTitle('');setDraftBody('');setDraftTags('');setPhoto(null);setVoice(null);setFormat('photo');setSlides([blankMiniSlide(),blankMiniSlide()]);setPhotoRotation(0);setPhotoZoom(1);setQuizEnabled(false);setQuizQuestion('');setQuizOptions(['','','']);setQuizCorrect(0);setQuizExplanation('')
-      setNotice(saveDraft?'Private draft saved.':answerRequest ? 'Your explanation is published on the request.' : 'Mini posted to Explore.')
+      if(saveDraft)setNotice('Private draft saved.')
+      else setNotice(answerRequest ? 'Your explanation is published on the request.' : 'Mini posted to Explore.')
       if (directPhoto) { setTab('New'); setTag('All'); setQuery('') }
       back()
       if(saveDraft){setMine(await fetchOwnMiniStatus(viewer,true));setSection('mine')}
@@ -450,7 +451,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
         setDraftEdit(null)
         setDraftPreview('');setDraftTitle('');setDraftBody('');setDraftTags('');setPhoto(null);setVoice(null);setFormat('photo');setSlides([blankMiniSlide(),blankMiniSlide()]);setPhotoRotation(0);setPhotoZoom(1);setQuizEnabled(false);setQuizQuestion('');setQuizOptions(['','','']);setQuizCorrect(0);setQuizExplanation('');setAnswerRequest(null)
         setSection('mine')
-        try{setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled||Boolean(proOwner)))}catch{setError(old=>old+' Open My Minis to reload the saved submission.')}
+        try{setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)))}catch{setError(old=>old+' Open My Minis to reload the saved submission.')}
       }
     }
     finally {posting.current=false;setBusy(false)}
@@ -471,7 +472,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
       setRefreshKey(key=>key+1)
     } catch(e) {setError(e instanceof Error ? e.message : 'Unable to retry safety check.')}
     finally {
-      try {setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled||Boolean(proOwner)))}
+      try {setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)))}
       catch {setError(previous=>previous || 'Unable to refresh publication status.')}
       setBusy(false)
     }
@@ -520,7 +521,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
     if (!enabled) { setNotice('Publishing is not yet available.'); return }
     if (!ensureSignIn(viewer) || !viewer || busy) return
     setBusy(true);setError('')
-    try {setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled||Boolean(proOwner)));setSection('mine')}
+    try {setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)));setSection('mine')}
     catch(e) {setError(e instanceof Error ? e.message : 'Unable to load submissions.')}
     finally {setBusy(false)}
   }

@@ -156,7 +156,7 @@ export async function submitMini({
   const newCover=photo&&!edit?.reuseCover?coverPath:null
   if (photo && newCover) {
     const { error: uploadError } = await supabase.storage.from('mini-covers')
-      .upload(newCover, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
+      .upload(coverPath!, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
     if (uploadError) throw Error('Unable to upload this image. Please try again.')
   }
 
@@ -164,16 +164,16 @@ export async function submitMini({
   const newAudio=voice&&!edit?.reuseVoice?audioPath:null
   if(voice&&newAudio){
     const {error:voiceError}=await supabase.storage.from('mini-voice').upload(newAudio,voice,{contentType:'audio/wav',cacheControl:'900',upsert:false})
-    if(voiceError){if(newCover)await supabase.storage.from('mini-covers').remove([newCover]);throw Error('Could not upload voice. Try again.')}
+    if(voiceError){if(newCover&&coverPath)await supabase.storage.from('mini-covers').remove([coverPath]);throw Error('Could not upload voice. Try again.')}
   }
   const content={title:cleanTitle,body:cleanBody,subject,tags,quiz_question:question,quiz_options:options,quiz_correct:correct,quiz_explanation:explanation,cover_path:coverPath}
   const {data:submitted,error:publishError}=edit
     ?await supabase.rpc('mini_update_pro_draft',{p_id:edit.id,p_revision:edit.revision,p_content:{...content,slide_deck:slides??null,audio_path:audioPath},p_submit:!saveDraft})
-    :await supabase.from('mini_lessons').insert({creator_id:userId,...content,...(slides?{slide_deck:slides}:{}),...(audioPath?{audio_path:audioPath}:{}),status:saveDraft?'draft':'pending',request_id:requestId??null}).select('id').single()
+    :await supabase.from('mini_lessons').insert({creator_id:userId,...content,...(slides?{slide_deck:slides}:{}),...(audioPath?{audio_path:audioPath}:{}),status: 'pending',...(saveDraft?{status:'draft'}:{}),request_id:requestId??null}).select('id').single()
 
   if (publishError || !submitted?.id) {
     // Best-effort rollback of an unused, private file; the DB stays fail-closed.
-    if(newCover)await supabase.storage.from('mini-covers').remove([newCover])
+    if(newCover&&coverPath)await supabase.storage.from('mini-covers').remove([coverPath])
     if(newAudio)await supabase.storage.from('mini-voice').remove([newAudio])
     throw Error(edit?'The private draft changed or could not be saved. Reopen it before retrying.':'The Mini could not be submitted. Your profile may need additional verification.')
   }
