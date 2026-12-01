@@ -2,31 +2,21 @@
 import {useEffect,useState} from 'react'
 import {supabase} from '@/lib/supabase'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
+import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,privateFileSignature as signature,readPrivateFile} from '@/lib/live/private-file.mjs'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
 import {slidePreparedImages} from './LiveBoardProtocol'
 import styles from './LiveClassFiles.module.css'
 
-const sourceBucket='vibe-live-studio-private',roomBucket='vibe-live-private',limit=8*1024*1024
-const extensions:Record<StudioFileRef['mime'],string>={'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp'}
-async function digest(blob:Blob):Promise<string>{return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('')}
+const sourceBucket=PRIVATE_FILE_BUCKET,roomBucket='vibe-live-private'
 async function owner(){const {data,error}=await supabase.auth.getUser();if(error||!data.user)throw Error('Sign in to access prepared files.');return data.user.id}
-function path(ownerId:string,ref:StudioFileRef){if(!validStudioFile(ref))throw Error('Invalid prepared file.');return ownerId+'/'+ref.hash+'.'+extensions[ref.mime]}
-async function signature(blob:Blob,mime:StudioFileRef['mime']){
- if(blob.size<1||blob.size>limit)return false
- const b=new Uint8Array(await blob.slice(0,16).arrayBuffer())
- const begins=(a:number[],offset=0)=>a.every((v,i)=>b[i+offset]===v)
- return mime==='application/pdf'?begins([37,80,68,70,45]):mime==='image/jpeg'?begins([255,216,255]):mime==='image/png'?begins([137,80,78,71,13,10,26,10]):begins([82,73,70,70])&&begins([87,69,66,80],8)
-}
-async function read(ref:StudioFileRef,ownerId:string){
- const q=await supabase.storage.from(sourceBucket).download(path(ownerId,ref))
- if(q.error||!q.data||!(await signature(q.data,ref.mime))||await digest(q.data)!==ref.hash)throw Error('Prepared file is unavailable or has changed. Add it again.')
- return new Blob([q.data],{type:ref.mime})
-}
-export async function uploadStudioFile(file:File):Promise<StudioFileRef>{
+function path(ownerId:string,ref:StudioFileRef){if(!validStudioFile(ref))throw Error('Invalid prepared file.');return privateFilePath(ownerId,ref)}
+async function read(ref:StudioFileRef,ownerId:string){return readPrivateFile(supabase.storage,ownerId,ref)}
+export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<StudioFileRef>{
  if(!STUDIO_FILE_TYPES.some(type=>type===file.type))throw Error('Choose a PDF, JPEG, PNG or WebP.')
  const mime=file.type as StudioFileRef['mime']
  if(!(await signature(file,mime)))throw Error('Choose a valid file smaller than 8 MB.')
  const ownerId=await owner(),ref={hash:await digest(file),mime}
+ if(expectedOwner&&ownerId!==expectedOwner)throw Error('Account changed. File not uploaded.')
  const saved=await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
  if(saved.error)await read(ref,ownerId) // only identical authorized bytes count as an existing upload
  return ref
