@@ -1,0 +1,109 @@
+import {decodeBoard, encodeBoard} from '../../components/live-classroom/LiveBoardProtocol.ts'
+import {decodeSlide, encodeSlide, validSlide, visualSlidePayload, visualSlideBody, hasRoomPhotoReferences, studioFile, studioResource, type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
+
+type RecordValue = Record<string, unknown>
+export type StudioInvoke = (action:string, room:string|null, version:number|null, payload:RecordValue)=>Promise<unknown>
+export class StudioCommandError extends Error {
+  readonly status:number
+  constructor(message:string,status=400) {super(message);this.name='StudioCommandError';this.status=status}
+}
+function record(value:unknown):RecordValue {
+  if (!value || typeof value!=='object' || Array.isArray(value)) throw new StudioCommandError('Invalid studio request.')
+  return value as RecordValue
+}
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function uuid(value:unknown):string {
+  if(typeof value!=='string'||!uuidPattern.test(value))throw new StudioCommandError('Invalid identifier.')
+  return value
+}
+function integer(value:unknown,min:number,max:number):number {
+  if(typeof value!=='number'||!Number.isInteger(value)||value<min||value>max)throw new StudioCommandError('Invalid version or position.')
+  return value
+}
+function title(value:unknown):string {
+  if(typeof value!=='string'||!value.trim()||value.trim().length>120)throw new StudioCommandError('Enter a valid session title.')
+  return value.trim()
+}
+function canonicalBoard(value:unknown, publicOnly:boolean):string {
+  if(typeof value!=='string')throw new StudioCommandError('Invalid board.')
+  const doc=decodeBoard(value)
+  if(!doc)throw new StudioCommandError('Invalid board.')
+  // Use the canonical asset sharing path before any image is published.
+  if(publicOnly&&doc.objects.some(o=>o.kind==='image'))throw new StudioCommandError('Share images through the canonical classroom asset flow first.',409)
+  const encoded=encodeBoard(doc)
+  if(!encoded)throw new StudioCommandError('Board is too large.')
+  return encoded
+}
+function publicSlide(value:unknown,number:unknown,total:unknown):string {
+  let candidate=value
+  if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
+    const x=candidate as RecordValue
+    if(typeof x.body==='string'&&!validSlide(candidate)){
+      const decoded=decodeSlide(x.body)
+      if(decoded)candidate={...decoded,notes:typeof x.notes==='string'?x.notes:undefined}
+    }
+  }
+  if(!validSlide(candidate))throw new StudioCommandError('Invalid slide.')
+  const s:LiveSlide=candidate
+  if(studioFile(s)||studioResource(s)||hasRoomPhotoReferences(s.body))throw new StudioCommandError('Share prepared assets through the canonical classroom asset flow first.',409)
+  const visual=visualSlidePayload(s.body)
+  const clean:LiveSlide={title:s.title,body:visual===null?s.body:visualSlideBody(canonicalBoard(visual,true)),diagram:s.diagram,theme:s.theme,layout:s.layout,font:s.font}
+  const encoded=encodeSlide(clean,integer(number,1,30),integer(total,1,30))
+  if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
+  return encoded
+}
+const roomActions=new Set(['get','workspace_get','workspace_save','publish_slide','publish_board','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<unknown>{
+  const b=record(raw), action=b.action
+  if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
+  const call=(name:string,room:string|null=null,version:number|null=null,payload:RecordValue={})=>invoke(name,room,version,{...payload,host:true})
+  if(action==='start')return call('start',null,null,{mode:'open',groupId:null,title:title(b.title)})
+  if(action==='list'){
+    const rows=await call('list')
+    if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom response.',503)
+    return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.own===true)
+  }
+  if(action==='materials_list')return call('materials_list')
+  if(action==='materials_get')return call('materials_get',null,null,{id:uuid(b.materialId)})
+  if(action==='materials_save'){
+    if(!Array.isArray(b.slides)||b.slides.length<1||b.slides.length>30||!b.slides.every(validSlide))throw new StudioCommandError('Invalid slide deck.')
+    // Existing owner-scoped SQL validates the private deck and revision again.
+    return call('materials_save',null,null,{id:uuid(b.materialId),title:title(b.title),revision:integer(b.revision,0,999999999),slides:b.slides})
+  }
+  if(!roomActions.has(action))throw new StudioCommandError('Unknown studio action.')
+  const room=uuid(b.roomId)
+  const current=record(await call('get',room))
+  // Refuse school, tuition, and non-host room mutations even if the caller has other roles.
+  if(current.id!==room||current.mode!=='open'||current.teacher!==true)throw new StudioCommandError('Open classroom access required.',403)
+  if(action==='get')return current
+  if(action==='chat_list'||action==='wait_list')return call(action,room)
+  if(action==='chat_toggle'){
+    if(typeof b.enabled!=='boolean')throw new StudioCommandError('Invalid chat setting.')
+    return call(action,room,null,{enabled:b.enabled})
+  }
+  if(action==='chat_send'){
+    if(typeof b.body!=='string'||!b.body.trim()||b.body.trim().length>500)throw new StudioCommandError('Message must be 1–500 characters.')
+    return call(action,room,null,{body:b.body.trim(),requestId:uuid(b.requestId)})
+  }
+  if(action==='chat_hide'||action==='chat_report')return call(action,room,null,{messageId:uuid(b.messageId),...(action==='chat_report'?{reason:'Inappropriate or unsafe class message'}:{})})
+  if(action==='wait_decide'){
+    if(typeof b.admit!=='boolean')throw new StudioCommandError('Invalid waiting room decision.')
+    return call(action,room,null,{studentId:uuid(b.studentId),admit:b.admit})
+  }
+  if(action==='workspace_get')return call('workspace_get',room)
+  if(action==='workspace_save')return call('workspace_save',room,null,{revision:integer(b.revision,0,999999999),draft:record(b.draft)})
+  if(action==='presentation_cue'){
+    if(typeof b.mode!=='string'||!['pointer','spotlight','none'].includes(b.mode))throw new StudioCommandError('Invalid presentation cue.')
+    return call('presentation_cue',room,null,{promptId:uuid(b.promptId),mode:b.mode,x:integer(b.x,0,1000),y:integer(b.y,0,1000)})
+  }
+  const version=integer(b.version,0,2147483647)
+  if(action==='publish_slide'||action==='publish_board'){
+    const body=action==='publish_slide'?publicSlide(b.slide,b.number,b.total):canonicalBoard(b.board,true)
+    return call('publish',room,version,{kind:action==='publish_slide'?'teach':'board',body,answerKey:null,requestId:uuid(b.requestId)})
+  }
+  if(action==='presentation_blank'){
+    if(typeof b.blank!=='boolean')throw new StudioCommandError('Invalid presentation visibility.')
+    return call('presentation_blank',room,version,{promptId:uuid(b.promptId),blank:b.blank})
+  }
+  return call(action,room,version)
+}

@@ -1,0 +1,50 @@
+name: V3 Creator Tools
+on:
+  pull_request:
+    paths:
+      - 'lib/onlineteacherv3/creator-*'
+      - 'components/onlineteacherv3/CreatorOutput.tsx'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'app/onlineteacherv3/studio/page.tsx'
+      - 'app/onlineteacherv3/output/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
+      - 'lib/live/mesh-mic.mjs'
+      - 'scripts/test-v3-creator-*.mjs'
+      - '.github/workflows/v3-creator-tools.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'lib/onlineteacherv3/creator-*'
+      - 'components/onlineteacherv3/CreatorOutput.tsx'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'app/onlineteacherv3/studio/page.tsx'
+      - 'app/onlineteacherv3/output/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
+      - 'lib/live/mesh-mic.mjs'
+      - 'scripts/test-v3-creator-*.mjs'
+      - '.github/workflows/v3-creator-tools.yml'
+permissions:
+  contents: read
+jobs:
+  creator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify canonical projection, scope and media lifecycle
+        run: node --experimental-strip-types --test scripts/test-v3-creator-tools.mjs
+      - name: Install exact locked application dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install pinned browser test runner
+        run: |
+          npm install --prefix /tmp/v3-creator --ignore-scripts --no-audit --no-fund esbuild@0.25.12 playwright@1.56.1
+          /tmp/v3-creator/node_modules/.bin/playwright install --with-deps chromium
+      - name: Verify real local browser output, media and companion
+        timeout-minutes: 5
+        run: node --experimental-strip-types scripts/test-v3-creator-browser.mjs

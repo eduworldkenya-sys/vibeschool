@@ -16,7 +16,7 @@ export default function VibeClassLanding() {
       <section className={styles.hero}>
         <div className={styles.heroInner}>
           <p className={styles.eyebrow}>VIBECLASS</p>
-          <h1>Teach live, without limits</h1>
+          <h1>Teach live with VibeClass</h1>
           <p className={styles.lead}>Go live and teach your learners in VibeClass.</p>
           <div className={styles.actions}>
             <Link className={styles.primary} href="/onlineteacherv1">Go Live</Link>
