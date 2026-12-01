@@ -2,7 +2,7 @@
 
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react'
 import {getSupabaseClient} from '@/lib/supabase'
-import {proChatRequest} from '@/lib/vibechat/pro-client.mjs'
+import {proChatRequest,ProTransportError} from '@/lib/vibechat/pro-client.mjs'
 import {useVibeChatInboxUpdates} from './useVibeChatInboxUpdates'
 import {useVibeChatTyping} from './useVibeChatTyping'
 import {useVibeChatOutbox} from './useVibeChatOutbox'
@@ -21,6 +21,7 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
   const [verified,setVerified]=useState('')
   const [snapshot,setSnapshot]=useState<Snapshot>(()=>empty(''))
   const [version,setVersion]=useState(0)
+  const [safety,setSafety]=useState<{room:string;blocked:boolean}|null>(null)
   const refresh=useCallback(()=>setVersion(v=>v+1),[])
   const ownerRef=useRef(owner);ownerRef.current=owner
   useEffect(()=>{
@@ -60,22 +61,34 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
         if(!Array.isArray(rooms))throw Error('Invalid inbox response')
         if(abort.signal.aborted||ownerRef.current!==actor)return
         const eligible=rooms.some(r=>r.id===requested)
-        const history=eligible?await proChatRequest<Message[]>(actor,'messages',{room:requested},options):[]
+        const selected=rooms.find(r=>r.id===requested)
+        const [history,roomSafety]=eligible?await Promise.all([
+          proChatRequest<Message[]>(actor,'messages',{room:requested},options),
+          selected?.kind==='vc'?proChatRequest<{blocked:boolean}>(actor,'safety',{room:requested},options):Promise.resolve(null)
+        ]):[[],null]
         if(!Array.isArray(history))throw Error('Invalid history response')
-        if(!abort.signal.aborted&&ownerRef.current===actor)setSnapshot({owner:actor,rooms,room:requested,messages:history,ready:true,error:''})
+        if(!abort.signal.aborted&&ownerRef.current===actor){
+          setSafety(roomSafety?{room:requested,blocked:roomSafety.blocked}:null)
+          setSnapshot({owner:actor,rooms,room:requested,messages:history,ready:true,error:''})
+        }
       }catch(e){
-        if(!abort.signal.aborted&&ownerRef.current===actor)setSnapshot(previous=>({...empty(actor,requested),rooms:previous.owner===actor?previous.rooms:[],error:e instanceof Error?e.message:'VibeChat unavailable.'}))
+        if(!abort.signal.aborted&&ownerRef.current===actor){
+          const denied=e instanceof ProTransportError&&(e.status===401||e.status===403)
+          if(denied)setSafety(null)
+          setSnapshot(previous=>({...(!denied&&previous.owner===actor?previous:empty(actor,requested)),error:e instanceof Error?e.message:'VibeChat unavailable.'}))
+        }
       }
     }
     void load()
     return()=>abort.abort()
   },[actor,requested,version])
-  const queueOwner=actor&&safeRoom?actor:''
+  const queueOwner=actor
   const kind=room?.kind??'vc'
-  const scope={key:'pro:'+safeRoom,room:safeRoom,kind,send:(item:{owner:string;room:string;id:string;body:string})=>
+  const scope={key:'pro-global' as const,global:true as const,send:(item:{owner:string;room:string;id:string;body:string})=>
     proChatRequest<string>(item.owner,'send',{room:item.room,operation:item.id,body:item.body})}
   const outbox=useVibeChatOutbox(queueOwner,refresh,scope)
-  const typing=useVibeChatTyping(actor&&safeRoom&&kind==='vc'&&current.ready?'vc:'+safeRoom:null)
+  const blocked=kind==='vc'&&(safety?.room!==safeRoom||safety.blocked)
+  const typing=useVibeChatTyping(actor&&safeRoom&&kind==='vc'&&current.ready&&!blocked?'vc:'+safeRoom:null)
   const preferences=useVibeChatPreferences(actor,version)
   const incoming=useMemo(()=>current.rooms.map(r=>({key:r.kind+':'+r.id,unread:r.unread??0,
     latestIncomingId:r.latest_incoming_id,latestIncomingAt:r.latest_incoming_at,muted:r.muted})),[current.rooms])
@@ -95,11 +108,11 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
   const discovery=useCallback(()=>proChatRequest<{eligible:boolean;enabled:boolean;username:string|null}>(actor,'discovery'),[actor])
   const setDiscovery=useCallback((enabled:boolean)=>proChatRequest<boolean>(actor,'set-discovery',{enabled}),[actor])
   const enqueue=useCallback((body:string)=>{
-    if(!actor||!safeRoom||!current.ready)return false
+    if(!actor||!safeRoom||!current.ready||blocked)return false
     typing.sendTyping(false)
     return outbox.enqueue(kind,safeRoom,body)
-  },[actor,safeRoom,current.ready,typing,outbox,kind])
-  return {ready:!!actor&&current.ready,rooms:current.rooms,messages,error:current.error,refresh,search,open,discovery,setDiscovery,
+  },[actor,safeRoom,current.ready,typing,outbox,kind,blocked])
+  return {ready:!!actor&&current.ready,blocked,rooms:current.rooms,messages,error:current.error,refresh,search,open,discovery,setDiscovery,
     acknowledge,enqueue,pending:outbox.items.filter(i=>i.room===safeRoom),retry:outbox.retry,discard:outbox.discard,
     online:outbox.online,storageAvailable:outbox.storageAvailable,otherTyping:typing.otherTyping,sendTyping:typing.sendTyping,
     notifications:preferences,push}
