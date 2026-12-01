@@ -23,6 +23,7 @@
     "mission": [
       ".github/workflows/v3-creator-tools.yml",
       "app/onlineteacherv3/output/page.tsx",
+      "app/onlineteacherv3/route.ts",
       "components/onlineteacherv3/CreatorOutput.tsx",
       "lib/onlineteacherv3/creator-output.ts",
       "lib/onlineteacherv3/creator-shell-binding.js",
@@ -36,6 +37,7 @@
     "activeMutationPaths": [
       ".github/workflows/v3-creator-tools.yml",
       "app/onlineteacherv3/output/page.tsx",
+      "app/onlineteacherv3/route.ts",
       "components/onlineteacherv3/CreatorOutput.tsx",
       "lib/onlineteacherv3/creator-output.ts",
       "lib/onlineteacherv3/creator-shell-binding.js",

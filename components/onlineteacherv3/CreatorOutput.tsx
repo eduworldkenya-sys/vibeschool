@@ -41,6 +41,7 @@ export default function CreatorOutput({ownerId,mode}:{ownerId:string|null;mode:'
     const receive=(e:MessageEvent)=>{
       const d=e.data
       if(e.origin!==location.origin||e.source!==opener||!d||d.protocol!==protocol||d.token!==token)return
+      if(d.type==='shutdown'){clear();window.close();return}
       if(d.type==='heartbeat'){p.last=Date.now();setConnected(true);return}
       if(mode!=='audience'||d.type!=='frame'||!Number.isSafeInteger(d.revision)||d.revision<p.revision)return
       const next=normalizeCreatorFrame(d.frame)
@@ -50,7 +51,7 @@ export default function CreatorOutput({ownerId,mode}:{ownerId:string|null;mode:'
     }
     window.addEventListener('message',receive);ready()
     const timer=window.setInterval(()=>{
-      if(opener.closed){clear();return}
+      if(opener.closed){clear();window.close();return}
       if(!p.last||Date.now()-p.last>4500){clear();ready()}
     },1000)
     const hide=()=>{if(camera.current)camera.current.srcObject=null}

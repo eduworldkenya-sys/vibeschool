@@ -41,4 +41,4 @@ jobs:
           /tmp/v3-creator/node_modules/.bin/playwright install --with-deps chromium
       - name: Verify real local browser output, media and companion
         timeout-minutes: 5
-        run: node scripts/test-v3-creator-browser.mjs
+        run: node --experimental-strip-types scripts/test-v3-creator-browser.mjs

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 const require=createRequire(import.meta.url)
 const {build}=require('/tmp/v3-creator/node_modules/esbuild')
 const {chromium}=require('/tmp/v3-creator/node_modules/playwright')
@@ -16,7 +19,17 @@ const bundle=await build({
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
 const css=bundle.outputFiles.find(f=>f.path.endsWith('.css'))?.contents||''
+const approved=readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
+const bound=bindV3CreatorShell(approved)
+const account={id:'creator-fixture',name:'Creator Fixture',email:'creator@example.test',handle:'@creatorfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
+const html=bound.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
 const server=createServer((req,res)=>{
+  if(req.url==='/onlineteacherv3'){
+    res.setHeader('Content-Type','text/html; charset=utf-8')
+    res.setHeader('Content-Security-Policy',"default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
+    return res.end(html)
+  }
   if(req.url==='/app.js'){res.setHeader('Content-Type','application/javascript');return res.end(js)}
   if(req.url==='/app.css'){res.setHeader('Content-Type','text/css');return res.end(css)}
   res.setHeader('Content-Type','text/html; charset=utf-8')
@@ -35,6 +48,8 @@ try{
  assert.equal(await out.getByText('PRIVATE TELEPROMPTER').count(),0)
  assert.equal(await out.getByText('PRIVATE EDITOR').count(),0)
  assert.equal(await out.locator('input,textarea,[contenteditable=true]').count(),0)
+ assert.equal(await out.getByText('Public headline',{exact:true}).count(),1)
+ assert.equal(await out.getByText('Public ticker',{exact:true}).count(),1)
  await host.evaluate(()=>window.publish('9:16'))
  await out.locator('[data-output-ratio="9:16"]').waitFor()
  const rect=await out.locator('[data-output-ratio]').boundingBox()
@@ -42,6 +57,19 @@ try{
  await host.evaluate(()=>window.publish('16:9','Picture in picture'))
  await host.click('#camera')
  await out.waitForFunction(()=>!!document.getElementById('vibe-creator-camera')?.srcObject)
+ await host.evaluate(()=>window.publish('16:9','Presenter'))
+ await out.locator('[data-output-scene="Presenter"]').waitFor()
+ assert.equal(await out.getByText('Public fractions',{exact:true}).count(),0)
+ await host.evaluate(()=>window.publish('16:9','Audio'))
+ await out.locator('[data-output-scene="Audio"]').waitFor()
+ await out.waitForFunction(()=>!document.getElementById('vibe-creator-camera')?.srcObject)
+ await host.evaluate(()=>window.publish('16:9','Product'))
+ await out.locator('[data-output-scene="Product"]').waitFor()
+ await out.getByText('Public fractions',{exact:true}).waitFor()
+ await host.evaluate(()=>window.tools.toggleMic())
+ await host.waitForFunction(()=>window.tools.mic.state==='on')
+ await host.evaluate(()=>window.tools.toggleMic())
+ await host.waitForFunction(()=>window.tools.mic.state!=='on'&&!window.tools.mic.stream)
  await host.evaluate(()=>window.tools.hide())
  await out.waitForFunction(()=>!document.body.textContent.includes('Public fractions')&&!document.getElementById('vibe-creator-camera')?.srcObject)
  assert.equal(await out.getByText('Public headline').count(),0)
@@ -55,8 +83,22 @@ try{
  await host.waitForFunction(()=>window.recordings.length===1)
  const recording=await host.evaluate(()=>window.recordings[0])
  assert.ok(recording.size>0&&recording.type.startsWith('audio/'))
+ assert.equal(await host.evaluate(()=>window.tools.windows.size),2)
+ const closed=page=>page.isClosed()?Promise.resolve():page.waitForEvent('close',{timeout:5000})
+ // Register both listeners BEFORE the action. Each popup must actually close.
+ const bothClosed=Promise.all([closed(out),closed(companion)])
  await host.evaluate(()=>window.tools.close())
- await out.waitForEvent('close',{timeout:5000}).catch(()=>{if(!out.isClosed())throw Error('Audience window not closed')})
+ await bothClosed
+ assert.ok(out.isClosed())
  assert.ok(companion.isClosed())
- console.log('PASS: actual Chromium popup, canonical slide renderer, portrait geometry, private projection, camera lifecycle, companion command and local microphone recording.')
+ assert.equal(await host.evaluate(()=>window.tools.windows.size),0)
+ assert.equal(await host.evaluate(()=>window.tools.camera),null)
+ assert.equal(await host.evaluate(()=>window.tools.mic.stream),null)
+ console.log('PASS: actual Chromium popup, canonical renderer, portrait geometry, all five scenes, approved overlays, private projection, camera and mic lifecycle, companion command and both window close events, local microphone recording.')
+ const shell=await ctx.newPage()
+ const errors=[];shell.on('pageerror',e=>errors.push(e.message))
+ await shell.goto(origin+'/onlineteacherv3')
+ assert.deepEqual(errors,[])
+ // Route activation is separately guarded by the exact approved shell syntax test.
+ console.log('PASS: approved bound HTML loads under its production-style script hashes.')
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
