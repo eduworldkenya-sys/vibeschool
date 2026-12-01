@@ -36,7 +36,14 @@ export default function CreatorOutput({ownerId,mode}:{ownerId:string|null;mode:'
     const token=location.hash.slice(1),opener=window.opener as Window|null
     if(!ownerId||!opener||!tokenPattern.test(token))return
     const p={opener,token,last:0,revision:-1};peer.current=p
-    const clear=()=>{setConnected(false);p.revision=-1;setFrame(old=>emptyCreatorFrame(old.ratio));if(camera.current)camera.current.srcObject=null}
+    // Capture Handle is exposed only by the paired, explicitly visible audience
+    // tab, and only to capturers on this origin. Never identify the editor.
+    const captureHandle=(enabled:boolean)=>{
+      if(mode!=='audience')return
+      const devices=navigator.mediaDevices as (MediaDevices & {setCaptureHandleConfig?:(config:{handle:string;exposeOrigin:boolean;permittedOrigins:string[]})=>void})|undefined
+      try{devices?.setCaptureHandleConfig?.({handle:enabled?token:'',exposeOrigin:enabled,permittedOrigins:enabled?[location.origin]:[]})}catch{}
+    }
+    const clear=()=>{captureHandle(false);setConnected(false);p.revision=-1;setFrame(old=>emptyCreatorFrame(old.ratio));if(camera.current)camera.current.srcObject=null}
     const ready=()=>{try{if(!opener.closed)opener.postMessage({protocol,token,type:'ready',ownerId,mode},location.origin)}catch{}}
     const receive=(e:MessageEvent)=>{
       const d=e.data
@@ -46,7 +53,7 @@ export default function CreatorOutput({ownerId,mode}:{ownerId:string|null;mode:'
       if(mode!=='audience'||d.type!=='frame'||!Number.isSafeInteger(d.revision)||d.revision<p.revision)return
       const next=normalizeCreatorFrame(d.frame)
       if(!next){clear();return}
-      p.last=Date.now();p.revision=d.revision;setConnected(true);setFrame(next)
+      p.last=Date.now();p.revision=d.revision;setConnected(true);setFrame(next);captureHandle(next.enabled)
       if(!next.enabled||!['Presenter','Picture in picture'].includes(next.scene)){if(camera.current)camera.current.srcObject=null}
     }
     window.addEventListener('message',receive);ready()
@@ -54,7 +61,7 @@ export default function CreatorOutput({ownerId,mode}:{ownerId:string|null;mode:'
       if(opener.closed){clear();window.close();return}
       if(!p.last||Date.now()-p.last>4500){clear();ready()}
     },1000)
-    const hide=()=>{if(camera.current)camera.current.srcObject=null}
+    const hide=()=>{captureHandle(false);if(camera.current)camera.current.srcObject=null}
     window.addEventListener('pagehide',hide)
     return()=>{window.clearInterval(timer);window.removeEventListener('message',receive);window.removeEventListener('pagehide',hide);hide();peer.current=null}
   },[ownerId,mode])

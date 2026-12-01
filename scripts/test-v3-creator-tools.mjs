@@ -92,6 +92,13 @@ test('camera permission cancellation releases a late grant; recording requires c
   const whole=stream('monitor');host.navigator.mediaDevices.getDisplayMedia=async()=>whole
   await assert.rejects(t.startRecording('screen',true),/not the entire screen/)
   assert.equal(whole.stopped(),1);assert.equal(t.recording,null)
+  for(const surface of ['window','browser']){
+    const wrong=stream(surface)
+    wrong.getVideoTracks()[0].getCaptureHandle=()=>({origin:host.location.origin,handle:'wrong'})
+    host.navigator.mediaDevices.getDisplayMedia=async()=>wrong
+    await assert.rejects(t.startRecording('screen',true),/Cannot verify this capture source/)
+    assert.equal(wrong.stopped(),1);assert.equal(t.recording,null)
+  }
   t.close()
 })
 
