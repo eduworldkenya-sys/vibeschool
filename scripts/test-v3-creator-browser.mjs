@@ -99,6 +99,25 @@ try{
  const errors=[];shell.on('pageerror',e=>errors.push(e.message))
  await shell.goto(origin+'/onlineteacherv3')
  assert.deepEqual(errors,[])
- // Route activation is separately guarded by the exact approved shell syntax test.
- console.log('PASS: approved bound HTML loads under its production-style script hashes.')
+ // Exercise real approved-shell controls, not the controller fixture callback.
+ await shell.locator('[data-do="universal:tools"]:visible').first().click()
+ await shell.locator('[data-u="record"]').click()
+ for(const source of ['mic','camera']){
+   await shell.locator('#uRecSource').selectOption(source)
+   await shell.locator('#uRecConsent').check()
+   await shell.locator('[data-u="record-toggle"]').click()
+   await shell.locator('#uRecFlag').waitFor({state:'visible'})
+   await shell.waitForTimeout(1300)
+   const exportEvent=shell.waitForEvent('download',{timeout:12000})
+   await shell.locator('#uRecFlag').click()
+   const download=await exportEvent
+   assert.match(download.suggestedFilename(),/^VibeSchool-recording-.*\.(webm|mp4|ogg)$/)
+   assert.equal(await download.failure(),null)
+   const path=await download.path()
+   assert.ok(path)
+   assert.ok((await (await import('node:fs/promises')).stat(path)).size>0)
+   await shell.locator('#uRecFlag').waitFor({state:'hidden'})
+ }
+ assert.deepEqual(errors,[])
+ console.log('PASS: actual approved-shell microphone and camera recording downloads (nonempty local files).')
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
