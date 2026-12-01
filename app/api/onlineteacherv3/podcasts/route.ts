@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
+import { miniVoiceEnabled } from '@/lib/minis/voice-release'
 import { readV3Account } from '@/app/onlineteacherv3/account'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-const reads = new Set(["list", "get", "episodes", "get_episode", "invitations", "guests", "participation", "polls"])
-const writes = new Set(["create", "update", "create_episode", "edit_episode", "publish_episode", "unpublish_episode", "invite_guest", "respond_guest", "remove_guest", "join_listener", "leave_listener", "create_poll", "close_poll", "vote", "react", "start_live", "join_live"])
+const reads = new Set(["list", "get", "episodes", "get_episode", "invitations", "guests", "participation", "polls", "playback"])
+const writes = new Set(["create", "update", "create_episode", "edit_episode", "publish_episode", "unpublish_episode", "invite_guest", "respond_guest", "remove_guest", "join_listener", "leave_listener", "create_poll", "close_poll", "vote", "react", "start_live", "join_live", "attach_audio", "withdraw_audio"])
 const reply = (value: unknown, status = 200) => NextResponse.json(value, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
 })
@@ -13,6 +14,7 @@ const fail = (message: string, status: number) => reply({ ok: false, message }, 
 
 async function invoke(action: string, data: Record<string, unknown>, expectedId?: unknown, write = false) {
   try {
+    if ((action === 'playback' || action === 'publish_episode') && !miniVoiceEnabled()) return fail('Audio is not available.', 503)
     const client = await identityClient()
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
@@ -25,6 +27,15 @@ async function invoke(action: string, data: Record<string, unknown>, expectedId?
       if (['22023','22P02','22007','22008','23502','23503','23514'].includes(error.code))
         return fail('Invalid request.', 400)
       return fail('Service temporarily unavailable.', 503)
+    }
+    if (action === 'playback') {
+      if (!miniVoiceEnabled()) return fail('Audio is not available.', 503)
+      const path = result?.audio_path
+      if (typeof path !== 'string' || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.wav$/i.test(path))
+        return fail('Audio is not available.', 503)
+      const { data: signed, error: storageError } = await client.storage.from('mini-voice').createSignedUrl(path, 60)
+      if (storageError || !signed?.signedUrl) return fail('Audio is not available.', 503)
+      return reply({ ok: true, result: { url: signed.signedUrl, expiresIn: 60 } })
     }
     return reply({ ok: true, result })
   } catch { return fail('Service temporarily unavailable.', 503) }

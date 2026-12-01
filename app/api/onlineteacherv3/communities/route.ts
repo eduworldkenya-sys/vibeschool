@@ -4,8 +4,8 @@ import { readV3Account } from '@/app/onlineteacherv3/account'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-const reads = new Set(["list", "get", "members", "discussions"])
-const writes = new Set(["create", "update", "join", "leave", "invite", "set_role", "ban", "unban", "post", "moderate"])
+const reads = new Set(["list", "get", "members", "discussions", "reports"])
+const writes = new Set(["create", "update", "join", "leave", "invite", "set_role", "ban", "unban", "post", "moderate", "report"])
 const reply = (value: unknown, status = 200) => NextResponse.json(value, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
 })
