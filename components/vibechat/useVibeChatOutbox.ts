@@ -2,10 +2,12 @@
 
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {getSupabaseClient} from '@/lib/supabase'
+import {validPrivateFile,type PrivateFileRef} from '@/lib/live/private-file.mjs'
+export type QueuedAttachment=PrivateFileRef&{title:string}
 
 export type QueuedMessage={
   id:string; owner:string; kind:'vc'|'tuition'|'group'; room:string; body:string;
-  replyTo?:string|null; createdAt:number; attempts:number; nextAt:number; failed:boolean;
+  replyTo?:string|null; attachment?:QueuedAttachment; createdAt:number; attempts:number; nextAt:number; failed:boolean;
 }
 const storageKey='vibechat:outbox:v1'
 type LiveScope={key:string;room:string;kind:'group'|'vc';send:(item:QueuedMessage)=>Promise<unknown>}
@@ -13,8 +15,12 @@ type LiveScope={key:string;room:string;kind:'group'|'vc';send:(item:QueuedMessag
 // through its authenticated server command. Classroom scope remains fixed.
 type ProScope={key:'pro-global';global:true;send:(item:QueuedMessage)=>Promise<unknown>}
 type QueueScope=LiveScope|ProScope
-function scopeAllows(scope:QueueScope|undefined,kind:QueuedMessage['kind'],room:string){
+function scopeAllows(scope:QueueScope|undefined,kind:QueuedMessage['kind'],room:string,attachment?:QueuedAttachment){
+  if(attachment&&(!scope||!('global' in scope)))return false
   return !scope||('global' in scope?kind==='vc'||kind==='group':scope.room===room&&scope.kind===kind)
+}
+function validAttachment(value:unknown):value is QueuedAttachment{
+  return validPrivateFile(value)&&typeof (value as QueuedAttachment).title==='string'&&(value as QueuedAttachment).title.trim().length>0&&(value as QueuedAttachment).title.length<=120
 }
 // Scoped partitions use the same queue engine; never replay a classroom operation
 // through the standalone endpoint or a different classroom/recipient.
@@ -35,7 +41,7 @@ function valid(x:unknown,owner:string):x is QueuedMessage{
   const m=x as QueuedMessage
   return m.owner===owner && uuid.test(m.id)&&uuid.test(m.room)&&
     (m.kind==='vc'||m.kind==='tuition'||m.kind==='group')&&typeof m.body==='string'&&m.body.trim().length>0&&m.body.length<=1500&&
-    (m.replyTo==null||uuid.test(m.replyTo))&&Number.isFinite(m.createdAt)&&Date.now()-m.createdAt<maxAge&&m.createdAt<=Date.now()+60000&&
+    (m.replyTo==null||uuid.test(m.replyTo))&&(m.attachment===undefined||validAttachment(m.attachment))&&Number.isFinite(m.createdAt)&&Date.now()-m.createdAt<maxAge&&m.createdAt<=Date.now()+60000&&
     Number.isInteger(m.attempts)&&m.attempts>=0&&Number.isFinite(m.nextAt)&&typeof m.failed==='boolean'
 }
 function read(owner:string,key:string,scope?:QueueScope):QueuedMessage[]{
@@ -43,7 +49,7 @@ function read(owner:string,key:string,scope?:QueueScope):QueuedMessage[]{
     const raw=sessionStorage.getItem(key)
     const value=raw?JSON.parse(raw):null
     if(value?.owner!==owner){sessionStorage.removeItem(key);return []}
-    return Array.isArray(value.items)?value.items.filter((m:unknown)=>valid(m,owner)&&scopeAllows(scope,m.kind,m.room)).slice(0,100):[]
+    return Array.isArray(value.items)?value.items.filter((m:unknown)=>valid(m,owner)&&scopeAllows(scope,m.kind,m.room,m.attachment)).slice(0,100):[]
   }catch{return []}
 }
 function persist(owner:string,items:QueuedMessage[],key:string){
@@ -116,7 +122,7 @@ export function useVibeChatOutbox(owner:string,onCommitted:(item:QueuedMessage)=
       const transport=scopeRef.current
       let data:unknown,error:{message:string;code?:string;details?:string}|null=null
       if(transport){
-        if(!scopeAllows(transport,item.kind,item.room))throw Error('Queue scope changed')
+        if(!scopeAllows(transport,item.kind,item.room,item.attachment))throw Error('Queue scope changed')
         // The classroom RPC verifies the original actor, admission, session and moderation.
         // A timed-out request may still commit: retry with the same operation ID.
         const timedOut=new Promise<never>((_,reject)=>abort.signal.addEventListener('abort',()=>reject(Error('Connection interrupted')),{once:true}))
@@ -156,11 +162,11 @@ export function useVibeChatOutbox(owner:string,onCommitted:(item:QueuedMessage)=
     const timer=window.setInterval(()=>void flush(),1000)
     return ()=>window.clearInterval(timer)
   },[owner,online,flush])
-  const enqueue=useCallback((kind:'vc'|'tuition'|'group',room:string,body:string,replyTo:string|null=null)=>{
+  const enqueue=useCallback((kind:'vc'|'tuition'|'group',room:string,body:string,replyTo:string|null=null,attachment?:QueuedAttachment)=>{
     const actor=currentOwner.current
     const text=body.trim()
-    if(!actor||!scopeAllows(scopeRef.current,kind,room)||!uuid.test(room)||(replyTo!==null&&!uuid.test(replyTo))||!text||text.length>1500||queue.current.length>=100)return false
-    const item:QueuedMessage={id:crypto.randomUUID(),owner:actor,kind,room,body:text,replyTo,createdAt:Date.now(),attempts:0,nextAt:0,failed:false}
+    if(!actor||!scopeAllows(scopeRef.current,kind,room,attachment)||(attachment!==undefined&&!validAttachment(attachment))||!uuid.test(room)||(replyTo!==null&&!uuid.test(replyTo))||!text||text.length>1500||queue.current.length>=100)return false
+    const item:QueuedMessage={id:crypto.randomUUID(),owner:actor,kind,room,body:text,replyTo,...(attachment?{attachment}:{}),createdAt:Date.now(),attempts:0,nextAt:0,failed:false}
     publish([...queue.current,item])
     void flush()
     return true

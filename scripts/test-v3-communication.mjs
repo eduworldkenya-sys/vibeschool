@@ -31,6 +31,7 @@ function fixture(){
           assert.equal(p.p_owner,owner)
           if(!messages.has(p.p_operation)) messages.set(p.p_operation,{id:msg,room:p.p_room,owner,body:p.p_body})
           data=messages.get(p.p_operation).id;break
+        case 'vibechat_pro_attachments':data=[];break
         case 'vibechat_ack_message':data=true;break
         default: throw Error('Unexpected RPC '+name)
       }

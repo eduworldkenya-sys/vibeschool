@@ -6,7 +6,7 @@ begin;
 create table private.vibechat_message_attachments(
  message_id uuid primary key references public.vc_messages(id) on delete cascade,
  object_id uuid not null references storage.objects(id) on delete restrict,
- owner_id uuid not null references public.profiles(id),
+ owner_id uuid not null references public.profiles(id) on delete cascade,
  hash text not null check(hash ~ '^[0-9a-f]{64}$'),
  mime text not null check(mime in ('application/pdf','image/jpeg','image/png','image/webp')),
  title text not null check(length(btrim(title)) between 1 and 120),
@@ -80,6 +80,11 @@ begin
  ext:=case p_mime when 'application/pdf' then 'pdf' when 'image/jpeg' then 'jpg' when 'image/png' then 'png' when 'image/webp' then 'webp' end;
  if p_hash is null or p_hash !~ '^[0-9a-f]{64}$' or ext is null or p_operation is null or length(title_text) not between 1 and 120 or title_text ~ '[[:cntrl:]]' then raise exception 'Invalid attachment' using errcode='22023';end if;
  path:=actor::text||'/'||p_hash||'.'||ext;
+ -- Match canonical group send lock ordering before taking its actor lock.
+ if kind='group' then
+  perform 1 from vibe_live.sessions r where r.vibechat_thread_id=p_room and r.status in ('active','paused') order by r.id for share;
+  perform 1 from public.vc_threads t where t.id=p_room and t.type='group' for update;
+ end if;
  perform pg_advisory_xact_lock(hashtextextended('vibechat-send:'||actor::text,0));
  select * into obj from storage.objects o where o.bucket_id='vibe-live-studio-private' and o.name=path for key share;
  size_text:=obj.metadata->>'size';

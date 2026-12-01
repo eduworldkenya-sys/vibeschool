@@ -5,12 +5,16 @@ import {getSupabaseClient} from '@/lib/supabase'
 import {proChatRequest,ProTransportError} from '@/lib/vibechat/pro-client.mjs'
 import {useVibeChatInboxUpdates} from './useVibeChatInboxUpdates'
 import {useVibeChatTyping} from './useVibeChatTyping'
-import {useVibeChatOutbox} from './useVibeChatOutbox'
+import {useVibeChatOutbox,type QueuedMessage,type QueuedAttachment} from './useVibeChatOutbox'
+import {uploadStudioFile} from '@/components/live-classroom/LiveStudioFiles'
+import {originalImportFile} from '@/lib/live/resourceImport'
+import {readPrivateFile} from '@/lib/live/private-file.mjs'
 import {useVibeChatPreferences,useVibeChatOpenAppNotifications} from './useVibeChatPreferences'
 import {useVibeChatWebPush} from './useVibeChatWebPush'
 
 type Room={id:string;kind:'vc'|'group';name:string;handle?:string|null;unread?:number;muted?:boolean;latest_incoming_id?:string|null;latest_incoming_at?:string|null}
-type Message={id:string;body:string;mine:boolean;created_at:string;sender?:string;deleted_at?:string|null}
+type Attachment=QueuedAttachment&{message_id:string;owner:string;byte_size:number}
+type Message={id:string;body:string;mine:boolean;created_at:string;sender?:string;deleted_at?:string|null;attachment?:Attachment}
 type SearchResult={handle:string;display_name:string;username:string|null;avatar_url:string|null}
 type Snapshot={owner:string;rooms:Room[];room:string;messages:Message[];ready:boolean;error:string}
 const empty=(owner:string,room=''):Snapshot=>({owner,rooms:[],room,messages:[],ready:false,error:''})
@@ -46,6 +50,7 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
   },[owner])
   const actor=verified===owner?verified:''
   const requested=active?selectedId??'':''
+  const selectionRef=useRef({actor,requested});selectionRef.current={actor,requested}
   const current=snapshot.owner===actor?snapshot:empty(actor)
   const room=current.rooms.find(r=>r.id===requested)
   const messages=current.room===requested?current.messages:[]
@@ -84,8 +89,8 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
   },[actor,requested,version])
   const queueOwner=actor
   const kind=room?.kind??'vc'
-  const scope={key:'pro-global' as const,global:true as const,send:(item:{owner:string;room:string;id:string;body:string})=>
-    proChatRequest<string>(item.owner,'send',{room:item.room,operation:item.id,body:item.body})}
+  const scope={key:'pro-global' as const,global:true as const,send:(item:QueuedMessage)=>
+    proChatRequest<string>(item.owner,'send',{room:item.room,operation:item.id,body:item.body,attachment:item.attachment})}
   const outbox=useVibeChatOutbox(queueOwner,refresh,scope)
   const blocked=kind==='vc'&&(safety?.room!==safeRoom||safety.blocked)
   const typing=useVibeChatTyping(actor&&safeRoom&&kind==='vc'&&current.ready&&!blocked?'vc:'+safeRoom:null)
@@ -112,7 +117,24 @@ export function useProCommunication(owner:string,selectedId:string|null,active:b
     typing.sendTyping(false)
     return outbox.enqueue(kind,safeRoom,body)
   },[actor,safeRoom,current.ready,typing,outbox,kind,blocked])
-  return {ready:!!actor&&current.ready,blocked,rooms:current.rooms,messages,error:current.error,refresh,search,open,discovery,setDiscovery,
+  const uploadFile=useCallback(async(file:File,caption='')=>{
+    if(!actor||!safeRoom||!current.ready||blocked||!outbox.online)throw Error('Reconnect and select an available conversation.')
+    if(!(file instanceof File))throw Error('Choose a file.')
+    const title=file.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120)||'Attachment'
+    const ref=await uploadStudioFile(originalImportFile(file),actor)
+    if(selectionRef.current.actor!==actor||selectionRef.current.requested!==safeRoom)throw Error('Conversation changed. File remains private.')
+    const body=caption.trim()||'Attachment: '+title
+    if(!outbox.enqueue(kind,safeRoom,body,null,{...ref,title}))throw Error('Message queue unavailable. Retry.')
+    return true
+  },[actor,safeRoom,current.ready,blocked,outbox,kind])
+  const downloadFile=useCallback(async(message:string)=>{
+    if(!actor||!safeRoom)throw Error('Conversation unavailable.')
+    const ref=await proChatRequest<Attachment>(actor,'attachment',{room:safeRoom,message})
+    const blob=await readPrivateFile(getSupabaseClient().storage,ref.owner,ref)
+    if(selectionRef.current.actor!==actor||selectionRef.current.requested!==safeRoom)throw Error('Conversation changed.')
+    return {blob,title:ref.title}
+  },[actor,safeRoom])
+  return {ready:!!actor&&current.ready,blocked,uploadFile,downloadFile,rooms:current.rooms,messages,error:current.error,refresh,search,open,discovery,setDiscovery,
     acknowledge,enqueue,pending:outbox.items.filter(i=>i.room===safeRoom),retry:outbox.retry,discard:outbox.discard,
     online:outbox.online,storageAvailable:outbox.storageAvailable,otherTyping:typing.otherTyping,sendTyping:typing.sendTyping,
     notifications:preferences,push}
