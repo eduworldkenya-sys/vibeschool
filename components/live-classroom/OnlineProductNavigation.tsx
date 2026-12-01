@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import {Home,Search,Presentation,CalendarDays,MessageCircle,Globe,Bookmark,History,UserRound,Settings,Bell,Users} from 'lucide-react'
+import {Home,Search,Presentation,CalendarDays,MessageCircle,Globe,Bookmark,History,UserRound,Settings,Bell} from 'lucide-react'
 import styles from './VibeClassProduct.module.css'
 export const onlineHome='/onlineteacherv1'
 export type ProductView='Home'|'Discover'|'Studio'|'Schedule'|'Marketplace'|'Chat'|'Saved'|'History'|'Account'|'Settings'|'Notifications'
