@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {readFileSync} from 'node:fs'
+import {audienceFrame,youtubeVideoId,recordingExtension,CreatorTools,CREATOR_PROTOCOL} from '../lib/onlineteacherv3/creator-tools.mjs'
+import {normalizeCreatorFrame} from '../lib/onlineteacherv3/creator-output.ts'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {encodeBoard,emptyBoard} from '../components/live-classroom/LiveBoardProtocol.ts'
+import {encodeSlide,visualSlideBody} from '../components/live-classroom/LiveSlideProtocol.ts'
+
+const base={enabled:true,ratio:'16:9',scene:'Canvas',branding:true,headline:'Fractions',ticker:'Welcome',content:null}
+const board=encodeBoard({...emptyBoard(),objects:[{id:'ruler-1',kind:'diagram',diagram:'ruler',x:20,y:20,w:120,h:40,angle:0,color:'#1865c0',stroke:2}]})
+const slide=encodeSlide({title:'One half',body:visualSlideBody(board),notes:'PRIVATE SCRIPT'},1,1)
+test('canonical public projection excludes private content and invalid resources',()=>{
+  const projected=audienceFrame({...base,notes:'PRIVATE',script:'PRIVATE',content:{kind:'slide',body:slide,notes:'PRIVATE'}})
+  assert.equal(projected.content.body,slide)
+  assert.ok(!JSON.stringify(projected).includes('PRIVATE'))
+  assert.equal(normalizeCreatorFrame(projected).content.slide.title,'One half')
+  assert.equal(normalizeCreatorFrame({...base,content:{kind:'board',body:board}}).content.body,board)
+  const forged='VSLIDE1:'+JSON.stringify({...JSON.parse(slide.slice(8)),notes:'PRIVATE'})
+  assert.throws(()=>audienceFrame({...base,content:{kind:'slide',body:forged}}),/Private fields/)
+  assert.equal(normalizeCreatorFrame({...base,content:{kind:'slide',body:forged}}),null)
+  assert.equal(normalizeCreatorFrame({...base,content:{kind:'board',body:'invalid'}}),null)
+  assert.throws(()=>audienceFrame({...base,content:{kind:'local',blob:new Blob(['private'],{type:'text/plain'})}}),/Unsupported audience/)
+  assert.equal(normalizeCreatorFrame({...base,content:{kind:'local',blob:new Blob(['private'],{type:'text/plain'})}}),null)
+  assert.equal(normalizeCreatorFrame({...base,content:{kind:'asset',reference:{hash:'a'.repeat(64),mime:'application/pdf'},title:'Selected PDF'}}).content.reference.hash,'a'.repeat(64))
+  const hidden=audienceFrame({...base,enabled:false,scene:'Presenter',content:{kind:'slide',body:slide}})
+  assert.deepEqual(hidden,{enabled:false,ratio:'16:9',scene:'Canvas',branding:false,headline:'',ticker:'',content:null})
+})
+test('YouTube uses only exact supported hosts and a valid video ID; recording formats stay truthful',()=>{
+  for(const url of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ','https://youtu.be/dQw4w9WgXcQ','https://youtube.com/shorts/dQw4w9WgXcQ','https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'])assert.equal(youtubeVideoId(url),'dQw4w9WgXcQ')
+  for(const url of ['https://youtube.com.evil.example/watch?v=dQw4w9WgXcQ','https://youtube.com@evil.example/watch?v=dQw4w9WgXcQ','javascript:alert(1)','https://youtube.com/embed/invalid','https://youtu.be/dQw4w9WgXcQ/extra'])assert.equal(youtubeVideoId(url),null)
+  assert.equal(recordingExtension('video/mp4;codecs=avc1'),'mp4')
+  assert.equal(recordingExtension('audio/ogg;codecs=opus'),'ogg')
+  assert.equal(recordingExtension('audio/webm;codecs=opus'),'webm')
+})
+test('approved shell binding preserves markup and script count, and fails on anchor drift',()=>{
+  const html=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8')
+  const bound=bindV3CreatorShell(html)
+  const scripts=source=>Array.from(source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi),m=>m[1])
+  const before=scripts(html),after=scripts(bound)
+  assert.equal(before.length,after.length)
+  assert.equal(html.replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,''),bound.replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,''))
+  assert.equal(before.filter((s,i)=>s!==after[i]).length,1)
+  for(const s of after)new Function(s)
+  assert.throws(()=>bindV3CreatorShell('<html></html>'),/binding anchor/)
+})
+function fakeHost(){
+  const sent=[],popups=[],listeners=new Map(),callbacks=new Map()
+  let nextTimer=0
+  const host={location:{origin:'https://vibe.test'},crypto:{randomUUID:()=>crypto.randomUUID()},navigator:{mediaDevices:{}},addEventListener:(k,v)=>listeners.set(k,v),removeEventListener:k=>listeners.delete(k),setInterval:fn=>{callbacks.set(++nextTimer,fn);return nextTimer},clearInterval:id=>callbacks.delete(id),setTimeout:fn=>{callbacks.set(++nextTimer,fn);return nextTimer},clearTimeout:id=>callbacks.delete(id),open:url=>{
+    const video={srcObject:null,play:async()=>{}},win={closed:false,location:new URL(url),document:{getElementById:()=>video},focus(){},close(){this.closed=true},postMessage:(message,origin)=>sent.push({win,message,origin})};popups.push(win);return win
+  }}
+  return {host,sent,popups,listeners,callbacks}
+}
+test('audience and companion accept only the paired window, nonce and same account',()=>{
+  const {host,sent,popups}=fakeHost(),commands=[]
+  const tools=new CreatorTools({host,ownerId:'owner',onCompanion:c=>commands.push(c)})
+  const out=tools.open(),token=out.location.hash.slice(1)
+  const ready={protocol:CREATOR_PROTOCOL,token,type:'ready',mode:'audience',ownerId:'owner'}
+  tools.setFrame({...base,content:{kind:'slide',body:slide}})
+  tools.onMessage({origin:'https://evil.test',source:out,data:ready})
+  tools.onMessage({origin:host.location.origin,source:{},data:ready})
+  tools.onMessage({origin:host.location.origin,source:out,data:{...ready,ownerId:'different'}})
+  assert.equal(sent.length,0)
+  tools.onMessage({origin:host.location.origin,source:out,data:ready})
+  assert.equal(sent.at(-1).message.frame.content.body,slide)
+  const companion=tools.open('companion'),ct=companion.location.hash.slice(1)
+  tools.onMessage({origin:host.location.origin,source:companion,data:{protocol:CREATOR_PROTOCOL,token:ct,type:'ready',ownerId:'owner',mode:'companion'}})
+  tools.onMessage({origin:host.location.origin,source:companion,data:{protocol:CREATOR_PROTOCOL,token:'wrong',type:'command',command:'next'}})
+  tools.onMessage({origin:host.location.origin,source:companion,data:{protocol:CREATOR_PROTOCOL,token:ct,type:'command',command:'next'}})
+  tools.onMessage({origin:host.location.origin,source:companion,data:{protocol:CREATOR_PROTOCOL,token:ct,type:'command',command:'publish-all'}})
+  assert.deepEqual(commands,['next'])
+  tools.hide();assert.equal(sent.at(-1).message.frame.content,null)
+  tools.close();assert.ok(popups.every(p=>p.closed))
+})
+function stream(surface='window'){
+  let stopped=0
+  const track={stop(){stopped++},getSettings:()=>({displaySurface:surface}),addEventListener(){}}
+  return {getTracks:()=>[track],getVideoTracks:()=>[track],getAudioTracks:()=>[track],stopped:()=>stopped}
+}
+test('camera permission cancellation releases a late grant; recording requires consent and rejects monitor capture',async()=>{
+  const {host}=fakeHost();const t=new CreatorTools({host,ownerId:'owner'})
+  let grant;host.navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{grant=resolve})
+  const pending=t.toggleCamera();await t.toggleCamera()
+  const late=stream();grant(late);await pending
+  assert.equal(t.camera,null);assert.equal(late.stopped(),1)
+  host.MediaRecorder=class {}
+  await assert.rejects(t.startRecording('mic',false),/Confirm recording permission/)
+  const out=t.open()
+  t.onMessage({origin:host.location.origin,source:out,data:{protocol:CREATOR_PROTOCOL,token:out.location.hash.slice(1),type:'ready',mode:'audience',ownerId:'owner'}})
+  t.setFrame({...base,content:{kind:'slide',body:slide}})
+  const whole=stream('monitor');host.navigator.mediaDevices.getDisplayMedia=async()=>whole
+  await assert.rejects(t.startRecording('screen',true),/not the entire screen/)
+  assert.equal(whole.stopped(),1);assert.equal(t.recording,null)
+  t.close()
+})

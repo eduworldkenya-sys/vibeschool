@@ -1,5 +1,5 @@
 import {decodeBoard,encodeBoard} from '../../components/live-classroom/LiveBoardProtocol.ts'
-import {decodeSlide,encodeSlide,visualSlidePayload,visualSlideBody,validStudioFile,type StudioFileRef,type PublishedSlide,type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
+import {decodeSlide,encodeSlide,visualSlidePayload,visualSlideBody,hasRoomPhotoReferences,validStudioFile,type StudioFileRef,type PublishedSlide,type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
 
 export type CreatorScene='Canvas'|'Presenter'|'Picture in picture'|'Audio'|'Product'
 export type CreatorRatio='16:9'|'9:16'
@@ -29,7 +29,7 @@ function contentOf(value:unknown):CreatorContent|null {
   if(!c)return null
   if(c.kind==='slide'&&typeof c.body==='string'){
     const slide=decodeSlide(c.body)
-    if(!slide)return null
+    if(!slide||hasRoomPhotoReferences(slide.body))return null
     const visual=visualSlidePayload(slide.body)
     if(visual!==null){const board=safeBoard(visual);if(!board)return null;slide.body=visualSlideBody(board)}
     const projected=decodeSlide(encodeSlide(slide,slide.number,slide.total))
