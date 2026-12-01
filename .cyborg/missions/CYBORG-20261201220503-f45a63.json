@@ -27,11 +27,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "app/api/onlineteacherv3/intelligence/route.ts",
-      "scripts/test-pro-intelligence-db.mjs",
-      "supabase/migrations/20261201220439_pro_intelligence_guard.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -375,10 +371,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-01T22:05:03.948Z",
-  "updatedAt": "2026-12-01T22:10:01.088Z",
+  "updatedAt": "2026-12-01T22:35:56.416Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201220503-f45a63.ndjson",
   "activation": {
     "runtime": false,
@@ -387,5 +383,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "4810c79d7456600db48b3385b5d59823f844b90f1080ef978453d71c1afa97f4"
+  "lastJournalHash": "6d5ac5fffdc312f41a17ce44828ad5bcbd6bf72323d1e809ad320c26f7a1df19",
+  "blocker": {
+    "type": "BLOCKED_AUTHORITY",
+    "reason": "Owner transferred exclusive Ads and Intelligence implementation and release to PR 2257; PR 2255 is reference-only. Preserve audit records and do not merge or apply competing migrations.",
+    "createdAt": "2026-12-01T22:35:56.415Z"
+  }
 }

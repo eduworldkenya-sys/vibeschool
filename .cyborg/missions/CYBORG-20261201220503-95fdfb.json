@@ -26,10 +26,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "scripts/test-pro-vibeads-db.mjs",
-      "supabase/migrations/20261201220434_pro_vibeads.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -373,10 +370,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-01T22:05:03.060Z",
-  "updatedAt": "2026-12-01T22:05:03.257Z",
+  "updatedAt": "2026-12-01T22:35:56.239Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201220503-95fdfb.ndjson",
   "activation": {
     "runtime": false,
@@ -385,5 +382,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "016f5e52e504a47b4534c867c03ae69e1e1262c0ff132a961bf61bc2d4cda1e9"
+  "lastJournalHash": "872b64790b16f5707b3ada1d4cd8a2d3e58e0e4d772d894cadbea9e04b29472b",
+  "blocker": {
+    "type": "BLOCKED_AUTHORITY",
+    "reason": "Owner transferred exclusive Ads and Intelligence implementation and release to PR 2257; PR 2255 is reference-only. Preserve audit records and do not merge or apply competing migrations.",
+    "createdAt": "2026-12-01T22:35:56.238Z"
+  }
 }

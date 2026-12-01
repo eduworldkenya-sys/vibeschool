@@ -87,7 +87,8 @@
       "supabase/migrations/20261201220434_pro_vibeads.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:03.219Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:35:56.196Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201220503-533428",
@@ -109,6 +110,7 @@
       "supabase/migrations/20261201220439_pro_intelligence_guard.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:04.107Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:35:56.380Z",
+    "releaseReason": "explicit-release"
   }
 ]
