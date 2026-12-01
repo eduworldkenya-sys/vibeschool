@@ -16,9 +16,9 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
   b.onResolve({filter:/^@\/lib\/supabase$/},args=>({path:args.path,namespace:'fixture'}))
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',resolveDir:process.cwd(),contents:`
    const rpc=(name,params={})=>fetch('/fixture/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json())
-   const channel=(name,options)=>{let cursor=0,timer,closed=false,busy=false;const c={
+   const channel=(name,options)=>{let cursor=0,timer,closed=false,busy=false,connected=false;const c={
     on:(_,e,fn)=>{c[e.event]=fn;return c},
-    subscribe(fn){const poll=async()=>{if(closed||busy)return;busy=true;try{const {data,error}=await rpc('fixture_poll',{name,cursor,private:options?.config?.private===true});if(closed)return;if(error){fn('CHANNEL_ERROR');return}fn('SUBSCRIBED');cursor=data.cursor;for(const p of data.events)c[p.event]?.({payload:p.payload})}catch{}finally{busy=false}};void poll();timer=setInterval(poll,200);return c},
+    subscribe(fn){const poll=async()=>{if(closed||busy)return;busy=true;try{const {data,error}=await rpc('fixture_poll',{name,cursor,private:options?.config?.private===true});if(closed)return;if(error){fn('CHANNEL_ERROR');return}if(!connected){connected=true;fn('SUBSCRIBED');}cursor=data.cursor;for(const p of data.events)c[p.event]?.({payload:p.payload})}catch{}finally{busy=false}};void poll();timer=setInterval(poll,200);return c},
     send:async m=>{const {error}=await rpc('fixture_typing',{name,message:m});return error?'error':'ok'},
     close(){closed=true;clearInterval(timer)}
    };return c}
@@ -83,7 +83,7 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
   const origin='http://127.0.0.1:'+server.address().port
   browser=await chromium.launch({headless:true,args:['--no-sandbox']})
   const errors=[]
-  const open=async(name,width)=>{const context=await browser.newContext({viewport:{width,height:780},permissions:['notifications']});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/'+name);await page.locator('[data-do="go:chat"]').first().click();await page.getByRole('textbox',{name:'Search username'}).waitFor();return {context,page}}
+  const open=async(name,width)=>{const context=await browser.newContext({viewport:{width,height:780},permissions:['notifications']});const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(origin+'/'+name);await page.locator('[data-do="go:chat"]:visible').first().click();await page.getByRole('textbox',{name:'Search username'}).waitFor();return {context,page}}
   const A=await open('alpha',1280),B=await open('bravo',390)
   const a=A.page,b=B.page
   const waitEnabled=async page=>page.waitForFunction(()=>{const input=document.querySelector('#pMessage');return !!input&&!input.disabled})

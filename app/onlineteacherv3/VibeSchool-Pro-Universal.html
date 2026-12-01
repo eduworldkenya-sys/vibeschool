@@ -145,7 +145,7 @@ function bookingList(){return `<section class="p-card"><h2>Private appointments<
 
 // Canonical VibeChat connection. Mount the shared hooks without changing the approved stylesheet.
 const proChannel='vibeschool-pro-chat-v1',proUuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
-let proFrame=null,proOwner='',proNonce='',proBound=false,proSelection='',proState={rooms:[],messages:[],pending:[],ready:false,online:true,blocked:true},proResults=[],proQuery='',proError='',proSearchSeq=0,proDrafts=new Map(),proRequests=new Map(),proTypingAt=0;
+let proFrame=null,proOwner='',proNonce='',proBound=false,proSelection='',proState={rooms:[],messages:[],pending:[],ready:false,online:true,blocked:true},proResults=[],proQuery='',proError='',proSearchSeq=0,proDrafts=new Map(),proRequests=new Map(),proTypingAt=0,proPainting=false;
 function proReset(){
  if(proFrame)proFrame.remove();proFrame=null;proBound=false;proSelection='';proOwner='';proNonce='';proState={rooms:[],messages:[],pending:[],ready:false,online:true,blocked:true};proResults=[];proQuery='';proError='';proDrafts.clear();
  for(const p of proRequests.values()){clearTimeout(p.timer);p.reject(Error('Account changed.'))}proRequests.clear()
@@ -169,7 +169,7 @@ function proPaint(){
  if(route!=='chat'||P.hidden)return;
  const input=$('pMessage'),search=$('proChatSearch'),focus=document.activeElement,focusId=focus?.id,selection=focus&&typeof focus.selectionStart==='number'?[focus.selectionStart,focus.selectionEnd]:null,area=P.querySelector('.p-messages'),scroll=area?{top:area.scrollTop,bottom:area.scrollHeight-area.clientHeight-area.scrollTop<70}:null;
  if(input&&proUuid(thread))proDrafts.set(thread,input.value);if(search)proQuery=search.value;
- renderProduct();const next=focusId&&$(focusId);if(next&&next.focus){next.focus({preventScroll:true});if(selection&&next.setSelectionRange)try{next.setSelectionRange(...selection)}catch{}}
+ proPainting=true;try{renderProduct()}finally{proPainting=false}const next=focusId&&$(focusId);if(next&&next.focus){next.focus({preventScroll:true});if(selection&&next.setSelectionRange)try{next.setSelectionRange(...selection)}catch{}}
  const nextArea=P.querySelector('.p-messages');if(nextArea&&scroll)nextArea.scrollTop=scroll.bottom?nextArea.scrollHeight:scroll.top
 }
 window.addEventListener('message',event=>{
@@ -191,7 +191,7 @@ async function proPreferences(){
  try{const d=await proCall('discovery');dialog('VibeChat settings','<div class="p-form"><p class="p-muted">'+E(d.eligible?'Control who can find and message you.':'Adult account eligibility is required for new global conversations.')+'</p>'+(d.eligible?B(d.enabled?'Disable discovery':'Enable discovery','users','chat-discovery:'+String(!d.enabled)):'')+B(proState.notificationsEnabled?'Turn off alerts':'Turn on alerts','bell','chat-notifications')+(proState.pushConfigured?B(proState.pushRegistered?'Disable device alerts':'Enable device alerts','bell','chat-push'):'')+'<p class="p-muted">'+E(proState.notificationError||proState.pushError||'')+'</p></div>')}catch(e){toast(e.message)}
 }
 function proBindControls(){
- proSelect();const composer=$('pMessage');if(composer){composer.oninput=()=>{if(proUuid(thread))proDrafts.set(thread,composer.value);const now=Date.now();if(!composer.value||now-proTypingAt>1000){proTypingAt=now;void proCall('typing',{room:thread,active:!!composer.value}).catch(()=>{})}};composer.onblur=()=>void proCall('typing',{room:thread,active:false}).catch(()=>{})}
+ proSelect();const composer=$('pMessage');if(composer){composer.oninput=()=>{if(proUuid(thread))proDrafts.set(thread,composer.value);const now=Date.now();if(!composer.value||now-proTypingAt>1000){proTypingAt=now;void proCall('typing',{room:thread,active:!!composer.value}).catch(()=>{})}};composer.onblur=()=>{if(!proPainting){proTypingAt=0;void proCall('typing',{room:thread,active:false}).catch(()=>{})}}}
  const search=$('proChatSearch');if(search)search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();void proSearch()}}
 }
 async function proUpload(){
@@ -203,7 +203,7 @@ async function proDownload(message){
  try{const result=await proCall('download',{room:thread,message});if(!(result?.blob instanceof Blob))throw Error('Attachment unavailable.');const url=URL.createObjectURL(result.blob),a=document.createElement('a');a.href=url;a.download=String(result.title||'Attachment');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){toast(e.message)}
 }
 function chats(){
- const rooms=proState.rooms||[],selected=rooms.find(r=>r.id===thread),same=proState.selected===thread,available=!!selected&&same&&proState.ready&&!proState.blocked,disabled=available?'':'disabled',messages=same?proState.messages:[],pending=same?proState.pending:[],status=proError||proState.error||(!proState.ready?'Connecting to VibeChat…':!proState.online?'Offline · messages send on reconnect':proState.otherTyping?'Typing…':proState.blocked&&selected?'Conversation unavailable':'');
+ const rooms=proState.rooms||[],selected=rooms.find(r=>r.id===thread),same=proState.selected===thread,available=!!selected&&same&&proState.ready&&!proState.blocked,disabled=available?'':'disabled',messages=same?proState.messages:[],pending=same?proState.pending:[],status=proError||(!proState.online?'Offline · messages send on reconnect':proState.error||(!proState.ready?'Connecting to VibeChat…':proState.otherTyping?'Typing…':proState.blocked&&selected?'Conversation unavailable':''));
  const results=proResults.map(r=>'<button data-do="contact:'+E(r.handle)+'"><span class="p-initial">'+E(initials(r.display_name||r.handle))+'</span><span>'+E(r.display_name||r.handle)+' <small>'+E(r.handle)+'</small></span></button>').join('');
  const list=rooms.map(r=>'<button data-do="thread:'+E(r.id)+'" class="'+(r.id===thread?'active':'')+'"><span class="p-initial">'+E(initials(r.name||'Chat'))+'</span><span>'+E(r.name||'Conversation')+(r.unread?' · '+E(r.unread):'')+'</span></button>').join('');
  const history=messages.map(m=>'<div class="p-bubble '+(m.mine?'mine':'')+'"><small>'+E(m.mine?nm():m.sender||selected?.name||'VibeChat')+' · '+E(m.created_at?new Date(m.created_at).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'')+'</small>'+E(m.body)+(m.attachment?B(m.attachment.title,'download','chat-download:'+m.id):'')+'</div>').join('');

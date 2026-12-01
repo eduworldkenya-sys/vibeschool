@@ -10,7 +10,8 @@
       "scripts/test-onlineteacherv3-account.mjs"
     ],
     "acquiredAt": "2026-12-01T15:17:10.553Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T16:50:48.940Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201162127-3ebe74",
@@ -22,6 +23,7 @@
       "scripts/cyborg-lease-registry.test.mjs"
     ],
     "acquiredAt": "2026-12-01T16:21:27.661Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T17:08:24.102Z",
+    "releaseReason": "explicit-release"
   }
 ]
