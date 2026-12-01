@@ -16,3 +16,6 @@
 .go{width:min(336px,100%);min-height:82px;border-radius:13px;font-size:clamp(26px,4vw,34px);gap:14px}.go svg{width:26px;height:26px}.header{box-sizing:border-box;min-height:82px}.brand{font-size:clamp(19px,2vw,24px)}.product{font-size:clamp(16px,2vw,20px)}.hero{gap:12px}.join{min-height:42px;padding:10px 18px;border-radius:8px;font-size:13px}.go:hover:not(:disabled){background:var(--vco-blue)}.join:hover,.actions button:hover{background:#ffffff15}.hero a{color:#e3edff;font-size:13px;text-underline-offset:3px}@media(max-width:560px){.header{min-height:64px;flex-wrap:wrap}.go{min-height:76px}.hero{padding-inline:16px}}
 
 .withDiscovery .hero{flex:0;padding:clamp(28px,5vw,64px) 16px 32px}.discoveryWrap{padding:0 clamp(12px,4vw,52px);width:100%;box-sizing:border-box}
+
+/* Original approved public launch: blue wave, centered actions, no workspace sidebar. */
+.launch[data-brand-launch=true]{height:100dvh;min-height:0}.discoverLink{color:#e3edff;background:transparent;border:0;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;padding:8px;cursor:pointer}.discoverLink:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}

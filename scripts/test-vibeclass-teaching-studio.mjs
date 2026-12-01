@@ -91,3 +91,12 @@ test('complete online product shell uses real account and existing service desti
  assert.match(live,/historyPanel=\{pastAvailable/)
  assert.doesNotMatch(launch,/localStorage|sessionStorage|demo-account|examples=/)
 })
+
+test('public launch preserves the original theme and shared discovery query is controlled',()=>{
+ const launch=read('VibeClassLaunch.tsx'),discovery=read('VibeClassDiscovery.tsx'),css=read('VibeClassLaunch.module.css')
+ assert.match(launch,/data-brand-launch="true"/)
+ assert.match(launch,/className=\{brand.go\}/)
+ assert.match(css,/background:var\(--vco-background\)/)
+ assert.match(launch,/searchQuery=\{query\} onSearchChange=\{setQuery\}/)
+ assert.match(discovery,/const query=searchQuery\?\?localQuery/)
+})
