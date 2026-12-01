@@ -14,7 +14,8 @@
       "supabase/migrations/20261201221100_v3_discovery_intelligence.sql"
     ],
     "acquiredAt": "2026-12-01T22:10:02.306Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T23:18:07.527Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201151434-493a35",
