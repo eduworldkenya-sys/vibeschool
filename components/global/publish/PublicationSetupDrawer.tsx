@@ -23,6 +23,8 @@ interface Props {
   onUpdate:    (patch: Partial<VibePublication>) => void
   onPublish:   () => Promise<boolean>
   publishDisabled?: boolean
+  freeOnly?: boolean
+  protectedTag?: string
 }
 
 const GENRES: { value: PublicationGenre; label: string }[] = [
@@ -73,7 +75,7 @@ const CBC_GRADES: { value: CBCGrade; label: string }[] = [
   { value: 'form4',  label: 'Form 4'  },
 ]
 
-export function PublicationSetupDrawer({ publication, isOpen, onClose, onUpdate, onPublish, publishDisabled = false }: Props) {
+export function PublicationSetupDrawer({ publication, isOpen, onClose, onUpdate, onPublish, publishDisabled = false, freeOnly = false, protectedTag }: Props) {
   const [publishing,    setPublishing]    = useState(false)
   const [success,       setSuccess]       = useState(false)
   const [uploadingCover,setUploadingCover]= useState(false)
@@ -348,7 +350,7 @@ export function PublicationSetupDrawer({ publication, isOpen, onClose, onUpdate,
                 </>
               )}
 
-              <div>
+              {!freeOnly && <div>
                 <span style={lbl}>MONETISATION</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
                   {(['free','paid','freemium','donation'] as PricingModel['type'][]).map(t => (
@@ -362,12 +364,12 @@ export function PublicationSetupDrawer({ publication, isOpen, onClose, onUpdate,
                     placeholder="Price (KSh)"
                     onChange={e => setPriceInput(e.target.value)} />
                 )}
-              </div>
+              </div>}
 
               <div>
                 <span style={lbl}>TAGS</span>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                  {publication.tags.map(tag => (
+                  {publication.tags.filter(tag=>tag!==protectedTag).map(tag => (
                     <button key={tag} onClick={() => onUpdate({ tags: publication.tags.filter(t => t !== tag) })}
                       style={{ ...pill(false), padding: '4px 9px' }}>#{tag} ×</button>
                   ))}

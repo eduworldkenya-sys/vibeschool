@@ -1,5 +1,6 @@
 import 'server-only'
 import {identityClient} from '@/lib/identity/server'
+import {publicClient,minisPublicEnabled,readPublicMini} from '@/lib/minis/public-server'
 import {readV3Account} from '@/app/onlineteacherv3/account'
 import {emptyPublication,emptyChapter,calcReadingTime,calcWordCount} from '@/lib/publishTypes'
 import {publicationDraftToInsert,chapterDraftToInsert} from '@/lib/publicationDraftCodec'
@@ -48,17 +49,19 @@ export async function readPublishing(db:DB,params:URLSearchParams){
  if(raw!=='all'&&raw!=='mini'&&!Object.hasOwn(KINDS,raw))throw new PublishingError(400,'Unknown publication type.')
  if(action==='discover'){
   const result:unknown[]=[]
+  const publicDb=publicClient()
+  if(!publicDb)throw failed()
   // RLS is the authority; even an authenticated author sees only published rows here.
-  if(raw==='all'||raw!=='mini'){
-   let query=queryScope(db).eq('status','published')
+  if(raw!=='mini'){
+   let query=queryScope(publicDb as DB).eq('status','published')
    if(raw!=='all')query=query.contains('tags',[publicationMarker(raw as ProKind)])
    if(q)query=query.ilike('title','%'+q+'%')
    const {data,error}=await query.order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1)
    if(error)throw failed()
    result.push(...(data??[]).filter(publicPublication).map(projectPublication).filter(Boolean))
   }
-  if(raw==='all'||raw==='mini'){
-   let query=db.from('mini_lessons').select(miniColumns).eq('status','approved')
+  if((raw==='all'||raw==='mini')&&minisPublicEnabled()){
+   let query=publicDb.from('mini_lessons').select(miniColumns).eq('status','approved')
    if(q)query=query.ilike('title','%'+q+'%')
    const {data,error}=await query.order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+limit-1)
    if(error)throw failed()
@@ -82,9 +85,11 @@ export async function readPublishing(db:DB,params:URLSearchParams){
   ])
   if(p.error||m.error)throw failed()
   const pi=(p.data??[]).map(x=>x.publication_id).filter(isId),mi=(m.data??[]).map(x=>x.mini_id).filter(isId)
+  const publicDb=publicClient()
+  if(!publicDb)throw failed()
   const [publications,minis]=await Promise.all([
-   pi.length?queryScope(db).in('id',pi).eq('status','published'):Promise.resolve({data:[],error:null}),
-   mi.length?db.from('mini_lessons').select(miniColumns).in('id',mi).eq('status','approved'):Promise.resolve({data:[],error:null})
+   pi.length?queryScope(publicDb as DB).in('id',pi).eq('status','published'):Promise.resolve({data:[],error:null}),
+   mi.length&&minisPublicEnabled()?publicDb.from('mini_lessons').select(miniColumns).in('id',mi).eq('status','approved'):Promise.resolve({data:[],error:null})
   ])
   if(publications.error||minis.error)throw failed()
   return {items:[...(publications.data??[]).filter(publicPublication).map(projectPublication).filter(Boolean),...(minis.data??[]).map(row=>projectMini(row)).filter(Boolean)]}
@@ -136,8 +141,7 @@ export async function writePublishing(db:DB,value:unknown){
   const publicationId=id(body.id)
   if(typeof body.saved!=='boolean')throw new PublishingError(400,'Invalid saved state.')
   if(body.kind==='mini'){
-   const {data,error}=await db.from('mini_lessons').select('id').eq('id',publicationId).eq('status','approved').maybeSingle()
-   if(error)throw failed();if(!data)throw unavailable()
+   if(!await readPublicMini(publicationId))throw unavailable()
    const result=body.saved?await db.from('mini_interactions').insert({user_id:owner.id,mini_id:publicationId,kind:'save'}):await db.from('mini_interactions').delete().eq('user_id',owner.id).eq('mini_id',publicationId).eq('kind','save')
    if(result.error&&!(body.saved&&result.error.code==='23505'))throw failed()
    return {saved:body.saved}

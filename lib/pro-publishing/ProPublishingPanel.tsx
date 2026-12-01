@@ -1,0 +1,105 @@
+'use client'
+import {useCallback,useEffect,useRef,useState} from 'react'
+import {type ProKind} from './contract.mjs'
+type Item={id:string;kind:ProKind|'mini';title:string;description:string;status:string;readHref:string|null;editHref?:string|null;coverHref?:string|null}
+type Tab='discover'|'mine'|'saved'
+const labels:Record<Item['kind'],string>={mini:'Mini',ebook:'eBook',guide:'Guide',article:'Article',video:'Video'}
+async function request<T>(path:string,init?:RequestInit):Promise<T>{
+ const response=await fetch('/api/pro-publishing'+path,{...init,credentials:'same-origin',cache:'no-store'})
+ const body=await response.json()
+ if(!response.ok||body.ok!==true)throw Error(body.message||'Publishing unavailable.')
+ return body as T
+}
+/** Independent feature surface for the approved V3 Create/Discovery/Saved controls.
+ * The full editor and Mini composer remain the canonical existing components. */
+export function ProPublishingPanel({owner}:{owner:string|null}){
+ const [tab,setTab]=useState<Tab>('discover'),[kind,setKind]=useState('all'),[query,setQuery]=useState(''),[items,setItems]=useState<Item[]>([]),[saved,setSaved]=useState<Set<string>>(new Set()),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[creating,setCreating]=useState<ProKind|null>(null),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[video,setVideo]=useState('')
+ const [offset,setOffset]=useState(0),[next,setNext]=useState<number|null>(null)
+ const operation=useRef<string|null>(null),sequence=useRef(0),lock=useRef(false)
+ const refresh=useCallback(async()=>{
+  const epoch=++sequence.current;setLoading(true);setError('')
+  try{
+   const params=new URLSearchParams({action:tab,kind,q:query,offset:String(offset)})
+   const result=await request<{items:Item[];nextOffset?:number|null}>('?'+params)
+   if(epoch!==sequence.current)return
+   setItems(result.items);setNext(result.nextOffset??null)
+   if(owner){
+    const list=await request<{items:Item[]}>('?action=saved')
+    if(epoch===sequence.current)setSaved(new Set(list.items.map(i=>i.kind+':'+i.id)))
+   }
+  }catch(e){if(epoch===sequence.current){setItems([]);setError(e instanceof Error?e.message:'Unable to load publications.')}}
+  finally{if(epoch===sequence.current)setLoading(false)}
+ },[tab,kind,query,offset,owner])
+ useEffect(()=>{void refresh();return()=>{sequence.current++}},[refresh])
+ const mutate=async<T,>(fields:object)=>request<T>('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...fields,expectedId:owner})})
+ async function create(){
+  if(!owner||!creating||lock.current)return
+  lock.current=true;setBusy(true);setError('')
+  try{
+   operation.current??=crypto.randomUUID()
+   const result=await mutate<{editHref:string}>({action:'create',id:operation.current,kind:creating,title,description,video})
+   if(!/^\/onlineteacherv3\/publishing\/edit\/[a-f0-9-]{36}$/i.test(result.editHref))throw Error('Draft unavailable.')
+   window.location.assign(result.editHref)
+  }catch(e){setError(e instanceof Error?e.message:'Could not create draft.')}
+  finally{lock.current=false;setBusy(false)}
+ }
+ async function save(item:Item){
+  if(!owner||lock.current)return
+  lock.current=true;setBusy(true);setError('')
+  const key=item.kind+':'+item.id
+  try{
+   const result=await mutate<{saved:boolean}>({action:'save',id:item.id,kind:item.kind,saved:!saved.has(key)})
+   setSaved(old=>{const next=new Set(old);result.saved?next.add(key):next.delete(key);return next})
+   if(tab==='saved')await refresh()
+  }catch(e){setError(e instanceof Error?e.message:'Could not update saved item.')}
+  finally{lock.current=false;setBusy(false)}
+ }
+ async function revision(item:Item){
+  if(!owner||lock.current)return
+  lock.current=true;setBusy(true);setError('')
+  try{const result=await mutate<{editHref:string}>({action:'revision',id:item.id});if(!/^\/onlineteacherv3\/publishing\/edit\/[a-f0-9-]{36}$/i.test(result.editHref))throw Error('Revision unavailable.');window.location.assign(result.editHref)}
+  catch(e){setError(e instanceof Error?e.message:'Could not create revision.')}
+  finally{lock.current=false;setBusy(false)}
+ }
+ async function share(item:Item){
+  if(!item.readHref)return
+  try{const url=new URL(item.readHref,location.origin).href;if(navigator.share)await navigator.share({title:item.title,url});else{await navigator.clipboard.writeText(url);setNotice('Link copied.')}}
+  catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError('Unable to share the link. Open the publication to copy its URL.')}
+ }
+ return <main style={{maxWidth:1100,margin:'0 auto',padding:'20px 16px',color:'#14233c',background:'#f6f8fc',minHeight:'100dvh'}}>
+  <a href="/onlineteacherv3">Back to VibeClass</a>
+  <h1>Publishing</h1>
+  <nav aria-label="Publishing" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+   {(['discover','mine','saved'] as Tab[]).filter(t=>t==='discover'||owner).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>{setTab(t);setOffset(0);setCreating(null)}}>{t==='discover'?'Discover':t==='mine'?'My publications':'Saved'}</button>)}
+  </nav>
+  {owner?<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
+   <a href="/onlineteacherv3/publishing/minis">Create Mini</a>
+   {(['ebook','guide','article','video'] as ProKind[]).map(k=><button key={k} type="button" disabled={busy} onClick={()=>{operation.current=null;setTitle('');setDescription('');setVideo('');setCreating(k)}}>Create {labels[k]}</button>)}
+  </div>:<p><a href="/onlineteacherv3">Sign in with Google</a> to create or save.</p>}
+  {creating&&<form onSubmit={e=>{e.preventDefault();void create()}} style={{display:'grid',gap:10,maxWidth:560,background:'white',padding:16,border:'1px solid #d8e2f1'}}>
+    <h2>New {labels[creating]}</h2>
+    <label>Title <input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/></label>
+    <label>Description <textarea maxLength={1000} value={description} onChange={e=>setDescription(e.target.value)} disabled={busy}/></label>
+    {creating==='video'&&<label>YouTube URL <input type="url" required value={video} onChange={e=>setVideo(e.target.value)} disabled={busy}/></label>}
+    <button type="submit" disabled={busy}>Create private draft</button><button type="button" disabled={busy} onClick={()=>setCreating(null)}>Cancel</button>
+  </form>}
+  {tab==='discover'&&<div style={{display:'flex',gap:10,margin:'16px 0',flexWrap:'wrap'}}>
+   <input aria-label="Search publications" placeholder="Search publications" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}} maxLength={120}/>
+   <select aria-label="Publication type" value={kind} onChange={e=>{setKind(e.target.value);setOffset(0)}}><option value="all">All types</option>{Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
+  </div>}
+  {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+  {loading?<p role="status">Loading…</p>:!items.length?<p>No available publications.</p>:<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:12}}>
+   {items.map(item=><article key={item.kind+':'+item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:16,minWidth:0}}>
+    <small>{labels[item.kind]}{tab==='mine'?' · '+item.status:''}</small>
+    <h2 style={{overflowWrap:'anywhere'}}>{item.title}</h2><p style={{overflowWrap:'anywhere'}}>{item.description.slice(0,220)}</p>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+     {item.readHref&&<><a href={item.readHref}>Read</a><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
+     {tab==='mine'&&item.editHref&&<a href={item.editHref}>Edit draft</a>}
+     {tab==='mine'&&item.kind==='mini'&&<a href="/onlineteacherv3/publishing/minis">Manage Mini</a>}
+     {tab==='mine'&&item.status==='published'&&['guide','article','video'].includes(item.kind)&&<button disabled={busy} type="button" onClick={()=>void revision(item)}>Create revision</button>}
+    </div>
+   </article>)}
+  </div>}
+  {tab==='discover'&&<div style={{display:'flex',gap:12,marginTop:16}}>{offset>0&&<button onClick={()=>setOffset(Math.max(0,offset-24))}>Previous</button>}{next!==null&&<button onClick={()=>setOffset(next)}>Next</button>}</div>}
+ </main>
+}
