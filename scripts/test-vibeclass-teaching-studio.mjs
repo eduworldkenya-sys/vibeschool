@@ -1,3 +1,4 @@
+import './test-vibestudio-pro-workspace.mjs'
 import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'

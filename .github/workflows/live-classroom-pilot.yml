@@ -111,7 +111,7 @@ jobs:
       - name: Verify authorized ephemeral presentation cues
         run: node scripts/test-live-presentation-cue.mjs
       - name: Verify native Teaching Studio controls and private draft contract
-        run: node --test scripts/test-vibeclass-teaching-studio.mjs scripts/test-vibestudio-pro-workspace.mjs
+        run: node --test scripts/test-vibeclass-teaching-studio.mjs
       - name: Verify public hosting and adult learner admission
         run: node --test scripts/test-live-public-studio.mjs
       - name: Verify private persistent VibeChat class scope and group binding

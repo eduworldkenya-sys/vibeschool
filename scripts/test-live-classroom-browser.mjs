@@ -188,7 +188,7 @@ try{
   assert.ok(bounds.height<=bounds.viewport+1&&bounds.scroll<=bounds.height+1&&bounds.scrollWidth<=bounds.width+1,'Online studio must fit one viewport: '+JSON.stringify(bounds))
   await pro.getByRole('button',{name:'Theme',exact:true}).click()
   await p.getByRole('dialog',{name:'Slide theme'}).getByRole('button',{name:'Ocean blue'}).click()
-  assert.equal(await pro.locator('[data-layout][data-theme=ocean]').count(),1)
+  assert.equal(await pro.getByLabel('Slide workspace').locator('[data-layout][data-theme=ocean]').count(),1)
   await pro.getByRole('button',{name:'Add slide',exact:true}).click()
   await pro.getByRole('button',{name:'Actions for slide 2'}).click()
   await p.getByRole('dialog',{name:'Slide 2 actions'}).getByRole('button',{name:'Duplicate slide'}).click()

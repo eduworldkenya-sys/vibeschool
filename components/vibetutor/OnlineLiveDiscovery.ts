@@ -18,3 +18,8 @@ export function onlineLiveRoomHref(id:string):string{
  if(!roomId.test(id))throw new Error('Invalid VibeClass room ID')
  return '/onlineteacherv1/join?room='+encodeURIComponent(id)
 }
+
+export function matchesOnlineLiveRoom(room:OnlineLiveRoom,query:string):boolean{
+ const searchable=[room.title,room.teacherName??''].join(' ').toLowerCase()
+ return query.trim().toLowerCase().split(/\s+/).every(word=>searchable.includes(word))
+}

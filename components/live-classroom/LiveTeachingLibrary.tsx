@@ -50,6 +50,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  const [zoomRequest,setZoomRequest]=useState<{zoom:number;serial:number}|undefined>(undefined)
  const [studioZoom,setStudioZoom]=useState(1)
  const [items,setItems]=useState<Summary[]>([]),[edit,setEdit]=useState<Material|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ useEffect(()=>{setToolRequest(undefined);setZoomRequest(undefined);setStudioZoom(1);setSpotlight(false)},[index])
  const [generation,setGeneration]=useState(0),[savedGeneration,setSavedGeneration]=useState(0)
  const generationRef=useRef(0)
  const markDirty=()=>{generationRef.current++;setGeneration(generationRef.current)}
