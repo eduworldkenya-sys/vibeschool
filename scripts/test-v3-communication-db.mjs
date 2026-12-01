@@ -174,6 +174,7 @@ try {
  await assert.rejects(call(a,'attachment',{room:opened.id,message:fileMessage}),e=>e.status===403)
  await assert.rejects(call(teacher,'attachment',{room:legacy,message:fileMessage}),e=>e.status===403)
  if(process.env.TEST_V3_BROWSER==='1'){
+  await db.exec('alter table private.fixture_inbox_events enable row level security; grant select on private.fixture_inbox_events to authenticated; create policy fixture_inbox_read on private.fixture_inbox_events for select to authenticated using(profile_id=auth.uid());')
   const tools=migration('20261124235400_vibechat_conversation_tools.sql')
   await db.exec(fn(tools,'public.vibechat_my_conversation_preferences'))
   await db.exec(section(tools,'create table private.vibechat_notification_preferences(','-- History and literal substring search'))

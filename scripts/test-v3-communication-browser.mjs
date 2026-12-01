@@ -13,7 +13,7 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
  const require=createRequire(import.meta.url),modules=process.env.LIVE_TEST_MODULES||'/tmp/live-test/node_modules'
  const {build}=require(modules+'/esbuild'),{chromium}=require(modules+'/playwright')
  const bundle=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import Bridge from './app/vibechat/pro-bridge/page';createRoot(document.getElementById('root')).render(<Bridge/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',nodePaths:[modules],define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBECHAT_VAPID_PUBLIC_KEY':'""'},plugins:[{name:'pro-fixture-transport',setup(b){
-  b.onResolve({filter:/^@\\/lib\\/supabase$/},args=>({path:args.path,namespace:'fixture'}))
+  b.onResolve({filter:/^@\/lib\/supabase$/},args=>({path:args.path,namespace:'fixture'}))
   b.onLoad({filter:/.*/,namespace:'fixture'},()=>({loader:'js',resolveDir:process.cwd(),contents:`
    const rpc=(name,params={})=>fetch('/fixture/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json())
    const channel=(name,options)=>{let cursor=0,timer,closed=false,busy=false;const c={
@@ -36,13 +36,13 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
   const url=new URL(req.url,'http://127.0.0.1'),path=url.pathname
   if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
   if(req.method==='GET'&&['/alpha','/bravo'].includes(path)){res.writeHead(302,{'Location':'/onlineteacherv3','Set-Cookie':'fixture='+path.slice(1)+'; HttpOnly; SameSite=Strict; Path=/'});return res.end()}
-  const name=(req.headers.cookie??'').match(/(?:^|;\\s*)fixture=(alpha|bravo)(?:;|$)/)?.[1],owner=identities[name]
+  const name=(req.headers.cookie??'').match(/(?:^|;\s*)fixture=(alpha|bravo)(?:;|$)/)?.[1],owner=identities[name]
   if(!owner)return json(res,{error:'Authentication required'},403)
   try{
    if(path==='/onlineteacherv3'){
     const account={id:owner,name:name==='alpha'?'Alpha':'Bravo',email:name+'@example.test',handle:'@'+name,bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
     const page=html.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
-    const hashes=[...page.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
+    const hashes=[...page.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
     res.writeHead(200,{'Content-Type':'text/html','Content-Security-Policy':"default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"});return res.end(page)
    }
    if(path==='/vibechat/pro-bridge'){res.writeHead(200,{'Content-Type':'text/html'});return res.end('<!doctype html><div id="root"></div><script src="/app.js"></script>')}
@@ -57,7 +57,7 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
      const allowed=inbox||(await asUser(owner,'select private.vibechat_can_use_typing_topic($1) allowed',[p.name])).rows[0].allowed
      if(!allowed||n==='fixture_poll'&&!p.private)return json(res,{data:null,error:{code:'42501'}})
      if(n==='fixture_typing'){assert.equal(p.message.event,'typing');assert.deepEqual(Object.keys(p.message.payload),['active']);typing.push({owner,topic:p.name,active:p.message.payload.active,at:Date.now()});return json(res,{data:true,error:null})}
-     if(inbox){const count=(await db.query('select count(*)::int n from private.fixture_inbox_events where profile_id=$1',[owner])).rows[0].n;return json(res,{data:{cursor:count,events:count>p.cursor?[{event:'refresh',payload:{}}]:[]},error:null})}
+     if(inbox){const count=(await asUser(owner,'select count(*)::int n from private.fixture_inbox_events where profile_id=$1',[owner])).rows[0].n;return json(res,{data:{cursor:count,events:count>p.cursor?[{event:'refresh',payload:{}}]:[]},error:null})}
      return json(res,{data:{cursor:typing.length,events:typing.slice(p.cursor).filter(x=>x.owner!==owner&&x.topic===p.name&&Date.now()-x.at<3800).map(x=>({event:'typing',payload:{active:x.active}}))},error:null})
     }
     return json(res,await actor(owner).rpc(n,p))
