@@ -71,3 +71,12 @@ test('online connected studio uses canonical rehearsal, room, board and review',
  assert.doesNotMatch(rehearsal,/command\(|supabase|localStorage|sessionStorage/)
  assert.match(review,/pro\.connectedReview/)
 })
+
+test('prepared online session setup requires explicit confirmation and live settings stay in the draft',()=>{
+ const launch=read('VibeClassLaunch.tsx'),live=read('LiveClassroom.tsx')
+ assert.match(launch,/ExecutiveDialog title="Prepare for Live"/)
+ assert.match(launch,/onGoLive\(sessionTitle\.trim\(\)\)/)
+ assert.match(launch,/Keep preparing/)
+ assert.match(live,/slideSettings=\{!editingBoard&&!editingLive&&slide/)
+ assert.match(live,/setSlideActivity\(slide,body\)/)
+})
