@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Search, SlidersHorizontal, Video, UserRound, Bookmark, Home, MessageCircle, X, Shield, ArrowRight, Globe, Tag, Plus } from 'lucide-react'
-import { supabase } from '@/lib/supabase'
-import { onlineLiveRooms, onlineLiveRoomHref, type OnlineLiveRoom } from './OnlineLiveDiscovery'
+import { onlineLiveRoomHref, matchesOnlineLiveRoom } from './OnlineLiveDiscovery'
+import { useOnlineLiveDiscovery } from './useOnlineLiveDiscovery'
 import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/listings'
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
 import VibeClassAccountMenu, { type AccountRequest } from '@/components/live-classroom/VibeClassAccountMenu'
@@ -34,29 +34,7 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
  const [error,setError]=useState(false)
  const social=useOnlineSocial(publishingEnabled,data?.signedIn===true)
  const [attempt,setAttempt]=useState(0)
- const [roomAttempt,setRoomAttempt]=useState(0)
- const [liveRooms,setLiveRooms]=useState<OnlineLiveRoom[]>([])
- const [roomStatus,setRoomStatus]=useState<'loading'|'signed-out'|'ready'|'unavailable'>('loading')
- useEffect(()=>{
-  if(view!=='Discover'&&view!=='Classes')return
-  let active=true
-  setRoomStatus('loading');setLiveRooms([])
-  async function loadRooms(){
-   try{
-    const client=supabase
-    const {data:{user},error}=await client.auth.getUser()
-    if(!active)return
-    if(!user){setRoomStatus('signed-out');return}
-    if(error)throw error
-    const response=await client.rpc('vibe_live_command',{p_action:'list',p_class_id:null,p_session_id:null,p_version:null,p_payload:{host:false}})
-    if(response.error)throw response.error
-    const rooms=onlineLiveRooms(response.data)
-    if(active){setLiveRooms(rooms);setRoomStatus('ready')}
-   }catch{if(active)setRoomStatus('unavailable')}
-  }
-  void loadRooms()
-  return()=>{active=false}
- },[view,roomAttempt])
+ const {rooms:liveRooms,status:roomStatus,retry:retryRooms}=useOnlineLiveDiscovery(view==='Discover'||view==='Classes')
  const [selected,setSelected]=useState<DemoTutor|null>(null)
  const [contactBusy,setContactBusy]=useState(false)
  const [contactMessage,setContactMessage]=useState('')
@@ -160,13 +138,13 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
    <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':view==='Following'?'Following':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div><button type="button" className={styles.button} onClick={()=>void editProfile()}><Plus size={17}/> My VibeTutor profile</button></div>
    {publishingEnabled&&social.notices.length>0&&<section className={styles.section} role="status" aria-live="polite" aria-label="Live alerts"><h2>Live alerts</h2>{social.notices.map(n=><div className={styles.foot} key={n.id}><span>{n.hostName} is live · {n.title}</span><Link className={styles.primary} href={onlineLiveRoomHref(n.id)}>Join</Link><button type="button" className={styles.button} onClick={()=>social.dismiss(n.id)}>Dismiss</button></div>)}</section>}
    {publishingEnabled&&social.error&&<p role="status">{social.error}</p>}
-   {view!=='Classes'&&view!=='Saved'&&<><div className={styles.searchRow}><label className={styles.search}><Search size={20}/><input aria-label="Search marketplace" placeholder="Search a topic, skill, question or expert" value={query} onChange={e=>setQuery(e.target.value)} type="search"/></label><button type="button" className={styles.button} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={18}/> Filters</button></div>
+   {view!=='Saved'&&<><div className={styles.searchRow}><label className={styles.search}><Search size={20}/><input aria-label="Search marketplace" placeholder="Search a topic, skill, question or expert" value={query} onChange={e=>setQuery(e.target.value)} type="search"/></label><button type="button" className={styles.button} aria-expanded={filters} onClick={()=>setFilters(!filters)}><SlidersHorizontal size={18}/> Filters</button></div>
     <div className={styles.categories} aria-label="Topics"><button type="button" aria-pressed={!category} onClick={()=>setCategory('')}><Globe size={17}/>All topics</button>{topics.map(([key,topic])=><button type="button" key={key} aria-pressed={key===category} onClick={()=>setCategory(category===key?'':key)}><Tag size={17}/>{topic.label}</button>)}</div>
     {filters&&<div className={styles.filters}><label>Maximum hourly rate (KSh)<input type="number" min="0" value={maxRate} onChange={e=>setMaxRate(e.target.value)}/></label><label>Sort<select value={sort} onChange={e=>setSort(e.target.value)}><option value="recommended">Default</option><option value="price">Price: low to high</option><option value="name">Name A–Z</option></select></label><button type="button" className={styles.button} onClick={()=>{setQuery('');setCategory('');setMaxRate('');setSort('recommended')}}>Reset</button></div>}</>}
    {(view==='Discover'||view==='Classes')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>Live classes</h2><p className={styles.muted}>Public sessions available to your account. Hosts control admission.</p></div><Link href="/onlineteacherv1/join" className={styles.button}>Join with a link <ArrowRight size={16}/></Link></div>
-    {roomStatus==='loading'?<p role="status">Checking live sessions…</p>:roomStatus==='signed-out'?<div className={styles.empty}>Sign in to discover live classes. <button type="button" className={styles.button} onClick={openLogin}>Sign in</button></div>:roomStatus==='unavailable'?<div className={styles.empty} role="status">Live discovery is unavailable for your account. <button type="button" className={styles.button} onClick={()=>setRoomAttempt(n=>n+1)}>Retry</button></div>:<>
-    <button type="button" className={styles.link} onClick={()=>setRoomAttempt(n=>n+1)}>Refresh live classes</button>
-    {liveRooms.filter(room=>matches([room.title,room.teacherName??''])).length===0?empty('No available live classes match this view.'): <div className={styles.grid}>{liveRooms.filter(room=>matches([room.title,room.teacherName??''])).map(room=><article key={room.id} className={styles.card}><p className={styles.credential}><Video size={16}/> Live now</p><h3>{room.title}</h3><p className={styles.muted}>{room.teacherName||'VibeClass host'}</p><div className={styles.foot}>{room.waitingStatus==='denied'?<span>Admission declined</span>:<Link className={styles.primary} href={onlineLiveRoomHref(room.id)}>{room.waitingStatus==='pending'?'Check admission':room.waitingStatus==='admitted'?'Join live':'Request to join'} <ArrowRight size={15}/></Link>}</div></article>)}</div>}
+    {roomStatus==='loading'?<p role="status">Checking live sessions…</p>:roomStatus==='signed-out'?<div className={styles.empty}>Sign in to discover live classes. <button type="button" className={styles.button} onClick={openLogin}>Sign in</button></div>:roomStatus==='unavailable'?<div className={styles.empty} role="status">Live discovery is unavailable for your account. <button type="button" className={styles.button} onClick={retryRooms}>Retry</button></div>:<>
+    <button type="button" className={styles.link} onClick={retryRooms}>Refresh live classes</button>
+    {liveRooms.filter(room=>matchesOnlineLiveRoom(room,query)).length===0?empty('No available live classes match this view.'): <div className={styles.grid}>{liveRooms.filter(room=>matchesOnlineLiveRoom(room,query)).map(room=><article key={room.id} className={styles.card}><p className={styles.credential}><Video size={16}/> Live now</p><h3>{room.title}</h3><p className={styles.muted}>{room.teacherName||'VibeClass host'}</p><div className={styles.foot}>{room.waitingStatus==='denied'?<span>Admission declined</span>:<Link className={styles.primary} href={onlineLiveRoomHref(room.id)}>{room.waitingStatus==='pending'?'Check admission':room.waitingStatus==='admitted'?'Join live':'Request to join'} <ArrowRight size={15}/></Link>}</div></article>)}</div>}
     </>}</section>}
    {publishingEnabled&&(view==='Discover'||view==='Classes')&&<OnlineUpcomingClasses openLogin={openLogin}/>}
    {privateBookingEnabled&&view==='Classes'&&<OnlinePrivateBookings expert={null} openLogin={openLogin}/>}
