@@ -136,6 +136,7 @@ try{
  // Exercise real approved-shell controls, not the controller fixture callback.
  await shell.locator('[data-do="universal:tools"]:visible').first().click()
  await shell.locator('[data-u="record"]').click()
+ assert.deepEqual(await shell.locator('#uRecSource option').evaluateAll(options=>options.map(o=>o.value)),['mic','camera'])
  for(const source of ['mic','camera']){
    await shell.locator('#uRecSource').selectOption(source)
    await shell.locator('#uRecConsent').check()

@@ -86,7 +86,7 @@ function stream(surface='window'){
   const track={stop(){stopped++},getSettings:()=>({displaySurface:surface}),addEventListener(){}}
   return {getTracks:()=>[track],getVideoTracks:()=>[track],getAudioTracks:()=>[track],stopped:()=>stopped}
 }
-test('camera permission cancellation releases a late grant; recording requires consent and rejects monitor capture',async()=>{
+test('camera permission cancellation releases a late grant; recording requires consent and screen capture is disabled before any permission request',async()=>{
   const {host}=fakeHost();const t=new CreatorTools({host,ownerId:'owner'})
   let grant;host.navigator.mediaDevices.getUserMedia=()=>new Promise(resolve=>{grant=resolve})
   const pending=t.toggleCamera();await t.toggleCamera()
@@ -97,16 +97,12 @@ test('camera permission cancellation releases a late grant; recording requires c
   const out=t.open()
   t.onMessage({origin:host.location.origin,source:out,data:{protocol:CREATOR_PROTOCOL,token:out.location.hash.slice(1),type:'ready',mode:'audience',ownerId:'owner'}})
   t.setFrame({...base,content:{kind:'slide',body:slide}})
-  const whole=stream('monitor');host.navigator.mediaDevices.getDisplayMedia=async()=>whole
-  await assert.rejects(t.startRecording('screen',true),/not the entire screen/)
-  assert.equal(whole.stopped(),1);assert.equal(t.recording,null)
-  for(const surface of ['window','browser']){
-    const wrong=stream(surface)
-    wrong.getVideoTracks()[0].getCaptureHandle=()=>({origin:host.location.origin,handle:'wrong'})
-    host.navigator.mediaDevices.getDisplayMedia=async()=>wrong
-    await assert.rejects(t.startRecording('screen',true),/Cannot verify this capture source/)
-    assert.equal(wrong.stopped(),1);assert.equal(t.recording,null)
-  }
+  let displayRequests=0
+  host.navigator.mediaDevices.getDisplayMedia=async()=>{displayRequests++;return stream('browser')}
+  await assert.rejects(t.startRecording('screen',true),/temporarily unavailable/)
+  assert.equal(displayRequests,0)
+  assert.equal(t.recording,null)
+  assert.equal(t.recordPending,false)
   t.close()
 })
 
