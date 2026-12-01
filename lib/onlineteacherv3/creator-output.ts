@@ -30,6 +30,14 @@ function contentOf(value:unknown):CreatorContent|null {
   if(c.kind==='slide'&&typeof c.body==='string'){
     const slide=decodeSlide(c.body)
     if(!slide||hasRoomPhotoReferences(slide.body))return null
+    // Classroom publication intentionally removes owner-prepared images.
+    // The paired creator output may render an explicitly selected owner board,
+    // only when its canonical public projection exactly matches the slide.
+    if(c.ownerBoard!==undefined){
+      const board=safeBoard(c.ownerBoard)
+      if(!board||visualSlidePayload(slide.body)===null||encodeSlide({...slide,body:visualSlideBody(board)},slide.number,slide.total)!==c.body)return null
+      return {kind:'slide',slide:{...slide,body:visualSlideBody(board)}}
+    }
     const visual=visualSlidePayload(slide.body)
     if(visual!==null){const board=safeBoard(visual);if(!board)return null;slide.body=visualSlideBody(board)}
     const projected=decodeSlide(encodeSlide(slide,slide.number,slide.total))
