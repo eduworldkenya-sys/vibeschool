@@ -77,5 +77,15 @@
     ],
     "acquiredAt": "2026-12-01T21:46:07.939Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261201215152-363bc8",
+    "runId": "a036b069-fa03-487d-a55d-18acf1325d3c",
+    "paths": [
+      "scripts/test-pro-viberequests-db.mjs",
+      "supabase/migrations/20261201215132_pro_viberequests_resolution.sql"
+    ],
+    "acquiredAt": "2026-12-01T21:51:52.208Z",
+    "releasedAt": null
   }
 ]

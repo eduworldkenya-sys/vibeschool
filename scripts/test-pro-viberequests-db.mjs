@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+const migration=fs.readFileSync(new URL('../supabase/migrations/20261201215132_pro_viberequests_resolution.sql',import.meta.url),'utf8')
+assert.match(migration,/alter table public\.pro_request_resolution enable row level security/i)
+assert.match(migration,/public\.mini_public_requests\(p_limit\)/)
+assert.match(migration,/public\.mini_my_requests\(p_limit\)/)
+assert.doesNotMatch(migration,/alter table public\.mini_(?:requests|lessons|request_supports)\b/i)
+assert.doesNotMatch(migration,/grant .*on public\.pro_request_resolution to anon/i)
+if(!process.env.PORTFOLIO_PGLITE_MODULE) throw Error('Set PORTFOLIO_PGLITE_MODULE to pinned PGlite module path')
+const {PGlite}=await import(process.env.PORTFOLIO_PGLITE_MODULE)
+const db=new PGlite()
+const A='00000000-0000-4000-8000-000000000001',B='00000000-0000-4000-8000-000000000002',R='00000000-0000-4000-8000-000000000003',S='00000000-0000-4000-8000-000000000004',M='00000000-0000-4000-8000-000000000005',N='00000000-0000-4000-8000-000000000006',D='00000000-0000-4000-8000-000000000007'
+try{
+ await db.exec("create role anon; create role authenticated; create schema auth; create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$; grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated; create table public.mini_requests(id uuid primary key,requester_id uuid,question text,tags text[] default '{}',status text,created_at timestamptz default now()); create table public.mini_lessons(id uuid primary key,request_id uuid references public.mini_requests,creator_id uuid,title text,status text,published_at timestamptz default now()); create function public.mini_active_account(uuid) returns boolean language sql stable as $$select $1 is not null$$; create function public.mini_creator_public(uuid) returns boolean language sql stable as $$select $1 is not null$$; create function public.mini_request_available(uuid) returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.mini_requests where id=$1 and status='approved')$$; create function public.mini_public_requests(integer) returns table(id uuid,question text,tags text[],supporters bigint,explanations bigint,created_at timestamptz) language sql stable security definer set search_path='' as $$select id,question,tags,1::bigint,1::bigint,created_at from public.mini_requests where status='approved' limit $1$$; create function public.mini_my_requests(integer) returns table(id uuid,question text,tags text[],status text,explanations bigint,created_at timestamptz) language sql stable security invoker set search_path='' as $$select id,question,tags,status,0::bigint,created_at from public.mini_requests where requester_id=auth.uid() limit $1$$; grant select on public.mini_requests,public.mini_lessons to authenticated; alter table public.mini_requests enable row level security; create policy own_request on public.mini_requests for select to authenticated using(requester_id=auth.uid()); alter table public.mini_lessons enable row level security; create policy public_mini on public.mini_lessons for select to authenticated using(status='approved' or creator_id=auth.uid());")
+ await db.query("insert into public.mini_requests(id,requester_id,question,status) values($1,$2,'Approved question','approved'),($3,$4,'Private pending question','pending')",[R,A,S,B])
+ await db.query("insert into public.mini_lessons(id,request_id,creator_id,title,status) values($1,$2,$3,'Valid response','approved'),($4,$5,$6,'Wrong request','approved'),($7,$2,$3,'Draft response','pending')",[M,R,B,N,S,A,D])
+ await db.exec(migration)
+ const role=async(name,id='')=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id]);await db.exec('set role '+name)}
+ const transition=(id,state,mini=null)=>db.query('select public.pro_set_request_resolution($1,$2,$3)',[id,state,mini])
+ await role('authenticated',B)
+ await assert.rejects(transition(R,'closed'))
+ await assert.rejects(db.query("insert into public.pro_request_resolution(request_id,state) values($1,'closed')",[R]))
+ await role('authenticated',A)
+ await assert.rejects(transition(R,'fulfilled',N))
+ await assert.rejects(transition(R,'fulfilled',D))
+ await assert.rejects(transition(R,'open',M))
+ await transition(R,'fulfilled',M);await transition(R,'fulfilled',M)
+ assert.equal((await db.query('select * from public.pro_my_viberequests()')).rows[0].resolution,'fulfilled')
+ await role('anon')
+ await assert.rejects(db.query('select * from public.pro_request_resolution'))
+ await assert.rejects(transition(R,'closed'))
+ let feed=(await db.query('select * from public.pro_list_viberequests()')).rows
+ assert.equal(feed.length,1);assert.equal(feed[0].accepted_mini_id,M);assert.ok(!('requester_id' in feed[0]))
+ assert.equal((await db.query('select * from public.pro_list_viberequest_responses($1)',[R])).rows.length,1)
+ assert.equal((await db.query('select * from public.pro_list_viberequest_responses($1)',[S])).rows.length,0)
+ await db.exec('reset role');await db.query("update public.mini_lessons set status='hidden' where id=$1",[M])
+ await role('anon');feed=(await db.query('select * from public.pro_list_viberequests()')).rows
+ assert.equal(feed[0].resolution,'open');assert.equal(feed[0].accepted_mini_id,null)
+ await role('authenticated',A);await transition(R,'closed')
+ assert.equal((await db.query('select * from public.pro_my_viberequests()')).rows[0].resolution,'closed')
+ await transition(R,'open')
+ assert.equal((await db.query('select * from public.pro_my_viberequests()')).rows[0].resolution,'open')
+ await db.exec('reset role');await db.query("update public.mini_requests set status='hidden' where id=$1",[R])
+ await role('anon');assert.equal((await db.query('select * from public.pro_list_viberequests()')).rows.length,0)
+ assert.equal((await db.query('select * from public.pro_list_viberequest_responses($1)',[R])).rows.length,0)
+ console.log('VibeRequests isolated PostgreSQL authorization and resolution tests passed.')
+}finally{await db.close()}
