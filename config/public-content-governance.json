@@ -10,14 +10,18 @@
     {
       "route": "/",
       "owner": "Product",
-      "review_by": "2026-11-30",
-      "basis": "Locked mission/vision, connected learning model, role journeys and public conversion truth"
+      "review_by": "2026-12-31",
+      "basis": "Reviewed live VibeClass entry, metadata and navigation; removed unsupported unlimited-use wording; no duration, capacity, uptime or price promise",
+      "reviewed_at": "2026-12-01",
+      "review_evidence": "docs/PUBLIC-CONTENT-REVIEW-20261201.md"
     },
     {
       "route": "/product",
       "owner": "Product",
-      "review_by": "2026-11-30",
-      "basis": "Current product capabilities, connected learning model and Available/Validation/Planned claim status"
+      "review_by": "2026-12-31",
+      "basis": "Reviewed ProductShowcase and CapabilityStatus against locked school mission; labelled demonstrations, Available/Validation/Planned status and school pilot qualification",
+      "reviewed_at": "2026-12-01",
+      "review_evidence": "docs/PUBLIC-CONTENT-REVIEW-20261201.md"
     },
     {
       "route": "/sandbox",
@@ -36,8 +40,10 @@
     {
       "route": "/about",
       "owner": "Product",
-      "review_by": "2026-11-30",
-      "basis": "Locked mission, vision, north-star loop, authority model and audiences"
+      "review_by": "2026-12-31",
+      "basis": "Reviewed mission, audience descriptions, founder link and intended-versus-available school workflows; no verified outcome or commercial guarantee",
+      "reviewed_at": "2026-12-01",
+      "review_evidence": "docs/PUBLIC-CONTENT-REVIEW-20261201.md"
     },
     {
       "route": "/contact",
@@ -54,8 +60,10 @@
     {
       "route": "/institutions",
       "owner": "Partnerships",
-      "review_by": "2026-11-30",
-      "basis": "Institutional adoption, objections, pilot boundaries and due-diligence model"
+      "review_by": "2026-12-31",
+      "basis": "Reviewed illustrative role previews, school authorization, guided setup, support/pricing disclosures and directory separation; no instant rollout or uptime guarantee",
+      "reviewed_at": "2026-12-01",
+      "review_evidence": "docs/PUBLIC-CONTENT-REVIEW-20261201.md"
     },
     {
       "route": "/trust",

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { usePublicationDraft } from '@/hooks/usePublicationDraft'
+import {publicationKind,publicationMarker,type ProKind} from '@/lib/pro-publishing/contract.mjs'
 import { UNTITLED_DRAFT_TITLE } from '@/lib/publicationDraftCodec'
 import { ContentBlockEditor } from '@/components/global/publish/ContentBlockEditor'
 import { StudioDocumentEditor } from '@/components/global/publish/StudioDocumentEditor'
@@ -40,20 +41,28 @@ interface Props {
   freshDraftId?: string
   simpleMode?: boolean
   publishingEnabled?: boolean
+  proKind?: ProKind
 }
 
-export function PublicationEditor({ authorId, format, publicationId, freshDraftId, simpleMode = false, publishingEnabled = false }: Props) {
+export function PublicationEditor({ authorId, format, publicationId, freshDraftId, simpleMode = false, publishingEnabled = false, proKind }: Props) {
   const router = useRouter()
   const meta   = FORMAT_META[format]
 
   const {
     loading, saving, lastSaved, error,
     publication, chapters, activeChapterId,
-    setActiveChapterId, updatePublication,
+    setActiveChapterId, updatePublication: updateCanonicalPublication,
     updateChapterTitle, updateChapterStatus, addChapter, deleteChapter,
     addBlock, updateBlock, replaceActiveChapterBlocks, deleteBlock, moveBlock,
     publishPublication, forceSave,
   } = usePublicationDraft(authorId, format, publicationId, freshDraftId)
+
+  // V3 uses the same editor and persistence; preserve the free/general product scope.
+  const updatePublication: typeof updateCanonicalPublication = patch => {
+    if(!proKind){updateCanonicalPublication(patch);return}
+    const tags=patch.tags?.filter(tag=>!tag.startsWith('vibepro_'))
+    updateCanonicalPublication({...patch,pricing:{type:'free'},cbc_subject:null,cbc_grade:null,cbc_aligned:false,...(tags?{tags:[publicationMarker(proKind),...tags]}:{})})
+  }
 
   const [focusedBlockId, setFocusedBlockId] = useState<string | null>(null)
   const [sidebarOpen,    setSidebarOpen]    = useState(false)
@@ -140,11 +149,12 @@ export function PublicationEditor({ authorId, format, publicationId, freshDraftI
       return
     }
 
+    if(proKind&&publicationKind(publication)!==proKind){setBlockerHelp('Restore the free general publication scope before publishing.');return}
     setTitleError(false)
     setPublishing(true)
     const ok = await publishPublication(simpleMode ? { confirmedReadingOnlyTextbook: materialsConfirmed } : undefined)
     setPublishing(false)
-    if (ok) router.push('/global/creator/' + authorId)
+    if (ok) router.push(proKind?'/onlineteacherv3/publishing':'/global/creator/' + authorId)
   }
 
   const handleQuickSetupDone = () => {
@@ -650,7 +660,9 @@ export function PublicationEditor({ authorId, format, publicationId, freshDraftI
           isOpen={setupOpen}
           onClose={() => setSetupOpen(false)}
           onUpdate={updatePublication}
-          onPublish={async () => { if (!canPublish || (simpleMode && !materialsConfirmed)) { setChecksOpen(true); return false }; return publishPublication(simpleMode ? { confirmedReadingOnlyTextbook: materialsConfirmed } : undefined) }}
+          freeOnly={!!proKind}
+          protectedTag={proKind?publicationMarker(proKind):undefined}
+          onPublish={async () => { if(proKind&&publicationKind(publication)!==proKind)return false; if (!canPublish || (simpleMode && !materialsConfirmed)) { setChecksOpen(true); return false }; return publishPublication(simpleMode ? { confirmedReadingOnlyTextbook: materialsConfirmed } : undefined) }}
           publishDisabled={!canPublish || (simpleMode && !materialsConfirmed)}
         />
       )}
