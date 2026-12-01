@@ -106,5 +106,32 @@
     "acquiredAt": "2026-12-01T21:51:52.208Z",
     "releasedAt": "2026-12-01T22:49:53.369Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261201220422-bf978b",
+    "runId": "65341fec-4b5e-495f-bc27-41de84606f87",
+    "paths": [
+      ".github/workflows/tbl011-clean-rebuild.yml",
+      "app/api/onlineteacherv3/communities/route.ts",
+      "docs/engineering/pro-vibecommunities-api.md",
+      "scripts/sql/pro_vibecommunities_authorization.sql",
+      "supabase/migrations/20261202010000_pro_vibecommunities.sql"
+    ],
+    "acquiredAt": "2026-12-01T22:05:06.151Z",
+    "releasedAt": "2026-12-01T22:47:27.817Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261201220422-75ec44",
+    "runId": "371f427d-8601-4a5a-9ae2-ddada65e3280",
+    "paths": [
+      "app/api/onlineteacherv3/podcasts/route.ts",
+      "docs/engineering/pro-vibepods-api.md",
+      "scripts/sql/pro_vibepods_authorization.sql",
+      "supabase/migrations/20261202010100_pro_vibepods.sql"
+    ],
+    "acquiredAt": "2026-12-01T22:05:06.208Z",
+    "releasedAt": "2026-12-01T22:47:28.069Z",
+    "releaseReason": "explicit-release"
   }
 ]
