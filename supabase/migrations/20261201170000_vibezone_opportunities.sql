@@ -1,3 +1,4 @@
+-- authorization-test: public.vibezone_opportunities
 -- VibeZone uses one owner-controlled opportunity authority for all five
 -- opportunity kinds. School employment, class assignments, and private
 -- creator workspaces remain in their existing systems.

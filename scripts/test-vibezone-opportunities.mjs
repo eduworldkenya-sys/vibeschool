@@ -18,6 +18,7 @@ test('one VibeZone table supports only the five approved listing kinds', () => {
 test('database gates private rows by owner and exposes published rows through a safe projection', () => {
   assert.match(migration, /alter table public\.vibezone_opportunities enable row level security/)
   assert.match(migration, /status = 'published' or owner_id = auth\.uid\(\)/)
+  assert.match(migration, /-- authorization-test: public\\.vibezone_opportunities/)
   assert.match(migration, /revoke all on public\.vibezone_opportunities from public, anon, authenticated/)
   assert.match(migration, /vibezone_list_opportunities[\s\S]*?owner_username text[\s\S]*?is_owner boolean/)
   assert.doesNotMatch(migration, /returns table \([\s\S]{0,250}owner_id uuid/)
