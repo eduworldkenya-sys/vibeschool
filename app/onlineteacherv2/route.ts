@@ -11,7 +11,7 @@ export async function GET() {
   try { account = (await onlineIdentity()).account } catch { /* Fail closed to guest. */ }
   const folder = join(process.cwd(), 'app', 'onlineteacherv2')
   const source = readFileSync(join(folder, 'VibeClass-Pro.html'), 'utf8')
-  const bridge = readFileSync(join(folder, 'backend-bridge.js'), 'utf8')
+  const bridge = readFileSync(join(folder, 'backend-bridge.js'), 'utf8') + '\n' + readFileSync(join(folder, 'native-live.js'), 'utf8')
   const scope = account ? createHash('sha256').update(account.id).digest('hex').slice(0, 32) : 'guest'
   // Do not let prototype storage or fake accounts cross real account boundaries.
   const bootstrap = JSON.stringify(account).replace(/</g, '\\u003c')

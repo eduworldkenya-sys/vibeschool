@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { onlineLiveRooms } from '@/components/vibetutor/OnlineLiveDiscovery'
 import { onlineIdentity } from '../connection'
+import { v2LiveCommand, V2LiveError } from '../live-command'
 
 export const dynamic = 'force-dynamic'
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -21,7 +22,7 @@ export async function POST(req: NextRequest) {
   if (req.headers.get('origin') !== req.nextUrl.origin || !req.headers.get('content-type')?.startsWith('application/json')) return reply({ error: 'Invalid request' }, 403)
   try {
     const body = await req.text()
-    if (body.length > 1024) return reply({ error: 'Request too large' }, 413)
+    if (body.length > 18000) return reply({ error: 'Request too large' }, 413)
     const input = JSON.parse(body)
     if (input.action === 'google') {
       const client = await identityClient()
@@ -32,6 +33,11 @@ export async function POST(req: NextRequest) {
       if (error || !data.url) return reply({ error: 'Google sign-in unavailable' }, 503)
       return reply({ url: data.url })
     }
+    if (typeof input?.action === 'string' && input.action.startsWith('live-')) {
+      const { client, account } = await onlineIdentity()
+      if (!account) return reply({ error: 'Sign in again' },401)
+      return reply(await v2LiveCommand(client,input))
+    }
     if (input.action !== 'profile') return reply({ error: 'Unsupported action' }, 400)
     const name = typeof input.name === 'string' ? input.name.trim() : ''
     if (!name || name.length > 60) return reply({ error: 'Enter a display name (1–60 characters)' }, 400)
@@ -40,5 +46,8 @@ export async function POST(req: NextRequest) {
     const { data, error } = await client.from('profiles').update({ full_name: name }).eq('id', account.id).select('full_name').single()
     if (error || !data) return reply({ error: 'Profile could not be saved' }, 503)
     return reply({ name: data.full_name })
-  } catch { return reply({ error: 'Connection unavailable' }, 503) }
+  } catch (error) {
+    if (error instanceof V2LiveError) return reply({ error: error.message },error.status)
+    return reply({ error: 'Connection unavailable' },503)
+  }
 }
