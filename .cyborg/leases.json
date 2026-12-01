@@ -69,6 +69,26 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261201214607-ad388d",
+    "runId": "44582e85-5b40-4c5e-82fd-458153e05050",
+    "paths": [
+      "scripts/test-pro-professional-portfolio-db.mjs",
+      "supabase/migrations/20261201214122_pro_professional_portfolio.sql"
+    ],
+    "acquiredAt": "2026-12-01T21:46:07.939Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261201215152-363bc8",
+    "runId": "a036b069-fa03-487d-a55d-18acf1325d3c",
+    "paths": [
+      "scripts/test-pro-viberequests-db.mjs",
+      "supabase/migrations/20261201215132_pro_viberequests_resolution.sql"
+    ],
+    "acquiredAt": "2026-12-01T21:51:52.208Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261201220422-bf978b",
     "runId": "65341fec-4b5e-495f-bc27-41de84606f87",
     "paths": [
@@ -79,7 +99,8 @@
       "supabase/migrations/20261202010000_pro_vibecommunities.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:06.151Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:47:27.817Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201220422-75ec44",
@@ -91,6 +112,7 @@
       "supabase/migrations/20261202010100_pro_vibepods.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:06.208Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:47:28.069Z",
+    "releaseReason": "explicit-release"
   }
 ]

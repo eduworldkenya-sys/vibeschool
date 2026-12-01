@@ -28,12 +28,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "app/api/onlineteacherv3/podcasts/route.ts",
-      "docs/engineering/pro-vibepods-api.md",
-      "scripts/sql/pro_vibepods_authorization.sql",
-      "supabase/migrations/20261202010100_pro_vibepods.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -438,10 +433,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_EXTERNAL",
   "learningClosure": false,
   "createdAt": "2026-12-01T22:04:22.717Z",
-  "updatedAt": "2026-12-01T22:11:38.535Z",
+  "updatedAt": "2026-12-01T22:47:28.071Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201220422-75ec44.ndjson",
   "activation": {
     "runtime": false,
@@ -450,5 +445,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "85132c6fd225c71058c8b70593c912eefb92756afe926cfd4fbb57a8fb624b90"
+  "lastJournalHash": "1e4f44cfa0d97e26f3f4ab581b06bc39f49251f04a6b0147bba5053154ae8f0e",
+  "blocker": {
+    "type": "BLOCKED_EXTERNAL",
+    "reason": "Owner explicitly waived independent assurance for PR #2256 (previous tested head be7209490f7dbef7dc474a625b912688b6c6b8a3); reconcile with main 58478ce58e971c5d646cc4960bd85aa333ddb277, refresh mandatory CI before owner-authorized merge. Waiver is not independent certification. Communities migration only; no fabricated adult clearance, Pods migration and playback/live activation held until legitimate screened audio and verification.",
+    "createdAt": "2026-12-01T22:47:27.934Z"
+  }
 }
