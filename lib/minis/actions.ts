@@ -78,7 +78,7 @@ export async function uploadMiniTeacherPhoto(path: string, photo: File): Promise
 }
 
 export async function submitMini({
-  title, body, hashtags, photo, slides, voice, userId, challenge, requestId, direct,
+  title, body, hashtags, photo, slides, voice, userId, challenge, requestId, direct, saveDraft = false, edit,
 }: {
   title: string
   body: string
@@ -89,6 +89,8 @@ export async function submitMini({
   userId: string
   requestId?: string | null
   direct?: { id: string; consent: MiniPublicConsent | null }
+  saveDraft?: boolean
+  edit?: { id:string; revision:string; reuseCover:boolean; reuseVoice:boolean }
   challenge?: { question: string; options: string[]; correct: number; explanation: string } | null
 }): Promise<string> {
   const cleanTitle = title.trim()
@@ -110,7 +112,7 @@ export async function submitMini({
   if(slides!==undefined&&!miniSlidesEnabled())throw Error('Slide publishing is not yet available.')
   const deck=slides===undefined?null:parseMiniDeck(slides)
   if(slides!==undefined&&!deck)throw Error('Invalid slides.')
-  if(Boolean(photo)===Boolean(deck))throw Error('Choose photo or slides.')
+  if(Boolean(photo||edit?.reuseCover)===Boolean(deck))throw Error('Choose photo or slides.')
   if(deck&&[cleanTitle,cleanBody,...tags,question??'',...options,explanation??'',miniDeckText(deck)].join('\n').length>5000)throw Error('Shorten the presentation or description.')
   const ext = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string,string>)[photo?.type??'']
   if (photo && (!ext || photo.size > 5 * 1024 * 1024 || photo.size < 100))
@@ -120,7 +122,7 @@ export async function submitMini({
   if (!verified || verified !== userId) throw Error('Sign in to submit your Mini Lesson.')
 
   if (direct) {
-    if (!photo || !ext || deck || voice || requestId) throw Error('Direct posting requires one photo.')
+    if (saveDraft||edit||!photo || !ext || deck || voice || requestId) throw Error('Direct posting requires one photo.')
     const {error:saveError} = await supabase.rpc('mini_save_teacher_photo', {
       p_id: direct.id, p_title: cleanTitle, p_body: cleanBody, p_subject: subject, p_tags: tags,
       p_question: question, p_options: options, p_correct: correct, p_explanation: explanation,
@@ -141,29 +143,41 @@ export async function submitMini({
   if (eligibilityError || canSubmit !== true)
     throw Error('Public creators need an opted-in profile and independent age eligibility. Check your public profile settings.')
 
-  if(voice&&!miniVoiceEnabled())throw Error('Voice publishing is not yet available.')
+  let existing:{cover_path:string|null;audio_path:string|null}|null=null
+  if(edit){
+    const {data,error}=await supabase.from('mini_lessons').select('cover_path,audio_path').eq('id',edit.id).eq('creator_id',verified).eq('updated_at',edit.revision).is('publication_method',null).in('status',['draft','pending']).maybeSingle()
+    if(error||!data)throw Error('The private draft changed. Reopen it before saving.')
+    existing=data
+    if(edit.reuseCover&&!existing?.cover_path||edit.reuseVoice&&!existing?.audio_path)throw Error('The existing media is unavailable.')
+  }
+  if((voice||edit?.reuseVoice)&&!miniVoiceEnabled())throw Error('Voice publishing is not yet available.')
   if(voice)validateMiniVoice(new Uint8Array(await voice.arrayBuffer()))
-  const coverPath=photo?userId+'/'+crypto.randomUUID()+'.'+ext:null
-  if (photo && coverPath) {
+  const coverPath=edit?.reuseCover?existing?.cover_path??null:photo?userId+'/'+crypto.randomUUID()+'.'+ext:null
+  const newCover=photo&&!edit?.reuseCover?coverPath:null
+  if (photo && newCover) {
     const { error: uploadError } = await supabase.storage.from('mini-covers')
-      .upload(coverPath, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
+      .upload(newCover, photo, { contentType: photo.type, cacheControl: '3600', upsert: false })
     if (uploadError) throw Error('Unable to upload this image. Please try again.')
   }
 
-  const audioPath=voice?userId+'/'+crypto.randomUUID()+'.wav':null
-  if(voice&&audioPath){
-    const {error:voiceError}=await supabase.storage.from('mini-voice').upload(audioPath,voice,{contentType:'audio/wav',cacheControl:'900',upsert:false})
-    if(voiceError){if(coverPath)await supabase.storage.from('mini-covers').remove([coverPath]);throw Error('Could not upload voice. Try again.')}
+  const audioPath=edit?.reuseVoice?existing?.audio_path??null:voice?userId+'/'+crypto.randomUUID()+'.wav':null
+  const newAudio=voice&&!edit?.reuseVoice?audioPath:null
+  if(voice&&newAudio){
+    const {error:voiceError}=await supabase.storage.from('mini-voice').upload(newAudio,voice,{contentType:'audio/wav',cacheControl:'900',upsert:false})
+    if(voiceError){if(newCover)await supabase.storage.from('mini-covers').remove([newCover]);throw Error('Could not upload voice. Try again.')}
   }
-  const { data: submitted, error: publishError } = await supabase.from('mini_lessons')
-    .insert({ creator_id: userId, title: cleanTitle, body: cleanBody, subject, tags, quiz_question:question, quiz_options:options, quiz_correct:correct, quiz_explanation:explanation, cover_path: coverPath, ...(slides?{slide_deck:slides}:{}), ...(audioPath?{audio_path:audioPath}:{}), status: 'pending', request_id: requestId ?? null })
-    .select('id').single()
+  const content={title:cleanTitle,body:cleanBody,subject,tags,quiz_question:question,quiz_options:options,quiz_correct:correct,quiz_explanation:explanation,cover_path:coverPath}
+  const {data:submitted,error:publishError}=edit
+    ?await supabase.rpc('mini_update_pro_draft',{p_id:edit.id,p_revision:edit.revision,p_content:{...content,slide_deck:slides??null,audio_path:audioPath},p_submit:!saveDraft})
+    :await supabase.from('mini_lessons').insert({creator_id:userId,...content,...(slides?{slide_deck:slides}:{}),...(audioPath?{audio_path:audioPath}:{}),status:saveDraft?'draft':'pending',request_id:requestId??null}).select('id').single()
+
   if (publishError || !submitted?.id) {
     // Best-effort rollback of an unused, private file; the DB stays fail-closed.
-    if(coverPath)await supabase.storage.from('mini-covers').remove([coverPath])
-    if(audioPath)await supabase.storage.from('mini-voice').remove([audioPath])
-    throw Error('The Mini could not be submitted. Your profile may need additional verification.')
+    if(newCover)await supabase.storage.from('mini-covers').remove([newCover])
+    if(newAudio)await supabase.storage.from('mini-voice').remove([newAudio])
+    throw Error(edit?'The private draft changed or could not be saved. Reopen it before retrying.':'The Mini could not be submitted. Your profile may need additional verification.')
   }
+  if(saveDraft)return submitted.id as string
   try {await publishMiniSafely('mini',submitted.id as string)}
   catch(error){throw new MiniSubmissionSavedError(submitted.id as string,error instanceof Error?error.message:'Saved privately. Check publication status.')}
   return submitted.id as string
@@ -219,4 +233,11 @@ export async function recordMiniLearningSignal(
   const { error } = await supabase.from('mini_learning_signals')
     .insert({ user_id: verified, mini_id: mini.id, signal, occurred_on: day })
   if (error && error.code !== '23505') throw Error('Unable to record that feedback.')
+}
+
+/** Owner-only withdrawal returns a general Mini to its canonical private draft. */
+export async function unpublishProMini(id:string,userId:string,revision:string):Promise<void>{
+  if(await currentMiniUser()!==userId)throw Error('Sign in again.')
+  const {data,error}=await supabase.rpc('mini_unpublish_pro',{p_id:id,p_revision:revision})
+  if(error||data!==true)throw Error('The Mini changed or could not be unpublished. Reload My Minis.')
 }

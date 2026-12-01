@@ -44,3 +44,11 @@ test('canonical editor Pro scope is opt-in; YouTube uses explicit play and no ar
  assert.match(editor,/pricing:\{type:'free'\}/);assert.match(setup,/!freeOnly &&/)
  assert.match(video,/loaded===src\?<iframe/);assert.match(video,/youtubeEmbedUrl\(url\)/);assert.match(renderer,/label==='Video'&&youtubeVideoId\(url\)/)
 })
+
+test('Pro uses role-neutral Mini drafts, owner revision and desired-state saves',()=>{
+ const mini=read('app/onlineteacherv3/publishing/minis/page.tsx'),actions=read('lib/minis/actions.ts'),composer=read('components/public/MiniLiveExplore.tsx'),server=read('lib/pro-publishing/server.ts')
+ assert.match(mini,/proOwner=\{account.id\}/);assert.doesNotMatch(mini,/MINI_TEACHER_PHOTO_POSTING_ENABLED/)
+ assert.match(actions,/mini_update_pro_draft/);assert.match(actions,/mini_unpublish_pro/);assert.match(actions,/if\(saveDraft\)return/)
+ assert.match(composer,/openProDraft/);assert.match(composer,/Save draft/);assert.match(server,/p_saved:body.saved/)
+ assert.match(server,/rpc\('unpublish_publication'/)
+})

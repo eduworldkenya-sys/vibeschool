@@ -13,8 +13,8 @@ async function request<T>(path:string,init?:RequestInit):Promise<T>{
 }
 /** Independent feature surface for the approved V3 Create/Discovery/Saved controls.
  * The full editor and Mini composer remain the canonical existing components. */
-export function ProPublishingPanel({owner}:{owner:string|null}){
- const [tab,setTab]=useState<Tab>('discover'),[kind,setKind]=useState('all'),[query,setQuery]=useState(''),[items,setItems]=useState<Item[]>([]),[saved,setSaved]=useState<Set<string>>(new Set()),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[creating,setCreating]=useState<ProKind|null>(null),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[video,setVideo]=useState('')
+export function ProPublishingPanel({owner,initialTab='discover',initialKind}:{owner:string|null;initialTab?:Tab;initialKind?:ProKind}){
+ const [tab,setTab]=useState<Tab>(owner?initialTab:'discover'),[kind,setKind]=useState('all'),[query,setQuery]=useState(''),[items,setItems]=useState<Item[]>([]),[saved,setSaved]=useState<Set<string>>(new Set()),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[creating,setCreating]=useState<ProKind|null>(owner?initialKind??null:null),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[video,setVideo]=useState('')
  const [offset,setOffset]=useState(0),[next,setNext]=useState<number|null>(null)
  const operation=useRef<string|null>(null),sequence=useRef(0),lock=useRef(false)
  const refresh=useCallback(async()=>{
@@ -62,6 +62,13 @@ export function ProPublishingPanel({owner}:{owner:string|null}){
   catch(e){setError(e instanceof Error?e.message:'Could not create revision.')}
   finally{lock.current=false;setBusy(false)}
  }
+ async function unpublish(item:Item){
+  if(!owner||lock.current||!window.confirm('Unpublish this item and return it to a private draft?'))return
+  lock.current=true;setBusy(true);setError('')
+  try{await mutate({action:'unpublish',id:item.id});setNotice('Unpublished. You can edit the private draft.');await refresh()}
+  catch(e){setError(e instanceof Error?e.message:'Unable to unpublish.')}
+  finally{lock.current=false;setBusy(false)}
+ }
  async function share(item:Item){
   if(!item.readHref)return
   try{const url=new URL(item.readHref,location.origin).href;if(navigator.share)await navigator.share({title:item.title,url});else{await navigator.clipboard.writeText(url);setNotice('Link copied.')}}
@@ -74,7 +81,7 @@ export function ProPublishingPanel({owner}:{owner:string|null}){
    {(['discover','mine','saved'] as Tab[]).filter(t=>t==='discover'||owner).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>{setTab(t);setOffset(0);setCreating(null)}}>{t==='discover'?'Discover':t==='mine'?'My publications':'Saved'}</button>)}
   </nav>
   {owner?<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
-   <Link href="/onlineteacherv3/publishing/minis">Create Mini</Link>
+   <Link href="/onlineteacherv3/publishing/minis?view=create">Create Mini</Link>
    {(['ebook','guide','article','video'] as ProKind[]).map(k=><button key={k} type="button" disabled={busy} onClick={()=>{operation.current=null;setTitle('');setDescription('');setVideo('');setCreating(k)}}>Create {labels[k]}</button>)}
   </div>:<p><Link href="/onlineteacherv3">Sign in with Google</Link> to create or save.</p>}
   {creating&&<form onSubmit={e=>{e.preventDefault();void create()}} style={{display:'grid',gap:10,maxWidth:560,background:'white',padding:16,border:'1px solid #d8e2f1'}}>
@@ -96,8 +103,9 @@ export function ProPublishingPanel({owner}:{owner:string|null}){
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
      {item.readHref&&<><Link href={item.readHref}>Read</Link><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
      {tab==='mine'&&item.editHref&&<Link href={item.editHref}>Edit draft</Link>}
-     {tab==='mine'&&item.kind==='mini'&&<Link href="/onlineteacherv3/publishing/minis">Manage Mini</Link>}
+     {tab==='mine'&&item.kind==='mini'&&<Link href="/onlineteacherv3/publishing/minis?view=mine">Manage Mini</Link>}
      {tab==='mine'&&item.status==='published'&&['guide','article','video'].includes(item.kind)&&<button disabled={busy} type="button" onClick={()=>void revision(item)}>Create revision</button>}
+     {tab==='mine'&&item.kind!=='mini'&&item.status==='published'&&<button disabled={busy} type="button" onClick={()=>void unpublish(item)}>Unpublish</button>}
     </div>
    </article>)}
   </div>}

@@ -27,7 +27,7 @@ function projectPublication(row:any){
  const kind=publicationKind(row)
  if(!kind)return null
  return {id:row.id,kind,title:row.title||'Untitled draft',description:row.description||'',status:row.status,publishedAt:row.published_at,updatedAt:row.updated_at,chapters:row.chapter_count,
-  readHref:row.status==='published'?readerPath(kind,row.id):null,editHref:row.status==='draft'?'/onlineteacherv3/publishing/edit/'+row.id:null}
+  readHref:row.status==='published'?readerPath(kind,row.id):null,editHref:['draft','unpublished'].includes(row.status)?'/onlineteacherv3/publishing/edit/'+row.id:null}
 }
 function projectMini(row:any,own=false){
  if(!row||!isId(row.id)||(!own&&row.status!=='approved'))return null
@@ -137,6 +137,13 @@ export async function writePublishing(db:DB,value:unknown){
   await ownedProPublication(db,owner.id,data)
   return {id:data,editHref:'/onlineteacherv3/publishing/edit/'+data}
  }
+ if(body.action==='unpublish'){
+  const row=await ownedProPublication(db,owner.id,id(body.id))
+  if(row.status!=='published')throw new PublishingError(409,'Publication is not live.')
+  const {data,error}=await db.rpc('unpublish_publication',{p_publication_id:row.id})
+  if(error||!Array.isArray(data)||data.length!==1)throw failed()
+  return {id:row.id,status:'draft'}
+ }
  if(body.action==='save'){
   const publicationId=id(body.id)
   if(typeof body.saved!=='boolean')throw new PublishingError(400,'Invalid saved state.')
@@ -148,11 +155,8 @@ export async function writePublishing(db:DB,value:unknown){
   }
   const {data:row,error}=await queryScope(db).eq('id',publicationId).eq('status','published').maybeSingle()
   if(error)throw failed();if(!publicPublication(row)||publicationKind(row)!==body.kind)throw unavailable()
-  const current=await db.from('vibe_workspace_items').select('id').eq('viewer_id',owner.id).eq('publication_id',publicationId).eq('item_type','publication_save').maybeSingle()
-  if(current.error)throw failed()
-  if(Boolean(current.data)===body.saved)return {saved:body.saved}
-  // Use the existing canonical toggle RPC; never auto-retry a toggle after an ambiguous response.
-  const result=await db.rpc('toggle_publication_save',{p_publication_id:publicationId})
+  // Desired-state overload of the canonical save lifecycle; retries cannot toggle twice.
+  const result=await db.rpc('toggle_publication_save',{p_publication_id:publicationId,p_saved:body.saved})
   if(result.error||result.data?.ok!==true||typeof result.data.saved!=='boolean')throw failed()
   return {saved:result.data.saved}
  }

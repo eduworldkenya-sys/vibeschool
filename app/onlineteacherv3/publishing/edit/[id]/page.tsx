@@ -9,6 +9,6 @@ export default async function ProPublicationEdit({params}:{params:Promise<{id:st
  if(!account)redirect('/onlineteacherv3')
  let row
  try{row=await ownedProPublication(db,account.id,id)}catch(e){if(e instanceof PublishingError&&(e.status===404||e.status===400))notFound();throw e}
- if(row.status!=='draft')notFound()
+ if(!['draft','unpublished'].includes(row.status))notFound()
  return <PublicationEditor authorId={account.id} format={row.format==='ebook'?'ebook':'vibepress'} publicationId={row.id} proKind={row.kind}/>
 }
