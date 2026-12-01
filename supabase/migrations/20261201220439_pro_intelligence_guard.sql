@@ -1,3 +1,19 @@
+-- Preserve the canonical RPC signature; guard behavioral actions even for direct legacy callers.
+-- Explicit preferences and canonical education evidence are not inferred activity.
+alter function public.vibe_online_intelligence_apply(text,jsonb) rename to vibe_online_intelligence_apply_core;
+revoke all on function public.vibe_online_intelligence_apply_core(text,jsonb) from public,anon,authenticated,service_role;
+create function public.vibe_online_intelligence_apply(p_action text,p_payload jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+ if auth.uid() is null or not coalesce(public.mini_active_account(auth.uid()),false) then
+  raise exception 'Active account required' using errcode='42501'; end if;
+ if p_action in ('signal','tool') and not coalesce(public.mini_verified_adult(auth.uid()),false) then
+  raise exception 'Verified adult required for behavioral signals' using errcode='42501'; end if;
+ return public.vibe_online_intelligence_apply_core(p_action,p_payload);
+end $$;
+revoke all on function public.vibe_online_intelligence_apply(text,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.vibe_online_intelligence_apply(text,jsonb) to authenticated;
+
 -- Pro discovery uses the canonical intelligence engine; no new profiling table,
 -- no raw searches, watch-time, sensitive inference, or global feature activation.
 create function public.pro_intelligence_apply(p_action text,p_payload jsonb default '{}'::jsonb)

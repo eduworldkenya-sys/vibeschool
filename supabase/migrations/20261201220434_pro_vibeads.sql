@@ -23,7 +23,7 @@ create index pro_ad_campaigns_review_idx on public.pro_ad_campaigns(submitted_at
 create table public.pro_ad_review_audit (
  id uuid primary key default gen_random_uuid(),
  campaign_id uuid not null references public.pro_ad_campaigns(id) on delete cascade,
- reviewer_id uuid not null references public.profiles(id) on delete restrict,
+ reviewer_id uuid references public.profiles(id) on delete set null,
  decision text not null check(decision in ('approved','rejected')),
  note text not null check(char_length(btrim(note)) between 1 and 500),
  reviewed_at timestamptz not null default now()

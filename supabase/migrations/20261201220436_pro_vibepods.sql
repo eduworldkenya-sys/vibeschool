@@ -74,7 +74,7 @@ grant select on public.pro_pod_series,public.pro_pod_contributors,public.pro_pod
 create function public.pro_pod_role(p_series uuid) returns text language sql stable security definer set search_path='' as $$
  select case when s.owner_id=auth.uid() then 'owner' else c.role end
  from public.pro_pod_series s left join public.pro_pod_contributors c on c.series_id=s.id and c.user_id=auth.uid() and c.state='accepted'
- where s.id=p_series and not s.archived and public.mini_verified_adult(auth.uid()) and (s.owner_id=auth.uid() or c.user_id is not null)
+ where s.id=p_series and not s.archived and public.mini_verified_adult(s.owner_id) and public.mini_verified_adult(auth.uid()) and (s.owner_id=auth.uid() or c.user_id is not null)
 $$;
 revoke all on function public.pro_pod_role(uuid) from public,anon,authenticated;
 grant execute on function public.pro_pod_role(uuid) to authenticated;
@@ -83,6 +83,8 @@ create function public.pro_pod_episode_visible(p_episode uuid) returns boolean l
  select coalesce(public.mini_verified_adult(auth.uid()),false) and exists(
  select 1 from public.pro_pod_episodes e join public.pro_pod_series s on s.id=e.series_id join public.mini_lessons m on m.id=e.audio_mini_id
  where e.id=p_episode and e.published and not s.archived and public.mini_verified_adult(s.owner_id)
+ and public.mini_verified_adult(e.contributor_id)
+ and (e.contributor_id=s.owner_id or exists(select 1 from public.pro_pod_contributors c where c.series_id=s.id and c.user_id=e.contributor_id and c.state='accepted'))
  and m.creator_id=e.contributor_id and m.status='approved' and m.audio_path is not null and public.mini_creator_public(m.creator_id))
 $$;
 revoke all on function public.pro_pod_episode_visible(uuid) from public,anon,authenticated;
@@ -109,9 +111,15 @@ grant execute on function public.pro_create_pod_series(text,text) to authenticat
 -- Owner grants an invitation, never consent on the invited person's behalf.
 create function public.pro_invite_pod_contributor(p_series uuid,p_user uuid,p_role text) returns boolean language plpgsql security definer set search_path='' as $$
 begin
- if public.pro_pod_role(p_series) is distinct from 'owner' or p_user=auth.uid() or not coalesce(public.mini_verified_adult(p_user),false)
- or p_role is null or p_role not in ('host','guest','remove') then raise exception 'Owner and eligible contributor required' using errcode='42501'; end if;
- if p_role='remove' then update public.pro_pod_contributors set state='removed' where series_id=p_series and user_id=p_user; return found; end if;
+ if public.pro_pod_role(p_series) is distinct from 'owner' or p_user is null or p_user=auth.uid()
+ or p_role is null or p_role not in ('host','guest','remove')
+ or (p_role<>'remove' and not coalesce(public.mini_verified_adult(p_user),false)) then raise exception 'Owner and eligible contributor required' using errcode='42501'; end if;
+ if p_role='remove' then
+  update public.pro_pod_contributors set state='removed' where series_id=p_series and user_id=p_user;
+  if not found then return false; end if;
+  update public.pro_pod_episodes set published=false,published_at=null where series_id=p_series and contributor_id=p_user;
+  return true;
+ end if;
  insert into public.pro_pod_contributors(series_id,user_id,role,state) values(p_series,p_user,p_role,'invited')
  on conflict(series_id,user_id) do update set role=excluded.role,state='invited';
  return true;
@@ -149,7 +157,10 @@ begin
  actor_role:=public.pro_pod_role(e.series_id);
  if actor_role is null or (actor_role not in ('owner','host') and (p_publish or e.contributor_id<>auth.uid()))
  then raise exception 'Host required' using errcode='42501'; end if;
- if p_publish and not exists(select 1 from public.mini_lessons m where m.id=e.audio_mini_id and m.creator_id=e.contributor_id and m.status='approved' and m.audio_path is not null and public.mini_creator_public(m.creator_id))
+ if p_publish and (not coalesce(public.mini_verified_adult(e.contributor_id),false)
+ or not exists(select 1 from public.pro_pod_series s where s.id=e.series_id and (s.owner_id=e.contributor_id or exists(
+ select 1 from public.pro_pod_contributors c where c.series_id=s.id and c.user_id=e.contributor_id and c.state='accepted')))
+ or not exists(select 1 from public.mini_lessons m where m.id=e.audio_mini_id and m.creator_id=e.contributor_id and m.status='approved' and m.audio_path is not null and public.mini_creator_public(m.creator_id)))
  then raise exception 'Approved audio required' using errcode='42501'; end if;
  update public.pro_pod_episodes set published=coalesce(p_publish,false),published_at=case when p_publish then coalesce(published_at,now()) else null end where id=p_episode; return true;
 end $$;
