@@ -11,5 +11,17 @@
     ],
     "acquiredAt": "2026-12-01T15:17:10.553Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261201162127-3ebe74",
+    "runId": "9f914f10-2180-4ad0-8961-6da1d374cf06",
+    "paths": [
+      "scripts/cyborg-supervisor.mjs",
+      "scripts/cyborg-supervisor-test.mjs",
+      "scripts/cyborg-lease-registry.mjs",
+      "scripts/cyborg-lease-registry.test.mjs"
+    ],
+    "acquiredAt": "2026-12-01T16:21:27.661Z",
+    "releasedAt": null
   }
 ]
