@@ -18,7 +18,8 @@ function projectRoom(value: unknown) {
   if (!uuid(room.id) || room.teacher !== true || room.mode !== 'open' || !integer(room.version) ||
       !['active','paused','ended'].includes(string(room.status))) throw new V2LiveError('This is not your public classroom.',403)
   const p = obj(room.prompt)
-  const slide = p.kind === 'teach' && typeof p.body === 'string' ? decodeSlide(p.body) : null
+  const decoded = p.kind === 'teach' && typeof p.body === 'string' ? decodeSlide(p.body) : null
+  const slide = decoded && readCompatibleSlide(decoded) ? decoded : null
   const board = p.kind === 'board' && typeof p.body === 'string' ? decodeV2Ink(p.body) : null
   return {
     id: room.id, title: string(room.title), status: string(room.status), version: room.version,

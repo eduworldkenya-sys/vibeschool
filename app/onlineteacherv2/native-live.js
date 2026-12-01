@@ -83,7 +83,7 @@ renderFooter=function(){
 renderLiveInspector=function(){
   priorInspector();if(!realHost())return;syncCounts();
   const box=$('inspector');for(const id of ['launchActivity','lResume']){const b=$(id);if(b){b.disabled=true;b.title='Not connected in V2 yet'}}
-  const p=box.querySelector('.miniProgram');if(liveRoom.prompt&&!liveRoom.prompt.slide&&p)p.textContent='Shared content uses the canonical classroom renderer';
+  const p=box.querySelector('.miniProgram');if(liveRoom.prompt&&!liveRoom.prompt.slide&&!liveRoom.prompt.board&&p)p.textContent='Shared content uses the canonical classroom renderer';
 };
 function simpleText(html){
   const d=document.createElement('div');d.innerHTML=clean(html);

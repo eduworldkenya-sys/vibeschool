@@ -151,3 +151,5 @@ assert.deepEqual(readViberEvidence({studentId:'v1',activities:[]},'v1'),{student
 assert.throws(()=>readViberEvidence({studentId:'v2',activities:[]},'v1'))
 assert.throws(()=>readViberEvidence({studentId:'v1',activities:[{promptId:'q1',answer:null,submittedAt:null,workbookStatus:'draft'}]},'v1'))
 console.log('Viber assessment projection: exact choices, polls, free text, no responses and evidence validation passed')
+
+import './test-onlineteacher-v2-bridge.mjs'
