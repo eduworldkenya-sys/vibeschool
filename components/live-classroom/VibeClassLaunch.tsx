@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect,useState,type ReactNode } from 'react'
+import { useEffect,useRef,useState,type ReactNode } from 'react'
 import { PanelTop, Users, Video, Search, Bell, CalendarDays, ArrowRight, MessageCircle, UserRound, Shield } from 'lucide-react'
 import product from './VibeClassProduct.module.css'
 import {OnlineProductNavigation,type ProductView} from './OnlineProductNavigation'
@@ -33,16 +33,21 @@ export default function VibeClassLaunch({busy=false,online=true,error,onGoLive,o
   const signIn=(destination='/onlineteacherv1')=>setRequest({mode:'login',destination})
   const openAccount=()=>setRequest({mode:signedIn?'account':'login'})
   const studio=()=>onPrepare?onPrepare():signIn('/onlineteacherv1?view=studio')
+  const entryHandled=useRef(false)
   useEffect(()=>{
-    const requested=new URLSearchParams(window.location.search).get('view')
+    if(busy||entryHandled.current)return
+    entryHandled.current=true
+    const url=new URL(window.location.href)
+    const requested=url.searchParams.get('view')
     if(requested==='discover')setView('Discover')
     else if(requested==='history')setView('History')
     else if(requested==='settings')setView('Settings')
-    else if(requested==='account'&&!busy){const url=new URL(window.location.href);url.searchParams.delete('view');window.history.replaceState(window.history.state,'',url);openAccount()}
-    else if(requested==='studio'&&onPrepare&&!busy){const url=new URL(window.location.href);url.searchParams.delete('view');window.history.replaceState(window.history.state,'',url);onPrepare()}
-  // Read entry intent once after the initial loading boundary.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[busy])
+    else if(requested==='account'){url.searchParams.delete('view');window.history.replaceState(window.history.state,'',url);setRequest({mode:signedIn?'account':'login'})}
+    else if(requested==='studio'){
+      if(onPrepare){url.searchParams.delete('view');window.history.replaceState(window.history.state,'',url);onPrepare()}
+      else setRequest({mode:'login',destination:'/onlineteacherv1?view=studio'})
+    }
+  },[busy,onPrepare,signedIn])
   const goLive=()=>{if(!onGoLive){signIn();return}if(resuming||!preparedTitle){onGoLive(preparedTitle||'');return}setSessionTitle(preparedTitle);setReady(true)}
   return <main className={product.shell} aria-label="VibeClass" data-online-product="true">
     <header className={product.header}><button type="button" className={product.brand} onClick={()=>setView('Home')} aria-label="VibeClass home"><span className={pro.logo} aria-hidden="true"/>VibeClass</button><span className={product.tagline}>Teaching &amp; learning, together</span><form className={product.search} onSubmit={e=>{e.preventDefault();setView('Discover')}}><Search size={19}/><input aria-label="Search sessions" placeholder="Search sessions or hosts" value={query} onChange={e=>setQuery(e.target.value)}/></form><Link className={product.iconLink} href="/onlineteacherv1?marketplace=1&view=following" aria-label="Notifications"><Bell size={20}/></Link><VibeClassAccountMenu request={request} signedIn={signedIn}/></header>
