@@ -9,6 +9,10 @@ import { fetchLiveListings, type LiveListings } from '@/components/vibetutor/lis
 import type { DemoTutor, DemoRequest } from '@/components/vibetutor/data'
 import VibeClassAccountMenu, { type AccountRequest } from '@/components/live-classroom/VibeClassAccountMenu'
 import styles from './OnlineMarketplace.module.css'
+import product from '../live-classroom/VibeClassProduct.module.css'
+import {OnlineProductNavigation} from '../live-classroom/OnlineProductNavigation'
+import pro from '../live-classroom/VibeStudioPro.module.css'
+import {supabase} from '@/lib/supabase'
 import OnlineUpcomingClasses from './OnlineUpcomingClasses'
 import {useOnlineSocial} from './useOnlineSocial'
 import OnlinePrivateBookings from './OnlinePrivateBookings'
@@ -23,8 +27,8 @@ function categoryMatch(topic:string, topics:string[]) {
 const price = (n:number) => n>0 ? 'KSh '+n.toLocaleString('en-KE') : 'Rate on request'
 const online = (mode:string) => mode==='online'||mode==='either'
 
-export default function OnlineMarketplace({publishingEnabled=false,privateBookingEnabled=false}:{publishingEnabled?:boolean;privateBookingEnabled?:boolean}) {
- const [view,setView]=useState<View>('Discover')
+export default function OnlineMarketplace({publishingEnabled=false,privateBookingEnabled=false,initialView='Discover'}:{publishingEnabled?:boolean;privateBookingEnabled?:boolean;initialView?:View}) {
+ const [view,setView]=useState<View>(initialView==='Following'&&!publishingEnabled?'Discover':initialView)
  const [category,setCategory]=useState('')
  const [query,setQuery]=useState('')
  const [sort,setSort]=useState('recommended')
@@ -52,6 +56,7 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
   finally{setContactBusy(false)}
  }
  const [saved,setSaved]=useState<string[]>([])
+ const [savedOwner,setSavedOwner]=useState<string|null>(null)
  const dialog=useRef<HTMLDialogElement>(null)
  const editor=useRef<HTMLDialogElement>(null)
  const [profile,setProfile]=useState({name:'',topics:'',bio:'',rate:''})
@@ -97,9 +102,9 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
   fetchLiveListings(publishingEnabled).then(d=>{if(active)setData(d)}).catch(()=>{if(active)setError(true)})
   return()=>{active=false}
  },[attempt,publishingEnabled])
- useEffect(()=>{try {const s=JSON.parse(sessionStorage.getItem('online-vibetutor-saved')||'[]');if(Array.isArray(s))setSaved(s.filter(x=>typeof x==='string'))}catch{}},[])
+ useEffect(()=>{let active=true;setSaved([]);setSavedOwner(null);if(!data?.signedIn)return;void supabase.auth.getUser().then(({data:{user}})=>{if(!active||!user)return;setSavedOwner(user.id);try{const s=JSON.parse(sessionStorage.getItem('online-vibetutor-saved:'+user.id)||'[]');if(Array.isArray(s))setSaved(s.filter(x=>typeof x==='string'))}catch{}}).catch(()=>{});return()=>{active=false}},[data?.signedIn])
  useEffect(()=>{if(selected&&!dialog.current?.open)dialog.current?.showModal()},[selected])
- const toggleSave=(id:string)=>{const next=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];setSaved(next);try{sessionStorage.setItem('online-vibetutor-saved',JSON.stringify(next))}catch{}}
+ const toggleSave=(id:string)=>{if(!data?.signedIn){close();openLogin();return}if(!savedOwner)return;const next=saved.includes(id)?saved.filter(x=>x!==id):[...saved,id];setSaved(next);try{sessionStorage.setItem('online-vibetutor-saved:'+savedOwner,JSON.stringify(next))}catch{}}
  const matches=(values:string[])=>query.trim().toLowerCase().split(/\s+/).every(w=>values.join(' ').toLowerCase().includes(w))
  const rateMatches=(n:number)=>!maxRate||(n>0&&n<=Number(maxRate))
  const tutors=(data?.tutors??[]).filter(t=>t.real&&online(t.mode)&&categoryMatch(category,t.subjects)&&matches([t.name,...t.subjects,t.bio])&&rateMatches(t.rateKes)).sort((a,b)=>sort==='price'?(a.rateKes||Infinity)-(b.rateKes||Infinity):sort==='name'?a.name.localeCompare(b.name):0)
@@ -129,12 +134,13 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
  function request(r:DemoRequest){return <article className={styles.card} key={r.id}><p className={styles.muted}>Learning request · Online</p><h3>{r.subjects.join(' · ')||'Learning request'}</h3><div className={styles.foot}><strong>{r.budgetKes>0?'Budget '+price(r.budgetKes):'Budget on request'}</strong></div></article>}
  const empty=(label:string)=><div className={styles.empty}>{label}</div>
  const expertList=view==='Saved'?tutors.filter(t=>saved.includes(t.id)):view==='Following'?tutors.filter(t=>social.following.includes(t.id)):tutors
- return <div className={styles.shell}>
-  <header className={styles.header}><div className={styles.top}><Link href={route} className={styles.brand}><span>V</span><div>VibeTutor<small>VIBESCHOOL ONLINE</small></div></Link>
+ return <div className={styles.shell+' '+product.marketShell} data-online-product="true">
+  <header className={styles.header}><div className={styles.top}><Link href="/onlineteacherv1" className={product.brand}><span className={pro.logo} aria-hidden="true"/>VibeClass</Link>
    <nav className={styles.nav} aria-label="Marketplace navigation">{tabs.filter(([t])=>publishingEnabled||t!=='Following').map(([t])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}>{t}</button>)}</nav>
    <button type="button" className={styles.button} aria-label="Open VibeChat" title="VibeChat" onClick={()=>{if(!data?.signedIn){openLogin();return}window.location.assign('/vibechat?from=online-marketplace')}}><MessageCircle size={18}/></button><Link className={styles.primary} href="/onlineteacherv1"><Video size={17}/> Go Live</Link><VibeClassAccountMenu request={accountRequest} signedIn={data?.signedIn===true} defaultDestination={route}/>
   </div></header>
-  <main className={styles.wrap}>
+  <OnlineProductNavigation active={view==='Classes'?'Schedule':view==='Saved'?'Saved':view==='Following'?'Notifications':'Marketplace'}/>
+  <main className={styles.wrap+' '+product.marketMain}><nav className={product.marketFilters} aria-label="Marketplace sections">{tabs.filter(([t])=>publishingEnabled||t!=='Following').map(([t,Icon])=><button key={t} type="button" aria-current={view===t?'page':undefined} onClick={()=>changeView(t)}><Icon size={16}/>{t}</button>)}</nav>
    <div className={styles.heading}><div><p className={styles.kicker}>THE KNOWLEDGE MARKETPLACE</p><h1>{view==='Discover'?'What do you want to learn?':view==='Experts'?'Find an expert':view==='Requests'?'Ask to learn':view==='Classes'?'Find your next class':view==='Following'?'Following':'Saved experts'}</h1><p className={styles.muted}>Discover people, skills and online learning experiences.</p></div><button type="button" className={styles.button} onClick={()=>void editProfile()}><Plus size={17}/> My VibeTutor profile</button></div>
    {publishingEnabled&&social.notices.length>0&&<section className={styles.section} role="status" aria-live="polite" aria-label="Live alerts"><h2>Live alerts</h2>{social.notices.map(n=><div className={styles.foot} key={n.id}><span>{n.hostName} is live · {n.title}</span><Link className={styles.primary} href={onlineLiveRoomHref(n.id)}>Join</Link><button type="button" className={styles.button} onClick={()=>social.dismiss(n.id)}>Dismiss</button></div>)}</section>}
    {publishingEnabled&&social.error&&<p role="status">{social.error}</p>}
@@ -149,7 +155,7 @@ export default function OnlineMarketplace({publishingEnabled=false,privateBookin
    {publishingEnabled&&(view==='Discover'||view==='Classes')&&<OnlineUpcomingClasses openLogin={openLogin}/>}
    {privateBookingEnabled&&view==='Classes'&&<OnlinePrivateBookings expert={null} openLogin={openLogin}/>}
    {view!=='Classes'&&(error?<div className={styles.empty} role="alert">Listings could not be loaded. <button className={styles.button} onClick={()=>setAttempt(x=>x+1)}>Retry</button></div>:!data?<p role="status">Loading marketplace…</p>:<>
-    {(view==='Discover'||view==='Experts'||view==='Saved'||view==='Following')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>{view==='Saved'?'Saved experts':view==='Following'?'Following':'Explore experts'}</h2><p className={styles.muted}>{view==='Saved'?'Saved for this browser session.':'Learn from published VibeTutor profiles.'}</p></div>{view==='Discover'&&<button className={styles.link} onClick={()=>changeView('Experts')}>View all <ArrowRight size={16}/></button>}</div>{expertList.length?<div className={styles.grid}>{(view==='Discover'?expertList.slice(0,8):expertList).map(expert)}</div>:empty('No published experts match this view.')}</section>}
+    {(view==='Discover'||view==='Experts'||view==='Saved'||view==='Following')&&<section className={styles.section}><div className={styles.sectionHead}><div><h2>{view==='Saved'?'Saved experts':view==='Following'?'Following':'Explore experts'}</h2><p className={styles.muted}>{view==='Saved'?'Saved for this signed-in account in this browser session.':'Learn from published VibeTutor profiles.'}</p></div>{view==='Discover'&&<button className={styles.link} onClick={()=>changeView('Experts')}>View all <ArrowRight size={16}/></button>}</div>{expertList.length?<div className={styles.grid}>{(view==='Discover'?expertList.slice(0,8):expertList).map(expert)}</div>:empty('No published experts match this view.')}</section>}
     {view==='Requests'&&<section className={styles.section}><div className={styles.sectionHead}><h2>Learning requests</h2></div>{requests.length?<div className={styles.grid}>{requests.map(request)}</div>:empty('No public requests match your search.')}</section>}
    </>)}
    <footer className={styles.footer}>VibeTutor · Knowledge has no limits. <span>Users describe their own expertise. Do not share sensitive personal information.</span></footer>

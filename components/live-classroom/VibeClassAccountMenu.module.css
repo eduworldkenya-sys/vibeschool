@@ -25,3 +25,8 @@
 @media(max-width:560px){.top,.signup{font-size:12px;padding:8px}.headerActions{gap:5px}.signup{display:inline-flex}}
 
 .switch a{color:#0756cf;text-decoration:underline}.signup{white-space:nowrap}
+
+/* The online account is now hosted by a light product shell. */
+.signup{background:#0755ef;color:white;border-color:#0755ef}.signup:hover{background:#0644cc}.avatar{background:#e4edff;color:#0755ef}
+
+[data-brand-launch=true] .signup{background:transparent;color:white;border-color:#ffffff70}[data-brand-launch=true] .signup:hover{background:#ffffff15}

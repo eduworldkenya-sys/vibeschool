@@ -7,8 +7,10 @@ import {useOnlineLiveDiscovery} from '@/components/vibetutor/useOnlineLiveDiscov
 import {onlineLiveRoomHref,matchesOnlineLiveRoom} from '@/components/vibetutor/OnlineLiveDiscovery'
 import styles from './VibeClassDiscovery.module.css'
 
-export default function VibeClassDiscovery({onSignIn}:{onSignIn:()=>void}){
- const [query,setQuery]=useState('')
+export default function VibeClassDiscovery({onSignIn,searchQuery,onSearchChange}:{onSignIn:()=>void;searchQuery?:string;onSearchChange?:(value:string)=>void}){
+ const [localQuery,setLocalQuery]=useState('')
+ const query=searchQuery??localQuery
+ const setQuery=onSearchChange??setLocalQuery
  const {rooms,status,retry}=useOnlineLiveDiscovery()
  const results=rooms.filter(room=>matchesOnlineLiveRoom(room,query))
  return <section className={styles.discovery} aria-labelledby="vibe-discovery-heading">
