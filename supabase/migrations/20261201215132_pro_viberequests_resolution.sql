@@ -105,3 +105,45 @@ language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.pro_my_viberequests(integer) from public, anon, authenticated;
 grant execute on function public.pro_my_viberequests(integer) to authenticated;
+
+-- Serialize resolution changes and response admission on the same request key.
+-- This leaves the legacy moderation and read visibility predicates unchanged.
+create function public.pro_request_resolution_lock() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+   'pro_request_admission:' || (case when tg_op='DELETE' then old.request_id else new.request_id end)::text,0));
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end $$;
+revoke all on function public.pro_request_resolution_lock() from public, anon, authenticated;
+create trigger a_pro_request_resolution_lock before insert or update or delete
+ on public.pro_request_resolution for each row execute function public.pro_request_resolution_lock();
+
+-- Run at the canonical Mini write boundary, including trusted moderation updates.
+-- Definer is restricted to an internal trigger, so a responder cannot bypass owner-only resolution RLS.
+create function public.pro_guard_request_response_admission() returns trigger
+language plpgsql security definer set search_path='' as $$
+begin
+ if new.request_id is null then return new; end if;
+ if tg_op='UPDATE' then
+   if new.request_id is not distinct from old.request_id
+      and not (new.status='approved' and old.status is distinct from 'approved') then
+     return new;
+   end if;
+ end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(
+   'pro_request_admission:' || new.request_id::text,0));
+ if exists (
+  select 1 from public.pro_request_resolution x
+  where x.request_id=new.request_id
+   and (x.state='closed' or (x.state='fulfilled' and exists (
+    select 1 from public.mini_lessons m where m.id=x.accepted_mini_id
+      and m.request_id=x.request_id and m.status='approved'
+      and public.mini_creator_public(m.creator_id))))
+ ) then raise exception 'Request is closed to new responses' using errcode='42501'; end if;
+ return new;
+end $$;
+revoke all on function public.pro_guard_request_response_admission() from public, anon, authenticated;
+create trigger pro_guard_request_response_admission before insert or update on public.mini_lessons
+ for each row execute function public.pro_guard_request_response_admission();
