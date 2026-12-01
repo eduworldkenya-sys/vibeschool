@@ -27,7 +27,7 @@ export async function GET() {
       "'sha256-" + createHash('sha256').update(match[1]).digest('base64') + "'")
     if (hashes.length !== 5) throw new Error('unexpected_script_count')
     return new Response(html, { headers: { ...baseHeaders,
-      'Content-Security-Policy': "default-src 'none'; script-src " + hashes.join(' ') + "; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+      'Content-Security-Policy': "default-src 'none'; script-src " + hashes.join(' ') + "; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
     } })
   } catch {
     return new Response('Account service temporarily unavailable. Refresh to try again.', { status: 503, headers: { ...baseHeaders,
