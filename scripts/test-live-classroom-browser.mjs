@@ -174,6 +174,34 @@ async function assertStageUsesViewport(p,minHeightRatio){
  assert.ok(bounds.height/bounds.viewportHeight>minHeightRatio,'Reading stage must dominate the device height: '+JSON.stringify(bounds))
 }
 try{
+ // The approved online editor is a distinct fixed workspace, not the school form.
+ const proSession=await open('teacher',1366,641,'?executive=1&launch=1&standalone=1')
+ try{
+  const p=proSession.page
+  await button(p,'Open private studio').click()
+  await button(p,'+ New presentation').click()
+  const pro=p.locator('[data-vibestudio-pro="true"]')
+  await pro.waitFor()
+  await pro.getByLabel('Presentation name').fill('Online studio viewport test')
+  await pro.getByLabel('Slide title',{exact:true}).fill('Online title')
+  const bounds=await pro.evaluate(el=>({height:el.clientHeight,scroll:el.scrollHeight,width:el.clientWidth,scrollWidth:el.scrollWidth,viewport:innerHeight}))
+  assert.ok(bounds.height<=bounds.viewport+1&&bounds.scroll<=bounds.height+1&&bounds.scrollWidth<=bounds.width+1,'Online studio must fit one viewport: '+JSON.stringify(bounds))
+  await pro.getByRole('button',{name:'Theme',exact:true}).click()
+  await p.getByRole('dialog',{name:'Slide theme'}).getByRole('button',{name:'Ocean blue'}).click()
+  assert.equal(await pro.locator('[data-layout][data-theme=ocean]').count(),1)
+  await pro.getByRole('button',{name:'Add slide',exact:true}).click()
+  await pro.getByRole('button',{name:'Actions for slide 2'}).click()
+  await p.getByRole('dialog',{name:'Slide 2 actions'}).getByRole('button',{name:'Duplicate slide'}).click()
+  await pro.getByText('Slides (3)',{exact:true}).waitFor()
+  await pro.getByRole('button',{name:'Notes',exact:true}).click()
+  await p.getByRole('dialog',{name:'Private presenter notes'}).getByLabel('Presenter notes (private)').fill('private online fixture')
+  await p.getByRole('dialog',{name:'Private presenter notes'}).getByRole('button',{name:'Done',exact:true}).click()
+  await p.setViewportSize({width:360,height:780})
+  await pro.getByRole('button',{name:'Open slide settings'}).click()
+  await pro.getByRole('complementary',{name:'Slide settings'}).getByRole('button',{name:'Theme',exact:true}).waitFor()
+  await pro.getByRole('button',{name:'Toggle settings'}).click()
+  await noPageOverflow(p)
+ }finally{await proSession.context.close()}
  const mobile=await open('teacher',320,720),m=mobile.page
  await button(m,'Live Studio').waitFor();await noPageOverflow(m)
  await button(m,'Live Studio').click();await button(m,'+ New presentation').click()
