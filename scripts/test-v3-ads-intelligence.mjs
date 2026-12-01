@@ -11,6 +11,10 @@ const canonicalMini=migration('20261124044148_mini_lessons_foundation_v1.sql')
 const verifiedMini=migration('20261124044155_mini_lessons_verified_creator_clearance.sql')
 const directMini=migration('20261125190000_mini_teacher_direct_photo.sql')
 const core=migration('20261201090000_vibe_intelligence.sql')
+const guard=migration('20261201220900_vibe_online_intelligence_adult_guard.sql')
+const unverified='10000000-0000-4000-8000-000000000006', underage='10000000-0000-4000-8000-000000000007'
+const consent={enabled:true,topics:['mathematics'],teachingFormat:'mixed',learningLevel:'any',language:''}
+const legacy=(who,action,payload={})=>call(who,'select public.vibe_online_intelligence_apply($1,$2::jsonb) as out',[action,JSON.stringify(payload)])
 async function call(who,sql,params=[],role='authenticated'){
  await db.exec('set role '+role)
  try{await db.query("select set_config('request.jwt.claim.sub',$1,false)",[who??'']);return (await db.query(sql,params)).rows[0]?.out}finally{await db.exec('reset role')}
@@ -47,13 +51,16 @@ try {
  await db.exec(directMini.slice(directMini.indexOf('create function public.mini_teacher_photo_eligible'),directMini.indexOf('create function public.mini_my_teacher_photo_profile')))
  await db.exec(directMini.slice(directMini.indexOf('create function public.mini_teacher_photo_public'),directMini.indexOf('alter policy mini_public_read')))
  await db.exec(core.split('-- Trusted canonical assessment/resource delivery adapter only.')[0])
- for(const id of [a,b,minor,creator,hidden]){
+ for(const id of [a,b,minor,creator,hidden,unverified,underage]){
   await db.query('insert into auth.users values($1)',[id]);await db.query('insert into public.profiles(id) values($1)',[id])
-  if(id!==minor)await db.query("insert into public.mini_creator_clearances values($1,'1980-01-01',null)",[id])
+  if(![minor,unverified,underage].includes(id))await db.query("insert into public.mini_creator_clearances values($1,'1980-01-01',null)",[id])
   await db.query('insert into public.global_public_profiles values($1,$2)',[id,id!==hidden])
  }
  for(const [id,owner,subject,status] of [[x,creator,'Mathematics','approved'],[y,creator,'Science','approved'],[z,creator,'Science','draft'],[w,hidden,'Science','approved']])
   await db.query("insert into public.mini_lessons(id,creator_id,creator_label,title,subject,status) values($1,$2,'Creator','Lesson',$3,$4)",[id,owner,subject,status])
+ await db.query("update public.profiles set date_of_birth='1980-01-01' where id=$1",[unverified])
+ await db.query("update public.profiles set date_of_birth=current_date-interval '12 years' where id=$1",[underage])
+ await db.exec(guard)
  await db.exec(migration('20261201221000_vibeads.sql'))
  await db.exec(migration('20261201221100_v3_discovery_intelligence.sql'))
  let campaign=await manage(a,'create',null,payload)
@@ -91,6 +98,14 @@ try {
  assert.equal(rank(await candidates(a),await context(a)).length,2)
  await assert.rejects(pref(a),/Personalization unavailable/)
  await db.exec('update public.vibe_online_intelligence_config set enabled=true')
+ for(const actor of [minor,unverified,underage]){
+  await assert.rejects(legacy(actor,'preferences',consent),/Verified adult required/)
+  await assert.rejects(legacy(actor,'signal',{kind:'search',topics:['mathematics']}),/Verified adult required/)
+  await assert.rejects(legacy(actor,'tool',{tool:'slides'}),/Verified adult required/)
+  assert.equal((await legacy(actor,'get')).enabled,false)
+  assert.equal((await legacy(actor,'reset')).enabled,false)
+ }
+ await assert.rejects(call(null,"select public.vibe_online_intelligence_apply('get')",[], 'anon'),/permission denied|Authentication required/)
  await assert.rejects(pref(minor),/Verified adult required/)
  assert.equal(await search(minor,'science'),false)
  assert.equal(await view(minor),false)
@@ -117,5 +132,15 @@ try {
  assert.equal((await db.query('select count(*)::int as n from public.v3_discovery_receipts where user_id=$1',[a])).rows[0].n,0)
  await pref(a);await search(a,'science');await view(a);await call(a,"select public.vibe_online_intelligence_apply('reset') as out");assert.deepEqual((await context(a)).searchHistory,[]);assert.equal((await db.query('select count(*)::int as n from public.v3_discovery_receipts where user_id=$1',[a])).rows[0].n,0)
  await pref(a);await db.query('update public.mini_creator_clearances set revoked_at=now() where profile_id=$1',[a]);assert.equal((await context(a)).enabled,false);assert.equal(await search(a,'science'),false)
+ assert.equal((await legacy(a,'get')).enabled,false)
+ assert.deepEqual((await legacy(a,'get')).interests,[])
+ await assert.rejects(legacy(a,'signal',{kind:'useful',topics:['mathematics']}),/Verified adult required/)
+ await assert.rejects(legacy(a,'tool',{tool:'slides'}),/Verified adult required/)
+ await assert.rejects(legacy(a,'preferences',consent),/Verified adult required/)
+ await db.exec('update public.vibe_online_intelligence_config set enabled=false')
+ assert.equal((await legacy(a,'preferences',{enabled:false})).enabled,false)
+ assert.equal((await legacy(a,'reset')).enabled,false)
+ assert.equal((await db.query('select count(*)::int as n from public.v3_discovery_search_topics where user_id=$1',[a])).rows[0].n,0)
+ console.log('PASS legacy direct RPC adult, unverified, revoked, anonymous, withdrawal and reset protection')
  console.log('PASS discovery cold start, distinct ranking, canonical adult gate, consent, history isolation, deduplication, blocked/private exclusion, reset and cohort suppression')
 } finally {await db.close()}

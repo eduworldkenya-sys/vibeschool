@@ -78,6 +78,7 @@
       "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
       "lib/vibe-intelligence/v3Discovery.ts",
       "scripts/test-v3-ads-intelligence.mjs",
+      "supabase/migrations/20261201220900_vibe_online_intelligence_adult_guard.sql",
       "supabase/migrations/20261201221000_vibeads.sql",
       "supabase/migrations/20261201221100_v3_discovery_intelligence.sql"
     ],

@@ -28,7 +28,8 @@
       "supabase/migrations/20261201221000_vibeads.sql",
       "supabase/migrations/20261201221100_v3_discovery_intelligence.sql",
       ".github/workflows/v3-ads-intelligence.yml",
-      "lib/vibe-intelligence/v3Discovery.ts"
+      "lib/vibe-intelligence/v3Discovery.ts",
+      "supabase/migrations/20261201220900_vibe_online_intelligence_adult_guard.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -39,6 +40,7 @@
       "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
       "lib/vibe-intelligence/v3Discovery.ts",
       "scripts/test-v3-ads-intelligence.mjs",
+      "supabase/migrations/20261201220900_vibe_online_intelligence_adult_guard.sql",
       "supabase/migrations/20261201221000_vibeads.sql",
       "supabase/migrations/20261201221100_v3_discovery_intelligence.sql"
     ]
@@ -186,9 +188,11 @@
       "id": "R13-post_merge_verification_when_required",
       "description": "post merge verification when required",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "BLOCKED",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "ce276264-d5ae-4568-a819-de949806ad1e"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -535,6 +539,20 @@
       "result": "PASS",
       "grade": "E1",
       "source": "Cyborg preflight escapeHatchFindings=[]"
+    },
+    {
+      "id": "ce276264-d5ae-4568-a819-de949806ad1e",
+      "headSha": "e5c2c36834e3406e5e51b3c1cda0333e936b18bc",
+      "createdAt": "2026-12-01T22:23:28.943Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R13-post_merge_verification_when_required",
+      "kind": "production-read-only",
+      "result": "BLOCKED",
+      "grade": "E1",
+      "source": "Supabase schema and migration history read-only verification: prerequisites 20261125190000 and 20261201090000 absent; new migrations not applied. Exact GitHub head e5c2c36834e3406e5e51b3c1cda0333e936b18bc."
     }
   ],
   "contradictions": [],
@@ -542,10 +560,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_EXTERNAL",
   "learningClosure": false,
   "createdAt": "2026-12-01T22:09:37.466Z",
-  "updatedAt": "2026-12-01T22:20:01.990Z",
+  "updatedAt": "2026-12-01T22:31:13.957Z",
   "journalPath": ".cyborg/journal/CYBORG-20261201220937-c83245.ndjson",
   "activation": {
     "runtime": false,
@@ -554,5 +572,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "36c31a88a9115a3ec711d1f61b1f8479699e6eed82d03ce0a0f2c324ef3c1f2d"
+  "lastJournalHash": "9753ea55e4a7483d037a9287787b0ee3c9c167c550db54589ed99c09a90c2a35",
+  "blocker": {
+    "type": "BLOCKED_EXTERNAL",
+    "reason": "Production prerequisites 20261125190000 and 20261201090000 are unapplied; coordinate publishing and intelligence prerequisite release without touching protected scope. PR 2257 exact head e5c2c36834e3406e5e51b3c1cda0333e936b18bc has 22/26 green, four pending; separate independent assurance still required. No merge or production mutation.",
+    "createdAt": "2026-12-01T22:23:28.976Z"
+  }
 }
