@@ -1,0 +1,8 @@
+.discovery{box-sizing:border-box;width:min(1060px,100%);margin:0 auto 36px;padding:clamp(16px,3vw,28px);color:#172b4d;background:#fff;border:1px solid #dbe6f5;border-radius:16px;text-align:left;min-width:0}
+.heading{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:16px}
+.heading h2{font-size:clamp(18px,2.5vw,24px);margin:0 0 5px}.heading p,.room p{margin:0;color:#52647e;font-size:14px}
+.heading a,.room a,.status button{color:#1559bd;font-size:14px;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.search{display:flex;align-items:center;gap:10px;border:1px solid #cbd9ea;border-radius:9px;padding:10px 13px;color:#52647e}.search:focus-within{outline:2px solid #2563eb;outline-offset:2px}.search input{border:0;background:white;color:#172b4d;min-width:0;width:100%;font:inherit;outline:none}
+.status:not(:empty){padding:18px 0 0;color:#52647e;font-size:14px}.status button{border:0;background:none;cursor:pointer;font:inherit;color:#1559bd;text-decoration:underline}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:12px;margin-top:16px}
+.room{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:1px solid #dbe6f5;border-radius:10px;padding:15px;overflow-wrap:anywhere}.room h3{font-size:16px;margin:0}.room a{display:inline-block;margin-top:auto;padding:8px 0}.live{display:flex;align-items:center;gap:5px;color:#b42318;font-size:12px;font-weight:700}
