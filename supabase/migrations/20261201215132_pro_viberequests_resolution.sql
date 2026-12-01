@@ -128,7 +128,7 @@ begin
  if new.request_id is null then return new; end if;
  if tg_op='UPDATE' then
    if new.request_id is not distinct from old.request_id
-      and not (new.status='approved' and old.status is distinct from 'approved') then
+      and not (new.status in ('pending','approved') and new.status is distinct from old.status) then
      return new;
    end if;
  end if;

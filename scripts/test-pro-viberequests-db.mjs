@@ -36,11 +36,15 @@ try{
  await db.exec('reset role');await db.query("update public.mini_lessons set status='hidden' where id=$1",[M])
  await role('anon');feed=(await db.query('select * from public.pro_list_viberequests()')).rows
  assert.equal(feed[0].resolution,'open');assert.equal(feed[0].accepted_mini_id,null)
+ await db.exec('reset role')
+ const DRAFT='00000000-0000-4000-8000-000000000009'
+ await db.query("insert into public.mini_lessons(id,request_id,creator_id,title,status) values($1,$2,$3,'Existing draft','draft')",[DRAFT,R,B])
  await role('authenticated',A);await transition(R,'closed')
  await db.exec('reset role')
  const NEW='00000000-0000-4000-8000-000000000008'
  const submit=()=>db.query("insert into public.mini_lessons(id,request_id,creator_id,title,status) values($1,$2,$3,'New response','pending')",[NEW,R,B])
  await assert.rejects(submit(),/closed to new responses/)
+ await assert.rejects(db.query("update public.mini_lessons set status='pending' where id=$1",[DRAFT]),/closed to new responses/)
  await assert.rejects(db.query("update public.mini_lessons set status='approved' where id=$1",[D]),/closed to new responses/)
  await role('anon')
  assert.equal((await db.query('select * from public.pro_list_viberequests()')).rows[0].resolution,'closed')
@@ -48,6 +52,7 @@ try{
  assert.equal((await db.query('select * from public.pro_my_viberequests()')).rows[0].resolution,'closed')
  await transition(R,'open')
  await db.exec('reset role');await submit()
+ await db.query("update public.mini_lessons set status='pending' where id=$1",[DRAFT])
  await db.query("update public.mini_lessons set status='approved' where id=$1",[D])
  await role('authenticated',A)
  assert.equal((await db.query('select * from public.pro_my_viberequests()')).rows[0].resolution,'open')
