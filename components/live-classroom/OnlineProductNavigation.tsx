@@ -1,0 +1,11 @@
+'use client'
+import Link from 'next/link'
+import {Home,Search,Presentation,CalendarDays,MessageCircle,Globe,Bookmark,History,UserRound,Settings,Bell} from 'lucide-react'
+import styles from './VibeClassProduct.module.css'
+export const onlineHome='/onlineteacherv1'
+export type ProductView='Home'|'Discover'|'Studio'|'Schedule'|'Marketplace'|'Chat'|'Saved'|'History'|'Account'|'Settings'|'Notifications'
+type Props={active:ProductView;onHome?:()=>void;onStudio?:()=>void;onHistory?:()=>void;onAccount?:()=>void;onSettings?:()=>void;onDiscover?:()=>void;onNavigate?:()=>void}
+export function OnlineProductNavigation({active,onHome,onStudio,onHistory,onAccount,onSettings,onDiscover,onNavigate}:Props){
+ const items=[{name:'Home',Icon:Home,href:onlineHome,run:onHome},{name:'Discover',Icon:Search,href:onlineHome+'?view=discover',run:onDiscover},{name:'Studio',Icon:Presentation,href:onlineHome+'?view=studio',run:onStudio},{name:'Schedule',Icon:CalendarDays,href:onlineHome+'?marketplace=1&view=classes'},{name:'Marketplace',Icon:Globe,href:onlineHome+'?marketplace=1'},{name:'Chat',Icon:MessageCircle,href:'/vibechat?from=online-teacher'},{name:'Saved',Icon:Bookmark,href:onlineHome+'?marketplace=1&view=saved'},{name:'History',Icon:History,href:onlineHome+'?view=history',run:onHistory},{name:'Notifications',Icon:Bell,href:onlineHome+'?marketplace=1&view=following'},{name:'Account',Icon:UserRound,href:onlineHome+'?view=account',run:onAccount},{name:'Settings',Icon:Settings,href:onlineHome+'?view=settings',run:onSettings}] as const
+ return <nav className={styles.sidebar} aria-label="Online product navigation">{items.map(({name,Icon,href,...rest},i)=>{const run='run' in rest?rest.run:undefined;const content=<><Icon size={19}/><span>{name==='Studio'?'VibeStudio':name==='Chat'?'VibeChat':name}</span></>;return <div key={name} className={styles.navEntry} data-mobile={['Home','Discover','Studio','Chat','Account'].includes(name)}>{[0,3,6].includes(i)&&<small className={styles.navLabel}>{i===0?'Workspace':i===3?'Create & connect':'Personal'}</small>}{run?<button type="button" aria-current={active===name?'page':undefined} onClick={()=>{run();onNavigate?.()}}>{content}</button>:<Link aria-current={active===name?'page':undefined} href={href}>{content}</Link>}</div>})}</nav>
+}
