@@ -38,7 +38,9 @@ function resolveContradiction(){const m=load(args[0]),c=m.contradictions.find(x=
 function learn(){const m=load(args[0]),item=JSON.parse(args[1]||'{}');if(!item.type||!item.claim||!item.source||!item.freshnessRule)throw new Error('Learning requires type, claim, source, freshnessRule');if(!['KNOWLEDGE','DECISION','INCIDENT','REGRESSION','TECH_DEBT','CONTRADICTION'].includes(item.type))throw new Error('Unsupported memory type');const row={id:item.id||crypto.randomUUID(),missionId:m.missionId,headSha:m.headSha,createdAt:now(),confidenceBasis:item.confidenceBasis||'derived-from-mission-evidence',invalidatedAt:null,...item};fs.mkdirSync(root,{recursive:true});fs.appendFileSync(memoryPath,JSON.stringify(row)+'\n');appendJournal(m,{action:'MEMORY_UPDATED',result:'PASS',memoryId:row.id,memoryType:row.type});save(m);return row}
 function closeLearning(){const m=load(args[0]);m.learningClosure=true;appendJournal(m,{action:'LEARNING_CLOSURE',result:'PASS'});save(m);return m}
 function lease(){
- const m=load(args[0]);const r=acquireLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2]);
+ const m=load(args[0]);let r;
+ try{r=acquireLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2])}
+ catch(error){if(error instanceof Error&&error.message.startsWith('SCOPE_COLLISION:'))throw new Error(error.message+'; narrow or release the conflicting scope before retrying',{cause:error});throw error}
  m.scope.mission=[...new Set([...m.scope.mission,...r.paths])];m.scope.activeMutationPaths=r.paths;
  appendJournal(m,{action:'SCOPE_LEASE_ACQUIRED',result:'PASS',paths:r.paths,registryRevision:r.revision});save(m);return r.paths
 }
