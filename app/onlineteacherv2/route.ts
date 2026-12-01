@@ -22,8 +22,8 @@ export async function GET() {
     .replaceAll('vibestudio-pro-v1', 'v2-' + scope + '-vibestudio-pro-v1')
     .replaceAll('vibestudio-pro-boards-v2', 'v2-' + scope + '-vibestudio-pro-boards-v2')
     .replaceAll('vibe-hub-media-v1', 'v2-' + scope + '-vibe-hub-media-v1')
-    .replace("let user=read('profile',null)", "let user=" + bootstrap + ";if(user){const localProfile=read('profile',{});user.handle=localProfile?.handle||'';user.bio=localProfile?.bio||''}let ignoredBootstrap=null")
-    .replace(marker, bridge + '\n' + marker)
+    .replace("let user=read('profile',null)", () => "let user=" + bootstrap + ";if(user){const localProfile=read('profile',{});user.handle=localProfile?.handle||'';user.bio=localProfile?.bio||''}let ignoredBootstrap=null")
+    .replace(marker, () => bridge + '\n' + marker)
   const scripts = Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), m => "'sha256-" + createHash('sha256').update(m[1]).digest('base64') + "'")
   if (scripts.length !== 4) throw Error('Unexpected V2 script count')
   return new Response(html, { headers: {
