@@ -1,20 +1,36 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createHash } from 'node:crypto'
+import { identityClient } from '@/lib/identity/server'
+import { readV3Account } from './account'
 
-// Serve the owner's original standalone frontend, not a reconstructed UI.
-// This route deliberately does not integrate with authentication, APIs or data.
-export const dynamic = 'force-static'
+export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-export function GET() {
-  const html = readFileSync(join(process.cwd(), 'app', 'onlineteacherv3', 'VibeSchool-Pro-Universal.html'), 'utf8')
-  return new Response(html, {
-    headers: {
-      'Content-Type': 'text/html; charset=utf-8',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Robots-Tag': 'noindex, nofollow, noarchive',
-      'Referrer-Policy': 'no-referrer',
-      'Content-Security-Policy': "default-src 'none'; script-src 'sha256-gEN2ER/wk3ObCKNwZsxdQtajupYKcV7FJWbTTjk4j/8=' 'sha256-Of1Fvl7+si7P5VTF9jtOIYF82tKzRsZfv5oMsWXyj2I=' 'sha256-VcQo6p5dlJGpDGGpoKoYjOn4a/0Y6zZguIBYd2ZcTes=' 'sha256-Wpro7KJ/T07UZS0G60eIAGDxmMuQhJZJYb5WvzTfL8I='; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
-    },
-  })
+export async function GET() {
+  const baseHeaders = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'private, no-store, max-age=0',
+    'Vary': 'Cookie',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow, noarchive',
+    'Referrer-Policy': 'no-referrer',
+  }
+  try {
+    const account = await readV3Account(await identityClient())
+    const source = readFileSync(join(process.cwd(), 'app', 'onlineteacherv3', 'VibeSchool-Pro-Universal.html'), 'utf8')
+    // Escape HTML delimiters before embedding; hash the trusted scripts.
+    const json = JSON.stringify(account).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+    const bootstrap = '<script>window.__v3Account=' + json + ';window.__v3Scope="vibe-v3:"+(window.__v3Account?.id||"guest")+":";</script>'
+    const html = source.replace('</head>', () => bootstrap + '</head>')
+    const hashes = Array.from(html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), match =>
+      "'sha256-" + createHash('sha256').update(match[1]).digest('base64') + "'")
+    if (hashes.length !== 5) throw new Error('unexpected_script_count')
+    return new Response(html, { headers: { ...baseHeaders,
+      'Content-Security-Policy': "default-src 'none'; script-src " + hashes.join(' ') + "; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+    } })
+  } catch {
+    return new Response('Account service temporarily unavailable. Refresh to try again.', { status: 503, headers: { ...baseHeaders,
+      'Content-Type': 'text/plain; charset=utf-8', 'Content-Security-Policy': "default-src 'none'" } })
+  }
 }
