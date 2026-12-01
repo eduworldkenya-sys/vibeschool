@@ -80,3 +80,14 @@ test('prepared online session setup requires explicit confirmation and live sett
  assert.match(live,/slideSettings=\{!editingBoard&&!editingLive&&slide/)
  assert.match(live,/setSlideActivity\(slide,body\)/)
 })
+
+test('complete online product shell uses real account and existing service destinations',()=>{
+ const launch=read('VibeClassLaunch.tsx'),nav=read('OnlineProductNavigation.tsx'),live=read('LiveClassroom.tsx')
+ assert.match(launch,/data-online-product="true"/)
+ assert.match(launch,/VibeClassAccountMenu request=\{request\}/)
+ assert.match(launch,/VibeClassDiscovery/)
+ assert.match(launch,/onGoLive\(sessionTitle\.trim\(\)\)/)
+ for(const path of ['?marketplace=1&view=classes','?marketplace=1&view=saved','?marketplace=1&view=following','/vibechat?from=online-teacher'])assert.ok(nav.includes(path),path)
+ assert.match(live,/historyPanel=\{pastAvailable/)
+ assert.doesNotMatch(launch,/localStorage|sessionStorage|demo-account|examples=/)
+})

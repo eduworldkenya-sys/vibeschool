@@ -178,6 +178,10 @@ try{
  const proSession=await open('teacher',1366,641,'?executive=1&launch=1&standalone=1')
  try{
   const p=proSession.page
+  await p.locator('[data-online-product=true]').waitFor()
+  await p.getByRole('navigation',{name:'Online product navigation'}).getByRole('button',{name:'Settings',exact:true}).click()
+  await p.getByRole('heading',{name:'Settings',exact:true}).waitFor()
+  await p.getByRole('navigation',{name:'Online product navigation'}).getByRole('button',{name:'Home',exact:true}).click()
   await button(p,'Open private studio').click()
   await button(p,'+ New presentation').click()
   const pro=p.locator('[data-vibestudio-pro="true"]')
@@ -1111,7 +1115,8 @@ try{
  await accountDialog.getByRole('button',{name:'Close account',exact:true}).click()
  await accountDialog.waitFor({state:'hidden'})
  assert.equal(await accountButton.evaluate(el=>document.activeElement===el),true,'Closing account restores keyboard focus')
- assert.equal(await lp.getByRole('navigation').count(),0)
+ await lp.getByRole('navigation',{name:'Online product navigation'}).waitFor()
+ assert.equal(await lp.getByRole('navigation',{name:'Slide thumbnails'}).count(),0)
  await noPageOverflow(lp)
  await button(lp,'Go Live').click()
  await dialog(lp).waitFor()

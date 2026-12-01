@@ -1,14 +1,15 @@
 'use client'
 
-import {useState} from 'react'
+import {useEffect,useState} from 'react'
 import Link from 'next/link'
 import {Search,Video} from 'lucide-react'
 import {useOnlineLiveDiscovery} from '@/components/vibetutor/useOnlineLiveDiscovery'
 import {onlineLiveRoomHref,matchesOnlineLiveRoom} from '@/components/vibetutor/OnlineLiveDiscovery'
 import styles from './VibeClassDiscovery.module.css'
 
-export default function VibeClassDiscovery({onSignIn}:{onSignIn:()=>void}){
- const [query,setQuery]=useState('')
+export default function VibeClassDiscovery({onSignIn,initialQuery}:{onSignIn:()=>void;initialQuery?:string}){
+ const [query,setQuery]=useState(initialQuery??'')
+ useEffect(()=>{if(initialQuery!==undefined)setQuery(initialQuery)},[initialQuery])
  const {rooms,status,retry}=useOnlineLiveDiscovery()
  const results=rooms.filter(room=>matchesOnlineLiveRoom(room,query))
  return <section className={styles.discovery} aria-labelledby="vibe-discovery-heading">
