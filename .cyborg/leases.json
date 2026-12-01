@@ -23,7 +23,8 @@
       "scripts/cyborg-lease-registry.test.mjs"
     ],
     "acquiredAt": "2026-12-01T16:21:27.661Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T17:08:24.102Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201171422-ca2246",
