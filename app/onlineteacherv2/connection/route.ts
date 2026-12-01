@@ -3,6 +3,7 @@ import { identityClient } from '@/lib/identity/server'
 import { onlineLiveRooms } from '@/components/vibetutor/OnlineLiveDiscovery'
 import { onlineIdentity } from '../connection'
 import { v2LiveCommand, V2LiveError } from '../live-command'
+import { DELETE as closeCanonicalVoice } from '@/app/api/live/voice/[sessionId]/route'
 
 export const dynamic = 'force-dynamic'
 const reply = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
@@ -36,7 +37,25 @@ export async function POST(req: NextRequest) {
     if (typeof input?.action === 'string' && input.action.startsWith('live-')) {
       const { client, account } = await onlineIdentity()
       if (!account) return reply({ error: 'Sign in again' },401)
-      return reply(await v2LiveCommand(client,input))
+      const result = await v2LiveCommand(client,input)
+      if (input.action === 'live-end' && 'status' in result && result.status === 'ended' &&
+          process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED === 'true') {
+        // Reuse the existing media ejection endpoint, which independently verifies
+        // the verified caller, ended room and commissioned provider permissions.
+        let closed = false
+        try {
+          const { data: { session } } = await client.auth.getSession()
+          if (session?.user.id === account.id) {
+            const url = new URL('/api/live/voice/'+encodeURIComponent(result.id),req.nextUrl.origin)
+            const voiceRequest = new NextRequest(url,{method:'DELETE',headers:{
+              origin:req.nextUrl.origin,host:req.nextUrl.host,authorization:'Bearer '+session.access_token,
+            }})
+            closed = (await closeCanonicalVoice(voiceRequest,{params:Promise.resolve({sessionId:result.id})})).ok
+          }
+        } catch { /* Classroom is already ended; report media uncertainty separately. */ }
+        return reply({...result,voiceCleanup:closed?'closed':'unconfirmed'})
+      }
+      return reply(result)
     }
     if (input.action !== 'profile') return reply({ error: 'Unsupported action' }, 400)
     const name = typeof input.name === 'string' ? input.name.trim() : ''

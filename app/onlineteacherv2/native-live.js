@@ -1,7 +1,25 @@
 // Native host controls. Only confirmed backend state is shown as shared.
 let liveRoom=null, liveBusy=false, livePolling=false;
-const priorUpdateMode=updateMode, priorFooter=renderFooter, priorInspector=renderLiveInspector, priorSummary=renderSummary, priorFinish=finishSession, priorReady=openReady, priorPeople=peopleModal, priorInvite=inviteModal, priorPresent=presentCurrent, priorResume=resumeLastSlide, priorQuiz=launchQuiz;
+const priorUpdateMode=updateMode, priorFooter=renderFooter, priorInspector=renderLiveInspector, priorSummary=renderSummary, priorFinish=finishSession, priorReady=openReady, priorPeople=peopleModal, priorInvite=inviteModal, priorPresent=presentCurrent, priorResume=resumeLastSlide, priorQuiz=launchQuiz, priorEndConfirm=endConfirm, priorShowProgram=showProgram, priorHostStudio=hostStudio, priorRooms=rooms;
 function realHost(){return !!(liveRoom&&session&&studioMode==='live')}
+function syncCounts(){
+  if(!realHost())return;
+  const b=$('lPeople');if(b)b.innerHTML=ico('users')+' Vibers'+(liveRoom.waitingCount?' · '+liveRoom.waitingCount+' waiting':'');
+  const counts=$('inspector').querySelector('.classCounts');if(counts)counts.innerHTML='<span>'+session.people.filter(p=>p.hand).length+' raised hands</span><span>'+liveRoom.waitingCount+' waiting</span>';
+}
+hostStudio=function(){priorHostStudio();if(realHost())R.hidden=true};
+rooms=function(){return priorRooms().filter(r=>!realHost()||r.id!=='own-live')};
+const priorJoin=join;join=function(id){if(realHost()&&id==='own-live')return toast('Use a separate signed-in Viber account to join.');return priorJoin(id)};
+showProgram=function(){
+  priorShowProgram();
+  if(realHost()&&view==='program'&&!programBlank&&liveRoom.prompt&&!liveRoom.prompt.slide){
+    $('programStage').innerHTML='<div class="programEmpty"><h2>Shared content</h2><p>This content uses the existing classroom renderer.</p><button class="secondary" id="nativeProgramHandoff">Open classroom</button></div>';
+    $('nativeProgramHandoff').onclick=liveHandoff;
+  }
+};
+endConfirm=function(){
+  priorEndConfirm();if(realHost()){const h=$('modalBody').querySelector('.hint');if(h)h.textContent='End the real classroom for everyone. Your private V2 drafts stay on this device.'}
+};
 function liveHandoff(){if(!liveRoom)return;save(false);location.assign('/onlineteacherv1?resumeRoom='+encodeURIComponent(liveRoom.id))}
 function projectLive(room){
   if(!room||!roomIdPattern.test(room.id)||!['active','paused','ended'].includes(room.status)||!Number.isInteger(room.version))throw Error('Invalid classroom acknowledgement');
@@ -14,14 +32,15 @@ function projectLive(room){
   const s=room.prompt?.slide;
   if(s){
     const page={id:room.prompt.id,title:esc(s.title),body:esc(s.body),theme:s.theme==='night'?'dark':'paper',layout:s.layout==='portrait'?'portrait':'text',size:s.font==='large'?'large':'normal',objects:[],ink:[]};
-    program={kind:'slide',slide:page,index:s.number-1};programBlank=false;
+    program={kind:'slide',slide:page,index:s.number-1};programBlank=room.presentationBlank===true;
     if(prev?.prompt?.id!==room.prompt.id)session.slides.add(s.number);
-  }else{program=null;programBlank=false}
+  }else{program=null;programBlank=room.presentationBlank===true}
   if(room.status==='ended'&&studioMode==='live'){priorFinish();return}
   if(studioMode==='live'){
     $('modeChip').innerHTML='<i></i> '+(session.paused?'Paused':'Live');
-    if(view==='program'&&prev?.prompt?.id!==room.prompt?.id)showProgram();
+    if(view==='program'&&(prev?.prompt?.id!==room.prompt?.id||prev?.presentationBlank!==room.presentationBlank))showProgram();
     if(prev?.status!==room.status)renderFooter();
+    syncCounts();
   }
 }
 async function liveCall(action,extra={}){
@@ -62,7 +81,7 @@ renderFooter=function(){
   $('liveMore').onclick=e=>menuAt(e.currentTarget,[{label:session.paused?'Resume session':'Pause session',icon:'pause',fn:()=>void mutateLive(session.paused?'live-resume':'live-pause').then(ok=>{if(ok)updateMode()})},{label:'Invite Vibers',icon:'link',fn:inviteModal},{label:'Open audio and chat controls',icon:'mic',fn:liveHandoff},{label:'Private notes',icon:'note',fn:()=>openTab('Notes')}]);
 };
 renderLiveInspector=function(){
-  priorInspector();if(!realHost())return;
+  priorInspector();if(!realHost())return;syncCounts();
   const box=$('inspector');for(const id of ['launchActivity','lResume']){const b=$(id);if(b){b.disabled=true;b.title='Not connected in V2 yet'}}
   const p=box.querySelector('.miniProgram');if(liveRoom.prompt&&!liveRoom.prompt.slide&&p)p.textContent='Shared content uses the canonical classroom renderer';
 };
@@ -104,12 +123,13 @@ inviteModal=function(){
 };
 finishSession=async function(){
   if(!realHost())return priorFinish();
-  if(await mutateLive('live-end')){if(studioMode==='live')priorFinish();toast('Classroom ended')}
+  if(await mutateLive('live-end')){if(studioMode==='live')priorFinish();toast(liveRoom.voiceCleanup==='unconfirmed'?'Class ended; audio closure needs verification.':'Classroom ended')}
 };
 renderSummary=function(){
   priorSummary();
   if(liveRoom&&liveRoom.status==='ended'){
     const chip=summary.querySelector('.modechip');if(chip)chip.textContent='Ended';
+    for(const el of summary.querySelectorAll('p.muted')){el.textContent=el.textContent.replace('Local demo delivery record','Local delivery record').replace('Sample waiting-room activity; no real attendance collected.','Participants last confirmed by the backend; not a complete attendance report.')}
     const hint=summary.querySelector('.hint');if(hint)hint.textContent='Classroom closure confirmed by the backend. Presentation counts and notes reflect this device; complete attendance and media reports are available in the existing classroom.';
   }
 };

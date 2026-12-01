@@ -1,6 +1,6 @@
 import 'server-only'
 import { encodeSlide, decodeSlide, type LiveSlide } from '@/components/live-classroom/LiveSlideProtocol'
-import { onlineIdentity } from './connection'
+import type { onlineIdentity } from './connection'
 
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value)
 type Obj = Record<string, unknown>
@@ -26,6 +26,7 @@ function projectRoom(value: unknown) {
       return uuid(p.studentId) ? [{ id:p.studentId, name:string(p.name).slice(0,120), hand:p.needsHelp===true }] : []
     }),
     waitingCount: integer(room.waitingCount) ? room.waitingCount : 0,
+    presentationBlank: room.presentationBlank === true,
   }
 }
 
