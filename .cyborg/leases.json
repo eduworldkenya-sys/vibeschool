@@ -25,5 +25,74 @@
     "acquiredAt": "2026-12-01T16:21:27.661Z",
     "releasedAt": "2026-12-01T17:08:24.102Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261201165731-8c1f47",
+    "runId": "55798f86-136c-49e4-b513-51fba05e4adc",
+    "paths": [
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "lib/supabase.ts",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261201170000_vibezone_opportunities.sql"
+    ],
+    "acquiredAt": "2026-12-01T16:57:49.424Z",
+    "releasedAt": "2026-12-01T16:58:21.086Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261201165821-c10ab3",
+    "runId": "8eed78fc-136c-49e4-b513-51fba05e4adc",
+    "paths": [
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "lib/supabase.ts",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261201170000_vibezone_opportunities.sql"
+    ],
+    "acquiredAt": "2026-12-01T16:58:36.708Z",
+    "releasedAt": "2026-12-01T17:08:01.998Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261201170802-fc2b85",
+    "runId": "6f7a26e3-79a5-44c2-b96e-64f67ac93110",
+    "paths": [
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "lib/supabase.ts",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261201170000_vibezone_opportunities.sql"
+    ],
+    "acquiredAt": "2026-12-01T17:08:07.521Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261201180314-cf2249",
+    "runId": "cf224900-0000-4000-8000-000000000001",
+    "paths": [
+      ".github/workflows/v3-publishing.yml",
+      "app/api/pro-publishing/route.ts",
+      "app/onlineteacherv3/publishing/edit/[id]/page.tsx",
+      "app/onlineteacherv3/publishing/minis/page.tsx",
+      "app/onlineteacherv3/publishing/page.tsx",
+      "components/global/publish/ContentBlockEditor.tsx",
+      "components/global/publish/PublicationEditor.tsx",
+      "components/global/publish/PublicationSetupDrawer.tsx",
+      "components/public/MiniLiveExplore.tsx",
+      "lib/minis/actions.ts",
+      "lib/minis/data.ts",
+      "lib/minis/public-server.ts",
+      "lib/pro-publishing/ProPublishingPanel.tsx",
+      "lib/pro-publishing/YouTubePublicationVideo.tsx",
+      "lib/pro-publishing/contract.d.mts",
+      "lib/pro-publishing/contract.mjs",
+      "lib/pro-publishing/server.ts",
+      "scripts/test-v3-publishing-db.mjs",
+      "scripts/test-v3-publishing.mjs",
+      "supabase/migrations/20261201174642_vibepress_pro_free_release.sql"
+    ],
+    "acquiredAt": "2026-12-01T18:03:14.933Z",
+    "releasedAt": null
   }
 ]

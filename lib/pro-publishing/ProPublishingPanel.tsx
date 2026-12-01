@@ -1,4 +1,5 @@
 'use client'
+import Link from 'next/link'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {type ProKind} from './contract.mjs'
 type Item={id:string;kind:ProKind|'mini';title:string;description:string;status:string;readHref:string|null;editHref?:string|null;coverHref?:string|null}
@@ -67,15 +68,15 @@ export function ProPublishingPanel({owner}:{owner:string|null}){
   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError('Unable to share the link. Open the publication to copy its URL.')}
  }
  return <main style={{maxWidth:1100,margin:'0 auto',padding:'20px 16px',color:'#14233c',background:'#f6f8fc',minHeight:'100dvh'}}>
-  <a href="/onlineteacherv3">Back to VibeClass</a>
+  <Link href="/onlineteacherv3">Back to VibeSchool Pro</Link>
   <h1>Publishing</h1>
   <nav aria-label="Publishing" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
    {(['discover','mine','saved'] as Tab[]).filter(t=>t==='discover'||owner).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>{setTab(t);setOffset(0);setCreating(null)}}>{t==='discover'?'Discover':t==='mine'?'My publications':'Saved'}</button>)}
   </nav>
   {owner?<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
-   <a href="/onlineteacherv3/publishing/minis">Create Mini</a>
+   <Link href="/onlineteacherv3/publishing/minis">Create Mini</Link>
    {(['ebook','guide','article','video'] as ProKind[]).map(k=><button key={k} type="button" disabled={busy} onClick={()=>{operation.current=null;setTitle('');setDescription('');setVideo('');setCreating(k)}}>Create {labels[k]}</button>)}
-  </div>:<p><a href="/onlineteacherv3">Sign in with Google</a> to create or save.</p>}
+  </div>:<p><Link href="/onlineteacherv3">Sign in with Google</Link> to create or save.</p>}
   {creating&&<form onSubmit={e=>{e.preventDefault();void create()}} style={{display:'grid',gap:10,maxWidth:560,background:'white',padding:16,border:'1px solid #d8e2f1'}}>
     <h2>New {labels[creating]}</h2>
     <label>Title <input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/></label>
@@ -93,9 +94,9 @@ export function ProPublishingPanel({owner}:{owner:string|null}){
     <small>{labels[item.kind]}{tab==='mine'?' · '+item.status:''}</small>
     <h2 style={{overflowWrap:'anywhere'}}>{item.title}</h2><p style={{overflowWrap:'anywhere'}}>{item.description.slice(0,220)}</p>
     <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-     {item.readHref&&<><a href={item.readHref}>Read</a><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
-     {tab==='mine'&&item.editHref&&<a href={item.editHref}>Edit draft</a>}
-     {tab==='mine'&&item.kind==='mini'&&<a href="/onlineteacherv3/publishing/minis">Manage Mini</a>}
+     {item.readHref&&<><Link href={item.readHref}>Read</Link><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
+     {tab==='mine'&&item.editHref&&<Link href={item.editHref}>Edit draft</Link>}
+     {tab==='mine'&&item.kind==='mini'&&<Link href="/onlineteacherv3/publishing/minis">Manage Mini</Link>}
      {tab==='mine'&&item.status==='published'&&['guide','article','video'].includes(item.kind)&&<button disabled={busy} type="button" onClick={()=>void revision(item)}>Create revision</button>}
     </div>
    </article>)}
