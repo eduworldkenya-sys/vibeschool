@@ -1,5 +1,22 @@
 [
   {
+    "missionId": "CYBORG-20261201220937-c83245",
+    "runId": "cfb31113-7db8-4a59-8650-181f64046d81",
+    "paths": [
+      ".github/workflows/v3-ads-intelligence.yml",
+      "app/api/onlineteacherv3/ads/route.ts",
+      "app/api/onlineteacherv3/intelligence/route.ts",
+      "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
+      "lib/vibe-intelligence/v3Discovery.ts",
+      "scripts/test-v3-ads-intelligence.mjs",
+      "supabase/migrations/20261201220900_vibe_online_intelligence_adult_guard.sql",
+      "supabase/migrations/20261201221000_vibeads.sql",
+      "supabase/migrations/20261201221100_v3_discovery_intelligence.sql"
+    ],
+    "acquiredAt": "2026-12-01T22:10:02.306Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261201151434-493a35",
     "runId": "2b9195a9-592f-4e10-afd9-14b4c67dd017",
     "paths": [
