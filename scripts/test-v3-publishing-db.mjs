@@ -28,11 +28,11 @@ try{
  create table public.fixture_revisions(publication_id uuid,operation text);
  create table public.vibe_workspace_items(viewer_id uuid,publication_id uuid,item_type text,chapter_id uuid,payload jsonb);
  create unique index fixture_save_unique on public.vibe_workspace_items(viewer_id,publication_id) where item_type='publication_save';
- create function public.post_secondary_publication_visible(uuid) returns boolean language sql as $select true$;
+ create function public.post_secondary_publication_visible(uuid) returns boolean language sql as $$select true$$;
  -- Disposable Mini fixture: existing identity clearance and scanner are represented
  -- by explicit fixtures, never used to approve real content.
- create function public.mini_creator_can_submit(uuid) returns boolean language sql as $select $1 is not null$;
- create function public.mini_active_account(uuid) returns boolean language sql as $select $1 is not null$;
+ create function public.mini_creator_can_submit(uuid) returns boolean language sql as $$select $1 is not null$$;
+ create function public.mini_active_account(uuid) returns boolean language sql as $$select $1 is not null$$;
  create table public.mini_lessons(id uuid primary key,creator_id uuid not null,title text,body text,subject text,tags text[],quiz_question text,quiz_options text[],quiz_correct smallint,quiz_explanation text,cover_path text,slide_deck jsonb,audio_path text,audio_sha256 text,status text,publication_method text,reviewed_at timestamptz,published_at timestamptz,moderation_note text,updated_at timestamptz default clock_timestamp());
  alter table public.mini_lessons enable row level security;
  grant select on public.mini_lessons to anon,authenticated;
@@ -40,9 +40,9 @@ try{
  create policy mini_owner_read on public.mini_lessons for select to authenticated using(creator_id=auth.uid());
  create policy mini_public_read on public.mini_lessons for select to anon,authenticated using(status='approved');
  create policy mini_owner_edit on public.mini_lessons for update to authenticated using(creator_id=auth.uid() and status in ('draft','pending')) with check(creator_id=auth.uid() and status in ('draft','pending'));
- create function public.mini_slide_deck_immutable() returns trigger language plpgsql as $begin if old.slide_deck is distinct from new.slide_deck then raise exception 'immutable';end if;return new;end$;
+ create function public.mini_slide_deck_immutable() returns trigger language plpgsql as $$begin if old.slide_deck is distinct from new.slide_deck then raise exception 'immutable';end if;return new;end$$;
  create trigger fixture_mini_immutable before update on public.mini_lessons for each row execute function public.mini_slide_deck_immutable();
- create function public.fixture_mini_timestamp() returns trigger language plpgsql as $begin new.updated_at=clock_timestamp();return new;end$;
+ create function public.fixture_mini_timestamp() returns trigger language plpgsql as $$begin new.updated_at=clock_timestamp();return new;end$$;
  create trigger fixture_mini_timestamp before update on public.mini_lessons for each row execute function public.fixture_mini_timestamp();
  create function public.hq_require_policy_enabled(product text,setting text) returns void language plpgsql as $$begin return;end$$;
  create function public.publication_release_fingerprint(p_id uuid) returns text language sql stable as $$select md5(title||':'||status) from public.vibe_publications where id=p_id$$;

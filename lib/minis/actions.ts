@@ -169,7 +169,7 @@ export async function submitMini({
   const content={title:cleanTitle,body:cleanBody,subject,tags,quiz_question:question,quiz_options:options,quiz_correct:correct,quiz_explanation:explanation,cover_path:coverPath}
   const {data:submitted,error:publishError}=edit
     ?await supabase.rpc('mini_update_pro_draft',{p_id:edit.id,p_revision:edit.revision,p_content:{...content,slide_deck:slides??null,audio_path:audioPath},p_submit:!saveDraft})
-    :await supabase.from('mini_lessons').insert({creator_id:userId,...content,...(slides?{slide_deck:slides}:{}),...(audioPath?{audio_path:audioPath}:{}),status: 'pending',...(saveDraft?{status:'draft'}:{}),request_id:requestId??null}).select('id').single()
+    :await supabase.from('mini_lessons').insert({creator_id:userId,...content,...(slides?{slide_deck:slides}:{}),...(audioPath?{audio_path:audioPath}:{}),status: 'pending',...(saveDraft?{status:'draft'}:{}),request_id: requestId ?? null}).select('id').single()
 
   if (publishError || !submitted?.id) {
     // Best-effort rollback of an unused, private file; the DB stays fail-closed.
