@@ -226,13 +226,13 @@ function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:Board
   <label>List<select value={style.list??'none'} disabled={disabled} onChange={event=>format({list:event.target.value as BoardTextStyle['list']})}>{BOARD_TEXT_LISTS.map(list=><option key={list}>{list}</option>)}</select></label>
  </div>
 }
-type ObjectBoardProps={value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;labTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
+type ObjectBoardProps={studioToolRequest?:{category:CanvasCategory;serial:number};value:string;page:number;total:number;onChange:(value:string)=>void;disabled:boolean;onUndo:()=>void;onRedo:()=>void;canUndo:boolean;canRedo:boolean;allowAdjustable?:boolean;allowInstruments?:boolean;allowRoomPhotos?:boolean;floatingTools?:boolean;labTools?:boolean;toolsHost?:HTMLElement|null;roomId?:string;roomStatus?:'active'|'paused'|'ended'}
 export function ObjectBoard(props:ObjectBoardProps){
  const doc=boardFromLegacy(props.value,props.page,props.total)
  if(!doc)return <p role="alert">This saved board could not be opened. Its contents have been preserved.</p>
  return <EditableObjectBoard {...props} doc={doc}/>
 }
-function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,labTools=false,toolsHost,roomId,roomStatus,doc}:ObjectBoardProps&{doc:BoardDocument}){
+function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo,canRedo,allowAdjustable=false,allowInstruments=allowAdjustable,allowRoomPhotos=allowAdjustable,floatingTools=false,labTools=false,toolsHost,roomId,roomStatus,doc,studioToolRequest}:ObjectBoardProps&{doc:BoardDocument}){
  const [tool,setTool]=useState<Tool>(labTools?'select':'pen'),[color,setColor]=useState<BoardColor>(BOARD_COLORS[0]),[width,setWidth]=useState(3),[selectionIds,setSelectionIds]=useState<string[]>([]),[message,setMessage]=useState(''),[preview,setPreview]=useState<BoardDocument|null>(null),[zoom,setZoom]=useState(1),[pan,setPan]=useState<Point>({x:0,y:0}),[text,setText]=useState(''),[diagram,setDiagram]=useState(BOARD_DIAGRAMS[0])
  const [category,setCategory]=useState<CanvasCategory>('select')
  const [contextOpen,setContextOpen]=useState(false)
@@ -673,6 +673,9 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(next==='instruments')setTool('diagram')
   if(next==='media'){setTool('select');setPhotoPicker(true)}
  }
+ const chooseCategoryRef=useRef(chooseCategory)
+ chooseCategoryRef.current=chooseCategory
+ useEffect(()=>{if(studioToolRequest&&!disabled)chooseCategoryRef.current(studioToolRequest.category)},[studioToolRequest,disabled])
  const textTarget=inlineTextObject??selectedObject
  const actualCategory=inlineTextObject||selectedObject?.kind==='text'&&category==='select'?'text':category
  const labContext=contextOpen||inlineTextObject?actualCategory==='text'?<>
