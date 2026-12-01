@@ -216,6 +216,14 @@ type LiveDatabase = Omit<Database, 'public'> & {
       vibechat_search_handles: { Args: { p_query: string }; Returns: { handle: string; display_name: string; account_role: string; avatar_url: string | null; username: string | null }[] }
       vibechat_open_or_request_contact: { Args: { p_handle: string }; Returns: string | null }
       vibechat_request_contact: { Args: { p_handle: string }; Returns: string }
+      vibezone_list_opportunities: { Args: { p_kind?: string | null; p_query?: string; p_limit?: number; p_offset?: number }; Returns: { id: string; kind: string; title: string; details: string; expertise: string; owner_username: string | null; status: string; created_at: string; updated_at: string; published_at: string | null; is_owner: boolean; is_saved: boolean }[] }
+      vibezone_list_saved_opportunities: { Args: { p_limit?: number; p_offset?: number }; Returns: { id: string; kind: string; title: string; details: string; expertise: string; owner_username: string | null; status: string; created_at: string; updated_at: string; published_at: string | null; is_owner: boolean; is_saved: boolean }[] }
+      vibezone_create_opportunity: { Args: { p_expected_owner_id: string; p_request_id: string; p_kind: string; p_title: string; p_details: string; p_expertise?: string; p_publish?: boolean; p_confirmed?: boolean }; Returns: string }
+      vibezone_update_opportunity: { Args: { p_expected_owner_id: string; p_id: string; p_kind: string; p_title: string; p_details: string; p_expertise: string }; Returns: boolean }
+      vibezone_publish_opportunity: { Args: { p_expected_owner_id: string; p_id: string; p_confirmed: boolean }; Returns: boolean }
+      vibezone_close_opportunity: { Args: { p_expected_owner_id: string; p_id: string; p_confirmed: boolean }; Returns: boolean }
+      vibezone_set_opportunity_saved: { Args: { p_opportunity_id: string; p_saved: boolean }; Returns: boolean }
+      vibezone_contact_opportunity: { Args: { p_opportunity_id: string }; Returns: string | null }
       vibechat_my_contacts: { Args: Record<never, never>; Returns: { id: string; name: string; avatar_url: string | null; handle: string; direction: 'incoming' | 'outgoing'; status: 'pending' | 'accepted' | 'declined'; thread_id: string | null; created_at: string }[] }
       get_my_auth_access_state: { Args: Record<never, never>; Returns: { authenticated: boolean; role: string | null; account_status: string | null; is_anonymized: boolean; profile_complete?: boolean } }
       vibechat_my_inbox_state: { Args: Record<never, never>; Returns: { kind: 'vc' | 'tuition' | 'group'; room_id: string; updated: string | null; preview: string | null; unread: number; latest_incoming_id: string | null; latest_incoming_at?: string | null; muted?: boolean; peer_online: boolean; peer_delivered_at: string | null; peer_read_at: string | null }[] }
