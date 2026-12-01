@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
   const requestedRole = safeRequestedRole(searchParams.get('role'))
   // Standalone VibeClass reuses authentication without granting a school role.
   const onlineDestination = next && (
-    next === '/onlineteacherv1' || next === '/onlineteacherv1/join' ||
+    next === '/onlineteacherv3' || next === '/onlineteacherv1' || next === '/onlineteacherv1/join' ||
     /^\/onlineteacherv1\/join\?room=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(next)
   ) ? next : null
   const intent = safeIntent(searchParams.get('intent'))
