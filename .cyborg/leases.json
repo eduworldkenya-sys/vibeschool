@@ -76,7 +76,8 @@
       "supabase/migrations/20261201214122_pro_professional_portfolio.sql"
     ],
     "acquiredAt": "2026-12-01T21:46:07.939Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:49:53.027Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201215152-363bc8",
@@ -86,6 +87,7 @@
       "supabase/migrations/20261201215132_pro_viberequests_resolution.sql"
     ],
     "acquiredAt": "2026-12-01T21:51:52.208Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:49:53.369Z",
+    "releaseReason": "explicit-release"
   }
 ]
