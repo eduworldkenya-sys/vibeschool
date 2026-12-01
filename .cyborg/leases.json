@@ -76,7 +76,8 @@
       "supabase/migrations/20261201220431_pro_vibecommunities.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:02.783Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:28:14.520Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201220503-95fdfb",
@@ -96,7 +97,8 @@
       "supabase/migrations/20261201220436_pro_vibepods.sql"
     ],
     "acquiredAt": "2026-12-01T22:05:03.669Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-01T22:28:14.690Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261201220503-f45a63",
