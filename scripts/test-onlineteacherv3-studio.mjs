@@ -180,3 +180,14 @@ test('actual canonical materials SQL retains slides, boards, private notes and o
     await assert.rejects(runStudioCommand({...save,revision:1},transport(outsider)),/not_authorized|not_found|material_missing|teacher_required|access|required/)
   }finally{await db.close()}
 })
+
+test('approved Studio attaches an immutable resource without changing private notes',async()=>{
+ const {v3SetSlideResource,v3SlideResource,v3SlideProjection}=await import('../lib/onlineteacherv3/studio-materials-model.mjs')
+ const ref={hash:'a'.repeat(64),mime:'application/pdf'}
+ const slide={title:'Lesson',body:'Content',notes:'Private teacher note',minutes:3}
+ v3SetSlideResource(slide,ref)
+ assert.deepEqual(v3SlideResource(slide),ref)
+ const stored=JSON.parse(v3SlideProjection(slide,x=>x).notes.slice(13))
+ assert.equal(stored.text,'Private teacher note');assert.equal(stored.minutes,3);assert.deepEqual(stored.file,ref)
+ assert.throws(()=>v3SetSlideResource(slide,{hash:'../bad',mime:'text/html'}),/Invalid private resource/)
+})
