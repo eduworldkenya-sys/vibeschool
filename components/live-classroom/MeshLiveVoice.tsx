@@ -163,7 +163,6 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     let reconnectTimer: ReturnType<typeof setTimeout> | undefined
     let networkInterrupted = !navigator.onLine
     let lease: ReturnType<typeof setTimeout> | undefined
-    let meterTimer: ReturnType<typeof setInterval> | undefined
     let learnerSender: RTCRtpSender | undefined
 
     const request = async (action: Action, edge?: Peer, sdp?: string, detached = false) => {
@@ -296,7 +295,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       })
     }
 
-    meterTimer=setInterval(()=>{
+    const meterTimer=setInterval(()=>{
       if(lifetime.signal.aborted||!teacher)return
       let detected:string|null=null
       for(const edge of peers.values()){
