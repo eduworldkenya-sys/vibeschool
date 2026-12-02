@@ -4,7 +4,7 @@ import {supabase} from '@/lib/supabase'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
 import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,privateFileSignature as signature,readPrivateFile} from '@/lib/live/private-file.mjs'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
-import {slidePreparedImages} from './LiveBoardProtocol'
+import {boardPreparedImages,slidePreparedImages} from './LiveBoardProtocol'
 import styles from './LiveClassFiles.module.css'
 
 const sourceBucket=PRIVATE_FILE_BUCKET,roomBucket='vibe-live-private'
@@ -23,6 +23,12 @@ export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){
  const refs=slides.flatMap(s=>{const f=studioFile(s);return [...(f?[f]:[]),...slidePreparedImages(s.body)]})
+ await validatePreparedReferences(refs)
+}
+export async function validateStudioBoardFiles(pages:readonly string[]){
+ await validatePreparedReferences(boardPreparedImages(pages))
+}
+async function validatePreparedReferences(refs:readonly StudioFileRef[]){
  if(!refs.length)return
  const ownerId=await owner()
  for(const ref of new Map(refs.map(f=>[f.hash+':'+f.mime,f])).values()){

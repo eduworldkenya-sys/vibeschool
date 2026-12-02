@@ -302,7 +302,6 @@
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
@@ -310,6 +309,31 @@
       "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202090515-6393a8",
+    "runId": "cd6cf3db-f357-479a-99db-f4b4a7ee89ac",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".github/workflows/live-classroom-pilot.yml",
+      "app/api/onlineteacherv3/studio/route.ts",
+      "components/live-classroom/LiveBoardProtocol.ts",
+      "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "components/live-classroom/LiveStudioRehearsal.tsx",
+      "components/live-classroom/LiveTeachingLibrary.tsx",
+      "components/live-classroom/VibeStudioPro.module.css",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/live-classroom-test-fixture.mjs",
+      "scripts/test-live-classroom-pilot.mjs",
+      "scripts/test-live-studio-autosave-regression.mjs",
+      "scripts/test-live-vibestudio-persistence.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "supabase/migrations/20261202140000_live_vibestudio_board_materials.sql"
+    ],
+    "acquiredAt": "2026-12-02T09:10:46.646Z",
     "releasedAt": null
   }
 ]

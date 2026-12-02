@@ -23,7 +23,7 @@ try{
  insert into public.profiles(id,role) values ('${school}','teacher'),('${physical}','teacher'),('${creator}',null),('${restricted}',null),('${other}',null);
  insert into public.mini_creator_clearances values ('${creator}','1990-01-01',null);
  `)
- for(const file of ['supabase/migrations/20261104102630_vibetutor_core.sql','supabase/migrations/20261119111134_vibeme_character_projection.sql','supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql'])await db.exec(readFileSync(file,'utf8'))
+ for(const file of ['supabase/migrations/20261104102630_vibetutor_core.sql','supabase/migrations/20261119111134_vibeme_character_projection.sql','supabase/migrations/20261202072809_online_creator_publication_prerequisite.sql'])await db.exec(readFileSync(file,'utf8'))
  await db.exec(`insert into public.vibetutor_tutors(profile_id,display_name,teaching_mode,status,phone) values ('${school}','Existing tutor','either','published','private-school-phone'),('${physical}','Physical tutor','physical','published','private-phone');`)
  async function as(role,uid,callback){
   await db.exec(`set role ${role};select set_config('request.jwt.claim.sub','${uid||''}',false)`)
@@ -116,7 +116,7 @@ try{
 
  create function vibe_live.host_allowed(p_host uuid,p_mode text,p_class uuid,p_school uuid,p_group uuid) returns boolean language sql stable as $gate$ select exists(select 1 from public.profiles where id=p_host and account_status='active' and not is_anonymized) and p_mode='open' and p_class is null and p_school is null and p_group is null $gate$;
  `)
- await db.exec(readFileSync('supabase/migrations/20261202055838_online_scheduling_appointments.sql','utf8'))
+ await db.exec(readFileSync('supabase/migrations/20261202072856_online_scheduling_appointments.sql','utf8'))
  const schedule=async(action,event=null,payload={})=>(await db.query('select public.vibetutor_online_schedule($1,$2,$3::jsonb) as result',[action,event,JSON.stringify(payload)])).rows[0].result
  const upcoming=async()=>(await db.query('select id from public.vibetutor_online_upcoming_classes')).rows.map(r=>r.id)
  const future=new Date(Date.now()+86400000),end=new Date(+future+3600000)
