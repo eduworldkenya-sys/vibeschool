@@ -1,5 +1,6 @@
 import {decodeBoard, encodeBoard} from '../../components/live-classroom/LiveBoardProtocol.ts'
 import {decodeSlide, encodeSlide, validSlide, visualSlidePayload, visualSlideBody, hasRoomPhotoReferences, studioFile, studioResource, type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
+import {liveAnswerChoices} from '../live/learnerActivity.ts'
 
 type RecordValue = Record<string, unknown>
 export type StudioInvoke = (action:string, room:string|null, version:number|null, payload:RecordValue)=>Promise<unknown>
@@ -53,7 +54,7 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
   return encoded
 }
-const roomActions=new Set(['get','workspace_get','workspace_save','publish_slide','publish_board','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+const roomActions=new Set(['get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
 export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<unknown>{
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
@@ -83,6 +84,31 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
   // Refuse school, tuition, and non-host room mutations even if the caller has other roles.
   if(current.id!==room||current.mode!=='open'||current.teacher!==true)throw new StudioCommandError('Open classroom access required.',403)
   if(action==='get')return current
+  if(action==='activity_get')return current
+  if(action==='activity_start'){
+    const prompt=current.prompt&&typeof current.prompt==='object'&&!Array.isArray(current.prompt)?current.prompt as RecordValue:null
+    const kind=b.kind,body=typeof b.body==='string'?b.body.trim():''
+    const answerKey=b.answerKey===null?null:typeof b.answerKey==='string'?b.answerKey.trim():undefined
+    if(current.status!=='active')throw new StudioCommandError('Resume the classroom before launching an activity.',409)
+    if(kind!=='quiz'&&kind!=='poll')throw new StudioCommandError('Choose a supported activity type.')
+    const choices=liveAnswerChoices(body)
+    if(body.length>4000||choices.length<2)throw new StudioCommandError('Add a question and at least two options.')
+    if(kind==='quiz'&&(typeof answerKey!=='string'||!choices.some(choice=>choice.value===answerKey)))throw new StudioCommandError('Choose a correct quiz option.')
+    if(kind==='poll'&&answerKey!==null)throw new StudioCommandError('Polls do not have a correct answer.')
+    if(answerKey!==null&&answerKey!==undefined&&answerKey.length>2000)throw new StudioCommandError('Invalid answer key.')
+    const requestId=uuid(b.requestId)
+    const samePrompt=prompt&&prompt.kind===kind&&prompt.body===body&&prompt.answerKey===(answerKey??null)&&!prompt.revealed
+    if(samePrompt)return current
+    return call('publish',room,integer(b.version,0,2147483647),{kind,body,answerKey:answerKey??null,requestId})
+  }
+  if(action==='activity_end'){
+    const version=integer(b.version,0,2147483647)
+    if(version!==current.version)throw new StudioCommandError('Classroom or activity changed. Refresh before retrying.',409)
+    const prompt=current.prompt&&typeof current.prompt==='object'&&!Array.isArray(current.prompt)?current.prompt as RecordValue:null
+    if(!prompt||!['quiz','poll','exercise'].includes(String(prompt.kind)))throw new StudioCommandError('There is no live activity to end.',409)
+    if(prompt.revealed)return current
+    return call('reveal',room,version)
+  }
   if(action==='chat_list'||action==='wait_list')return call(action,room)
   if(action==='chat_toggle'){
     if(typeof b.enabled!=='boolean')throw new StudioCommandError('Invalid chat setting.')
