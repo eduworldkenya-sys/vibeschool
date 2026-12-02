@@ -15,11 +15,21 @@ export async function GET(req: NextRequest) {
     const username = req.nextUrl.searchParams.get('username')?.trim().replace(/^@/, '')
     if (username !== undefined && username !== null) {
       if (!usernamePattern.test(username)) return failure('Invalid username.')
-      const { data, error } = await client.rpc('global_get_public_professional_profile', { p_username: username })
-      if (error) return failure('Professional profiles are temporarily unavailable.', 503)
+      const [{ data, error }, { data: details, error: detailsError }] = await Promise.all([
+        client.rpc('global_get_public_professional_profile', { p_username: username }),
+        client.rpc('global_get_public_professional_details', { p_username: username }),
+      ])
+      if (error || detailsError) return failure('Professional profiles are temporarily unavailable.', 503)
       const profile = Array.isArray(data) ? data[0] : data
       if (!profile) return failure('This professional profile is private or unavailable.', 404)
-      return reply({ ok: true, profile })
+      const detail = Array.isArray(details) ? details[0] : details
+      return reply({ ok: true, profile: {
+        ...profile,
+        qualifications: detail?.qualifications || '',
+        subjects: detail?.subjects || '',
+        publications: Array.isArray(detail?.publications) ? detail.publications : [],
+        is_owner: detail?.is_owner === true,
+      } })
     }
     const query = (req.nextUrl.searchParams.get('q') || '').trim().slice(0, 80)
     const { data, error } = await client.rpc('global_discover_professional_profiles', {

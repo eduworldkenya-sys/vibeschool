@@ -45,6 +45,8 @@ export async function POST(req: NextRequest) {
       const p = body.professional
       if (!p || typeof p !== 'object' || Array.isArray(p) ||
         typeof p.headline !== 'string' || p.headline.length > 100 ||
+        typeof p.qualifications !== 'string' || p.qualifications.length > 500 ||
+        typeof p.subjects !== 'string' || p.subjects.length > 300 ||
         typeof p.skills !== 'string' || p.skills.length > 250 ||
         typeof p.location !== 'string' || p.location.length > 80 ||
         typeof p.available !== 'boolean' || typeof p.rate !== 'string' || p.rate.length > 80 ||
@@ -64,12 +66,14 @@ export async function POST(req: NextRequest) {
       const publicName = account.name.trim()
       if (p.publicProfile && publicName.length < 2) return failure('Add a public name before showing your profile in People.', 409)
       const contactPattern = /(?:[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})|(?:\+?\d[\d\s().-]{7,}\d)/i
-      if (p.publicProfile && [publicName, p.headline, p.skills, p.rate, p.link].some(value => contactPattern.test(value)))
+      if (p.publicProfile && [publicName, p.headline, p.qualifications, p.subjects, p.skills, p.location, p.rate, p.link].some(value => contactPattern.test(value)))
         return failure('Remove email addresses or phone numbers from fields shown in People.', 400)
       const fields = {
         username,
         professional_public: p.publicProfile,
         professional_headline: p.headline.trim() || null,
+        professional_qualifications: p.qualifications.trim() || null,
+        professional_subjects: p.subjects.trim() || null,
         professional_skills: p.skills.trim() || null,
         professional_location: p.location.trim() || null,
         professional_available: p.available,
@@ -86,7 +90,8 @@ export async function POST(req: NextRequest) {
         { ...profileFields, profile_id: account.id }, { onConflict: 'profile_id' })
       if (error) return failure('Professional profile could not be saved.', 503)
       return reply({ ok: true, professional: {
-        headline: p.headline.trim(), skills: p.skills.trim(), location: p.location.trim(),
+        headline: p.headline.trim(), qualifications: p.qualifications.trim(), subjects: p.subjects.trim(),
+        skills: p.skills.trim(), location: p.location.trim(),
         available: p.available, rate: p.rate.trim(), publicProfile: p.publicProfile, link: link || '',
       } })
     }

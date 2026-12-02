@@ -7,19 +7,39 @@ import {useGlobalAuth} from '@/components/global/shared/GlobalAuthContext';
 type Profile={profile_id:string;username:string;display_name:string;bio:string|null;avatar_url:string|null;role_label:string|null;county:string|null;institution:string|null;follower_count:number|null;following_count:number|null;is_following:boolean};
 type Item={id:string;kind:string;title:string;description?:string|null;view_count?:number;href?:string};
 type Content={posts:Item[];resources:Item[];videos:Item[];activity:{kind:string;title:string;created_at:string}[]};
+type Professional={username:string;headline:string|null;qualifications:string;subjects:string;skills:string|null;available:boolean;rate:string|null;link:string|null;is_following:boolean;is_owner:boolean;publications:Item[]};
+type PortfolioItem={id:string;kind:string;title:string;description:string;publication_id:string|null};
 const MUTED='rgba(255,255,255,.58)',ACCENT='#CCFF00',BORDER='1px solid rgba(255,255,255,.09)';
 
 export default function PublicGlobalProfilePage(){
  const {username}=useParams<{username:string}>(),router=useRouter(),{isLoggedIn,userId}=useGlobalAuth();
  const [profile,setProfile]=useState<Profile|null>(null),[content,setContent]=useState<Content|null>(null);
+ const [professional,setProfessional]=useState<Professional|null>(null),[portfolio,setPortfolio]=useState<PortfolioItem[]>([]),[contactBusy,setContactBusy]=useState(false);
  const [tab,setTab]=useState<'Posts'|'Resources'|'Videos'|'About'|'Activity'>('Posts');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
  useEffect(()=>{let active=true;async function load(){
-  const [p,c]=await Promise.all([supabase.rpc('global_get_public_profile',{p_username:username}),supabase.rpc('global_get_public_profile_content',{p_username:username})]);
+  const [p,c,professionalResponse]=await Promise.all([
+   supabase.rpc('global_get_public_profile',{p_username:username}),
+   supabase.rpc('global_get_public_profile_content',{p_username:username}),
+   fetch('/api/onlineteacherv3/people?username='+encodeURIComponent(username),{cache:'no-store'}).then(async response=>response.ok?await response.json():null).catch(()=>null),
+  ]);
   if(!active)return;
-  if(p.error||!p.data?.length||c.error||!c.data){setError('This profile is private or does not exist.');setLoading(false);return}
-  setProfile(p.data[0] as Profile);setContent(c.data as Content);setLoading(false);
- }load().catch(()=>{if(active){setError('Could not load this profile.');setLoading(false)}});return()=>{active=false}},[username]);
+  const pro=professionalResponse?.ok===true?professionalResponse.profile as Professional:null;
+  if(pro)setProfessional(pro);
+  if(!p.error&&p.data?.length&&!c.error&&c.data){
+   setProfile(p.data[0] as Profile);
+   const existing=c.data as Content,existingResources=Array.isArray(existing.resources)?existing.resources:[],proItems=pro?.publications||[];
+   setContent({...existing,resources:[...existingResources,...proItems.filter(item=>!existingResources.some(x=>x.id===item.id))]});
+  }else if(pro){
+   setProfile({profile_id:pro.is_owner?userId||'':'',username:pro.username,display_name:professionalResponse.profile.display_name||'VibeSchool professional',bio:null,avatar_url:professionalResponse.profile.avatar_url||null,role_label:pro.headline,county:null,institution:null,follower_count:null,following_count:null,is_following:pro.is_following});
+   setContent({posts:[],resources:pro.publications||[],videos:[],activity:[]});
+  }else{setError('This profile is private or does not exist.');setLoading(false);return}
+  if(pro){
+   const response=await fetch('/api/onlineteacherv3/portfolio?username='+encodeURIComponent(username),{cache:'no-store'}).catch(()=>null);
+   if(response?.ok){const body=await response.json();if(active&&body.ok===true&&Array.isArray(body.items))setPortfolio(body.items as PortfolioItem[])}
+  }
+  setLoading(false);
+ }load().catch(()=>{if(active){setError('Could not load this profile.');setLoading(false)}});return()=>{active=false}},[username,userId]);
  async function follow(){if(!profile||busy)return;if(!isLoggedIn||!userId){router.push('/global/signup');return}setBusy(true);setError('');
   const {error:e}=await supabase.rpc(profile.is_following?'global_unfollow_profile':'global_follow_profile',{p_username:username});
   if(e)setError(e.message||'Could not update follow status.');
@@ -27,6 +47,18 @@ export default function PublicGlobalProfilePage(){
   setBusy(false);
  }
  async function share(){try{if(navigator.share)await navigator.share({title:profile?.display_name||'VibeSchool profile',url:window.location.href});else if(navigator.clipboard)await navigator.clipboard.writeText(window.location.href);else setError('Sharing is not available on this device.')}catch{/* dismissed */}}
+ async function contactProfessional(){
+  if(!professional||contactBusy)return;
+  if(!userId){router.push('/onlineteacherv3');return}
+  setContactBusy(true);setError('');
+  try{
+   const response=await fetch('/api/vibechat/pro',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'open',handle:'@'+professional.username,expectedId:userId})});
+   const result=await response.json();
+   if(!response.ok||result.ok!==true||typeof result.data?.id!=='string')throw Error(result.message||'VibeChat could not open this contact.');
+   router.push('/vibechat?from=online-teacher&thread=vc:'+encodeURIComponent(result.data.id));
+  }catch(e){setError(e instanceof Error?e.message:'VibeChat is temporarily unavailable. Please retry.')}
+  finally{setContactBusy(false)}
+ }
  if(loading)return <div style={{minHeight:'60dvh',display:'grid',placeItems:'center',color:ACCENT}}>Loading profile…</div>;
  if(!profile||!content)return <main style={{minHeight:'60dvh',display:'grid',placeItems:'center',textAlign:'center',color:'#fff',padding:24}}><div><h1>Profile unavailable</h1><p style={{color:MUTED}}>{error}</p><button onClick={()=>router.push('/global')} style={{background:ACCENT,border:0,borderRadius:9,padding:'11px 18px',fontWeight:800}}>Explore VibeSchool</button></div></main>;
  const list=tab==='Posts'?content.posts:tab==='Resources'?content.resources:tab==='Videos'?content.videos:[];
@@ -37,6 +69,17 @@ export default function PublicGlobalProfilePage(){
    <div style={{minWidth:0,flex:1}}><h1 style={{fontSize:21,fontWeight:850,margin:0}}>{profile.display_name}</h1><div style={{color:MUTED,fontSize:12,marginTop:4}}>@{profile.username}</div><div style={{color:MUTED,fontSize:12,marginTop:3}}>{[profile.role_label,profile.county,profile.institution].filter(Boolean).join(' · ')}</div></div>
   </header>
   {profile.bio&&<p style={{color:'#e5e7eb',fontSize:14,lineHeight:1.6,margin:0}}>{profile.bio}</p>}
+  {professional&&<section aria-label="Professional profile" style={{display:'grid',gap:8,border:BORDER,borderRadius:12,padding:14,background:'#111827'}}>
+   <h2 style={{fontSize:15,margin:0}}>Professional profile</h2>
+   {professional.headline&&<p style={{margin:0}}>{professional.headline}</p>}
+   {professional.qualifications&&<p style={{color:MUTED,margin:0}}><strong style={{color:'#fff'}}>Qualifications:</strong> {professional.qualifications}</p>}
+   {professional.subjects&&<p style={{color:MUTED,margin:0}}><strong style={{color:'#fff'}}>Teaching subjects:</strong> {professional.subjects}</p>}
+   {professional.skills&&<p style={{color:MUTED,margin:0}}><strong style={{color:'#fff'}}>Skills:</strong> {professional.skills}</p>}
+   {professional.available&&<p style={{color:ACCENT,margin:0}}>Available for work</p>}
+   {professional.link&&<a href={professional.link} target="_blank" rel="noreferrer" style={{color:ACCENT}}>Public professional link</a>}
+   {portfolio.length>0&&<div><strong>Portfolio</strong>{portfolio.map(item=><div key={item.id} style={{color:MUTED,fontSize:12,marginTop:5}}>{item.title}{item.description?' · '+item.description:''}</div>)}</div>}
+   <button onClick={()=>void contactProfessional()} disabled={contactBusy||Boolean(userId&&userId===profile.profile_id)} style={{background:ACCENT,border:0,borderRadius:9,padding:'10px 14px',fontWeight:850,opacity:contactBusy||Boolean(userId&&userId===profile.profile_id)?0.65:1}}>{contactBusy?'Opening VibeChat…':userId&&userId===profile.profile_id?'Your profile':'Contact through VibeChat'}</button>
+  </section>}
   <div style={{display:'flex',gap:10,alignItems:'center'}}>
    <button onClick={follow} disabled={busy||userId===profile.profile_id} style={{flex:1,border:0,borderRadius:10,padding:12,background:profile.is_following?'#1a2235':ACCENT,color:profile.is_following?'#fff':'#090D16',fontWeight:850,opacity:busy||userId===profile.profile_id?0.6:1}}>{userId===profile.profile_id?'Your profile':busy?'Please wait…':profile.is_following?'Following':'Follow'}</button>
    <button onClick={share} style={{border:BORDER,borderRadius:10,padding:'11px 14px',background:'transparent',color:'#fff',fontWeight:700}}>Share</button>
