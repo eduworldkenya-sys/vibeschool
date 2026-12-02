@@ -650,6 +650,8 @@
       "lib/live/v3-join-route.mjs",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "scripts/sql/pro_vibecommunities_authorization.sql",
+      "scripts/sql/pro_vibepods_authorization.sql",
       "scripts/test-live-universal-viber.mjs",
       "scripts/test-onlineteacherv3-account.mjs",
       "scripts/test-signup-role-integrity.mjs",
