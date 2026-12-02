@@ -27,3 +27,39 @@ Reconciled against main `28c341d8039b5dc0df5f89286dc298191725e3a6`, including #2
 - **First classroom:** Use two separate accounts on independent networks; create/share an invitation, admit the Viber, verify two-way VibeMesh audio, slide/board sync, hand raise, speaking permissions and chat, interrupt/recover the connection, end class, and confirm history remains.
 
 Do not use sample content, simulated participants or simulated audio as acceptance evidence.
+
+## Permanent product acceptance coverage — #2323
+
+This section is the acceptance coverage register, not a release certification. Baseline: `fe94b583052a5d4b27952654b0b19794dd78407b` (2026-12-03 EAT). Current candidate and production evidence must remain separate. Each experience needs stable journey ID, environment, exact commit/deployment, fixture identity, browser assertions, expected API result, authoritative persistence/negative-path proof as applicable, severity, owner, and artifact. A local shell fixture does **not** prove real backend persistence. Missing evidence remains UNTESTED; failed runner is BLOCKED, not PASS.
+
+| Journey family | Acceptance requirement | Priority | Existing evidence / coordination | Current acceptance |
+|---|---|---|---|---|
+| Guest entry/navigation | Home, all 9 VibeZone tabs, sign-in display, go-live guard, desktop/mobile | P0/P1 | New bound-shell browser suite; #2319/#2321 public cutover | Production mobile Home→VibeZone observed; tab actions and desktop initially unverified |
+| Authentication / identity | OAuth return, authorized role, logout, account isolation | P0 | test-onlineteacherv3-account, test-v3-canonical-identity-db | UNTESTED authenticated production |
+| Discovery / following / search | Live and content listings, filters, search, follow/unfollow, save, error recovery | P1 | test-v3-discovery-shell; #2319 | UNTESTED functional and persistence |
+| Publishing | Create/edit/preview/publish/update/unpublish Mini, article, ebook, guide, resource, visibility | P1 | test-v3-publishing-db, test-v3-publishing-shell, #2272 | UNTESTED authenticated production |
+| Opportunities / requests | Post, edit, close, respond, contact, save; owner isolation | P1 | test-v3-viberequests, test-v3-opportunity-identity-recovery | UNTESTED |
+| People / profile / portfolio | Username, profile save, public visibility, ownership and metrics | P1 | test-v3-professional-metrics-db, test-v3-portfolio-frontend | UNTESTED |
+| Communities / podcasts | Create, join, moderate, post, record, publish, playback; permissions | P1 | test-v3-communities-frontend, existing podcast contracts | UNTESTED |
+| Personal workspace | Save/remove, history, notes, resource list/upload/rename/archive; cross-device | P0/P1 | test-onlineteacherv3-personal-workspace; #2311 | Signed-out Personal GET 401; authenticated UNTESTED |
+| Studio / Canvas | Save/autosave/reopen, conflict recovery, private notes, whiteboard, presentation handoff | P0 | test-v3-creator-browser, test-onlineteacherv3-studio; #2306/#2308 | In-memory materials fixture is NOT database proof; UNTESTED production |
+| Live classroom | Start/join/invite/admit/leave/rejoin/end/archive with two separate identities | P0 | test-live-classroom-browser; #2313/#2319 | UNTESTED authenticated production |
+| Audio / VibeMesh | Microphone, permissions, two-browser audio, reconnect, TURN relay, cleanup | P0 | test-live-mesh-browser; #2310 | UNTESTED production |
+| VibeChat | Two-account messages, typing, attachments, history, moderation, notifications | P0/P1 | test-v3-communication-browser, test-v3-communication-db; #2312 | UNTESTED production |
+| Recording | Start/pause/resume/stop/preview/save/discard, privacy and storage | P1 | test-v3-creator-tools; #2314 | UNTESTED production |
+| Scheduling / appointments | Create, change, cancel, accept/reject, reminders, authorized handoff | P1 | test-v3-scheduling-client, test-v3-scheduling-shell | UNTESTED |
+| Settings / safety / ads | Preferences, notifications, verification, report/block, authorized campaigns | P0/P1 | test-v3-ads-intelligence, #2312/#2276 | UNTESTED authenticated |
+| Resilience / layout | Console errors, network failures, keyboard, mobile overflow, offline and refresh | P1/P2 | Existing browser runners; new guest inventory | Initial broad Chromium run blocked by sandbox crash |
+
+The initial automated slice uses the existing pinned Playwright runner and approved HTML with all production shell bindings in a local read-only HTTP fixture. It clicks the actual guest controls, checks routes and selected tabs, checks the sign-in boundary and collects rendered control inventories, page errors, fixture requests, and explicit results for desktop and mobile. GitHub Actions artifact `v3-product-acceptance` is scoped to this browser fixture. It must not be used to mark database, authorization, production, or authenticated workflows as passed. Extend existing integration suites with isolated real database fixtures and owner/non-owner negative paths before closing each journey. No new paid testing service. Do not duplicate existing repair PRs.
+
+Initial production observations: public root and V3 returned 200; Personal GET rejected signed-out access with 401; Account and Studio GET returned 405 and empty POST returned 403. These do not establish full authorization. The raw approved source includes simulation actions and local persistence references; rendered behavior and authoritative data paths must be checked before classifying as failures. The existing V3 discovery binding constructs a legacy V1 join URL; coordinate the already active #2319/#2321 instead of introducing a duplicate fix.
+
+**Completion gate:** all applicable visible controls mapped to a journey; passing assertions on an exact head; applicable real API and database persistence plus negative-path tests; existing defect PR ownership preserved; production acceptance recorded separately. No claim of product-wide acceptance from this initial suite.
+
+### Recovery and verified fixture findings (3 December 2026 EAT)
+
+- #2322 owns the ongoing assurance work; PR #2324 recovered the original #2323 candidate without source changes. The machine-readable journey registry and coverage validator are the canonical mapping. The registry is not an exhaustive rendered-control inventory yet.
+- GitHub Actions run 46987223949 on candidate cd75016c: 27/28 guest browser cases passed, 1 desktop Home-to-VibeZone click failed because a hero section intercepted the control. The browser suite remains strict. Sandbox desktop crashes are BLOCKED, not product assertions. Local mobile 14/14 passed.
+- Isolated SQL fixtures: V3 identity provisioning passed; legacy adult open classroom admission test 1/1 passed; Studio contract/SQL 9/9; Studio persistence and autosave 9/9; Viber attendance evidence passed. These are fixture results, not signed-in production acceptance.
+- Universal admission actual SQL diagnostic: 3 PASS (legacy adult positive control, unapproved minor restriction, unrelated Teacher cannot admit), 2 FAIL (adult canonical profile-only and adult Teacher-as-Viber denied with live_not_authorized). No artificial student records created. P0 routed to #2319. Full admission, join, leave/rejoin, attendance/history and end with a canonical standalone account are still not established.
