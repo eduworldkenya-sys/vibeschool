@@ -39,6 +39,8 @@ test('reconnect preserves the invited room and rejects conflicting query values'
 })
 test('actual entry and callback reuse canonical account and classroom paths',()=>{
   const file=p=>readFileSync(p,'utf8')
+  assert.match(file('app/onlineteacherv3/join/page.tsx'),/client\.rpc\('vs_ensure_my_person_identity'\)/)
+  assert.match(file('app/onlineteacherv3/join/page.tsx'),/if\(identityError\|\|!person/)
   assert.match(file('app/onlineteacherv3/join/page.tsx'),/<LiveClassroom classId=\{null\} teacher=\{false\} back="\/onlineteacherv3" launchOnly/)
   assert.match(file('app/onlineteacherv3/join/JoinPanel.tsx'),/action:'login',next:classroomJoinHref\(room\)/)
   assert.match(file('app/api/onlineteacherv3/account/route.ts'),/normalizeJoinDestination\(body.next\)/)
