@@ -186,8 +186,17 @@
     "missionId": "CYBORG-20261202054400-cde51c",
     "runId": "671469e2-ee98-4433-9578-7122e2d500bf",
     "paths": [
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv1/marketplace/bookings/route.ts",
+      "app/api/onlineteacherv1/marketplace/schedule/route.ts",
+      "docs/vibetutor/online-booking.candidate.sql",
+      "docs/vibetutor/online-schedule.candidate.sql",
       "lib/onlineteacherv3/scheduling-client.mjs",
-      "scripts/test-v3-scheduling-client.mjs"
+      "scripts/test-v3-scheduling-client.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "scripts/test-vibetutor-online-room-integration.mjs",
+      "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
+      "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
     ],
     "acquiredAt": "2026-12-02T05:54:21.009Z",
     "releasedAt": null

@@ -22,13 +22,31 @@
   "scope": {
     "mission": [
       "lib/onlineteacherv3/scheduling-client.mjs",
-      "scripts/test-v3-scheduling-client.mjs"
+      "scripts/test-v3-scheduling-client.mjs",
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv1/marketplace/bookings/route.ts",
+      "app/api/onlineteacherv1/marketplace/schedule/route.ts",
+      "docs/vibetutor/online-booking.candidate.sql",
+      "docs/vibetutor/online-schedule.candidate.sql",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "scripts/test-vibetutor-online-room-integration.mjs",
+      "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
+      "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv1/marketplace/bookings/route.ts",
+      "app/api/onlineteacherv1/marketplace/schedule/route.ts",
+      "docs/vibetutor/online-booking.candidate.sql",
+      "docs/vibetutor/online-schedule.candidate.sql",
       "lib/onlineteacherv3/scheduling-client.mjs",
-      "scripts/test-v3-scheduling-client.mjs"
+      "scripts/test-v3-scheduling-client.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "scripts/test-vibetutor-online-room-integration.mjs",
+      "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
+      "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
     ]
   },
   "requirements": [
@@ -359,7 +377,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T05:44:00.697Z",
-  "updatedAt": "2026-12-02T05:54:21.011Z",
+  "updatedAt": "2026-12-02T05:58:50.558Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202054400-cde51c.ndjson",
   "activation": {
     "runtime": false,
@@ -368,5 +386,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "bae8e8be95c9182459671e5c6dc8170d2e95626291068418fdaea3d8c7b17b22"
+  "lastJournalHash": "5b41589279972215faef79c27c9b254cbcb793d0d1349db2b5214cf3c2daf963"
 }

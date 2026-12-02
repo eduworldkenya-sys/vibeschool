@@ -25,12 +25,15 @@ export async function POST(req:NextRequest){
   if(raw.length>4000)return reply({error:'Invalid request.'},400)
   let body:Record<string,unknown>
   try{body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))throw Error()}catch{return reply({error:'Invalid request.'},400)}
-  if(typeof body.action!=='string'||!['request','accept','decline','cancel'].includes(body.action)||typeof body.id!=='string'||!uuid.test(body.id))return reply({error:'Invalid booking.'},400)
+  if(typeof body.action!=='string'||!['request','accept','decline','cancel','reschedule'].includes(body.action)||typeof body.id!=='string'||!uuid.test(body.id))return reply({error:'Invalid booking.'},400)
   const title=typeof body.title==='string'?body.title.trim():''
-  const start=typeof body.starts_at==='string'?Date.parse(body.starts_at):NaN
-  const end=typeof body.ends_at==='string'?Date.parse(body.ends_at):NaN
-  if(body.action==='request'&&(!title||title.length>120||!Number.isFinite(start)||!Number.isFinite(end)||start<=Date.now()||end<=start||end-start>7200000))return reply({error:'Choose a future time and duration up to two hours.'},400)
-  const {data,error}=await db.rpc('vibetutor_online_booking',{p_action:body.action,p_id:body.id,p_payload:body.action==='request'?{title,starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()}: {}})
+  const explicitTime=(value:unknown)=>typeof value==='string'&&/T[0-9]{2}:[0-9]{2}.*(Z|[+-][0-9]{2}:[0-9]{2})$/.test(value)?Date.parse(value):NaN
+  const start=explicitTime(body.starts_at)
+  const end=explicitTime(body.ends_at)
+  if((body.action==='request'||body.action==='reschedule')&&((body.action==='request'&&(!title||title.length>120))||!Number.isFinite(start)||!Number.isFinite(end)||start<=Date.now()||end<=start||end-start>7200000))return reply({error:'Choose a future time and duration up to two hours.'},400)
+  if((body.action==='reschedule'||body.proposal_version!==undefined)&&(!Number.isSafeInteger(body.proposal_version)||Number(body.proposal_version)<1))return reply({error:'Refresh the appointment before responding.'},400)
+  const payload={...(body.action==='request'?{title}:{}),...(body.action==='request'||body.action==='reschedule'?{starts_at:new Date(start).toISOString(),ends_at:new Date(end).toISOString()}:{}),...(body.proposal_version!==undefined?{proposal_version:body.proposal_version}:{})}
+  const {data,error}=await db.rpc('vibetutor_online_booking',{p_action:body.action,p_id:body.id,p_payload:payload})
   if(error)return reply({error:error.code==='42501'?'This booking is unavailable to your account.':error.code==='23505'?'There is a conflicting appointment.':'Booking could not be saved.'},error.code==='42501'?403:409)
   return reply({ok:true,result:data})
  }catch{return reply({error:'Booking could not be saved.'},503)}
