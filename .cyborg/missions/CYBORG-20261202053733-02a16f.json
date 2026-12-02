@@ -30,13 +30,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-communities-frontend.yml",
-      "app/api/onlineteacherv3/communities/route.ts",
-      "lib/onlineteacherv3/communities-shell-binding.js",
-      "lib/onlineteacherv3/communities-shell-source.ts",
-      "scripts/test-v3-communities-frontend.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -440,7 +434,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T05:37:33.364Z",
-  "updatedAt": "2026-12-02T07:32:00.166Z",
+  "updatedAt": "2026-12-02T08:01:45.371Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202053733-02a16f.ndjson",
   "activation": {
     "runtime": false,
@@ -449,5 +443,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "7d7ce0fd6ea292baab65b2d2457661e9c38e07661b745a0914f1d41f7e86f30c"
+  "lastJournalHash": "97b84d312cef27912cb1420942b71d067c76335c230d1e1aa0f913726cdb9589"
 }

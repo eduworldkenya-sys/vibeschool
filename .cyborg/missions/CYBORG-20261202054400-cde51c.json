@@ -38,22 +38,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-scheduling.yml",
-      "app/api/onlineteacherv1/marketplace/bookings/route.ts",
-      "app/api/onlineteacherv1/marketplace/schedule/route.ts",
-      "docs/vibetutor/online-booking.candidate.sql",
-      "docs/vibetutor/online-schedule.candidate.sql",
-      "lib/onlineteacherv3/scheduling-client.mjs",
-      "lib/onlineteacherv3/scheduling-shell-binding.js",
-      "lib/onlineteacherv3/scheduling-shell-source.ts",
-      "scripts/test-v3-scheduling-client.mjs",
-      "scripts/test-v3-scheduling-shell.mjs",
-      "scripts/test-vibetutor-online-publication.mjs",
-      "scripts/test-vibetutor-online-room-integration.mjs",
-      "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
-      "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -416,7 +401,7 @@
   "state": "BLOCKED_EXTERNAL",
   "learningClosure": false,
   "createdAt": "2026-12-02T05:44:00.697Z",
-  "updatedAt": "2026-12-02T06:24:28.683Z",
+  "updatedAt": "2026-12-02T08:01:53.541Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202054400-cde51c.ndjson",
   "activation": {
     "runtime": false,
@@ -425,7 +410,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "f6c038fc5393f14efc201fc793a9000cc829e71d9ee189ce41650a48ed844c78",
+  "lastJournalHash": "743b8dc6337b4bf63d492707c5e2a05625cd2e92c3ceb04a640a58ba17b4f22e",
   "blocker": {
     "type": "BLOCKED_EXTERNAL",
     "reason": "Shared shell handoff: supervisor SCOPE_COLLISION on app/onlineteacherv3/VibeSchool-Pro-Universal.html with Portfolio mission CYBORG-20261202003403-31449f (#2264); creator-shell-source.ts also held by Publishing CYBORG-20261202054830-a65bb9 (#2269); Communities #2266 owns route.ts on its candidate. Isolated binder, two migrations, API/client and regression suites prepared and passed locally. Composition into production route, exact-head mandatory CI, migration and release remain required. Production HTTP schedule and bookings return 503 disabled. Owner waives independent assurance and signed-in acceptance only; payments remain disabled.",

@@ -208,7 +208,7 @@
       "scripts/test-v3-communities-frontend.mjs"
     ],
     "acquiredAt": "2026-12-02T05:37:45.649Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T08:01:45.367Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T07:32:00.159Z",
@@ -229,7 +229,8 @@
         ],
         "previousRevision": "485b049a2481fde0baf7bf482d564fc2fa45e56693bfd003c9ddf58d193f7f7d"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202054400-cde51c",
@@ -251,7 +252,8 @@
       "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
     ],
     "acquiredAt": "2026-12-02T06:22:41.446Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T08:01:53.536Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202064144-9f4c2f",
@@ -265,6 +267,7 @@
       "scripts/test-v3-discovery-shell.mjs"
     ],
     "acquiredAt": "2026-12-02T07:40:24.626Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T08:02:00.703Z",
+    "releaseReason": "explicit-release"
   }
 ]
