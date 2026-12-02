@@ -6,7 +6,7 @@ import {join} from 'node:path'
 // and script count unchanged. Reuse the canonical microphone source directly.
 export function bindV3CreatorShell(source:string):string{
   const studioEntry="function hostStudio(){if(!guard('studio'))return;P.hidden=true;$('app').inert=false;summary.hidden=true;if(studioMode==='ended'){studioMode='prepare';view='draft';session=null;program=null;programBlank=false;resetInspectorLabels();render();updateMode()}R.hidden=false;R.innerHTML=I(isHostLive()?'users':'home')+(isHostLive()?'Switch to Viber':'VibeClass home');requestAnimationFrame(fit)}"
-  if(source.split(studioEntry).length!==2)throw Error('Unexpected approved V3 Studio entry')
+  if(source.split(studioEntry).length!==2)throw Error('Unexpected V3 Studio binding anchor')
   const persistentStudioEntry="function hostStudio(){if(!guard('studio'))return;window.location.assign('/onlineteacherv3/studio')}"
   const anchor="if(location.hash==='#companion')uOpen('companion');"
   if(source.split(anchor).length!==2)throw Error('Unexpected V3 creator binding anchor')
