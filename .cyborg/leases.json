@@ -145,6 +145,7 @@
       "scripts/test-v3-portfolio-frontend.mjs"
     ],
     "acquiredAt": "2026-12-02T00:34:14.426Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T05:37:48.044Z",
+    "releaseReason": "explicit-release"
   }
 ]
