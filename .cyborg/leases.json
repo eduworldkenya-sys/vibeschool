@@ -302,6 +302,7 @@
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",

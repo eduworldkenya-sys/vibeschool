@@ -20,6 +20,9 @@ test('Personal Workspace binds into the approved HTML without adding scripts', (
   assert.equal(scripts(bound).length, scripts(html).length)
   for (const script of scripts(bound)) new vm.Script(script)
   assert.doesNotMatch(binding, /demo|localStorage|sample/i)
+  assert.match(binding, /v3PersonalSyncOwner/)
+  assert.match(binding, /owner!==v3PersonalSyncOwner\(\)/)
+  assert.match(read('lib/onlineteacherv3/discovery-shell-binding.js'), /hub-savepub:/)
 })
 
 test('Personal Workspace API uses the universal account and canonical saved and reading authorities', () => {
@@ -31,6 +34,9 @@ test('Personal Workspace API uses the universal account and canonical saved and 
   assert.match(api, /vibe_saved_items/)
   assert.match(api, /get_continue_reading/)
   assert.match(api, /record_reading_progress/)
+  assert.match(api, /get_continue_reading/)
+  assert.match(read('lib/onlineteacherv3/personal-shell-binding.js'), /Continue reading/)
+  assert.match(read('lib/onlineteacherv3/personal-shell-binding.js'), /current_chapter_id/)
   assert.match(api, /\.eq\('user_id', account\.id\)/)
   assert.match(api, /\.eq\('id', account\.id\)/)
   assert.match(api, /Cache-Control': 'private, no-store'/)
