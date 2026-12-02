@@ -125,10 +125,11 @@ export default function ClassroomManager({participants,waitingCount,pendingQuest
        const voice=stale?null:compact.voice
        const connected=!!voice?.connectedIds.includes(p.studentId)
        const permitted=connected&&voice?.permittedId===p.studentId
+       const speaking=connected&&voice?.speakingId===p.studentId
        const canGrant=connected&&p.needsHelp&&!permitted
        return <div className={panel.row} key={p.studentId}>
          <span className={panel.avatar} data-recent={!stale&&p.connection==='recent'}>{initials(p.name)}</span>
-         <button type="button" className={panel.person} onClick={()=>setSelectedId(p.studentId)}><strong>{p.name}</strong><small data-tone={permitted?'blue':p.needsHelp?'amber':connected?'green':'neutral'}>{permitted?'Speech permitted':p.needsHelp?'Hand raised':connected?'Audio connected':connection(p)}</small></button>
+         <button type="button" className={panel.person} onClick={()=>setSelectedId(p.studentId)}><strong>{p.name}</strong><small data-tone={speaking?'green':permitted?'blue':p.needsHelp?'amber':connected?'green':'neutral'}>{speaking?'Speaking':permitted?'Speech permitted':p.needsHelp?'Hand raised':connected?'Audio connected':connection(p)}</small></button>
          <div className={panel.actions}>
            {p.needsHelp&&<ClassroomIconButton type="button" label={'Acknowledge hand for '+p.name} disabled={busy||stale} onClick={()=>onAcknowledge(p.studentId)}><Hand size={17}/></ClassroomIconButton>}
            {voice&&connected&&<ClassroomIconButton type="button" label={permitted?'End speaking turn for '+p.name:'Allow '+p.name+' to speak'} disabled={busy||voice.busy||(!permitted&&!canGrant)} onClick={()=>permitted?voice.revoke(p.studentId):voice.grant(p.studentId)}>{permitted?<Mic size={17}/>:<MicOff size={17}/>}</ClassroomIconButton>}
