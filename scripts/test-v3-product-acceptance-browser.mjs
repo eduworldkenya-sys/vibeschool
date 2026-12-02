@@ -53,7 +53,11 @@ try {
       }
       const check = async (id, fn) => {
         try { await fn(); await snapshot(id); report.results.push({ id, width: viewport.width, status: 'PASS' }) }
-        catch (error) { report.results.push({ id, width: viewport.width, status: 'FAIL', error: String(error.message).slice(0, 500) }) }
+        catch (error) {
+          const message=String(error.message)
+          const blocked=/Target page, context or browser has been closed|Page crashed|browserType\.launch/.test(message)
+          report.results.push({ id, width: viewport.width, status: blocked?'BLOCKED':'FAIL', error: message.slice(0, 800) })
+        }
       }
       await check('guest.home', async () => {
         const response = await page.goto(origin + '/onlineteacherv3', { waitUntil: 'domcontentloaded' })
@@ -97,8 +101,8 @@ try {
   await new Promise(resolve => server.close(resolve))
   mkdirSync(dirname(reportPath), { recursive: true })
   writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n')
-  console.log(JSON.stringify({ scope: report.evidenceScope, passed: report.results.filter(x => x.status === 'PASS').length, failed: report.results.filter(x => x.status === 'FAIL').length, pageErrors: report.pageErrors, failures: report.results.filter(x => x.status === 'FAIL'), reportPath }, null, 2))
+  console.log(JSON.stringify({ scope: report.evidenceScope, passed: report.results.filter(x => x.status === 'PASS').length, failed: report.results.filter(x => x.status === 'FAIL').length, blocked: report.results.filter(x => x.status === 'BLOCKED').length, pageErrors: report.pageErrors, failures: report.results.filter(x => x.status !== 'PASS'), reportPath }, null, 2))
 }
-assert.equal(report.results.filter(x => x.status === 'FAIL').length, 0, 'Browser acceptance failures: see JSON report')
+assert.equal(report.results.filter(x => x.status !== 'PASS').length, 0, 'Browser acceptance failed or blocked: see JSON report')
 assert.equal(report.pageErrors.length, 0, 'Uncaught browser errors: see JSON report')
 assert.equal(requests.filter(x => x.method !== 'GET').length, 0, 'Guest browser unexpectedly attempted a write')

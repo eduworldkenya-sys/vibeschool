@@ -610,7 +610,8 @@
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "docs/engineering/v3-feature-registry.json",
       "scripts/test-v3-feature-registry.mjs",
-      "scripts/test-v3-product-acceptance-browser.mjs"
+      "scripts/test-v3-product-acceptance-browser.mjs",
+      "scripts/test-v3-universal-viber-db.mjs"
     ],
     "acquiredAt": "2026-12-02T22:35:05.986Z",
     "releasedAt": null

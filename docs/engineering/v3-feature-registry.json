@@ -54,6 +54,11 @@
           "path": "scripts/test-live-public-studio.mjs",
           "kind": "database-fixture",
           "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-universal-viber-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
         }
       ],
       "unmapped": [
@@ -324,6 +329,11 @@
           "path": "scripts/test-live-viber-evidence.mjs",
           "kind": "database-fixture",
           "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-universal-viber-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
         }
       ],
       "unmapped": [
@@ -546,6 +556,28 @@
         "refresh"
       ],
       "productionAcceptance": "UNTESTED"
+    }
+  ],
+  "knownDefects": [
+    {
+      "id": "V3-UNIVERSAL-ADMISSION",
+      "priority": "P0",
+      "feature": "v3.identity.universal",
+      "issue": 2319,
+      "status": "FAIL",
+      "scope": "DISPOSABLE_CANONICAL_SQL_FIXTURE",
+      "evidence": "Adult profile-only and Teacher-as-Viber wait_request rejected: live_not_authorized. Legacy adult positive control succeeds.",
+      "test": "scripts/test-v3-universal-viber-db.mjs"
+    },
+    {
+      "id": "V3-GUEST-DESKTOP-NAV",
+      "priority": "P1",
+      "feature": "v3.guest.entry",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "LOCAL_BOUND_SHELL_READ_ONLY_FIXTURE",
+      "evidence": "GitHub run 46987223949: desktop guest.zone click intercepted by pro-hero; 27/28 cases passed.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
     }
   ]
 }

@@ -15,3 +15,7 @@ Every eligible authenticated account is eligible for V3 without school enrollmen
 ## Release and defects
 
 Use Cyborg mission/lease and exact-head release gates. P0 security/data loss/launch; P1 core feature failure; P2 usability. Route overlapping fixes to the active owner and link the defect and regression test. Preserve approved UI. Release independently proven slices even while broader assurance remains incomplete. HQ/telemetry is deferred until real evidence exists. No production test identities or personal data, simulated backend credit, paid testing service, or automatic runtime activation.
+
+## Initial regression evidence
+
+The universal admission diagnostic reuses `createLiveFixture` and actual canonical SQL. Run `node scripts/test-v3-universal-viber-db.mjs` (strict). CI invokes the new diagnostic with explicit `--report-only` so this known P0 product failure remains visible in its own JSON evidence and can be fixed independently by #2319; fixture setup failures still fail CI. This is not a launch certification or a waiver of the universal identity requirement. The registry retains the known defect and the missing full admission/participation lifecycle. Remove the known defect only after passing strict verification on the integrated implementation and refresh the evidence. The existing browser job remains strict; desktop click interception is a product finding rather than a reason to weaken its assertion.

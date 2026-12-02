@@ -6,6 +6,7 @@ assert.equal(registry.schemaVersion,1)
 assert.equal(registry.ownerIssue,2322)
 const requiredIds = ["v3.guest.entry","v3.identity.universal","v3.discovery","v3.publishing","v3.requests","v3.profile.portfolio","v3.community.pods","v3.personal.resources","v3.studio.persistence","v3.classroom.lifecycle","v3.classroom.evidence","v3.mesh.audio","v3.chat.notifications","v3.recording","v3.scheduling","v3.settings.safety.ads","v3.resilience"]
 const ids = new Set()
+const defectIds=new Set()
 const gaps = []
 const unmappedCI = []
 for (const f of registry.features) {
@@ -34,8 +35,17 @@ for (const f of registry.features) {
   }
 }
 for(const id of requiredIds) assert.ok(ids.has(id),'Missing required feature '+id)
-const report={scope:'REGISTRY_STRUCTURE_AND_DECLARED_COVERAGE_ONLY',featureCount:ids.size,declaredScenarioGaps:gaps,unmappedCI,productionAcceptance:'UNTESTED'}
+for(const defect of registry.knownDefects || []) {
+  assert.ok(!defectIds.has(defect.id),'Duplicate defect '+defect.id)
+  defectIds.add(defect.id)
+  assert.ok(ids.has(defect.feature),'Defect must map to registered feature')
+  assert.ok(['P0','P1','P2'].includes(defect.priority))
+  assert.ok(Number.isInteger(defect.issue)&&defect.issue>0)
+  assert.equal(defect.status,'FAIL')
+  assert.ok(existsSync(defect.test))
+}
+const report={knownDefects:registry.knownDefects||[],scope:'REGISTRY_STRUCTURE_AND_DECLARED_COVERAGE_ONLY',featureCount:ids.size,declaredScenarioGaps:gaps,unmappedCI,productionAcceptance:'UNTESTED'}
 const file=process.env.V3_REGISTRY_REPORT||'artifacts/v3-feature-coverage.json'
 mkdirSync(dirname(file),{recursive:true});writeFileSync(file,JSON.stringify(report,null,2)+'\n')
 console.log(JSON.stringify({scope:report.scope,features:ids.size,declaredScenarioGaps:gaps.length,unmappedCI:unmappedCI.length,report:file}))
-if(process.argv.includes('--strict')) assert.equal(gaps.length+unmappedCI.length,0,'Declared verification gaps remain; see report')
+if(process.argv.includes('--strict')) assert.equal(gaps.length+unmappedCI.length+defectIds.size,0,'Declared verification gaps remain; see report')

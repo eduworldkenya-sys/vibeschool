@@ -26,7 +26,8 @@
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "docs/engineering/v3-feature-registry.json",
       "scripts/test-v3-feature-registry.mjs",
-      "scripts/test-v3-product-acceptance-browser.mjs"
+      "scripts/test-v3-product-acceptance-browser.mjs",
+      "scripts/test-v3-universal-viber-db.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -36,7 +37,8 @@
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "docs/engineering/v3-feature-registry.json",
       "scripts/test-v3-feature-registry.mjs",
-      "scripts/test-v3-product-acceptance-browser.mjs"
+      "scripts/test-v3-product-acceptance-browser.mjs",
+      "scripts/test-v3-universal-viber-db.mjs"
     ]
   },
   "requirements": [
@@ -56,9 +58,11 @@
       "id": "R02-dependency_map",
       "description": "dependency map",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "1ad00b83-5371-4e99-ba30-1ab48f90022e"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -388,17 +392,39 @@
       "result": "PASS",
       "grade": "E1",
       "source": "Local and remote main match fe94b583052a5d4b27952654b0b19794dd78407b; original mission missing on GitHub; stopped nonpersistent sandbox; three existing blob IDs retrieved."
+    },
+    {
+      "id": "1ad00b83-5371-4e99-ba30-1ab48f90022e",
+      "headSha": "fe94b583052a5d4b27952654b0b19794dd78407b",
+      "createdAt": "2026-12-02T22:45:12.594Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R02-dependency_map",
+      "kind": "repository",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "17 journey IDs and existing tests/workflows mapped; #2319/#2321 owns overlapping classroom/public routing; canonical SQL fixture and approved shell preserved; missing scenarios tracked explicitly."
     }
   ],
   "contradictions": [],
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
-  "attempts": {},
+  "attempts": {
+    "V3 acceptance CI #46987223949 desktop first duplicate navigation locator intercepted; retain finding and exercise named landing CTA; adult profile-only/teacher wait_request rejected in actual SQL": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:34:43.362Z",
-  "updatedAt": "2026-12-02T22:35:06.065Z",
+  "updatedAt": "2026-12-02T22:45:12.596Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202223443-9bbf47.ndjson",
   "activation": {
     "runtime": false,
@@ -407,5 +433,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0ee8da264ed286e8e19f214710381fe0b4ca46e69c0364363fc049d56e41b24f"
+  "lastJournalHash": "d2fc342508ee8b88969398d26fc564fb1aa1c3d823ba091ac28ed40244f3720b"
 }
