@@ -1,0 +1,33 @@
+name: V3 Personal Workspace
+on:
+  pull_request:
+    paths:
+      - 'app/api/onlineteacherv3/personal/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/database.types.ts'
+      - 'lib/onlineteacherv3/personal-shell-*'
+      - 'scripts/test-onlineteacherv3-personal-workspace.mjs'
+      - 'supabase/migrations/*account_preferences.sql'
+      - '.github/workflows/v3-personal-workspace.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/api/onlineteacherv3/personal/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/database.types.ts'
+      - 'lib/onlineteacherv3/personal-shell-*'
+      - 'scripts/test-onlineteacherv3-personal-workspace.mjs'
+      - 'supabase/migrations/*account_preferences.sql'
+      - '.github/workflows/v3-personal-workspace.yml'
+permissions:
+  contents: read
+jobs:
+  personal-workspace:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Personal Workspace contract tests
+        run: node --test scripts/test-onlineteacherv3-personal-workspace.mjs
