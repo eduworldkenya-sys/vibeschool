@@ -718,20 +718,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
-  function closeRoomVoice(next:Room){
-    if(process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true' && next.teacher){
-      // End-class media ejection is a separate, strictly authorized server
-      // operation. The classroom and saved teaching history remain intact.
-      void supabase.auth.getSession().then(async({data:{session}})=>{
-        if(!session)return
-        const res=await fetch('/api/live/voice/'+encodeURIComponent(next.id),{
-          method:'DELETE',headers:{Authorization:'Bearer '+session.access_token},
-          cache:'no-store',
-        })
-        if(!res.ok && mounted.current)setError('Class ended, but the audio service may still be closing.')
-      }).catch(()=>{if(mounted.current)setError('Class ended; audio closure needs verification.')})
-    }
-  }
   async function act(action:string,id:string|null=null,payload:Record<string,unknown>={},replaceRoomId?:string):Promise<Room|undefined> {
     if(mutating.current) return
     const stamp=++generation.current // discard any earlier poll; never discard the user's click
@@ -755,7 +741,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           if(previous.status!=='ended'){
             const ended=await call('end',previous.id,previous.version) as Room
             if(ended.status!=='ended')throw Error('Could not end the existing class.')
-            closeRoomVoice(ended)
           }
           setRooms(items=>items.filter(item=>item.id!==existing.id))
         }
@@ -830,7 +815,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(action==='reply'&&typeof payload.questionId==='string'){const questionId=payload.questionId;setReplyDrafts(items=>({...items,[questionId]:''}))}
       if(action==='end'){
         removeDraft(draftKey.current);draftKey.current=null;setDraftBinding(null)
-        closeRoomVoice(next)
       }
       return next
     } catch(e) {
