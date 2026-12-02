@@ -421,7 +421,7 @@
       "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
     ],
     "acquiredAt": "2026-12-02T09:08:20.726Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T12:32:45.592Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T10:03:36.720Z",
@@ -460,7 +460,8 @@
         ],
         "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202174210-cf6f04",
