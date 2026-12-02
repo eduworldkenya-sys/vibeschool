@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {search,instantiate,apply,projection} from './runtime.mjs';
+const state=instantiate('plant.whole@1');const cmd={action:'focus',expectedRevision:0,value:'plant.root@1'};
+test('search retrieves reusable components',()=>assert.equal(search('root').length,2));
+test('version pinned lookup',()=>assert.throws(()=>instantiate('plant.whole@2'),/unknown version/));
+test('focus updates only requested instance',()=>{const next=apply(state,cmd,'teacher');assert.equal(state.focus,'whole');assert.equal(projection(next).parts.find(p=>p.name==='Leaf').visible,false);assert.equal(projection(next).parts.find(p=>p.name==='Root').visible,true);assert.equal(instantiate('plant.whole@1').revision,0)});
+test('unauthorized rejected',()=>assert.throws(()=>apply(state,cmd,'viewer'),/unauthorized/));
+test('stale revision rejected',()=>assert.throws(()=>apply(apply(state,cmd,'teacher'),cmd,'teacher'),/stale/));
+test('invalid target rejected atomically',()=>{assert.throws(()=>apply(state,{...cmd,value:'car@1'},'teacher'),/invalid target/);assert.equal(state.revision,0)});
+test('unknown action rejected',()=>assert.throws(()=>apply(state,{...cmd,action:'eval'},'teacher'),/unsupported/));
+test('unexpected payload rejected',()=>assert.throws(()=>apply(state,{...cmd,script:'bad'},'teacher'),/invalid command fields/));
+test('private learner can operate independent fixture',()=>assert.equal(apply(state,cmd,'learner-private').focus,'plant.root@1'));
