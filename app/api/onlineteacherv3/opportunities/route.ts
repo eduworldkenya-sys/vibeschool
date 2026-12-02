@@ -10,7 +10,13 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const reply = (body: object, status = 200) => NextResponse.json(body, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
 })
-const failure = (message: string, status = 400) => reply({ ok: false, message }, status)
+const failure = (message: string, status = 400, code?: string) => reply({ ok: false, message, ...(code ? { code } : {}) }, status)
+const identityFailure = () => failure(
+  'Your VibeSchool identity could not be set up. Refresh this page; if it still fails, sign out and sign in with Google again.',
+  503, 'identity_setup_unavailable',
+)
+const isCanonicalIdentityFailure = (error: { message?: string } | null) =>
+  typeof error?.message === 'string' && /Active VibeSchool Google account required|canonical person identity/i.test(error.message)
 const kindValue = (value: unknown) => typeof value === 'string'
   ? kinds.find(kind => kind.toLowerCase() === value.toLowerCase())?.toLowerCase() ?? null
   : null
@@ -59,6 +65,10 @@ export async function POST(req: NextRequest) {
     if (!account) return failure('Sign in again to continue.', 401)
     if (body.expectedId !== account.id) return failure('Your account changed. Refresh before continuing.', 409)
 
+    if (body.action === 'create' && !account.handle) return failure(
+      'Choose a unique username in Your account before publishing an opportunity.', 409, 'username_required',
+    )
+
     if (body.action === 'create' || body.action === 'update') {
       const kind = kindValue(body.kind)
       if (!kind || typeof body.title !== 'string' || typeof body.details !== 'string' ||
@@ -74,6 +84,7 @@ export async function POST(req: NextRequest) {
           p_kind: kind, p_title: body.title, p_details: body.details,
           p_expertise: body.expertise, p_publish: true, p_confirmed: confirmed,
         })
+        if (isCanonicalIdentityFailure(error)) return identityFailure()
         if (error || typeof data !== 'string') return failure(
           confirmed ? 'The opportunity could not be published. Check the details and try again.' : 'Publishing confirmation is required.',
           error ? 409 : 503,
@@ -86,6 +97,7 @@ export async function POST(req: NextRequest) {
         p_expected_owner_id: account.id, p_id: body.id, p_kind: kind,
         p_title: body.title, p_details: body.details, p_expertise: body.expertise,
       })
+      if (isCanonicalIdentityFailure(error)) return identityFailure()
       if (error || data !== true) return failure('The opportunity could not be updated. Refresh and try again.', 409)
       return reply({ ok: true })
     }
@@ -96,6 +108,7 @@ export async function POST(req: NextRequest) {
       const { data, error } = await client.rpc('vibezone_set_opportunity_saved', {
         p_opportunity_id: body.id, p_saved: body.saved,
       })
+      if (isCanonicalIdentityFailure(error)) return identityFailure()
       if (error || data !== body.saved) return failure('The saved list could not be updated. Refresh and try again.', 409)
       return reply({ ok: true, saved: data })
     }
@@ -105,6 +118,7 @@ export async function POST(req: NextRequest) {
       const { data, error } = await client.rpc('vibezone_close_opportunity', {
         p_expected_owner_id: account.id, p_id: body.id, p_confirmed: body.confirmed === true,
       })
+      if (isCanonicalIdentityFailure(error)) return identityFailure()
       if (error || data !== true) return failure('The opportunity could not be closed. Refresh and try again.', 409)
       return reply({ ok: true, status: 'closed' })
     }
@@ -112,10 +126,14 @@ export async function POST(req: NextRequest) {
     if (body.action === 'contact') {
       if (typeof body.id !== 'string' || !uuid.test(body.id)) return failure('Invalid opportunity.')
       const { data, error } = await client.rpc('vibezone_contact_opportunity', { p_opportunity_id: body.id })
+      if (isCanonicalIdentityFailure(error)) return identityFailure()
       if (error) return failure('This opportunity is not available for contact through VibeChat.', 403)
       return reply({ ok: true, threadId: typeof data === 'string' ? data : null, pending: data == null })
     }
 
     return failure('Unknown opportunity action.')
-  } catch { return failure('Opportunities are temporarily unavailable.', 503) }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'identity_setup_unavailable') return identityFailure()
+    return failure('Opportunities are temporarily unavailable. Refresh to retry.', 503, 'opportunities_unavailable')
+  }
 }

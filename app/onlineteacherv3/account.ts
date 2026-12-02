@@ -21,6 +21,8 @@ export async function readV3Account(client: Awaited<ReturnType<typeof identityCl
   if (accessError || !access || typeof access !== 'object' || Array.isArray(access)) throw new Error('access_unavailable')
   if (access.account_status !== 'active' || access.is_anonymized !== false ||
     (!access.role && access.reason_code !== 'ROLE_UNCLAIMED')) return null
+  const { error: identityProvisionError } = await client.rpc('vs_ensure_my_person_identity')
+  if (identityProvisionError) throw new Error('identity_setup_unavailable')
   const [{ data: profile, error: profileError }, { data: identity, error: identityError }, { data: professional, error: professionalError }] = await Promise.all([
     client.from('profiles').select('full_name,bio').eq('id', user.id).maybeSingle(),
     client.from('vs_identities').select('username').eq('auth_user_id', user.id).maybeSingle(),

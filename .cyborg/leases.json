@@ -409,5 +409,48 @@
     ],
     "acquiredAt": "2026-12-02T10:40:33.846Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202083610-6d82cf",
+    "runId": "159d9c71-90d9-4b26-bdc1-7e8dc08c8589",
+    "paths": [
+      ".github/workflows/v3-person-identity.yml",
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "app/onlineteacherv3/account.ts",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
+      "scripts/test-v3-canonical-identity-db.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-person-identity-provisioning.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
+      "supabase/tests/v3_person_identity_provisioning.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:44:33.603Z",
+    "releasedAt": "2026-12-02T10:44:56.726Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104351-e64aae",
+    "runId": "0cd0b160-f1e5-4775-acc3-8ca002492b81",
+    "paths": [
+      ".github/workflows/v3-person-identity.yml",
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "app/onlineteacherv3/account.ts",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
+      "scripts/test-v3-canonical-identity-db.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-person-identity-provisioning.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
+      "supabase/tests/v3_person_identity_provisioning.sql"
+    ],
+    "acquiredAt": "2026-12-02T10:44:56.831Z",
+    "releasedAt": null
   }
 ]

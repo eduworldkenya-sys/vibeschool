@@ -1,0 +1,42 @@
+name: V3 Canonical Person Identity
+on:
+  pull_request:
+    paths:
+      - 'app/api/onlineteacherv3/account/**'
+      - 'app/api/onlineteacherv3/opportunities/**'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
+      - 'app/onlineteacherv3/account.ts'
+      - 'docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md'
+      - 'scripts/test-v3-canonical-identity-db.mjs'
+      - 'scripts/test-v3-person-identity-provisioning.mjs'
+      - 'scripts/test-v3-opportunity-identity-recovery.mjs'
+      - 'supabase/migrations/20261202110000_v3_person_identity_provisioning.sql'
+      - 'supabase/tests/v3_person_identity_provisioning.sql'
+      - '.github/workflows/v3-person-identity.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/api/onlineteacherv3/account/**'
+      - 'app/api/onlineteacherv3/opportunities/**'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
+      - 'app/onlineteacherv3/account.ts'
+      - 'docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md'
+      - 'scripts/test-v3-canonical-identity-db.mjs'
+      - 'scripts/test-v3-person-identity-provisioning.mjs'
+      - 'scripts/test-v3-opportunity-identity-recovery.mjs'
+      - 'supabase/migrations/20261202110000_v3_person_identity_provisioning.sql'
+      - 'supabase/tests/v3_person_identity_provisioning.sql'
+      - '.github/workflows/v3-person-identity.yml'
+permissions:
+  contents: read
+jobs:
+  canonical-person-identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-v3-person-identity-provisioning.mjs scripts/test-v3-opportunity-identity-recovery.mjs
+      - run: npm install --prefix /tmp/v3-identity-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - run: V3_IDENTITY_PGLITE_MODULE=/tmp/v3-identity-test/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-v3-canonical-identity-db.mjs
