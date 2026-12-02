@@ -1,0 +1,42 @@
+name: V3 Product Acceptance
+on:
+  pull_request:
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'app/api/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'scripts/test-v3-product-acceptance-browser.mjs'
+      - '.github/workflows/v3-product-acceptance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'app/api/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'scripts/test-v3-product-acceptance-browser.mjs'
+      - '.github/workflows/v3-product-acceptance.yml'
+permissions:
+  contents: read
+jobs:
+  guest-acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reuse pinned Playwright runner
+        run: |
+          npm install --prefix /tmp/v3-qa --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          /tmp/v3-qa/node_modules/.bin/playwright install --with-deps chromium
+      - name: Exercise approved V3 guest browser journeys
+        run: node --experimental-strip-types scripts/test-v3-product-acceptance-browser.mjs
+      - name: Preserve acceptance evidence (including failures)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-product-acceptance
+          path: artifacts/v3-product-acceptance.json
+          if-no-files-found: warn
+          retention-days: 14
