@@ -134,5 +134,20 @@
     "acquiredAt": "2026-12-01T22:05:06.208Z",
     "releasedAt": "2026-12-01T22:47:28.069Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202003722-227542",
+    "runId": "e506c3ec-4a64-43fb-9c8b-a6c260a141ec",
+    "paths": [
+      ".github/workflows/v3-viberequests.yml",
+      "app/api/onlineteacherv3/requests/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "app/onlineteacherv3/requests/respond/[id]/page.tsx",
+      "components/public/MiniLiveExplore.tsx",
+      "lib/onlineteacherv3/requests-shell-binding.js",
+      "scripts/test-v3-viberequests.mjs"
+    ],
+    "acquiredAt": "2026-12-02T00:37:41.874Z",
+    "releasedAt": null
   }
 ]
