@@ -34,10 +34,8 @@
     "activeMutationPaths": [
       ".github/workflows/v3-viberequests.yml",
       "app/api/onlineteacherv3/requests/route.ts",
-      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
       "app/onlineteacherv3/requests/respond/[id]/page.tsx",
       "components/public/MiniLiveExplore.tsx",
-      "lib/onlineteacherv3/requests-shell-binding.js",
       "scripts/test-v3-viberequests.mjs"
     ]
   },
@@ -369,7 +367,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T00:37:22.477Z",
-  "updatedAt": "2026-12-02T00:43:03.197Z",
+  "updatedAt": "2026-12-02T05:37:22.032Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202003722-227542.ndjson",
   "activation": {
     "runtime": false,
@@ -378,5 +376,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0bc3eb737d001231f75a5d731868a8988e36e7bef3752b18bfb591cd18171f91"
+  "lastJournalHash": "67e764f18d1b06ea067e9ea22443791306650864f8b8b5d8186ebde20058e977"
 }
