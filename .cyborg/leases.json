@@ -324,6 +324,7 @@
       "scripts/test-v3-canonical-identity-db.mjs",
       "scripts/test-v3-opportunity-identity-recovery.mjs",
       "scripts/test-v3-person-identity-provisioning.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
       "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
       "supabase/tests/v3_person_identity_provisioning.sql"
     ],

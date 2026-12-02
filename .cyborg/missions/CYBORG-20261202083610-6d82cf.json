@@ -33,7 +33,8 @@
       "scripts/test-v3-canonical-identity-db.mjs",
       "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
       "supabase/tests/v3_person_identity_provisioning.sql",
-      ".github/workflows/v3-scheduling.yml"
+      ".github/workflows/v3-scheduling.yml",
+      "scripts/test-vibetutor-online-publication.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -48,6 +49,7 @@
       "scripts/test-v3-canonical-identity-db.mjs",
       "scripts/test-v3-opportunity-identity-recovery.mjs",
       "scripts/test-v3-person-identity-provisioning.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
       "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
       "supabase/tests/v3_person_identity_provisioning.sql"
     ]
@@ -388,7 +390,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:36:10.319Z",
-  "updatedAt": "2026-12-02T09:15:44.221Z",
+  "updatedAt": "2026-12-02T09:18:15.612Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202083610-6d82cf.ndjson",
   "activation": {
     "runtime": false,
@@ -397,5 +399,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "98a8d6f12975390a7e740e3326be9003198e99ba12cacae4fb2d19c9b000f782"
+  "lastJournalHash": "748704a4be7cde67057021ed22238c5da70a63ecd93bcfb692a65f779692d3b3"
 }
