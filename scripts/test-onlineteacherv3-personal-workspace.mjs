@@ -66,7 +66,7 @@ test('reading history and personal resources remain scoped to the authenticated 
 })
 
 test('30-day reading aggregates use the authenticated canonical session ledger', () => {
-  const migration = read('supabase/migrations/20261202133000_v3_personal_reading_history.sql')
+  const migration = read('supabase/migrations/20261202095547_v3_personal_reading_history.sql')
   assert.match(migration, /security invoker/i)
   assert.match(migration, /auth\.uid\(\)/)
   assert.match(migration, /where r\.viewer_id = v_viewer/)
