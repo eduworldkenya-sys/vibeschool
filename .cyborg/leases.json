@@ -289,5 +289,24 @@
     "acquiredAt": "2026-12-02T08:06:42.157Z",
     "releasedAt": "2026-12-02T08:35:45.850Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202083610-6d82cf",
+    "runId": "159d9c71-90d9-4b26-bdc1-7e8dc08c8589",
+    "paths": [
+      ".github/workflows/v3-person-identity.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "app/onlineteacherv3/account.ts",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
+      "scripts/test-v3-canonical-identity-db.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-person-identity-provisioning.mjs",
+      "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
+      "supabase/tests/v3_person_identity_provisioning.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:44:33.603Z",
+    "releasedAt": null
   }
 ]
