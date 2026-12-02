@@ -130,3 +130,53 @@ test('host chat and waiting room controls use validated canonical actions',async
   await assert.rejects(runStudioCommand({action:'chat_send',roomId:sid,body:' ',requestId:rid},invoke),/1–500 characters/)
   await assert.rejects(runStudioCommand({action:'wait_decide',roomId:sid,studentId:'bad',admit:true},invoke),/Invalid identifier/)
 })
+
+test('approved Studio material projection round-trips private notes, Canvas objects and prepared image references',async()=>{
+  const {v3MaterialProjection,v3MaterialToDecks,v3MaterialWorkspace}=await import('../lib/onlineteacherv3/studio-materials-model.mjs')
+  const imageBoard=encodeBoard({...emptyBoard(),objects:[{id:'image-1',kind:'image',x:10,y:10,w:100,h:90,angle:0,color:'#1865c0',stroke:2,preparedImage:{hash:'a'.repeat(64),mime:'image/png',fit:'contain'}}]})
+  assert.ok(imageBoard)
+  const make=(title='',body='')=>({title,body,objects:[],ink:[],notes:'',minutes:0,theme:'paper',layout:'text',diagram:'none'})
+  const escape=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  const text=s=>s.replace(/<br>/g,'\n').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')
+  const source={id:sid,revision:2,title:'A real lesson',slides:[{title:'Fractions',body:visualSlideBody(imageBoard),notes:'Private note',theme:'paper',layout:'wide',font:'normal',diagram:'none'},{title:'Plain',body:'a < b\nc',notes:'VSLIDENOTES1:{"text":"Teacher only","minutes":5,"file":{"hash":"'+('b'.repeat(64))+'","mime":"image/png"}}'}],boardPages:[board,'']}
+  const decks=v3MaterialToDecks(source,make,escape)
+  const payload=v3MaterialProjection(decks.presentation,decks.boards,text)
+  assert.equal(payload.slides[0].body,source.slides[0].body)
+  assert.equal(payload.slides[0].notes,'Private note')
+  assert.equal(payload.slides[1].body,source.slides[1].body)
+  assert.deepEqual(JSON.parse(payload.slides[1].notes.slice(13)),JSON.parse(source.slides[1].notes.slice(13)))
+  assert.deepEqual(payload.boardPages,source.boardPages)
+  assert.deepEqual(v3MaterialWorkspace(payload).slides,payload.slides)
+  assert.throws(()=>v3MaterialProjection({...decks.presentation,slides:[{...make('A','<b>Formatted</b>')}]},decks.boards,text),/canonical Canvas/)
+})
+
+test('approved shell composes actual cloud material client without altering the approved markup',async()=>{
+  const {bindV3CreatorShell}=await import('../lib/onlineteacherv3/creator-shell-source.ts')
+  const source=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8')
+  const composed=bindV3CreatorShell(source)
+  for(const script of composed.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new Function(script[1])
+  assert.match(composed,/v3LiveCall\('materials_save'/)
+  assert.match(composed,/v3LiveCall\('materials_get'/)
+  assert.match(composed,/v3LiveCall\('materials_list'/)
+  assert.match(composed,/v3LiveCall\('workspace_save'/)
+  assert.match(composed,/saved\.revision!==revision\+1/)
+  assert.match(composed,/delete out\.v3StoredNotes/)
+})
+
+test('actual canonical materials SQL retains slides, boards, private notes and optimistic revision across clients',async()=>{
+  const {db,rpc,teacher,outsider}=await createLiveFixture({learning:true,publicStudio:true})
+  try{
+    const transport=who=>(action,room,version,payload)=>rpc(who,action,room,version,payload,null)
+    const save={action:'materials_save',materialId:sid,revision:0,title:'Persistent lesson',slides:[{title:'Fractions',body:visualSlideBody(board),notes:'PRIVATE NOTE'}],boardPages:[board,'']}
+    const first=await runStudioCommand(save,transport(teacher))
+    assert.equal(first.revision,1)
+    const listed=await runStudioCommand({action:'materials_list'},transport(teacher))
+    assert.equal(listed.materials.find(x=>x.id===sid).boardCount,2)
+    const second=await runStudioCommand({action:'materials_get',materialId:sid},transport(teacher))
+    assert.deepEqual(second.slides,save.slides)
+    assert.deepEqual(second.boardPages,save.boardPages)
+    await assert.rejects(runStudioCommand(save,transport(teacher)),/conflict/)
+    await assert.rejects(runStudioCommand({action:'materials_get',materialId:sid},transport(outsider)),/not_authorized|not_found|material_missing|teacher_required|access|required/)
+    await assert.rejects(runStudioCommand({...save,revision:1},transport(outsider)),/not_authorized|not_found|material_missing|teacher_required|access|required/)
+  }finally{await db.close()}
+})

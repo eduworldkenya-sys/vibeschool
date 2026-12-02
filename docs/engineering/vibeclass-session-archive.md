@@ -41,3 +41,53 @@ PGlite fixture; repeat with VIBECLASS_TEST_PRESENCE=1. The isolated CI workflow
 runs both variants. Tests exercise old unknown timestamps, actual server
 timestamps, version-stale denial, repeated End Class, history recovery, two
 real stored fixture responses, per-participant privacy, and access denial.
+
+## Second backend slice
+
+The subsequent additive migration requires the existing canonical presence
+migration. It adds explicit account-level leave and rejoin evidence. The
+server records a deliberate departure once and resumes observation only on
+an explicit join. Silent network loss is never written as a confirmed leave.
+Existing bounded observed intervals remain the attendance duration authority;
+the archive exposes their individual spans and the known class closure time,
+without treating termination as proof of departure. A leave from one device
+is an account-level action, not a measurement of other device connections.
+
+Actual prompt transitions now append server-timestamped delivery events
+referencing canonical prompt IDs, kinds and presentation sequence; scroll
+updates do not create additional deliveries. For historical sessions
+deliveryRecordingStartedAt is null (incomplete evidence), even if a later
+transition is recorded. Activity publication is not proof of completion.
+Existing response records remain authoritative.
+
+Private reflections use the same room command, archive_reflection_save,
+with owner-only authorization, an independent revision check, idempotent
+same-text retry and a host-only projection. The learner projection excludes
+reflection text and revision. No new authority, table or grants are introduced.
+
+Regression: scripts/test-vibeclass-archive-attendance.mjs runs against the
+existing presence migration, testing explicit leave/rejoin, idempotency,
+bounded observed intervals, delivery transitions, role isolation, reflection
+conflicts and privacy. Actual user-facing leave and summary integration remain
+pending coordination of the shared classroom and V3 shell scopes. No
+production presence migration or archive migration has been applied by this
+mission. Production schema readback on December 2, 2026 showed the existing
+presence columns absent: reconcile the canonical migration ledger and verify
+the presence authority before applying the new attendance migration.
+
+The archive also projects currently shared canonical classroom asset IDs
+and metadata, through the existing room-access authority, and session-linked
+study assignment IDs through the existing owner/recipient authorization.
+Unshared drafts, revoked assignments (for Vibers), storage paths, answer
+keys and other learners' records are excluded. The resource library mission
+(#2311) remains authoritative for reusable resource metadata and file
+access. The projection is a current-access inventory, not proof of
+historical shares that were later revoked. The canonical study command
+currently rejects open-room follow-up creation; do not bypass it. Creating
+open-room follow-up and preserving revoked resource event history remain
+pending.
+
+Production migration ledger readback also found no registered version for
+the existing Viber evidence/presence pair (20261129194203 and
+20261129200004). Verify and reconcile those exact dependencies through
+the migration release authority before any archive deployment.

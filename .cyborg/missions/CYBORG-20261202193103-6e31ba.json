@@ -25,15 +25,19 @@
       "scripts/sql/vibeclass_session_archive_regression.sql",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
       "scripts/test-vibeclass-session-archive.mjs",
-      ".github/workflows/vibeclass-session-archive.yml"
+      ".github/workflows/vibeclass-session-archive.yml",
+      "scripts/test-vibeclass-archive-attendance.mjs",
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/vibeclass-session-archive.yml",
       "docs/engineering/vibeclass-session-archive.md",
+      "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
-      "supabase/migrations/20261202193200_vibeclass_session_archive.sql"
+      "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
     ]
   },
   "requirements": [
@@ -369,7 +373,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-02T19:41:06.723Z",
+  "updatedAt": "2026-12-02T19:55:48.249Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -378,5 +382,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "38435354abcc4ed97058c296e6047b3347a011caae228200bb81736522cc6ad0"
+  "lastJournalHash": "84caed2b6d1b0f7a2012055d09ccf3ef8ec94a2787c841d29bb4135a9b2719c5"
 }

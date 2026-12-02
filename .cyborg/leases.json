@@ -481,15 +481,32 @@
     "releasedAt": null
   },
   {
+    "missionId": "CYBORG-20261202180716-cdc9a4",
+    "runId": "7a1845b8-0f3b-4425-b2de-453494c92fcc",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "lib/onlineteacherv3/studio-materials-model.mjs",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-publishing-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-02T18:07:26.808Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261202193103-6e31ba",
     "runId": "cb157b7d-70d6-44a5-b24e-6467cfd12c39",
     "paths": [
       ".github/workflows/vibeclass-session-archive.yml",
       "docs/engineering/vibeclass-session-archive.md",
+      "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
-      "supabase/migrations/20261202193200_vibeclass_session_archive.sql"
+      "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
     ],
-    "acquiredAt": "2026-12-02T19:41:06.718Z",
+    "acquiredAt": "2026-12-02T19:55:48.243Z",
     "releasedAt": null
   }
 ]
