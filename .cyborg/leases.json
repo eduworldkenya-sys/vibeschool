@@ -311,5 +311,28 @@
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202090811-dd4992",
+    "runId": "820389a5-58d5-496c-953d-fa5f04a30938",
+    "paths": [
+      ".github/workflows/live-classroom-pilot.yml",
+      ".github/workflows/vibemesh-reliability.yml",
+      "components/live-classroom/ClassroomManager.tsx",
+      "components/live-classroom/LiveVoice.module.css",
+      "components/live-classroom/LiveVoice.tsx",
+      "components/live-classroom/MeshLiveVoice.tsx",
+      "components/live-classroom/ViberVoicePanel.ts",
+      "docs/engineering/live-mesh-pilot.md",
+      "lib/live/mesh-mic.d.mts",
+      "lib/live/mesh-mic.mjs",
+      "lib/live/mesh-mic.test.mjs",
+      "lib/live/mesh-protocol.ts",
+      "scripts/test-live-mesh-browser.mjs",
+      "scripts/test-live-mesh.mjs",
+      "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
+    ],
+    "acquiredAt": "2026-12-02T09:08:20.726Z",
+    "releasedAt": null
   }
 ]
