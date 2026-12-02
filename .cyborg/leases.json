@@ -602,6 +602,16 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261202201915-d91a09",
+    "runId": "8b95d534-0089-463d-8999-846d5b65d2fb",
+    "paths": [
+      "components/live-classroom/LiveClassroom.tsx",
+      "lib/live/mesh-turn.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T20:19:15.755Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261202213003-845d5d",
     "runId": "2948f9c7-b929-4b46-afcd-10e1c52069b2",
     "paths": [
