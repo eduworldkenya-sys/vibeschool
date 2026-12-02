@@ -7,6 +7,7 @@ import {bindV3CommunitiesShell} from '../lib/onlineteacherv3/communities-shell-s
 import {bindV3SchedulingShell} from '../lib/onlineteacherv3/scheduling-shell-source.ts'
 import {bindV3DiscoveryShell} from '../lib/onlineteacherv3/discovery-shell-source.ts'
 import {bindV3AdultVerificationShell} from '../lib/onlineteacherv3/adult-verification-shell-source.ts'
+import {bindV3PersonalShell} from '../lib/onlineteacherv3/personal-shell-source.ts'
 const {PGlite}=await import(pathToFileURL(process.env.LIVE_TEST_ENGINE||'/tmp/live-test/node_modules/@electric-sql/pglite/dist/index.js').href)
 const db=new PGlite()
 const read=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
@@ -88,7 +89,7 @@ try{
 }finally{await db.close()}
 
 const html=readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
-const result=bindV3AdultVerificationShell(bindV3DiscoveryShell(bindV3SchedulingShell(bindV3CommunitiesShell(bindV3CreatorShell(html)))))
+const result=bindV3AdultVerificationShell(bindV3PersonalShell(bindV3DiscoveryShell(bindV3SchedulingShell(bindV3CommunitiesShell(bindV3CreatorShell(html))))))
 const scripts=h=>[...h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>m[1])
 assert.equal(scripts(html).length,scripts(result).length)
 for(const script of scripts(result))new Script(script)
