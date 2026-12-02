@@ -46,7 +46,7 @@
   },
   {
     "missionId": "CYBORG-20261201165731-8c1f47",
-    "runId": "55798f86-136c-49e4-b513-51fba05e4adc",
+    "runId": "55798f86-42d9-4b63-a622-22877f70002a",
     "paths": [
       "app/api/onlineteacherv3/opportunities/route.ts",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
@@ -531,6 +531,19 @@
     ],
     "acquiredAt": "2026-12-02T20:48:34.185Z",
     "releasedAt": "2026-12-02T20:49:16.670Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json"
+    ],
+    "acquiredAt": "2026-12-02T20:51:06.994Z",
+    "releasedAt": "2026-12-02T20:51:07.159Z",
     "releaseReason": "explicit-release"
   }
 ]

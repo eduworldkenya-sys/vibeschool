@@ -376,7 +376,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T10:41:09.663Z",
-  "updatedAt": "2026-12-02T20:49:16.676Z",
+  "updatedAt": "2026-12-02T20:51:07.166Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
   "activation": {
     "runtime": false,
@@ -385,7 +385,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "075c45b713d7e80c919c9d92dfd3cb21a491686ab9af4fe174a408a516584ef7",
+  "lastJournalHash": "ced2d989eb20ff0d4be379f8f7d525f4be3b27003e32f848e63f67be602c9001",
   "blocker": {
     "type": "BLOCKED_AUTHORITY",
     "reason": "Governance closeout on #2304 requires exact-head provider checks, independent assurance and the coordinated release authorization. The historical production acceptance blocker remains in the journal.",
