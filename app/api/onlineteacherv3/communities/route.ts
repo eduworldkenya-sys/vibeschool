@@ -4,7 +4,7 @@ import { readV3Account } from '@/app/onlineteacherv3/account'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-const reads = new Set(["list", "get", "members", "discussions", "reports"])
+const reads = new Set(["list", "get", "members", "discussions", "reports", "candidates"])
 const writes = new Set(["create", "update", "join", "leave", "invite", "set_role", "ban", "unban", "post", "moderate", "report"])
 const reply = (value: unknown, status = 200) => NextResponse.json(value, {
   status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' },
@@ -17,6 +17,15 @@ async function invoke(action: string, data: Record<string, unknown>, expectedId?
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
     if (write && expectedId !== account.id) return fail('Your account changed. Refresh before continuing.', 409)
+    // Authorize the moderator/owner using the existing Communities RPC before
+    // returning accepted VibeChat contacts. No new identity lookup or grants.
+    if (action === 'candidates') {
+      const authorization = await client.rpc('pro_vibecommunities', { p_action: 'members', p_data: data })
+      if (authorization.error) return fail(authorization.error.code === '42501' ? 'Not authorized.' : 'Service temporarily unavailable.', authorization.error.code === '42501' ? 403 : 503)
+      const candidates = await client.rpc('vibechat_group_candidates')
+      if (candidates.error) return fail('Contacts temporarily unavailable.', 503)
+      return reply({ ok: true, result: candidates.data })
+    }
     const { data: result, error } = await client.rpc('pro_vibecommunities', { p_action: action, p_data: data })
     if (error) {
       if (error.code === '42501') return fail('Not authorized.', 403)
