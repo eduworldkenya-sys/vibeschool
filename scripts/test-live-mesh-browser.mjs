@@ -179,12 +179,9 @@ try {
     return page
   }
   const unavailable = await open('unavailable')
-  if (openClassrooms) {
-    await unavailable.getByRole('alert').getByText('VibeMesh audio unavailable.').waitFor()
-    assert.equal(await unavailable.getByRole('button', { name: 'Join audio' }).count(), 0)
-  } else {
-    await unavailable.getByRole('button', { name: 'Join audio' }).waitFor()
-  }
+  await unavailable.getByRole('alert').getByText('VibeMesh audio is unavailable for this classroom.').waitFor()
+  assert.equal(await unavailable.getByRole('button', { name: 'Join audio' }).count(), 0)
+  assert.equal(await unavailable.getByRole('button', { name: 'Use Daily audio' }).count(), 0)
   assert.equal(await unavailable.evaluate(() => window.peerConnections.length), 0)
   await unavailable.context().close()
 
