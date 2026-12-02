@@ -1,6 +1,7 @@
 BEGIN;
 -- File aliases contain metadata only. The immutable object in the existing private
 -- Studio bucket remains the binary authority. Archive is deliberately non-destructive.
+-- access: owner-only vibe_live.resource_file_entries
 -- authorization-test: vibe_live.resource_file_entries; scripts/test-v3-private-resource-metadata.mjs
 CREATE TABLE vibe_live.resource_file_entries (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
