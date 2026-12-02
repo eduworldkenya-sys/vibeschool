@@ -40,7 +40,7 @@ function Cover({ url, subject, title }: { url?: string; subject: string; title: 
   </div>
 }
 
-export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, proOwner, initialView }: { enabled?: boolean; directPostingEnabled?: boolean; proOwner?:string;initialView?:'create'|'mine' } = {}) {
+export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, proOwner, initialView, initialRequest }: { enabled?: boolean; directPostingEnabled?: boolean; proOwner?:string;initialView?:'create'|'mine';initialRequest?:MiniPublicRequest } = {}) {
   const [posts, setPosts] = useState<MiniPost[]>([])
   const [covers, setCovers] = useState<Record<string,string>>({})
   const [viewer, setViewer] = useState<string | null>(null)
@@ -188,6 +188,9 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
         }
         if(proOwner&&userId===proOwner&&initialView==='mine'){
           const owned=await fetchOwnMiniStatus(userId,true);if(mounted){setMine(owned);setSection('mine')}
+        }else if(proOwner&&userId===proOwner&&initialRequest){
+          if(adultEligible){setAnswerRequest(initialRequest);setDraftTags(initialRequest.tags.map(tag=>'#'+tag).join(' '));setSection('compose')}
+          else setError('Verified adult creators may submit explanations. Verify your public profile first.')
         }else if(proOwner&&userId===proOwner&&initialView==='create')setSection('compose')
         const params = new URLSearchParams(window.location.search)
         const initialTag = params.get('tag')
@@ -216,7 +219,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, 
     }
     void load()
     return () => { mounted = false }
-  }, [open,enabled,directPostingEnabled,proOwner,initialView])
+  }, [open,enabled,directPostingEnabled,proOwner,initialView,initialRequest])
 
   const mergePage = useCallback((items: MiniPost[], append: boolean) => {
     setPosts(old => {
