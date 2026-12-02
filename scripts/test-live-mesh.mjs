@@ -160,7 +160,7 @@ test('ordinary Live rooms open audio automatically, with no pilot provisioning o
       '../supabase/migrations/20261124222141_live_classroom_mesh_classroom_admission.sql', import.meta.url,
     ), 'utf8'))
     await db.exec(readFileSync(new URL(
-      '../supabase/migrations/20261202150000_live_mesh_peer_restart.sql', import.meta.url,
+      '../supabase/migrations/20261202104422_live_mesh_peer_restart.sql', import.meta.url,
     ), 'utf8'))
     const room = await rpc(teacher, 'start', null, null, { title: 'Ordinary classroom' })
     const call = async (user, action, client, { target = null, epoch = null, sdp = null } = {}) => {
