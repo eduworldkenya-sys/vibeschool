@@ -478,7 +478,8 @@
       "supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql"
     ],
     "acquiredAt": "2026-12-02T17:42:39.426Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T19:51:15.932Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202180716-cdc9a4",
@@ -493,6 +494,7 @@
       "scripts/test-v3-publishing-shell.mjs"
     ],
     "acquiredAt": "2026-12-02T18:07:26.808Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T19:51:16.032Z",
+    "releaseReason": "explicit-release"
   }
 ]
