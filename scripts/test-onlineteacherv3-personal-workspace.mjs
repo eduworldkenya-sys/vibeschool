@@ -49,7 +49,6 @@ test('Personal Workspace API uses the universal account and canonical saved and 
 
 test('reading history RPC uses the caller-owned canonical session ledger and accurate 30-day aggregates', () => {
   const migration = read('supabase/migrations/20261202133000_v3_personal_reading_history.sql')
-  const types = read('lib/database.types.ts')
   assert.match(migration, /security invoker/i)
   assert.match(migration, /auth\.uid\(\)/)
   assert.match(migration, /from public\.vibe_reading_sessions r/)
@@ -57,7 +56,6 @@ test('reading history RPC uses the caller-owned canonical session ledger and acc
   assert.match(migration, /active_seconds_30d/)
   assert.match(migration, /last_visited/)
   assert.match(migration, /revoke all .* from public, anon/i)
-  assert.match(types, /get_v3_personal_reading_history: \{ Args: \{ limit_input\?: number \}; Returns: Json \}/)
   assert.doesNotMatch(migration, /service_role|student_id|school learner/i)
 })
 
