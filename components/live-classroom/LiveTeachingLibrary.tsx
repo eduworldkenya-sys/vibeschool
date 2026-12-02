@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState,useRef,useCallback,type ReactNode} from 'react'
-import {ArrowLeft,CloudUpload,Eye,Presentation,FolderOpen,WandSparkles,Workflow,NotebookPen,ChevronLeft,ChevronRight,Plus,MoreHorizontal,PanelLeftClose,PanelRightClose,Maximize,Minimize,Settings2,GraduationCap,Palette,LayoutTemplate,HelpCircle,SquarePen,Play,Radio,CheckCircle2,MousePointer2,Focus,Pen,Shapes,Ruler,X,Type,Minus,ZoomIn,Image as ImageIcon} from 'lucide-react'
+import {ArrowLeft,ArrowRight,CloudUpload,Eye,Presentation,FolderOpen,WandSparkles,Workflow,NotebookPen,ChevronLeft,ChevronRight,Plus,MoreHorizontal,PanelLeftClose,PanelRightClose,Maximize,Minimize,Settings2,GraduationCap,Palette,LayoutTemplate,HelpCircle,SquarePen,Play,Radio,CheckCircle2,MousePointer2,Focus,Pen,Shapes,Ruler,X,Type,Minus,ZoomIn,Image as ImageIcon} from 'lucide-react'
 import pro from './VibeStudioPro.module.css'
 import {VibeCanvasSlide,canUseVibeCanvas} from './VibeCanvasSlide'
 import {AssessmentEditor} from './LiveSlideAssessmentEditor'
@@ -14,16 +14,17 @@ import {LiveStudioRehearsal} from './LiveStudioRehearsal'
 import {TeachingToolsLibrary} from '@/components/learn/tools/TeachingToolsLibrary'
 import {LiveResourcePicker} from './LiveResourcePicker'
 import {validateStudioResources} from './LiveStudioResourceValidation'
-import {StudioFilePreview,uploadStudioFile,validateStudioFiles} from './LiveStudioFiles'
+import {StudioFilePreview,uploadStudioFile,validateStudioBoardFiles,validateStudioFiles} from './LiveStudioFiles'
 import {importPresentationFile} from './LivePresentationImport'
 import {exportDeck,buildTextRevealSlides,isPhotoBody,studioMinutes,setStudioMinutes,studioResource,studioFile,setStudioFile,encodeSlide,visualSlidePayload,decodeAssessment,slideAssessment,setSlideActivity,type SlideDemo} from './LiveSlideProtocol'
-import {composeVisualSlide} from './LiveBoardProtocol'
-type Summary={id:string;title:string;revision:number;slideCount:number;updatedAt:string}
+import {appendResourceObjects,composeVisualSlide,decodeBoard,emptyBoard,encodeBoard} from './LiveBoardProtocol'
+import {ObjectBoard,SharedObjectBoard} from './LiveObjectBoard'
+type Summary={id:string;title:string;revision:number;slideCount:number;boardCount:number;updatedAt:string}
 type Version=Omit<Summary,'id'>
-type Material={id:string;title:string;revision:number;slides:LiveSlide[]}
+type Material={id:string;title:string;revision:number;slides:LiveSlide[];boardPages:string[]}
 type Command=(action:string,id?:string|null,version?:number|null,payload?:Record<string,unknown>)=>Promise<unknown>
 const blank=()=>({title:'',body:''})
-const studioTabs=[['Slides',Presentation],['Resources',FolderOpen],['Tools',WandSparkles],['Flow',Workflow],['Notes',NotebookPen]] as const
+const studioTabs=[['Slides',Presentation],['Whiteboards',Shapes],['Resources',FolderOpen],['Tools',WandSparkles],['Flow',Workflow],['Notes',NotebookPen]] as const
 const themeNames:Record<SlideTheme,string>={paper:'Paper',ocean:'Ocean blue',forest:'Forest',night:'Night'}
 function StudioDialog({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null)
@@ -33,7 +34,7 @@ function StudioDialog({title,children,onClose}:{title:string;children:ReactNode;
 export function isMaterial(v:unknown):v is Material{
  if(!v||typeof v!=='object')return false
  const m=v as Material
- return typeof m.id==='string'&&typeof m.title==='string'&&Number.isInteger(m.revision)&&m.revision>0&&Array.isArray(m.slides)&&m.slides.length>0&&m.slides.length<=30&&m.slides.every(validSlide)
+ return typeof m.id==='string'&&typeof m.title==='string'&&Number.isInteger(m.revision)&&m.revision>0&&Array.isArray(m.slides)&&m.slides.length>0&&m.slides.length<=30&&m.slides.every(validSlide)&&Array.isArray(m.boardPages)&&m.boardPages.length<=30&&m.boardPages.every(page=>typeof page==='string'&&page.length<=3500&&(page===''||!!decodeBoard(page)))
 }
 export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=false,vibeStudio=false}:{command:Command;currentDeck:LiveSlide[]|null;onUse:(m:Material)=>void|Promise<void>;onClose?:()=>void;attachToPlan?:boolean;vibeStudio?:boolean}){
  const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
@@ -50,6 +51,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  const [zoomRequest,setZoomRequest]=useState<{zoom:number;serial:number}|undefined>(undefined)
  const [studioZoom,setStudioZoom]=useState(1)
  const [items,setItems]=useState<Summary[]>([]),[edit,setEdit]=useState<Material|null>(null),[index,setIndex]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState('')
+ const [boardIndex,setBoardIndex]=useState(0),[undoBoards,setUndoBoards]=useState<string[]>([]),[redoBoards,setRedoBoards]=useState<string[]>([])
  useEffect(()=>{setToolRequest(undefined);setZoomRequest(undefined);setStudioZoom(1);setSpotlight(false)},[index])
  const [generation,setGeneration]=useState(0),[savedGeneration,setSavedGeneration]=useState(0)
  const generationRef=useRef(0)
@@ -63,7 +65,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  const alive=useRef(false),lock=useRef(false),fileInput=useRef<HTMLInputElement>(null)
  const [saveProblem,setSaveProblem]=useState('')
  const [autoSave,setAutoSave]=useState(true)
- const [studioTab,setStudioTab]=useState<'Slides'|'Resources'|'Tools'|'Flow'|'Notes'>('Slides')
+ const [studioTab,setStudioTab]=useState<'Slides'|'Whiteboards'|'Resources'|'Tools'|'Flow'|'Notes'>('Slides')
  const [tool,setTool]=useState<'Content'|'Theme'|null>(null)
  const [libraryTab,setLibraryTab]=useState<'Presentations'|'Resources'|'Tools'|'History'>('Presentations')
  const [search,setSearch]=useState('')
@@ -93,21 +95,21 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
   if(!mayReplace())return
   entryTab.current=target
   const slides=fromCurrent&&currentDeck?currentDeck.map(s=>({...s})):[blank()]
-  setEdit({id:crypto.randomUUID(),title:fromCurrent?(slides[0]?.title||'Untitled presentation'):'Untitled presentation',revision:0,slides});setIndex(0);markDirty();setSaveProblem('')
+  setEdit({id:crypto.randomUUID(),title:fromCurrent?(slides[0]?.title||'Untitled presentation'):'Untitled presentation',revision:0,slides,boardPages:[]});setIndex(0);setBoardIndex(0);setUndoBoards([]);setRedoBoards([]);markDirty();setSaveProblem('')
  }
  function open(item:Summary,use=false,copy=false,target:'Slides'|'Resources'='Slides'){
   if(!mayReplace())return
   void run(async()=>{const result=await command('materials_get',null,null,{id:item.id})
    if(!isMaterial(result))throw Error('Invalid presentation response')
    if(!alive.current)return
-   if(use){if(onClose){await validateStudioResources(result.slides);await validateStudioFiles(result.slides)}if(alive.current)await onUse(result);return}
+   if(use){await validateStudioResources(result.slides);await validateStudioFiles(result.slides);await validateStudioBoardFiles(result.boardPages);if(alive.current)await onUse(result);return}
    entryTab.current=target
-   setEdit(copy?{...result,id:crypto.randomUUID(),title:result.title.slice(0,113)+' (copy)',revision:0}:result);setIndex(0);copy?markDirty():markClean();setSaveProblem('')
+   setEdit(copy?{...result,id:crypto.randomUUID(),title:result.title.slice(0,113)+' (copy)',revision:0}:result);setIndex(0);setBoardIndex(0);setUndoBoards([]);setRedoBoards([]);copy?markDirty():markClean();setSaveProblem('')
   })
  }
  function openHistory(item:Summary){
   void run(async()=>{const response=await command('materials_versions',null,null,{id:item.id}) as {versions?:Version[]}
-   if(!Array.isArray(response.versions)||!response.versions.every(v=>Number.isInteger(v.revision)&&v.revision>0&&typeof v.title==='string'&&typeof v.updatedAt==='string'&&Number.isInteger(v.slideCount)))throw Error('Invalid version history response.')
+   if(!Array.isArray(response.versions)||!response.versions.every(v=>Number.isInteger(v.revision)&&v.revision>0&&typeof v.title==='string'&&typeof v.updatedAt==='string'&&Number.isInteger(v.slideCount)&&Number.isInteger(v.boardCount)))throw Error('Invalid version history response.')
    if(alive.current)setHistory({id:item.id,versions:response.versions})
   })
  }
@@ -116,12 +118,60 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
   void run(async()=>{const source=await command('materials_version_get',null,null,{id:history.id,revision})
    if(!isMaterial(source)||source.id!==history.id||source.revision!==revision)throw Error('Invalid saved version.')
    if(!alive.current)return
-   setEdit({...source,id:crypto.randomUUID(),title:source.title.slice(0,108)+' (restored)',revision:0});setIndex(0);markDirty();setSaveProblem('');setHistory(null)
+   setEdit({...source,id:crypto.randomUUID(),title:source.title.slice(0,108)+' (restored)',revision:0});setIndex(0);setBoardIndex(0);setUndoBoards([]);setRedoBoards([]);markDirty();setSaveProblem('');setHistory(null)
   })
  }
  function patch(p:Partial<LiveSlide>){
   if(lock.current)return
   setEdit(m=>m?{...m,slides:m.slides.map((s,i)=>i===index?{...s,...p}:s)}:m);markDirty()
+ }
+ function boardForPage(value:string,page:number,total:number):string{
+  if(!value)return encodeBoard(emptyBoard(page,total))
+  const doc=decodeBoard(value)
+  return doc?encodeBoard({...doc,page,total}):''
+ }
+ function changeBoard(value:string){
+  if(lock.current||!edit||boardIndex>=edit.boardPages.length)return
+  const normalized=boardForPage(value,boardIndex+1,edit.boardPages.length)
+  if(!normalized||normalized===edit.boardPages[boardIndex])return
+  setUndoBoards(history=>[...history.slice(-29),edit.boardPages[boardIndex]])
+  setRedoBoards([])
+  setEdit(current=>current?{...current,boardPages:current.boardPages.map((page,i)=>i===boardIndex?normalized:page)}:current)
+  markDirty()
+ }
+ function addBoard(after=boardIndex){
+  if(!edit||lock.current||edit.boardPages.length>=30)return
+  const next=[...edit.boardPages]
+  const position=Math.max(0,Math.min(next.length,after+1))
+  next.splice(position,0,encodeBoard(emptyBoard(position+1,next.length+1)))
+  setEdit(current=>current?{...current,boardPages:next.map((page,i)=>boardForPage(page,i+1,next.length))}:current)
+  setBoardIndex(position);setUndoBoards([]);setRedoBoards([]);markDirty()
+ }
+ function duplicateBoard(){
+  if(!edit||edit.boardPages.length>=30||boardIndex>=edit.boardPages.length)return
+  const next=[...edit.boardPages],copy=decodeBoard(next[boardIndex])
+  if(!copy)return
+  next.splice(boardIndex+1,0,encodeBoard({...copy,page:boardIndex+2,total:next.length+1}))
+  setEdit(current=>current?{...current,boardPages:next.map((page,i)=>boardForPage(page,i+1,next.length))}:current)
+  setBoardIndex(boardIndex+1);setUndoBoards([]);setRedoBoards([]);markDirty()
+ }
+ function removeBoard(){
+  if(!edit||edit.boardPages.length<=1||boardIndex>=edit.boardPages.length||!window.confirm('Delete this whiteboard page from the lesson?'))return
+  const next=edit.boardPages.filter((_,i)=>i!==boardIndex)
+  setEdit(current=>current?{...current,boardPages:next.map((page,i)=>boardForPage(page,i+1,next.length))}:current)
+  setBoardIndex(Math.max(0,boardIndex-1));setUndoBoards([]);setRedoBoards([]);markDirty()
+ }
+ function undoBoard(){
+  const current=edit?.boardPages[boardIndex],previous=undoBoards.at(-1)
+  if(!edit||!current||!previous)return
+  setRedoBoards(items=>[...items.slice(-29),current]);setUndoBoards(items=>items.slice(0,-1))
+  setEdit(value=>value?{...value,boardPages:value.boardPages.map((page,i)=>i===boardIndex?previous:page)}:value);markDirty()
+ }
+ function redoBoard(){
+  const current=edit?.boardPages[boardIndex],next=redoBoards.at(-1)
+  if(!edit||!current||!next)return
+  setUndoBoards(items=>[...items.slice(-29),current]);setRedoBoards(items=>items.slice(0,-1))
+  setEdit(value=>value?{...value,boardPages:value.boardPages.map((page,i)=>i===boardIndex?next:page)}:value);markDirty()
  }
  const save=useCallback(async(use=false)=>{
   if(!edit||!edit.title.trim()||lock.current||saveLock.current||generation!==generationRef.current)return
@@ -132,16 +182,16 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
   saveLock.current=true;setSaving(true);setSaveProblem('')
   if(use){lock.current=true;setBusy(true)}
   try{
-   if(use&&onClose){await validateStudioResources(snapshot.slides);await validateStudioFiles(snapshot.slides)}
+   if(use){await validateStudioResources(snapshot.slides);await validateStudioFiles(snapshot.slides);await validateStudioBoardFiles(snapshot.boardPages)}
    if(!dirty&&snapshot.revision>0){if(alive.current&&use)await onUseRef.current(snapshot);return}
-   const result=await command('materials_save',null,null,{id:snapshot.id,revision:snapshot.revision,title:snapshot.title,slides:snapshot.slides})
+   const result=await command('materials_save',null,null,{id:snapshot.id,revision:snapshot.revision,title:snapshot.title,slides:snapshot.slides,boardPages:snapshot.boardPages})
    if(!isMaterial(result)||result.id!==snapshot.id||result.revision!==snapshot.revision+1)throw Error('Invalid presentation save response.')
    if(!alive.current)return
    acknowledged.current={id:result.id,revision:result.revision}
    // Advance the revision without discarding changes typed during the request.
    setEdit(current=>current?.id===snapshot.id?{...current,revision:result.revision}:current)
    setSavedGeneration(submittedGeneration)
-   setItems(items=>[{id:result.id,title:result.title,revision:result.revision,slideCount:result.slides.length,updatedAt:new Date().toISOString()},...items.filter(item=>item.id!==result.id)])
+   setItems(items=>[{id:result.id,title:result.title,revision:result.revision,slideCount:result.slides.length,boardCount:result.boardPages.length,updatedAt:new Date().toISOString()},...items.filter(item=>item.id!==result.id)])
    if(use)await onUseRef.current(result)
   }catch(e){
    if(alive.current)setSaveProblem(e instanceof Error?e.message:'Could not save. Retry.')
@@ -175,7 +225,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  }
  function loadFile(file:File){
   if(busy||lock.current||saveLock.current||!mayReplace())return
-  void run(async()=>{if(/\.pptx$/i.test(file.name)&&!window.confirm('Import editable PowerPoint text? Original pictures, shapes, animations and layout will not be preserved.'))return;const deck=await importPresentationFile(file);if(!alive.current)return;setEdit({id:crypto.randomUUID(),title:deck.title,slides:deck.slides,revision:0});setIndex(0);markDirty();setSaveProblem('')})
+  void run(async()=>{if(/\.pptx$/i.test(file.name)&&!window.confirm('Import editable PowerPoint text? Original pictures, shapes, animations and layout will not be preserved.'))return;const deck=await importPresentationFile(file);if(!alive.current)return;setEdit({id:crypto.randomUUID(),title:deck.title,slides:deck.slides,boardPages:[],revision:0});setIndex(0);setBoardIndex(0);setUndoBoards([]);setRedoBoards([]);markDirty();setSaveProblem('')})
  }
  function attachFile(file:File){
   if(!edit||lock.current||saveLock.current||edit.slides.length>=30)return
@@ -199,12 +249,13 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  }
  function move(delta:number){if(!edit)return;const target=index+delta;if(target<0||target>=edit.slides.length)return;const next=[...edit.slides];[next[index],next[target]]=[next[target],next[index]];changeDeck(next,target)}
  const slide=edit?.slides[index]
- if(history)return <section className={styles.slideFields} aria-label="Presentation versions"><div className={styles.controls}><strong>Version history</strong><button type="button" disabled={exclusiveBusy} onClick={()=>setHistory(null)}>Back to preparation</button></div>{error&&<p role="alert">{error}</p>}<small>Latest version and up to ten earlier saves. Restore creates a separate copy.</small>{history.versions.map(v=><div key={v.revision} className={styles.controls}><span>Version {v.revision} · {v.title} · {v.slideCount} slides</span><button type="button" disabled={exclusiveBusy} onClick={()=>restoreVersion(v.revision)}>Restore as copy</button></div>)}</section>
- if(resourceOpen&&edit)return <LiveResourcePicker classId={null} lessonPlanId={null} schemeLessonId={null} canPresent={!exclusiveBusy&&edit.slides.length<30} onPresent={()=>{}} onPrepare={page=>{if(lock.current||saveLock.current||edit.slides.length>=30)return;changeDeck([...edit.slides,page],edit.slides.length);setResourceOpen(false);if(vibeStudio)setStudioTab('Slides')}} onClose={()=>setResourceOpen(false)}/>
+ if(history)return <section className={styles.slideFields} aria-label="Presentation versions"><div className={styles.controls}><strong>Version history</strong><button type="button" disabled={exclusiveBusy} onClick={()=>setHistory(null)}>Back to preparation</button></div>{error&&<p role="alert">{error}</p>}<small>Latest version and up to ten earlier saves. Restore creates a separate copy.</small>{history.versions.map(v=><div key={v.revision} className={styles.controls}><span>Version {v.revision} · {v.title} · {v.slideCount} slides · {v.boardCount} whiteboards</span><button type="button" disabled={exclusiveBusy} onClick={()=>restoreVersion(v.revision)}>Restore as copy</button></div>)}</section>
+ if(resourceOpen&&edit)return <LiveResourcePicker classId={null} lessonPlanId={null} schemeLessonId={null} canPresent={!exclusiveBusy&&(studioTab==='Whiteboards'?(decodeBoard(edit.boardPages[boardIndex]??'')?.objects.length??40)<40:edit.slides.length<30)} onPresent={()=>{}} onPrepare={page=>{if(lock.current||saveLock.current)return;if(studioTab==='Whiteboards'){const current=edit.boardPages[boardIndex]??encodeBoard(emptyBoard(boardIndex+1,Math.max(1,edit.boardPages.length)));const doc=decodeBoard(current);const next=doc&&appendResourceObjects(doc,page,()=>crypto.randomUUID().replaceAll('-',''));if(!next){setError('This resource does not fit on the whiteboard. Its existing content is unchanged.');return}changeBoard(next)}else{if(edit.slides.length>=30)return;changeDeck([...edit.slides,page],edit.slides.length);if(vibeStudio)setStudioTab('Slides')}setResourceOpen(false)}} onClose={()=>setResourceOpen(false)}/>
  if(rehearsing&&edit)return <LiveStudioRehearsal
   vibeStudio={vibeStudio}
   title={edit.title}
   slides={edit.slides}
+  boardPages={edit.boardPages}
   initialIndex={index}
   onClose={selected=>{setIndex(selected);setStudioTab('Slides');setRehearsing(false)}}
   onSave={()=>void save()}
@@ -216,7 +267,9 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
  />
 
  if(onClose&&vibeStudio&&edit&&slide){
-  const hasContent=edit.slides.some(s=>s.title.trim()||s.body.trim()||!!slideAssessment(s)||!!studioFile(s)||!!studioResource(s))
+  const hasContent=edit.slides.some(s=>s.title.trim()||s.body.trim()||!!slideAssessment(s)||!!studioFile(s)||!!studioResource(s))||edit.boardPages.some(page=>(decodeBoard(page)?.objects.length??0)>0)
+  const board=edit.boardPages[boardIndex]??''
+  const boardDoc=decodeBoard(board)
   const file=studioFile(slide),linked=studioResource(slide)
   const regular=!file&&!linked
   const canvasAvailable=regular&&canUseVibeCanvas(slide)
@@ -246,30 +299,42 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
    </header>
    <nav className={pro.tabs} aria-label="Private studio tools">{studioTabs.map(([tab,Icon])=><button type="button" key={tab} aria-pressed={studioTab===tab} onClick={()=>{setStudioTab(tab);setMobilePanel(null);setSlideMenu(null)}}><Icon size={19}/><span>{tab}</span></button>)}</nav>
    <section className={pro.work} aria-label="VibeStudio workspace" data-rail-closed={slideRailCollapsed} data-inspector-closed={inspectorCollapsed} data-focus={focusCanvas} data-mobile-panel={mobilePanel??''}>
-    <aside className={pro.rail} aria-label="Slides">
-     <div className={pro.panelHead}><strong>Slides ({edit.slides.length})</strong><button type="button" aria-label="Toggle slides" title="Toggle slides" aria-expanded={!slideRailCollapsed} onClick={()=>{setSlideRailCollapsed(v=>!v);setMobilePanel(null)}}><PanelLeftClose size={18}/></button></div>
-     <button className={pro.add} type="button" disabled={busy||edit.slides.length>=30} onClick={addAfter}><Plus size={18}/>Add slide</button>
-     <nav className={pro.thumbs} aria-label="Presentation thumbnails">{edit.slides.map((item,i)=><div className={pro.thumbRow} key={i} draggable={!busy} onDragStart={e=>{dragSlide.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}} onDragEnd={()=>{dragSlide.current=null}} onDragOver={e=>{if(dragSlide.current!==null&&!busy)e.preventDefault()}} onDrop={e=>{e.preventDefault();const from=dragSlide.current;dragSlide.current=null;if(from===null||from===i||busy||from<0||from>=edit.slides.length)return;const next=[...edit.slides];const [moved]=next.splice(from,1);next.splice(i,0,moved);changeDeck(next,i);setSlideMenu(null)}}>
-      <span>{i+1}</span><div className={pro.thumbWrap}><button type="button" className={pro.thumb} aria-label={'Slide '+(i+1)+': '+(item.title||'Untitled')} aria-pressed={i===index} disabled={busy} onClick={()=>chooseSlide(i)}><SlideCanvas slide={item} number={i+1} total={edit.slides.length} mini ownerPhotoPreview/></button><button type="button" className={pro.dots} aria-label={'Actions for slide '+(i+1)} title="Slide actions" aria-expanded={slideMenu===i} disabled={busy} onClick={()=>setSlideMenu(i)}><MoreHorizontal size={17}/></button></div>
-     </div>)}</nav>
+    <aside className={pro.rail} aria-label={studioTab==='Whiteboards'?'Whiteboards':'Slides'}>
+     <div className={pro.panelHead}><strong>{studioTab==='Whiteboards'?`Whiteboards (${edit.boardPages.length})`:`Slides (${edit.slides.length})`}</strong><button type="button" aria-label="Toggle slides" title="Toggle slides" aria-expanded={!slideRailCollapsed} onClick={()=>{setSlideRailCollapsed(v=>!v);setMobilePanel(null)}}><PanelLeftClose size={18}/></button></div>
+     {studioTab==='Whiteboards'?<>
+      <button className={pro.add} type="button" disabled={busy||edit.boardPages.length>=30} onClick={()=>addBoard()}><Plus size={18}/>Add whiteboard</button>
+      <nav className={pro.thumbs} aria-label="Whiteboard pages">{edit.boardPages.map((page,i)=><div className={pro.thumbRow} key={i}><span>{i+1}</span><button type="button" className={pro.thumb} aria-label={'Whiteboard page '+(i+1)} aria-pressed={i===boardIndex} disabled={busy} onClick={()=>{setBoardIndex(i);setUndoBoards([]);setRedoBoards([])}}>{page&&<SharedObjectBoard value={page} thumbnail/>}</button></div>)}</nav>
+     </>:<>
+      <button className={pro.add} type="button" disabled={busy||edit.slides.length>=30} onClick={addAfter}><Plus size={18}/>Add slide</button>
+      <nav className={pro.thumbs} aria-label="Presentation thumbnails">{edit.slides.map((item,i)=><div className={pro.thumbRow} key={i} draggable={!busy} onDragStart={e=>{dragSlide.current=i;e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',String(i))}} onDragEnd={()=>{dragSlide.current=null}} onDragOver={e=>{if(dragSlide.current!==null&&!busy)e.preventDefault()}} onDrop={e=>{e.preventDefault();const from=dragSlide.current;dragSlide.current=null;if(from===null||from===i||busy||from<0||from>=edit.slides.length)return;const next=[...edit.slides];const [moved]=next.splice(from,1);next.splice(i,0,moved);changeDeck(next,i);setSlideMenu(null)}}>
+       <span>{i+1}</span><div className={pro.thumbWrap}><button type="button" className={pro.thumb} aria-label={'Slide '+(i+1)+': '+(item.title||'Untitled')} aria-pressed={i===index} disabled={busy} onClick={()=>chooseSlide(i)}><SlideCanvas slide={item} number={i+1} total={edit.slides.length} mini ownerPhotoPreview/></button><button type="button" className={pro.dots} aria-label={'Actions for slide '+(i+1)} title="Slide actions" aria-expanded={slideMenu===i} disabled={busy} onClick={()=>setSlideMenu(i)}><MoreHorizontal size={17}/></button></div>
+      </div>)}</nav>
+     </>}
     </aside>
-    <section className={pro.center} aria-label="Slide workspace">
-     <div className={pro.toolstrip} role="group" aria-label="Studio tools">
+    <section className={pro.center} aria-label={studioTab==='Whiteboards'?'Whiteboard workspace':'Slide workspace'}>
+     {studioTab==='Whiteboards'?<div className={pro.toolstrip} role="group" aria-label="Whiteboard page actions">
+      <button type="button" disabled={busy||!undoBoards.length} onClick={undoBoard}><ArrowLeft size={18}/>Undo</button>
+      <button type="button" disabled={busy||!redoBoards.length} onClick={redoBoard}><ArrowRight size={18}/>Redo</button>
+      <button type="button" disabled={busy||edit.boardPages.length>=30} onClick={()=>addBoard()}><Plus size={18}/>Add page</button>
+      <button type="button" disabled={busy||!boardDoc||edit.boardPages.length>=30} onClick={duplicateBoard}><MoreHorizontal size={18}/>Duplicate</button>
+      <button type="button" disabled={exclusiveBusy||!boardDoc||boardDoc.objects.length>=40} onClick={()=>setResourceOpen(true)}><FolderOpen size={18}/>Add resource</button>
+      <button type="button" disabled={busy||edit.boardPages.length<=1} onClick={removeBoard}><X size={18}/>Delete</button>
+     </div>:<div className={pro.toolstrip} role="group" aria-label="Studio tools">
       <button type="button" aria-pressed={!spotlight&&toolRequest?.category!=='draw'} disabled={busy||!canvasAvailable} onClick={()=>askTool('select')}><MousePointer2 size={18}/>Pointer</button>
       <button type="button" aria-pressed={spotlight} onClick={()=>setSpotlight(v=>!v)}><Focus size={18}/>Spotlight</button>
       <button type="button" aria-pressed={!spotlight&&toolRequest?.category==='draw'} disabled={busy||!canvasAvailable} onClick={()=>askTool('draw')}><Pen size={18}/>Draw</button>
       <button type="button" disabled={busy||!canvasAvailable} onClick={()=>setStudioDialog('Canvas')}><Shapes size={18}/>Canvas</button>
       <button type="button" disabled={busy||!regular} onClick={openQuiz}><HelpCircle size={18}/>Quiz</button>
       <button type="button" onClick={()=>setStudioTab('Notes')}><NotebookPen size={18}/>Note</button>
-     </div>
+     </div>}
      <div className={pro.stage}>
       <div className={pro.viewport}>
-       <div className={pro.canvasFrame} data-layout={slide.layout??'wide'} data-theme={slide.theme??'paper'} data-font={slide.font??'normal'}>
-        {regular?<VibeCanvasSlide key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} disabled={busy} onChange={patch} studioMode studioToolRequest={toolRequest} studioZoomRequest={zoomRequest} onStudioZoomChange={setStudioZoom}/>:<EditableSlideCanvas key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} titleLabel="Slide title" disabled={busy} floatingTools={false} allowActivities={false} onChange={patch} preview={file?<StudioFilePreview reference={file} title={slide.title}/>:undefined}/>}
-        {spotlight&&<div className={pro.spotlight} role="group" aria-label="Private spotlight" tabIndex={0} onPointerMove={e=>{const bounds=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--x',(e.clientX-bounds.left)+'px');e.currentTarget.style.setProperty('--y',(e.clientY-bounds.top)+'px')}} onKeyDown={e=>{if(e.key==='Escape'){setSpotlight(false);return}const delta:Record<string,[number,number]>={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]};const d=delta[e.key];if(!d)return;e.preventDefault();const node=e.currentTarget,r=node.getBoundingClientRect();const x=parseFloat(node.style.getPropertyValue('--x'))||r.width/2,y=parseFloat(node.style.getPropertyValue('--y'))||r.height/2;node.style.setProperty('--x',Math.min(r.width,Math.max(0,x+d[0]))+'px');node.style.setProperty('--y',Math.min(r.height,Math.max(0,y+d[1]))+'px')}}/>}
+       <div className={pro.canvasFrame} data-layout={studioTab==='Whiteboards'?'wide':slide.layout??'wide'} data-theme={studioTab==='Whiteboards'?'paper':slide.theme??'paper'} data-font={slide.font??'normal'}>
+        {studioTab==='Whiteboards'?(boardDoc?<ObjectBoard key={edit.id+':board:'+boardIndex} value={board} page={boardIndex+1} total={edit.boardPages.length} onChange={changeBoard} disabled={busy} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length} labTools floatingTools allowInstruments allowRoomPhotos={false}/>:<div role="status" className={pro.ready}><span>Add a whiteboard page to begin. It remains private until you present it in VibeClass.</span></div>):regular?<VibeCanvasSlide key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} disabled={busy} onChange={patch} studioMode studioToolRequest={toolRequest} studioZoomRequest={zoomRequest} onStudioZoomChange={setStudioZoom}/>:<EditableSlideCanvas key={edit.id+':'+index} slide={slide} number={index+1} total={edit.slides.length} titleLabel="Slide title" disabled={busy} floatingTools={false} allowActivities={false} onChange={patch} preview={file?<StudioFilePreview reference={file} title={slide.title}/>:undefined}/>}
+        {studioTab==='Slides'&&spotlight&&<div className={pro.spotlight} role="group" aria-label="Private spotlight" tabIndex={0} onPointerMove={e=>{const bounds=e.currentTarget.getBoundingClientRect();e.currentTarget.style.setProperty('--x',(e.clientX-bounds.left)+'px');e.currentTarget.style.setProperty('--y',(e.clientY-bounds.top)+'px')}} onKeyDown={e=>{if(e.key==='Escape'){setSpotlight(false);return}const delta:Record<string,[number,number]>={ArrowLeft:[-12,0],ArrowRight:[12,0],ArrowUp:[0,-12],ArrowDown:[0,12]};const d=delta[e.key];if(!d)return;e.preventDefault();const node=e.currentTarget,r=node.getBoundingClientRect();const x=parseFloat(node.style.getPropertyValue('--x'))||r.width/2,y=parseFloat(node.style.getPropertyValue('--y'))||r.height/2;node.style.setProperty('--x',Math.min(r.width,Math.max(0,x+d[0]))+'px');node.style.setProperty('--y',Math.min(r.height,Math.max(0,y+d[1]))+'px')}}/>}
        </div>
       </div>
-      <div className={pro.stageFoot}><div className={pro.pill}><button type="button" className={pro.mobileOnly} aria-label="Open slide list" onClick={()=>setMobilePanel(v=>v==='slides'?null:'slides')}><Presentation size={17}/></button><button type="button" aria-label="Previous slide" disabled={busy||index===0} onClick={()=>nav(-1)}><ChevronLeft size={17}/></button><span>Slide {index+1} of {edit.slides.length}</span><button type="button" aria-label="Next slide" disabled={busy||index===edit.slides.length-1} onClick={()=>nav(1)}><ChevronRight size={17}/></button></div><div className={pro.pill}>{canvasAvailable&&<><button type="button" aria-label="Zoom out" title="Zoom out" disabled={studioZoom<=1} onClick={()=>setZoomRequest(v=>({zoom:Math.max(1,studioZoom-.25),serial:(v?.serial??0)+1}))}><Minus size={16}/></button><button type="button" aria-label="Fit slide" title="Fit slide" onClick={()=>setZoomRequest(v=>({zoom:1,serial:(v?.serial??0)+1}))}>{Math.round(studioZoom*100)}%</button><button type="button" aria-label="Zoom in" title="Zoom in" disabled={studioZoom>=4} onClick={()=>setZoomRequest(v=>({zoom:Math.min(4,studioZoom+.25),serial:(v?.serial??0)+1}))}><ZoomIn size={16}/></button></>}<button type="button" aria-label={focusCanvas?'Exit focus canvas':'Focus canvas'} title="Focus canvas" aria-pressed={focusCanvas} onClick={()=>{setFocusCanvas(v=>!v);setMobilePanel(null)}}>{focusCanvas?<Minimize size={18}/>:<Maximize size={18}/>}</button><button type="button" className={pro.mobileOnly} aria-label="Open slide settings" onClick={()=>setMobilePanel(v=>v==='settings'?null:'settings')}><Settings2 size={18}/></button></div></div>
+      <div className={pro.stageFoot}>{studioTab==='Whiteboards'?<><div className={pro.pill}><button type="button" aria-label="Open whiteboard list" className={pro.mobileOnly} onClick={()=>setMobilePanel(v=>v==='slides'?null:'slides')}><Presentation size={17}/></button><button type="button" aria-label="Previous whiteboard" disabled={busy||boardIndex===0} onClick={()=>setBoardIndex(i=>Math.max(0,i-1))}><ChevronLeft size={17}/></button><span>Whiteboard {edit.boardPages.length?boardIndex+1:0} of {edit.boardPages.length}</span><button type="button" aria-label="Next whiteboard" disabled={busy||boardIndex>=edit.boardPages.length-1} onClick={()=>setBoardIndex(i=>Math.min(edit.boardPages.length-1,i+1))}><ChevronRight size={17}/></button></div><div className={pro.pill}><span>Private until presented</span><button type="button" aria-label={focusCanvas?'Exit focus canvas':'Focus canvas'} title="Focus canvas" aria-pressed={focusCanvas} onClick={()=>{setFocusCanvas(v=>!v);setMobilePanel(null)}}>{focusCanvas?<Minimize size={18}/>:<Maximize size={18}/>}</button></div></>:<><div className={pro.pill}><button type="button" className={pro.mobileOnly} aria-label="Open slide list" onClick={()=>setMobilePanel(v=>v==='slides'?null:'slides')}><Presentation size={17}/></button><button type="button" aria-label="Previous slide" disabled={busy||index===0} onClick={()=>nav(-1)}><ChevronLeft size={17}/></button><span>Slide {index+1} of {edit.slides.length}</span><button type="button" aria-label="Next slide" disabled={busy||index===edit.slides.length-1} onClick={()=>nav(1)}><ChevronRight size={17}/></button></div><div className={pro.pill}>{canvasAvailable&&<><button type="button" aria-label="Zoom out" title="Zoom out" disabled={studioZoom<=1} onClick={()=>setZoomRequest(v=>({zoom:Math.max(1,studioZoom-.25),serial:(v?.serial??0)+1}))}><Minus size={16}/></button><button type="button" aria-label="Fit slide" title="Fit slide" onClick={()=>setZoomRequest(v=>({zoom:1,serial:(v?.serial??0)+1}))}>{Math.round(studioZoom*100)}%</button><button type="button" aria-label="Zoom in" title="Zoom in" disabled={studioZoom>=4} onClick={()=>setZoomRequest(v=>({zoom:Math.min(4,studioZoom+.25),serial:(v?.serial??0)+1}))}><ZoomIn size={16}/></button></>}<button type="button" aria-label={focusCanvas?'Exit focus canvas':'Focus canvas'} title="Focus canvas" aria-pressed={focusCanvas} onClick={()=>{setFocusCanvas(v=>!v);setMobilePanel(null)}}>{focusCanvas?<Minimize size={18}/>:<Maximize size={18}/>}</button><button type="button" className={pro.mobileOnly} aria-label="Open slide settings" onClick={()=>setMobilePanel(v=>v==='settings'?null:'settings')}><Settings2 size={18}/></button></div></>}</div>
      </div>
     </section>
     <aside className={pro.inspector} aria-label="Slide settings">
@@ -315,7 +380,7 @@ export function TeachingLibrary({command,currentDeck,onUse,onClose,attachToPlan=
     <div className={styles.studioHomeHeading}><div><h2>My presentations</h2><small>Create or continue preparing a lesson.</small></div><button type="button" className={styles.primary} disabled={exclusiveBusy} onClick={()=>create()}>+ New presentation</button><button type="button" disabled={exclusiveBusy} onClick={()=>fileInput.current?.click()}>Import</button></div>
     <label className={styles.studioSearch}>Search presentations<input type="search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search by title"/></label>
     <input ref={fileInput} type="file" accept=".json,application/json,.pdf,application/pdf,.pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)loadFile(file)}}/>
-    <div className={styles.studioCardGrid}>{items.filter(item=>item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map(item=><article key={item.id} className={styles.studioMaterialCard}><button type="button" className={styles.studioMaterialOpen} disabled={exclusiveBusy} onClick={()=>open(item)}><span className={styles.studioMaterialArt} aria-hidden="true"><span>▤</span></span><strong>{item.title}</strong><small>{item.slideCount} {item.slideCount===1?'slide':'slides'}</small></button><details className={styles.studioCardMenu}><summary aria-label={'Actions for '+item.title}>⋯</summary><div><button type="button" disabled={exclusiveBusy} onClick={()=>open(item,true)}>{attachToPlan?'Attach to Lesson Plan':'Prepare for live'}</button><button type="button" disabled={exclusiveBusy} onClick={()=>open(item,false,true)}>Duplicate</button><button type="button" disabled={exclusiveBusy} onClick={()=>openHistory(item)}>Versions</button><button type="button" disabled={exclusiveBusy} onClick={()=>{if(!window.confirm('Delete this saved presentation? Shared lesson history remains.'))return;void run(async()=>{await command('materials_delete',null,null,{id:item.id,revision:item.revision});await refresh()})}}>Delete</button></div></details></article>)}</div>
+    <div className={styles.studioCardGrid}>{items.filter(item=>item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())).map(item=><article key={item.id} className={styles.studioMaterialCard}><button type="button" className={styles.studioMaterialOpen} disabled={exclusiveBusy} onClick={()=>open(item)}><span className={styles.studioMaterialArt} aria-hidden="true"><span>▤</span></span><strong>{item.title}</strong><small>{item.slideCount} {item.slideCount===1?'slide':'slides'} · {item.boardCount} {item.boardCount===1?'whiteboard':'whiteboards'}</small></button><details className={styles.studioCardMenu}><summary aria-label={'Actions for '+item.title}>⋯</summary><div><button type="button" disabled={exclusiveBusy} onClick={()=>open(item,true)}>{attachToPlan?'Attach to Lesson Plan':'Prepare for live'}</button><button type="button" disabled={exclusiveBusy} onClick={()=>open(item,false,true)}>Duplicate</button><button type="button" disabled={exclusiveBusy} onClick={()=>openHistory(item)}>Versions</button><button type="button" disabled={exclusiveBusy} onClick={()=>{if(!window.confirm('Delete this saved presentation? Shared lesson history remains.'))return;void run(async()=>{await command('materials_delete',null,null,{id:item.id,revision:item.revision});await refresh()})}}>Delete</button></div></details></article>)}</div>
     {!items.length?<p>No saved presentations yet.</p>:!items.some(item=>item.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()))?<p>No matching presentations.</p>:null}
     <button type="button" className={styles.studioBack} disabled={exclusiveBusy} onClick={()=>void run(refresh)}>Refresh library</button>
   </section>}

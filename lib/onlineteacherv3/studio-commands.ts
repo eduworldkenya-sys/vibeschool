@@ -28,6 +28,7 @@ function canonicalBoard(value:unknown, publicOnly:boolean):string {
   if(typeof value!=='string')throw new StudioCommandError('Invalid board.')
   const doc=decodeBoard(value)
   if(!doc)throw new StudioCommandError('Invalid board.')
+  if(doc.objects.some(o=>o.image))throw new StudioCommandError('Room-only images cannot be saved in a private lesson.',409)
   // Use the canonical asset sharing path before any image is published.
   if(publicOnly&&doc.objects.some(o=>o.kind==='image'))throw new StudioCommandError('Share images through the canonical classroom asset flow first.',409)
   const encoded=encodeBoard(doc)
@@ -67,8 +68,14 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
   if(action==='materials_get')return call('materials_get',null,null,{id:uuid(b.materialId)})
   if(action==='materials_save'){
     if(!Array.isArray(b.slides)||b.slides.length<1||b.slides.length>30||!b.slides.every(validSlide))throw new StudioCommandError('Invalid slide deck.')
+    const boardPages=b.boardPages===undefined?[]:b.boardPages
+    if(!Array.isArray(boardPages)||boardPages.length>30)throw new StudioCommandError('Invalid whiteboard pages.')
+    const canonicalBoards=boardPages.map(value=>{
+      if(typeof value!=='string')throw new StudioCommandError('Invalid whiteboard page.')
+      return value===''?'':canonicalBoard(value,false)
+    })
     // Existing owner-scoped SQL validates the private deck and revision again.
-    return call('materials_save',null,null,{id:uuid(b.materialId),title:title(b.title),revision:integer(b.revision,0,999999999),slides:b.slides})
+    return call('materials_save',null,null,{id:uuid(b.materialId),title:title(b.title),revision:integer(b.revision,0,999999999),slides:b.slides,boardPages:canonicalBoards})
   }
   if(!roomActions.has(action))throw new StudioCommandError('Unknown studio action.')
   const room=uuid(b.roomId)

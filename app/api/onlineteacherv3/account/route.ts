@@ -97,5 +97,9 @@ export async function POST(req: NextRequest) {
       .eq('id', account.id).select('full_name,bio').single()
     if (error || !data) return failure('Profile could not be saved.', 503)
     return reply({ ok: true, name: data.full_name, bio: data.bio || '' })
-  } catch { return failure('Account service temporarily unavailable.', 503) }
+  } catch (error) {
+    if (error instanceof Error && error.message === 'identity_setup_unavailable')
+      return failure('Your VibeSchool identity could not be set up. Refresh; if it still fails, sign out and sign in with Google again.', 503)
+    return failure('Account service temporarily unavailable. Refresh to retry.', 503)
+  }
 }

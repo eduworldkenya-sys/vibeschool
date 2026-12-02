@@ -159,6 +159,9 @@ test('ordinary Live rooms open audio automatically, with no pilot provisioning o
     await db.exec(readFileSync(new URL(
       '../supabase/migrations/20261124222141_live_classroom_mesh_classroom_admission.sql', import.meta.url,
     ), 'utf8'))
+    await db.exec(readFileSync(new URL(
+      '../supabase/migrations/20261202104422_live_mesh_peer_restart.sql', import.meta.url,
+    ), 'utf8'))
     const room = await rpc(teacher, 'start', null, null, { title: 'Ordinary classroom' })
     const call = async (user, action, client, { target = null, epoch = null, sdp = null } = {}) => {
       await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user])
@@ -203,6 +206,19 @@ test('ordinary Live rooms open audio automatically, with no pilot provisioning o
     const [newEdge] = (await call(first.user, 'join', first.device)).peers
     assert.ok(newEdge.epoch > oldEdge.epoch)
     await assert.rejects(call(teacher, 'offer', host, { target: first.student, epoch: oldEdge.epoch, sdp: audio }), /mesh_stale/)
+    await assert.rejects(call(first.user, 'restart', first.device, { target: ninth.student, epoch: newEdge.epoch }), /mesh_denied/)
+    await call(teacher, 'offer', host, { target: first.student, epoch: newEdge.epoch, sdp: audio })
+    await call(first.user, 'answer', first.device, { epoch: newEdge.epoch, sdp: secondAudio })
+    await assert.rejects(call(teacher, 'restart', host, { target: first.student, epoch: newEdge.epoch - 1 }), /mesh_stale/)
+    const restarted = await call(teacher, 'restart', host, { target: first.student, epoch: newEdge.epoch })
+    const restartedEdge = restarted.peers.find(peer=>peer.studentId===first.student)
+    assert.ok(restartedEdge.epoch > newEdge.epoch)
+    assert.equal(restartedEdge.speaking,false)
+    assert.equal(restartedEdge.offer,null)
+    assert.equal(restartedEdge.answer,null)
+    await call(teacher, 'offer', host, { target: first.student, epoch: restartedEdge.epoch, sdp: audio })
+    await call(first.user, 'answer', first.device, { epoch: restartedEdge.epoch, sdp: secondAudio })
+    assert.equal((await call(teacher, 'poll', host)).peers.find(peer=>peer.studentId===first.student).answer,secondAudio)
     assert.equal((await call(teacher, 'poll', host)).peers.length, 8)
     const current = await rpc(teacher, 'get', room.id)
     await rpc(teacher, 'end', room.id, current.version)

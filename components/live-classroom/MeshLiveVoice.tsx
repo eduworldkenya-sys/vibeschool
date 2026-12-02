@@ -23,7 +23,7 @@ type Props = {
 }
 
 type MicState = 'muted' | 'requesting' | 'on' | 'error'
-type Action = 'join' | 'poll' | 'offer' | 'answer' | 'allow' | 'revoke' | 'leave' | 'fallback'
+type Action = 'join' | 'poll' | 'offer' | 'answer' | 'allow' | 'revoke' | 'leave' | 'restart' | 'fallback'
 type Control = 'allow' | 'revoke' | 'fallback'
 type Peer = {
   studentId: string
@@ -33,12 +33,17 @@ type Peer = {
   deadline: ReturnType<typeof setTimeout>
   stream?: MediaStream
   negotiating: boolean
+  restarting: boolean
   output?: MediaStreamTrack | null
+  meter?: AnalyserNode
+  meterContext?: AudioContext
 }
 
 const POLL_MS = 2000
 const SIGNAL_TIMEOUT_MS = 10000
-class MeshRequestError extends Error {}
+class MeshRequestError extends Error {
+  constructor(message:string, readonly code?:string) { super(message) }
+}
 
 // The host broadcasts one mix to all listeners and a host-only track back to
 // the current speaker. No learner connects to or receives ICE data from peers.
@@ -86,13 +91,31 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
   const [allowed, setAllowed] = useState(false)
   const [connectedIds, setConnectedIds] = useState<string[]>([])
   const [speaker, setSpeaker] = useState<string | null>(null)
+  const [speakingId,setSpeakingId]=useState<string|null>(null)
   const [soundBlocked, setSoundBlocked] = useState(false)
   const [admitted, setAdmitted] = useState(false)
   const [failure, setFailure] = useState('')
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [listenVolume,setListenVolume]=useState(100)
+  const [audioInputs,setAudioInputs]=useState<Array<{deviceId:string;label:string}>>([])
+  const [selectedAudioInput,setSelectedAudioInput]=useState('')
   const playerRef = useRef<HTMLAudioElement>(null)
+  const micRef = useRef<MicController|null>(null)
+  const selectedAudioInputRef = useRef('')
+  const leaseRetryCount = useRef(0)
+  const leaseRetryRoom = useRef(roomId)
+  const chooseAudioInput = async (deviceId:string) => {
+    const previous=selectedAudioInputRef.current
+    selectedAudioInputRef.current=deviceId
+    setSelectedAudioInput(deviceId)
+    if(micState!=='on')return
+    const changed=await micRef.current?.changeInput()
+    if(!changed){
+      selectedAudioInputRef.current=previous
+      setSelectedAudioInput(previous)
+    }
+  }
   useEffect(()=>{if(playerRef.current)playerRef.current.volume=listenVolume/100},[listenVolume])
   const micClick = useRef<(() => Promise<void>) | null>(null)
   const controls = useRef<((action: Control, studentId?: string) => Promise<void>) | null>(null)
@@ -100,11 +123,12 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
   fallback.current = onFallback
   useEffect(()=>{
     if(!onVoicePanel||!teacher||!enabled||status!=='active'||!admitted||failure){onVoicePanel?.(null);return}
-    onVoicePanel({connectedIds,permittedId:speaker,busy,grant:id=>{if(!busy&&connectedIds.includes(id)&&learners.some(p=>p.studentId===id&&p.needsHelp))void controls.current?.('allow',id)},revoke:id=>{if(!busy&&speaker===id)void controls.current?.('revoke',id)}})
-  },[onVoicePanel,teacher,enabled,status,admitted,failure,connectedIds,speaker,busy,learners])
+    onVoicePanel({connectedIds,permittedId:speaker,speakingId,busy,grant:id=>{if(!busy&&connectedIds.includes(id)&&learners.some(p=>p.studentId===id&&p.needsHelp))void controls.current?.('allow',id)},revoke:id=>{if(!busy&&speaker===id)void controls.current?.('revoke',id)}})
+  },[onVoicePanel,teacher,enabled,status,admitted,failure,connectedIds,speaker,speakingId,busy,learners])
   useEffect(()=>()=>onVoicePanel?.(null),[onVoicePanel])
 
   useEffect(() => {
+    if(leaseRetryRoom.current!==roomId){leaseRetryRoom.current=roomId;leaseRetryCount.current=0}
     setAllowed(false)
     setAdmitted(false)
     setBusy(false)
@@ -152,7 +176,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         // During a rolling deploy the app can reach PostgREST before the
         // migration is visible in its schema cache.
         if (action === 'join' && ['P0002', 'PGRST202'].includes(error.code)) return null
-        throw new MeshRequestError(meshFailureMessage(error))
+        throw new MeshRequestError(meshFailureMessage(error),error.code)
       }
       return validateMeshState(data, teacher)
       } finally {bounded.dispose()}
@@ -166,6 +190,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       edge.call.ontrack = null
       edge.call.close()
       edge.stream?.getTracks().forEach(track => track.stop())
+      edge.meterContext?.close().catch(()=>{})
     }
 
     const stop = (message: string, failed = false, release = true) => {
@@ -173,6 +198,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       lifetime.abort()
       clearTimeout(timer)
       clearTimeout(lease)
+      clearInterval(meterTimer)
       mic.close()
       for (const edge of peers.values()) closePeer(edge)
       if (mixer) void mixer.close().catch(() => { /* AudioContext already closed */ })
@@ -187,6 +213,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       setMicState('muted')
       setSoundBlocked(false)
       setSpeaker(null)
+      setSpeakingId(null)
       setPhase(failed ? 'Disconnected' : message)
       setFailure(failed ? message : '')
       if (release && admitted) void request('leave', undefined, undefined, true).catch(() => {
@@ -249,15 +276,60 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     }
 
     const failPeer = (edge: Peer) => {
-      if (edge.controller.signal.aborted) return
-      failedEdges.set(edge.studentId, edge.epoch)
-      closePeer(edge)
-      sync()
+      if (edge.controller.signal.aborted||edge.restarting||lifetime.signal.aborted) return
+      edge.restarting=true
+      void request('restart',edge).then(state=>{
+        if(lifetime.signal.aborted)return
+        if(state?.fallback)return handoff()
+        if(state){apply(state);return}
+        failedEdges.set(edge.studentId,edge.epoch)
+        closePeer(edge)
+        setFailure('Audio connection lost. Retry audio to reconnect.')
+        sync()
+      }).catch(()=>{
+        if(lifetime.signal.aborted)return
+        failedEdges.set(edge.studentId,edge.epoch)
+        closePeer(edge)
+        setFailure('Audio connection lost. Retry audio to reconnect.')
+        sync()
+      })
     }
 
+    const meterTimer=setInterval(()=>{
+      if(lifetime.signal.aborted||!teacher)return
+      let detected:string|null=null
+      for(const edge of peers.values()){
+        if(!edge.meter||edge.call.connectionState!=='connected'||!group?.peers.some(peer=>peer.studentId===edge.studentId&&peer.speaking))continue
+        const samples=new Uint8Array(edge.meter.fftSize)
+        edge.meter.getByteTimeDomainData(samples)
+        let energy=0
+        for(const sample of samples){const value=(sample-128)/128;energy+=value*value}
+        if(Math.sqrt(energy/samples.length)>.025){detected=edge.studentId;break}
+      }
+      setSpeakingId(current=>current===detected?current:detected)
+    },180)
+
+    const refreshAudioInputs = async () => {
+      if (!navigator.mediaDevices?.enumerateDevices) return
+      try {
+        const inputs=(await navigator.mediaDevices.enumerateDevices())
+          .filter(device=>device.kind==='audioinput')
+          .map((device,index)=>({deviceId:device.deviceId,label:device.label||`Microphone ${index+1}`}))
+        if(lifetime.signal.aborted)return
+        setAudioInputs(inputs)
+        if(!inputs.some(device=>device.deviceId===selectedAudioInputRef.current)){
+          const next=inputs[0]?.deviceId??''
+          selectedAudioInputRef.current=next
+          setSelectedAudioInput(next)
+        }
+      } catch { /* Device enumeration is optional on older mobile browsers. */ }
+    }
     const mic = new MicController({
       capture: () => navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+        audio: {
+          echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+          ...(selectedAudioInputRef.current?{deviceId:{exact:selectedAudioInputRef.current}}:{}),
+        },
         video: false,
       }),
       attach: async stream => {
@@ -279,13 +351,19 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         learnerSender = undefined
         if (sender) void sender.replaceTrack(null).catch(() => { /* Capture has already stopped. */ })
       },
-      onState: state => { if (!lifetime.signal.aborted) setMicState(state) },
+      onState: state => {
+        if (lifetime.signal.aborted) return
+        setMicState(state)
+        if(state==='on')void refreshAudioInputs()
+      },
     })
+    micRef.current=mic
 
     const unlockMixer = async () => {
       if (!teacher) return
       mixer ??= new HostMixer()
       await mixer.context.resume()
+      await Promise.all(Array.from(peers.values(),edge=>edge.meterContext?.resume().catch(()=>{})))
       mixer.setSpeaker(speakerStream)
       sync()
     }
@@ -303,7 +381,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       const call = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
       const edge: Peer = {
         studentId: state.studentId, epoch: state.epoch, call,
-        controller: new AbortController(), negotiating: false,
+        controller: new AbortController(), negotiating: false, restarting:false,
         deadline: setTimeout(() => failPeer(edge), 24000),
       }
       peers.set(state.studentId, edge)
@@ -313,6 +391,13 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
           return
         }
         edge.stream = new MediaStream([event.track])
+        try {
+          edge.meterContext=new AudioContext()
+          const source=edge.meterContext.createMediaStreamSource(edge.stream)
+          edge.meter=edge.meterContext.createAnalyser()
+          edge.meter.fftSize=512
+          source.connect(edge.meter)
+        } catch { edge.meter=undefined;edge.meterContext?.close().catch(()=>{});edge.meterContext=undefined }
         sync()
       }
       call.onconnectionstatechange = () => {
@@ -397,10 +482,19 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         const state = await request(admitted ? 'poll' : 'join')
         if (lifetime.signal.aborted) return
         if (!state) return handoff()
+        leaseRetryCount.current=0
         admitted = true
         setAdmitted(true)
         if (version === moderationVersion || state.fallback) apply(state)
       } catch (error) {
+        if(error instanceof MeshRequestError&&error.code==='P0001'&&error.message==='Audio is active on another device or tab. Close it, then retry audio.'){
+          if(leaseRetryCount.current>=1){stop('Audio is active on another device or tab.',true,false);return}
+          leaseRetryCount.current++
+          stop('Reconnecting…',false,false)
+          setFailure('Reconnecting after the previous audio lease expires…')
+          reconnectTimer=setTimeout(()=>{if(navigator.onLine)setRetry(value=>value+1)},17000)
+          return
+        }
         stop(error instanceof MeshRequestError ? error.message : 'Direct audio connection failed. Check your internet connection and retry.', true)
       }
       if (!lifetime.signal.aborted) timer = setTimeout(() => void tick(), POLL_MS)
@@ -453,6 +547,8 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     }
     window.addEventListener('offline',onOffline)
     window.addEventListener('online',onOnline)
+    const onDeviceChange=()=>void refreshAudioInputs()
+    navigator.mediaDevices?.addEventListener?.('devicechange',onDeviceChange)
     if(networkInterrupted)onOffline()
     void supabase.auth.getSession().then(({ data }) => {
       if (lifetime.signal.aborted) return
@@ -467,10 +563,12 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     return () => {
       controls.current = null
       micClick.current = null
+      if(micRef.current===mic)micRef.current=null
       subscription.unsubscribe()
       window.removeEventListener('pagehide', pageHide)
       window.removeEventListener('offline',onOffline)
       window.removeEventListener('online',onOnline)
+      navigator.mediaDevices?.removeEventListener?.('devicechange',onDeviceChange)
       clearTimeout(reconnectTimer)
       stop('Audio off')
     }
@@ -496,6 +594,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     {soundBlocked && compact && <button type="button" onClick={()=>void playerRef.current?.play().then(()=>setSoundBlocked(false),()=>setSoundBlocked(true))}>Enable sound</button>}
     <div className={styles.audioDetails} hidden={compact&&!audioDetails}>
     {teacher&&enabled&&status==='active'&&<label className={styles.listenVolume}>Listening volume <input type="range" min={0} max={100} step={5} value={listenVolume} onChange={e=>setListenVolume(Number(e.target.value))} aria-label="Local listening volume"/><output>{listenVolume}%</output></label>}
+    {allowed&&audioInputs.length>1&&<label className={styles.audioInput}>Microphone<select aria-label="Microphone device" value={selectedAudioInput} onChange={event=>void chooseAudioInput(event.target.value)}>{audioInputs.map((device,index)=><option key={device.deviceId||index} value={device.deviceId}>{device.label}</option>)}</select></label>}
     {soundBlocked && !compact && <button type="button" onClick={() => void playerRef.current?.play().then(
       () => setSoundBlocked(false), () => setSoundBlocked(true),
     )}>Enable sound</button>}

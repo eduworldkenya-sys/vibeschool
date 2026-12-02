@@ -1,0 +1,29 @@
+name: V3 Live Class Invitation Contract
+
+on:
+  pull_request:
+    paths:
+      - 'lib/onlineteacherv3/creator-shell-binding.js'
+      - 'scripts/test-v3-live-invite.mjs'
+      - '.github/workflows/v3-liveclass-invite.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'lib/onlineteacherv3/creator-shell-binding.js'
+      - 'scripts/test-v3-live-invite.mjs'
+      - '.github/workflows/v3-liveclass-invite.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  invitation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify V3 invitation and simulator guard
+        run: node scripts/test-v3-live-invite.mjs
