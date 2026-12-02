@@ -82,7 +82,7 @@ The normative guardrail contract is `docs/ai-governance/CANONICAL_AGENT_GUARDRAI
 
 ## Risk-based pull request release
 
-Use `node scripts/cyborg-certify.mjs --pull-request <number> --assess` from a clean checkout of authoritative current main. The Cyborg certifier derives risk from the candidate diff and protected-main control-plane policy, then uses attributable GitHub Actions results. Routine documentation and standard changes do not require a model adapter or a separate reviewer. Protected changes, including every change to this release policy or its evidence producers, remain under the existing independent assurance and authorization requirements. Authorized routine integration can use `--merge` only when the certifier confirms strict branch protection and exact-head proof.
+Use `node scripts/cyborg-certify.mjs --pull-request <number> --assess` from a clean checkout of authoritative current main. The Cyborg certifier derives risk from the candidate diff and protected-main control-plane policy, then uses attributable GitHub Actions results. Routine documentation and standard changes do not require a model adapter or a separate reviewer. Validated bookkeeping can use routine release checks. The certifier independently verifies provider evidence and only recognizes automatic lease closeouts backed by a completion already recorded on main. Protected changes, including every change to this release policy or its evidence producers, remain under the existing independent assurance and authorization requirements. Authorized routine integration can use `--merge` only when the certifier confirms strict branch protection and exact-head proof.
 
 ## Required lifecycle
 

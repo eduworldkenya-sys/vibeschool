@@ -355,7 +355,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:59:20.268Z",
-  "updatedAt": "2026-12-02T21:01:51.627Z",
+  "updatedAt": "2026-12-02T21:11:25.213Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202205920-a3cfc0.ndjson",
   "activation": {
     "runtime": false,
@@ -364,7 +364,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c4e1f69fa5e6b98d4540ab14a00a7c65665af9146873c69578e5778004181fe5",
+  "lastJournalHash": "50043269351c732b062865810a5924555d425c1aee01875cc296da31515d24bd",
   "templateVersion": 1,
   "templateId": "SECURITY",
   "blocker": {
