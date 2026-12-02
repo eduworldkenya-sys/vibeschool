@@ -297,6 +297,7 @@
       ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
       ".cyborg/leases.json",
       ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
+      ".github/workflows/v3-personal-workspace.yml",
       "app/api/onlineteacherv3/personal/route.ts",
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
