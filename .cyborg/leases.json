@@ -429,5 +429,18 @@
         "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261202193103-6e31ba",
+    "runId": "cb157b7d-70d6-44a5-b24e-6467cfd12c39",
+    "paths": [
+      ".github/workflows/vibeclass-session-archive.yml",
+      "docs/engineering/vibeclass-session-archive.md",
+      "scripts/sql/vibeclass_session_archive_regression.sql",
+      "scripts/test-vibeclass-session-archive.mjs",
+      "supabase/migrations/20261202193200_vibeclass_session_archive.sql"
+    ],
+    "acquiredAt": "2026-12-02T19:31:23.049Z",
+    "releasedAt": null
   }
 ]
