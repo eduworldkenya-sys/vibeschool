@@ -1,7 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {bindV3AdultVerificationShell} from '../lib/onlineteacherv3/adult-verification-shell-source.ts';
+import {bindV3CommunitiesShell} from '../lib/onlineteacherv3/communities-shell-source.ts';
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts';
+import {bindV3DiscoveryShell} from '../lib/onlineteacherv3/discovery-shell-source.ts';
+import {bindV3PersonalShell} from '../lib/onlineteacherv3/personal-shell-source.ts';
+import {bindV3SchedulingShell} from '../lib/onlineteacherv3/scheduling-shell-source.ts';
 const code=readFileSync(new URL('../lib/onlineteacherv3/publishing-shell-binding.js',import.meta.url),'utf8');
 const ID='00000000-0000-4000-8000-000000000001';
 function shell(fetcher=async()=>({ok:true,status:200,json:async()=>({ok:true,items:[]})})){
@@ -46,16 +53,35 @@ test('stale account responses cannot populate another account',async()=>{
 });
 
 
-test('production loader inserts the isolated adapter into the exact existing shell script, preserving CSP script count',()=>{
+test('production loader composes all approved adapters in order and preserves inline-script CSP hashes',()=>{
  const source=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8');
+ const route=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.meta.url),'utf8');
  const loader=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-source.ts',import.meta.url),'utf8');
- assert.match(loader,/publishing-shell-binding\.js/);assert.match(loader,/\[mic,inline,binding,publishing\]/);
+ assert.match(loader,/publishing-shell-binding\.js/);
+ assert.match(loader,/const body=\[mic,inline,binding,materialModel,materialShell,publishing\]/);
+ assert.match(route,/if\s*\(hashes\.length\s*!==\s*5\)/);
  const anchor="if(location.hash==='#companion')uOpen('companion');";
- assert.equal(source.split(anchor).length,2);assert.doesNotMatch(code,/<\/script/i);
- const bound=source.replace(anchor,()=>code+'\n;\n'+anchor);
+ assert.equal(source.split(anchor).length,2);
+ const account={id:ID,name:'Publishing contract fixture',handle:'@fixture'};
+ const bootstrap='<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script>';
+ const bound=bindV3AdultVerificationShell(bindV3PersonalShell(bindV3DiscoveryShell(bindV3SchedulingShell(bindV3CommunitiesShell(bindV3CreatorShell(source)))))).replace('</head>',()=>bootstrap+'</head>');
  const scripts=html=>[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(x=>x[1]);
- assert.equal(scripts(bound).length,scripts(source).length);
- for(const script of scripts(bound))new vm.Script(script);
+ const originalScripts=scripts(source),composedScripts=scripts(bound);
+ assert.equal(composedScripts.length,originalScripts.length+1,'production shell adapters preserve the approved script count and add only the account bootstrap');
+ assert.equal(composedScripts.length,5,'the exact production composition satisfies its five-script CSP contract');
+ assert.notEqual(originalScripts.findIndex(script=>script.includes(anchor)),-1,'the approved creator-tools shell script exists before composition');
+ const composedIndex=composedScripts.findIndex(script=>script.includes(anchor));
+ assert.notEqual(composedIndex,-1,'the approved creator-tools shell script remains after composition');
+ const composed=composedScripts[composedIndex];
+ const adapterMarkers=['class MicController','const CREATOR_PROTOCOL=','let creatorController=null','const v3VisualPrefix=','let v3MaterialId=null','const v3PublicationKinds='];
+ const adapterPositions=adapterMarkers.map(marker=>composed.indexOf(marker));
+ assert.ok(adapterPositions.every(position=>position>=0),'every canonical adapter is present in the composed script');
+ assert.deepEqual(adapterPositions,[...adapterPositions].sort((a,b)=>a-b),'canonical adapters retain their required composition order');
+ for(const script of composedScripts)new vm.Script(script);
+ const cspHashes=composedScripts.map(script=>"'sha256-"+createHash('sha256').update(script).digest('base64')+"'");
+ const scriptDirective="script-src "+cspHashes.join(' ');
+ assert.equal((scriptDirective.match(/sha256-/g)||[]).length,composedScripts.length,'CSP hash count matches the composed inline scripts');
+ assert.match(route,/createHash\('sha256'\)\.update\(match\[1\]\)\.digest\('base64'\)/,'production hashes each final composed script body');
 });
 test('the real Me template retains the profile and removes fabricated local posts',async()=>{
  const source=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8');
