@@ -32,7 +32,8 @@
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
-      ".github/workflows/v3-personal-workspace.yml"
+      ".github/workflows/v3-personal-workspace.yml",
+      "lib/onlineteacherv3/discovery-shell-binding.js"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -45,6 +46,7 @@
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
@@ -359,7 +361,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:26:48.461Z",
-  "updatedAt": "2026-12-02T08:53:13.932Z",
+  "updatedAt": "2026-12-02T09:03:36.527Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
   "activation": {
     "runtime": false,
@@ -368,5 +370,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "20fe4efc43c0d07ef09bc6f02512144f2336a7b16cf2f8c2c0973ea17aa40fb1"
+  "lastJournalHash": "92bdb5d31735ec92789e478b641a2d9cac05fa42c7736a78f129b32f549a6dd5"
 }
