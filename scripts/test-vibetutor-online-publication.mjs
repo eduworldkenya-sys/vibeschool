@@ -23,7 +23,7 @@ try{
  insert into public.profiles(id,role) values ('${school}','teacher'),('${physical}','teacher'),('${creator}',null),('${restricted}',null),('${other}',null);
  insert into public.mini_creator_clearances values ('${creator}','1990-01-01',null);
  `)
- for(const file of ['supabase/migrations/20261104102630_vibetutor_core.sql','supabase/migrations/20261119111134_vibeme_character_projection.sql','docs/vibetutor/online-publication.candidate.sql'])await db.exec(readFileSync(file,'utf8'))
+ for(const file of ['supabase/migrations/20261104102630_vibetutor_core.sql','supabase/migrations/20261119111134_vibeme_character_projection.sql','supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql'])await db.exec(readFileSync(file,'utf8'))
  await db.exec(`insert into public.vibetutor_tutors(profile_id,display_name,teaching_mode,status,phone) values ('${school}','Existing tutor','either','published','private-school-phone'),('${physical}','Physical tutor','physical','published','private-phone');`)
  async function as(role,uid,callback){
   await db.exec(`set role ${role};select set_config('request.jwt.claim.sub','${uid||''}',false)`)
@@ -116,7 +116,7 @@ try{
 
  create function vibe_live.host_allowed(p_host uuid,p_mode text,p_class uuid,p_school uuid,p_group uuid) returns boolean language sql stable as $gate$ select exists(select 1 from public.profiles where id=p_host and account_status='active' and not is_anonymized) and p_mode='open' and p_class is null and p_school is null and p_group is null $gate$;
  `)
- await db.exec(readFileSync('docs/vibetutor/online-schedule.candidate.sql','utf8'))
+ await db.exec(readFileSync('supabase/migrations/20261202055838_online_scheduling_appointments.sql','utf8'))
  const schedule=async(action,event=null,payload={})=>(await db.query('select public.vibetutor_online_schedule($1,$2,$3::jsonb) as result',[action,event,JSON.stringify(payload)])).rows[0].result
  const upcoming=async()=>(await db.query('select id from public.vibetutor_online_upcoming_classes')).rows.map(r=>r.id)
  const future=new Date(Date.now()+86400000),end=new Date(+future+3600000)
@@ -129,10 +129,18 @@ try{
   assert.ok(eventId)
   assert.equal((await schedule('mine'))[0].id,eventId)
   await assert.rejects(schedule('create',null,details),/schedule_conflict/)
+  assert.equal((await schedule('edit',eventId,{...details,title:'Updated title'})).id,eventId)
+  assert.equal((await schedule('mine'))[0].title,'Updated title')
+  await assert.rejects(schedule('edit',eventId,{...details,starts_at:'2028-01-01T09:00:00'}),/invalid_details/)
+  const later={...details,starts_at:new Date(+future+7200000).toISOString(),ends_at:new Date(+future+10800000).toISOString()}
+  const second=(await schedule('create',null,later)).id
+  await assert.rejects(schedule('edit',second,details),/schedule_conflict/)
+  await schedule('cancel',second)
+
   await assert.rejects(schedule('create',null,{...details,ends_at:new Date(+future+10800000).toISOString()}),/invalid_details/)
  })
  await as('anon',null,async()=>assert.deepEqual(await upcoming(),[eventId]))
- await as('authenticated',other,async()=>{assert.deepEqual(await schedule('mine'),[]);await assert.rejects(schedule('cancel',eventId),/not_authorized/)})
+ await as('authenticated',other,async()=>{assert.deepEqual(await schedule('mine'),[]);await assert.rejects(schedule('cancel',eventId),/not_authorized/);await assert.rejects(schedule('edit',eventId,details),/public_profile_required|not_authorized/)})
  await as('authenticated',creator,async()=>{await schedule('cancel',eventId);assert.deepEqual(await upcoming(),[]);assert.ok((await schedule('mine'))[0].cancelled_at)})
  let boundEvent,roomId
  const imminent=new Date(Date.now()+60000)
@@ -172,7 +180,6 @@ try{
  await db.exec("update vibe_live.sessions set status='active'")
  await as('authenticated',other,async()=>assert.equal((await social('notices')).length,1))
  await as('authenticated',other,async()=>{await social('unfollow',creator);assert.deepEqual(await social('mine'),[]);assert.deepEqual(await social('notices'),[])})
- await db.exec(readFileSync('docs/vibetutor/online-booking.candidate.sql','utf8'))
  const book=async(action,id=null,payload={})=>(await db.query('select public.vibetutor_online_booking($1,$2,$3::jsonb) as result',[action,id,JSON.stringify(payload)])).rows[0].result
  const bookingStart=new Date(Date.now()+172800000),bookingEnd=new Date(+bookingStart+1800000)
  const bookingDetails={title:'Private lesson request',starts_at:bookingStart.toISOString(),ends_at:bookingEnd.toISOString()}
@@ -188,8 +195,25 @@ try{
   assert.equal((await book('mine'))[0].id,bookingId)
   assert.equal((await book('accept',bookingId)).status,'accepted')
   await assert.rejects(schedule('create',null,bookingDetails),/schedule_conflict/)
+  const nextTime={starts_at:new Date(+bookingStart+7200000).toISOString(),ends_at:new Date(+bookingEnd+7200000).toISOString()}
+  assert.equal((await book('reschedule',bookingId,{...nextTime,proposal_version:1})).proposal_version,2)
+  assert.equal((await book('mine'))[0].can_accept,false)
+  await assert.rejects(book('accept',bookingId,{proposal_version:2}),/not_authorized/)
+
  })
- await as('authenticated',other,async()=>{assert.equal((await book('cancel',bookingId)).status,'cancelled');assert.equal((await book('mine'))[0].status,'cancelled')})
+ await as('authenticated',other,async()=>{
+  const row=(await book('mine'))[0]
+  assert.equal(row.status,'requested')
+  assert.equal(row.can_accept,true)
+  assert.equal(row.proposal_version,2)
+  await assert.rejects(book('accept',bookingId),/stale_proposal/)
+  await assert.rejects(book('accept',bookingId,{proposal_version:1}),/stale_proposal/)
+  assert.equal((await book('accept',bookingId,{proposal_version:2})).status,'accepted')
+  assert.equal((await book('cancel',bookingId)).status,'cancelled')
+  assert.equal((await book('mine'))[0].status,'cancelled')
+ })
+ await as('authenticated',creator,async()=>await assert.rejects(book('reschedule',bookingId,{...bookingDetails,proposal_version:2}),/not_authorized/))
+
  console.log('PASS: private appointment consent, participant isolation, idempotency, acceptance, cancellation and conflict checks')
  console.log('PASS: canonical follows, owner isolation and live alerts scoped to authorized rooms')
  console.log('PASS: role-neutral public scheduling, time conflicts, owner-only cancellations and public listing isolation')
