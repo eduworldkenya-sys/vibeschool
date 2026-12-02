@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {supabase} from '@/lib/supabase'
+import {mutatePrivateResource} from '@/lib/live/private-resource-library.mjs'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
 import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,privateFileSignature as signature,readPrivateFile} from '@/lib/live/private-file.mjs'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
@@ -19,6 +20,8 @@ export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<
  if(expectedOwner&&ownerId!==expectedOwner)throw Error('Account changed. File not uploaded.')
  const saved=await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
  if(saved.error)await read(ref,ownerId) // only identical authorized bytes count as an existing upload
+ if(await owner()!==ownerId)throw Error('Account changed. Reopen the original account to recover the upload.')
+ await mutatePrivateResource((action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload}),'register',{...ref,name:file.name,expectedOwner:ownerId})
  return ref
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){

@@ -27,7 +27,10 @@
       ".github/workflows/v3-private-resource-library.yml",
       "components/live-classroom/LiveContentDrawer.tsx",
       "components/live-classroom/PrivateResourceFiles.tsx",
-      "lib/live/private-resource-library.d.mts"
+      "lib/live/private-resource-library.d.mts",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "scripts/test-v3-private-resource-metadata.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -35,10 +38,13 @@
       ".github/workflows/v3-private-resource-library.yml",
       "app/api/onlineteacherv3/resources/route.ts",
       "components/live-classroom/LiveContentDrawer.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
       "components/live-classroom/PrivateResourceFiles.tsx",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
-      "scripts/test-v3-private-resource-library.mjs"
+      "scripts/test-v3-private-resource-library.mjs",
+      "scripts/test-v3-private-resource-metadata.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql"
     ]
   },
   "requirements": [
@@ -388,7 +394,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-02T19:30:39.074Z",
+  "updatedAt": "2026-12-02T19:51:48.773Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -397,5 +403,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "9f65dbc187156d0eca368d305a72c6e164641367100543f937f93f31b8211d01"
+  "lastJournalHash": "cc5e760b4c001e853393dbb17fa011e9825bcc6f2aa35c78a8ce401d8330cc5c"
 }

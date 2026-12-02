@@ -1,41 +1,57 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
-import { listPrivateResources } from '@/lib/live/private-resource-library.mjs'
+import { listPrivateResourceEntries, mutatePrivateResource, type PrivateResourceAction } from '@/lib/live/private-resource-library.mjs'
 import { validPrivateFile, readPrivateFile, privateFilePath } from '@/lib/live/private-file.mjs'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' }
 const fail = (message: string, status: number) => NextResponse.json({ ok: false, message }, { status, headers })
-
-// Existing account/session and storage RLS are authoritative. Never accept an
-// owner ID or arbitrary storage path from the browser.
+const allowedActions = new Set<PrivateResourceAction>(['register','rename','duplicate','organize','archive','restore'])
+// Existing session and storage RLS are authoritative. Never trust a caller owner.
 export async function GET(request: NextRequest) {
   try {
     const client = await identityClient()
     const account = await readV3Account(client)
-    if (!account) return fail('Sign in again to continue.', 401)
+    if (!account) return fail('Sign in again to continue.',401)
     const query = request.nextUrl.searchParams
-    if (query.has('hash') || query.has('mime')) {
-      const ref = { hash: query.get('hash'), mime: query.get('mime') }
-      if (!validPrivateFile(ref)) return fail('Invalid resource reference.', 400)
+    if (query.has('hash')) {
+      const ref = {hash:query.get('hash'),mime:query.get('mime')}
+      if (!validPrivateFile(ref)) return fail('Invalid resource reference.',400)
       try {
-        const blob = await readPrivateFile(client.storage, account.id, ref)
-        const filename = privateFilePath(account.id, ref).split('/')[1]
-        return new Response(blob, { headers: { ...headers, 'Content-Type': ref.mime,
-          'Content-Disposition': 'attachment; filename="' + filename + '"' } })
-      } catch {
-        return fail('Resource is unavailable.', 404)
-      }
+        const blob = await readPrivateFile(client.storage,account.id,ref)
+        const filename=privateFilePath(account.id,ref).split('/')[1]
+        return new Response(blob,{headers:{...headers,'Content-Type':ref.mime,'Content-Disposition':'attachment; filename="'+filename+'"'}})
+      } catch {return fail('Resource is unavailable.',404)}
     }
-    const rawOffset = query.get('offset') ?? '0'
-    const search = query.get('search') ?? ''
-    if (!/^\d{1,7}$/.test(rawOffset) || Number(rawOffset) > 1000000 ||
-        search.length > 128 || !/^[a-z0-9. -]*$/i.test(search)) return fail('Invalid resource query.', 400)
-    const page = await listPrivateResources(client.storage, account.id, { offset: Number(rawOffset), search })
-    return NextResponse.json({ ok: true, ...page }, { headers })
-  } catch {
-    return fail('Private resource library is unavailable. Retry shortly.', 503)
-  }
+    const rawOffset=query.get('offset')??'0',search=query.get('search')??''
+    if(!/^\d{1,7}$/.test(rawOffset)||Number(rawOffset)>1000000||search.length>128||/[\u0000-\u001f\u007f]/.test(search))return fail('Invalid resource query.',400)
+    const folder=query.get('folder'),mime=query.get('mime')
+    if(folder!==null&&folder.length>120)return fail('Invalid resource folder.',400)
+    const page=await listPrivateResourceEntries((action,payload)=>client.rpc('viberesource_library_command',{p_action:action,p_payload:payload}),{
+      offset:Number(rawOffset),search,...(folder===null?{}:{folder}),...(mime===null?{}:{mime}),archived:query.get('archived')==='true'
+    })
+    return NextResponse.json({ok:true,...page},{headers})
+  } catch {return fail('Private resource library is unavailable. Retry shortly.',503)}
+}
+export async function POST(request:NextRequest){
+  try{
+    const origin=request.headers.get('origin')
+    if(request.headers.get('sec-fetch-site')==='cross-site'||(origin&&origin!==request.nextUrl.origin))return fail('Invalid request origin.',403)
+    if(!request.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail('Expected JSON.',415)
+    const client=await identityClient(),account=await readV3Account(client)
+    if(!account)return fail('Sign in again to continue.',401)
+    const raw=await request.text()
+    if(raw.length>8192)return fail('Resource request is too large.',413)
+    let input:Record<string,unknown>
+    try{const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))return fail('Invalid resource request.',400);input=value}catch{return fail('Invalid JSON.',400)}
+    const action=input.action as PrivateResourceAction
+    if(!allowedActions.has(action))return fail('Unsupported resource action.',400)
+    const payload={id:input.id,hash:input.hash,mime:input.mime,name:input.name,folder:input.folder,operationId:input.operationId,expectedOwner:account.id}
+    try{
+      const value=await mutatePrivateResource((name,data)=>client.rpc('viberesource_library_command',{p_action:name,p_payload:data}),action,payload)
+      return NextResponse.json(value,{headers})
+    }catch{return fail('Resource operation failed. Check the file and retry.',400)}
+  }catch{return fail('Resource library unavailable. Retry shortly.',503)}
 }
