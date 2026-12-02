@@ -13,7 +13,8 @@ export function bindV3CreatorShell(source:string):string{
   if(!tools.startsWith(expected))throw Error('Unexpected creator media import')
   const inline=tools.slice(expected.length).replace(/^export /gm,'')
   const binding=readFileSync(join(process.cwd(),'lib/onlineteacherv3/creator-shell-binding.js'),'utf8')
-  const body=[mic,inline,binding].join('\n;\n')
+  const publishing=readFileSync(join(process.cwd(),'lib/onlineteacherv3/publishing-shell-binding.js'),'utf8')
+  const body=[mic,inline,binding,publishing].join('\n;\n')
   if(/<\/script/i.test(body)||/^\s*(?:import|export)\s/m.test(body))throw Error('Invalid inline creator binding')
   return source.replace(anchor,()=>body+'\n;\n'+anchor)
 }
