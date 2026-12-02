@@ -146,5 +146,19 @@
     ],
     "acquiredAt": "2026-12-02T00:34:14.426Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202053733-02a16f",
+    "runId": "70021725-1144-46f4-84b5-ee6e95b237b6",
+    "paths": [
+      ".github/workflows/v3-communities-frontend.yml",
+      "app/api/onlineteacherv3/communities/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "lib/onlineteacherv3/communities-shell-binding.js",
+      "lib/onlineteacherv3/communities-shell-source.ts",
+      "scripts/test-v3-communities-frontend.mjs"
+    ],
+    "acquiredAt": "2026-12-02T05:37:45.649Z",
+    "releasedAt": null
   }
 ]
