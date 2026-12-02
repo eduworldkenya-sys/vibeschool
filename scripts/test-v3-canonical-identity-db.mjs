@@ -105,11 +105,14 @@ try {
     assert.deepEqual(result.rows[0], {role:null,status:'active',is_anonymized:false,username:null,kind:'person'})
   }
 
-  await db.query("insert into public.global_public_profiles(profile_id,username) values($1,'owner_handle')", [ids.google])
-  await db.query("update public.vs_identities set username='owner_handle' where auth_user_id=$1", [ids.google])
   await db.exec("select set_config('request.jwt.claim.sub','" + ids.google + "',false); set role authenticated")
+  const claimed = await db.query("select public.vs_claim_my_username('Owner_Handle') as identity")
+  assert.equal(claimed.rows[0].identity.username, 'owner_handle', 'owner-selected usernames are normalized and claimed through canonical authority')
   const ensured = await db.query('select public.vs_ensure_my_person_identity() as identity')
   assert.equal(ensured.rows[0].identity.username, 'owner_handle')
+  await db.exec("select set_config('request.jwt.claim.sub','" + ids.email + "',false)")
+  await assert.rejects(db.query("select public.vs_claim_my_username('owner_handle')"), /Username unavailable/i, 'canonical username uniqueness rejects a claim from another owner')
+  await db.exec("select set_config('request.jwt.claim.sub','" + ids.google + "',false)")
   await assert.rejects(db.query('select public.vs_provision_person_identity($1)', [ids.email]), /permission denied/i, 'authenticated users cannot provision another account')
   assert.equal((await db.query('select * from public.vs_identities where auth_user_id=$1', [ids.email])).rows.length, 0, 'RLS hides another account identity')
   await db.exec('reset role')
