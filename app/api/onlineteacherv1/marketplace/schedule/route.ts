@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
-const enabled=()=>process.env.VIBE_ONLINE_MARKETPLACE_PUBLISH_ENABLED==='true'
+const enabled=()=>process.env.VIBE_ONLINE_SCHEDULING_ENABLED==='true'
 const reply=(body:object,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private, no-store'}})
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export async function GET(){
