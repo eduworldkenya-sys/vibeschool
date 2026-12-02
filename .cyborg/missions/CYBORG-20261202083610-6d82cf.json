@@ -59,9 +59,11 @@
       "id": "R01-repository_truth",
       "description": "repository truth",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "b53ebc2f-568e-4861-8f16-66463fb9b377"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -381,7 +383,28 @@
       "reason": "domain match"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "b53ebc2f-568e-4861-8f16-66463fb9b377",
+      "headSha": "6b78884ea1c4575d096a194e2988bdea5dafbd76",
+      "createdAt": "2026-12-02T09:43:32.560Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "verifiedCandidate": "6b78884ea1c4575d096a194e2988bdea5dafbd76",
+        "observedMain": "3c5b37867c9648d2fa7df51eefa39d36a64f9066",
+        "ciPassed": 33,
+        "waiverScope": "exact candidate only",
+        "waiverIsNotIndependentAssurance": true
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "repository_truth_and_owner_release_decision",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Owner final release order in conversation: explicitly authorizes merge and waives additional independent assurance only for 6b78884ea1c4575d096a194e2988bdea5dafbd76; mandatory CI and security controls retained. GitHub confirmed 33/33 successful workflows on that head but main advanced to 3c5b37867c9648d2fa7df51eefa39d36a64f9066; waiver not extended to successor. https://github.com/eduworldkenya-sys/vibeschool/pull/2284"
+    }
+  ],
   "contradictions": [],
   "findings": [],
   "decisions": [],
@@ -390,7 +413,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:36:10.319Z",
-  "updatedAt": "2026-12-02T09:18:15.612Z",
+  "updatedAt": "2026-12-02T09:43:32.569Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202083610-6d82cf.ndjson",
   "activation": {
     "runtime": false,
@@ -399,5 +422,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "748704a4be7cde67057021ed22238c5da70a63ecd93bcfb692a65f779692d3b3"
+  "lastJournalHash": "595c75f86eb4abc62dfda9587e711b8c3d1a4b11daec35ec99349cbf9c1c70bd"
 }

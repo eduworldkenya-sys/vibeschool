@@ -43,6 +43,23 @@ test('Personal Workspace API uses the universal account and canonical saved and 
   assert.doesNotMatch(api, /service_role|school learner|localStorage/i)
 })
 
+test('reading history and personal resources remain scoped to the authenticated profile', () => {
+  const api = read('app/api/onlineteacherv3/personal/route.ts')
+  const binding = read('lib/onlineteacherv3/personal-shell-binding.js')
+  assert.match(api, /from\('vibe_reading_sessions'\)[\s\S]*?\.eq\('viewer_id', account\.id\)/)
+  assert.match(api, /from\('learning_resources'\)[\s\S]*?\.eq\('created_by', account\.id\)/)
+  assert.match(api, /\.eq\('status', 'published'\)/)
+  assert.match(api, /new Map<string, PublicationMetadata>\([\s\S]*?\): \[string, PublicationMetadata\]/)
+  assert.match(api, /new Map<string, ChapterMetadata>\([\s\S]*?\): \[string, ChapterMetadata\]/)
+  assert.match(api, /activity: readingActivity, resources: resources\.data \?\? \[\]/)
+  assert.match(binding, /historyPage=function\(\)[\s\S]*?v3PersonalWorkspace\?\.activity/)
+  assert.match(binding, /function v3PersonalResourcesPage\(\)[\s\S]*?v3PersonalWorkspace\?\.resources/)
+  assert.match(binding, /route==='resources'\?v3PersonalResourcesPage\(\)/)
+  assert.match(binding, /Uploaded studio files and file management are still being connected/)
+  assert.doesNotMatch(api, /\.eq\('student_id'|learner_id|students\.id|service_role/)
+  assert.doesNotMatch(binding, /records\.map/)
+})
+
 test('preferences migration is additive and does not overwrite notification preferences', () => {
   const migration = read('supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql')
   const types = read('lib/database.types.ts')
