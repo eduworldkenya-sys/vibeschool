@@ -20,18 +20,33 @@
     "CREATE_PR"
   ],
   "scope": {
-    "mission": [],
+    "mission": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/journal/CYBORG-20261202104351-e64aae.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".cyborg/missions/CYBORG-20261202092318-69f0da.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      ".cyborg/missions/CYBORG-20261202104351-e64aae.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
     "affectedDependencies": [],
-    "excluded": []
+    "excluded": [],
+    "activeMutationPaths": []
   },
   "requirements": [
     {
       "id": "R01-repository_truth",
       "description": "repository truth",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "944af5f8-1664-4d31-947d-bcbe56ffbde9"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -337,16 +352,31 @@
       "reason": "domain match"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "944af5f8-1664-4d31-947d-bcbe56ffbde9",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-02T20:49:16.511Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R01-repository_truth",
+      "kind": "git",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "origin/main 5c78be2776d7ee8afc33d1ca975439546b2db507, PRs #2304/#2301/#2316 and issue #2319"
+    }
+  ],
   "contradictions": [],
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T10:41:09.663Z",
-  "updatedAt": "2026-12-02T10:41:09.663Z",
+  "updatedAt": "2026-12-02T20:49:16.676Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
   "activation": {
     "runtime": false,
@@ -355,5 +385,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "46d40de4841643ab2ea99c9247acb1ae9a38893118c43acd0fee65dcab9f713e"
+  "lastJournalHash": "075c45b713d7e80c919c9d92dfd3cb21a491686ab9af4fe174a408a516584ef7",
+  "blocker": {
+    "type": "BLOCKED_AUTHORITY",
+    "reason": "Governance closeout on #2304 requires exact-head provider checks, independent assurance and the coordinated release authorization. The historical production acceptance blocker remains in the journal.",
+    "createdAt": "2026-12-02T20:49:16.571Z"
+  }
 }
