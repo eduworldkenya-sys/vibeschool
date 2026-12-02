@@ -1412,7 +1412,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     if(room&&room.status!=='ended'){
       if(!window.confirm('Replace the current lesson draft? Shared lesson history remains.'))return
       setSlides(material.slides);setSlideIndex(0);setDeletedSlide(null)
-      if(material.boardPages.length){setBoardPages(material.boardPages);setBoardPage(0);setBoard(material.boardPages[0]||'');setUndoBoards([]);setRedoBoards([]);boardInitialized.current=true}
+      setBoardPages(material.boardPages.length?material.boardPages:['']);setBoardPage(0);setBoard(material.boardPages[0]||'');setUndoBoards([]);setRedoBoards([]);boardInitialized.current=true
       openSlides()
     }
     else {preparedDeck.current={title:material.title,slides:material.slides,boardPages:material.boardPages};setPreparedTitle(material.title);setTitle(material.title);setBeforeLibrary(false)}

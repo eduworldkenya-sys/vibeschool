@@ -39,6 +39,7 @@ test('Studio autosaves whiteboards with slides and notes and validates files bef
   assert.match(library, /onSave=\{\(\)=>void save\(\)\}/)
   assert.match(classroom, /validateStudioBoardFiles\(preparedDeck\.current\.boardPages\)/)
   assert.match(classroom, /preparedDeck\.current=\{title:material\.title,slides:material\.slides,boardPages:material\.boardPages\}/)
+  assert.match(classroom, /setBoardPages\(material\.boardPages\.length\?material\.boardPages:\[''\]\)/)
 })
 
 test('prepared whiteboards can use the canonical released resource picker and preserve selection safety', () => {
