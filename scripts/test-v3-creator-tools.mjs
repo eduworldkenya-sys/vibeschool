@@ -174,3 +174,30 @@ test('closing creator after stop but before export suppresses private media deli
  await Promise.resolve()
  assert.equal(exports.length,0)
 })
+
+test('private preview is transient, duration excludes paused time, and close discards preview',async()=>{
+ const {host}=fakeHost();let now=1000;host.performance={now:()=>now}
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  pause(){this.state='paused';this.onpause?.()}
+  resume(){this.state='recording';this.onresume?.()}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner'})
+ await t.startRecording('mic',true)
+ now=2000;assert.equal(t.recordingDurationMs(),1000)
+ t.pauseRecording();now=5000;assert.equal(t.recordingDurationMs(),1000)
+ t.resumeRecording();now=6500;assert.equal(t.recordingDurationMs(),2500)
+ const r=t.recording;r.ondataavailable({data:new Blob(['local'],{type:'audio/webm'})});t.stopRecording();r.onstop()
+ assert.equal(t.recordingDurationMs(),0)
+ const preview=t.getRecordingPreview()
+ assert.equal(preview.blob.size,5);assert.equal(preview.metadata.durationMs,2500)
+ assert.equal(preview.metadata.source,'mic')
+ t.discardRecordingPreview();assert.equal(t.getRecordingPreview(),null)
+ await t.startRecording('mic',true)
+ const r2=t.recording;r2.ondataavailable({data:new Blob(['private'])});t.stopRecording();r2.onstop()
+ assert.ok(t.getRecordingPreview());t.close();assert.equal(t.getRecordingPreview(),null)
+})
