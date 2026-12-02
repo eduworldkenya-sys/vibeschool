@@ -158,7 +158,7 @@
       "scripts/test-v3-viberequests.mjs"
     ],
     "acquiredAt": "2026-12-02T00:37:41.874Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T05:51:43.041Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T05:37:22.027Z",
@@ -180,6 +180,7 @@
         ],
         "previousRevision": "cd223036a4fa9f0b79d04b42d60a80dfd39a4fffb828b374fe65dbfd9776eebe"
       }
-    ]
+    ],
+    "releaseReason": "verified-completion"
   }
 ]
