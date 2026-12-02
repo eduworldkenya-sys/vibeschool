@@ -24,16 +24,17 @@
       ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
       ".cyborg/leases.json",
       ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
+      ".github/workflows/v3-personal-workspace.yml",
       "app/api/onlineteacherv3/personal/route.ts",
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
-      ".github/workflows/v3-personal-workspace.yml",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
       "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
     ],
     "affectedDependencies": [],
@@ -47,10 +48,10 @@
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
       "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
     ]
@@ -363,7 +364,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:26:48.461Z",
-  "updatedAt": "2026-12-02T09:46:22.267Z",
+  "updatedAt": "2026-12-02T10:03:30.545Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
   "activation": {
     "runtime": false,
@@ -372,5 +373,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a49391f5ec8ad366177cd3af00319f51bc606098339b141d27c3ffcf0ef38d5f"
+  "lastJournalHash": "c8b2bdee7f32b5a2877771281b5bfb9de80eecbfbcef9d5522b202184dca4aa0"
 }

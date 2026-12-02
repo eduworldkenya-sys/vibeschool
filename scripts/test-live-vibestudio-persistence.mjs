@@ -24,7 +24,7 @@ test('the existing materials command keeps owner and optimistic-revision checks 
   assert.match(materialAuthority, /expected_revision<>coalesce\(material_row\.revision,0\)/)
   assert.match(materialAuthority, /material_row\.owner_id<>caller/)
   assert.match(materialAuthority, /live_material_conflict/)
-  assert.match(migration, /board_pages=excluded\.board_pages/)
+  assert.match(migration, /board_pages=case when p_payload \? 'boardPages' then excluded\.board_pages else vibe_live\.teacher_materials\.board_pages end/)
   assert.match(migration, /'boardPages',material_row\.board_pages/)
   assert.match(migration, /h\.board_pages/)
   assert.match(commands, /canonicalBoard\(value,false\)/)

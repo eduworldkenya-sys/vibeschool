@@ -305,6 +305,7 @@
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
       "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
     ],
