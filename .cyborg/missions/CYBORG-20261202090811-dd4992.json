@@ -34,7 +34,8 @@
       "components/live-classroom/LiveVoice.module.css",
       "components/live-classroom/ViberVoicePanel.ts",
       "components/live-classroom/ClassroomManager.tsx",
-      ".github/workflows/vibemesh-reliability.yml"
+      ".github/workflows/vibemesh-reliability.yml",
+      "lib/live/mesh-mic.d.mts"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -47,6 +48,7 @@
       "components/live-classroom/MeshLiveVoice.tsx",
       "components/live-classroom/ViberVoicePanel.ts",
       "docs/engineering/live-mesh-pilot.md",
+      "lib/live/mesh-mic.d.mts",
       "lib/live/mesh-mic.mjs",
       "lib/live/mesh-mic.test.mjs",
       "lib/live/mesh-protocol.ts",
@@ -384,7 +386,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:08:11.483Z",
-  "updatedAt": "2026-12-02T09:43:54.283Z",
+  "updatedAt": "2026-12-02T09:49:25.303Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202090811-dd4992.ndjson",
   "activation": {
     "runtime": false,
@@ -393,5 +395,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "fa7f1281b30b13267a015f1821e33fb35ff3e33e369e51f1c2dea2ec390d3d6e"
+  "lastJournalHash": "10cbd55cefec10c495ff67a50ca117828d8e707473029eb5acaf4bdf1e99ecf5"
 }

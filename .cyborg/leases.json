@@ -323,6 +323,7 @@
       "components/live-classroom/MeshLiveVoice.tsx",
       "components/live-classroom/ViberVoicePanel.ts",
       "docs/engineering/live-mesh-pilot.md",
+      "lib/live/mesh-mic.d.mts",
       "lib/live/mesh-mic.mjs",
       "lib/live/mesh-mic.test.mjs",
       "lib/live/mesh-protocol.ts",
