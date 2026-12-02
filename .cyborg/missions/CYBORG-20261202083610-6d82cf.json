@@ -32,12 +32,14 @@
       "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
       "scripts/test-v3-canonical-identity-db.mjs",
       "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
-      "supabase/tests/v3_person_identity_provisioning.sql"
+      "supabase/tests/v3_person_identity_provisioning.sql",
+      ".github/workflows/v3-scheduling.yml"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-person-identity.yml",
+      ".github/workflows/v3-scheduling.yml",
       "app/api/onlineteacherv3/account/route.ts",
       "app/api/onlineteacherv3/opportunities/route.ts",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
@@ -386,7 +388,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:36:10.319Z",
-  "updatedAt": "2026-12-02T08:44:33.607Z",
+  "updatedAt": "2026-12-02T09:15:44.221Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202083610-6d82cf.ndjson",
   "activation": {
     "runtime": false,
@@ -395,5 +397,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "4d215d23710c6750dbaa14ab49b63f093fc023bcbf561771628731d436083c8b"
+  "lastJournalHash": "98a8d6f12975390a7e740e3326be9003198e99ba12cacae4fb2d19c9b000f782"
 }
