@@ -1,0 +1,22 @@
+name: V3 Private Resource Library
+on:
+  pull_request:
+    paths:
+      - 'lib/live/private-resource-library.*'
+      - 'lib/live/private-file.*'
+      - 'app/api/onlineteacherv3/resources/**'
+      - 'components/live-classroom/PrivateResourceFiles.tsx'
+      - 'components/live-classroom/LiveContentDrawer.tsx'
+      - 'scripts/test-v3-private-resource-library.mjs'
+      - '.github/workflows/v3-private-resource-library.yml'
+permissions:
+  contents: read
+jobs:
+  private-resource-library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-v3-private-resource-library.mjs

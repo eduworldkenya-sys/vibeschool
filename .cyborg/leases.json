@@ -429,5 +429,20 @@
         "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261202192333-118279",
+    "runId": "54f70d0f-64ad-45ce-a28b-45a86c2cffe0",
+    "paths": [
+      ".github/workflows/v3-private-resource-library.yml",
+      "app/api/onlineteacherv3/resources/route.ts",
+      "components/live-classroom/LiveContentDrawer.tsx",
+      "components/live-classroom/PrivateResourceFiles.tsx",
+      "lib/live/private-resource-library.d.mts",
+      "lib/live/private-resource-library.mjs",
+      "scripts/test-v3-private-resource-library.mjs"
+    ],
+    "acquiredAt": "2026-12-02T19:24:17.384Z",
+    "releasedAt": null
   }
 ]
