@@ -44,6 +44,11 @@ try {
  create table public.mini_learning_signals(user_id uuid,mini_id uuid,signal text,created_at timestamptz default now());
  create table public.mini_interactions(user_id uuid,mini_id uuid,kind text,created_at timestamptz default now());
  create table public.vibechat_blocks(blocker_id uuid,blocked_id uuid);
+ create schema storage;
+ create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+ create table storage.objects(bucket_id text,name text,primary key(bucket_id,name));
+ create table public.hq_human_members(profile_id uuid primary key,role text,status text,access_expires_at timestamptz);
+ create table public.hq_human_audit_log(actor_id uuid,target_id uuid,action text,before_state jsonb,after_state jsonb,source text);
  `)
  // Real canonical authorization and profile functions, synthetic dependency rows only.
  await db.exec(canonicalMini.slice(canonicalMini.indexOf('create or replace function public.mini_active_account'),canonicalMini.indexOf('create or replace function public.mini_creator_can_submit')))
@@ -93,6 +98,59 @@ try {
  assert.equal(await receipt(lapse.id,w),false)
  await assert.rejects(manage(a,'create',null,{...payload,audience:{age:'child'}}),/Invalid audience/)
  console.log('PASS ads ownership, persistence, moderation, transitions, schedules, event idempotency and analytics')
+ await db.exec(migration('20261202080734_vibeads_image_delivery_pilot.sql'))
+ const feed=(who,id=null,role='service_role')=>call(null,'select public.vibeads_pilot_delivery($1,$2) as out',[who,id],role)
+ const pilotReview=(actor,id,decision='approved',role='service_role')=>call(null,'select public.vibeads_pilot_review($1,$2,$3,$4) as out',[actor,id,decision,'Permission and image checked'],role)
+ const hide=(who,id,reason=null,role='service_role')=>call(null,'select public.vibeads_pilot_hide($1,$2,$3) as out',[who,id,reason],role)
+ await db.query("insert into public.hq_human_members values($1,'founder','active',null)",[b])
+ const asset=a+'/'+x+'.jpg'
+ const pilotCreative={version:1,permissionConfirmed:true,advertiser:'Example advertiser',body:'Request a quotation',phone:'254700000001',cta:'Contact',imagePath:asset}
+ const pilotPayload={...payload,title:'Real advertiser',creative:JSON.stringify(pilotCreative)}
+ const createPilot=(who,request,p=pilotPayload,role='authenticated')=>call(who,'select public.vibeads_pilot_create($1,$2::jsonb) as out',[request,JSON.stringify(p)],role)
+ await assert.rejects(createPilot(a,x),/Valid image-backed campaign required/)
+ await db.query("insert into storage.objects values('vibeads-creatives',$1)",[asset])
+ const pilot=await createPilot(a,x)
+ assert.equal((await createPilot(a,x)).id,pilot.id)
+ await assert.rejects(createPilot(a,x,{...pilotPayload,title:'Different request'}),/Campaign request already used/)
+ await assert.rejects(createPilot(b,x),/Valid image-backed campaign required/)
+ await assert.rejects(createPilot(unverified,x),/Verified adult advertiser required/)
+ await assert.rejects(createPilot(null,x,pilotPayload,'anon'),/permission denied/)
+ await assert.rejects(createPilot(a,x,{...pilotPayload,creative:JSON.stringify({...pilotCreative,permissionConfirmed:false})}),/Valid image-backed campaign required/)
+ await db.query('delete from storage.objects where name=$1',[asset])
+ assert.deepEqual(await feed(b),[])
+ await manage(a,'submit',pilot.id)
+ await assert.rejects(pilotReview(a,pilot.id),/Founder authority required/)
+ await assert.rejects(pilotReview(b,pilot.id,'approved','authenticated'),/permission denied/)
+ await assert.rejects(pilotReview(b,pilot.id),/Valid image-backed campaign required/)
+ await db.query("insert into storage.objects values('vibeads-creatives',$1)",[asset])
+ assert.equal(await pilotReview(b,pilot.id),true)
+ assert.equal((await feed(b))[0].id,pilot.id)
+ await db.query('update public.mini_creator_clearances set revoked_at=now() where profile_id=$1',[a]);assert.deepEqual(await feed(b),[])
+ await db.query('update public.mini_creator_clearances set revoked_at=null where profile_id=$1',[a])
+ assert.equal((await feed(b,pilot.id))[0].creative.phone,'254700000001')
+ for(const actor of [minor,unverified,underage,null])assert.deepEqual(await feed(actor),[])
+ await assert.rejects(feed(b,null,'authenticated'),/permission denied/)
+ await assert.rejects(feed(b,null,'anon'),/permission denied/)
+ await assert.rejects(call(a,'select * from public.vibeads_pilot_feedback'),/permission denied/)
+ await assert.rejects(hide(minor,pilot.id),/Advertisement unavailable/)
+ await assert.rejects(hide(b,pilot.id,'bad reason'),/Invalid reason/)
+ await assert.rejects(hide(b,pilot.id,null,'authenticated'),/permission denied/)
+ assert.equal(await hide(b,pilot.id),true)
+ assert.equal(await hide(b,pilot.id,'misleading'),true)
+ assert.deepEqual(await feed(b),[])
+ assert.equal((await feed(a))[0].id,pilot.id)
+ await manage(a,'pause',pilot.id);assert.deepEqual(await feed(a),[])
+ await manage(a,'resume',pilot.id);assert.equal((await feed(a))[0].id,pilot.id)
+ await db.query("delete from storage.objects where name=$1",[asset]);assert.deepEqual(await feed(a),[])
+ await db.query("insert into storage.objects values('vibeads-creatives',$1)",[asset])
+ await db.query("update public.vibeads_campaigns set ends_at='2021-01-01' where id=$1",[pilot.id])
+ assert.deepEqual(await feed(a),[])
+ const foreign=await manage(a,'create',null,{...payload,creative:JSON.stringify({...pilotCreative,imagePath:b+'/'+x+'.jpg'})})
+ await manage(a,'submit',foreign.id);await assert.rejects(pilotReview(b,foreign.id),/Valid image-backed campaign required/)
+ const legacyAd=await manage(a,'create',null,payload);await manage(a,'submit',legacyAd.id);await assert.rejects(pilotReview(b,legacyAd.id),/Valid image-backed campaign required/)
+ assert.equal((await db.query("select count(*)::int as n from public.hq_human_audit_log where action='vibeads.campaign.review'")).rows[0].n,1)
+ console.log('PASS VibeAds image eligibility, trusted review audit, adult-only delivery, private storage, suppression and negative paths')
+
  assert.equal((await context(a)).enabled,false)
  assert.deepEqual((await candidates(a)).map(i=>i.id).sort(),[x,y])
  assert.equal(rank(await candidates(a),await context(a)).length,2)

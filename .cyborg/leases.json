@@ -269,5 +269,23 @@
     "acquiredAt": "2026-12-02T07:40:24.626Z",
     "releasedAt": "2026-12-02T08:02:00.703Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202080634-805abe",
+    "runId": "090170cf-b2bb-49e4-b9eb-ad05dfb73f3f",
+    "paths": [
+      ".github/workflows/v3-ads-intelligence.yml",
+      "app/api/onlineteacherv3/ads",
+      "config/service-role-boundaries.json",
+      "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
+      "lib/onlineteacherv3/ads-contract.ts",
+      "lib/onlineteacherv3/ads-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "scripts/test-v3-ads-intelligence.mjs",
+      "scripts/test-v3-ads-shell.mjs",
+      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:06:42.157Z",
+    "releasedAt": null
   }
 ]
