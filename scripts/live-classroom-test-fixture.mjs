@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 const { PGlite } = await import(pathToFileURL(process.env.LIVE_TEST_ENGINE || '/tmp/live-test/node_modules/@electric-sql/pglite/dist/index.js').href)
@@ -83,4 +84,79 @@ async function rpc(who,action,room=null,version=null,payload={},classId=cls,role
 }
 
 return {db,rpc,id,parent,solo,cpa,teacher,a,b,outsider,otherTeacher,cls,otherCls,school,otherSchool}
+}
+
+// Shared disposable fixture: install the committed VibeChat classroom authority and its prerequisites.
+export async function installClassroomChatFixture(db){
+ // Use the committed canonical table definitions in the disposable fixture.
+ const baseline=readFileSync(new URL('../supabase/migrations/20260520000000_timetable_foundation_baseline.sql',import.meta.url),'utf8')
+ const start=baseline.indexOf('create table if not exists public.vc_threads (')
+ const stop=baseline.indexOf('-- Pre-tracking Teacher OS',start)
+ assert.ok(start>=0&&stop>start)
+ await db.exec('create schema private; create table public.schools(id uuid primary key);')
+ await db.exec(baseline.slice(start,stop))
+ await db.exec('insert into public.schools select distinct school_id from public.classes;')
+ await db.exec("alter table public.vc_threads drop constraint vc_threads_type_check; alter table public.vc_threads add constraint vc_threads_type_check check(type in ('direct','circular','group')); alter table public.vc_threads add column student_id uuid references public.students(id);")
+ // Install the exact predecessor functions and table definitions used by the new migration.
+ const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
+ const section=(sql,start,end)=>{const a=sql.indexOf(start),b=sql.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return sql.slice(a,b)}
+ const fn=(sql,name)=>section(sql,'create or replace function '+name+'(','revoke all on function '+name+'(')
+ await db.exec(migration('20261125000200_live_breakout_discussions.sql'))
+ await db.exec(migration('20261127173000_live_classroom_slide_update.sql'))
+ await db.exec(migration('20261129142400_live_classroom_canvas_image_objects.sql'))
+ // Reconstruct Viber migrations preceding the VibeChat authority migration on main.
+ await db.exec(migration('20261129194203_live_classroom_viber_evidence.sql'))
+ await db.exec(migration('20261129200004_live_classroom_viber_presence.sql'))
+ const groups=migration('20261124235600_vibechat_groups.sql')
+ const receipts=migration('20261124235100_vibechat_realtime_receipts.sql')
+ const discovery=migration('20261123071500_vibechat_contact_discovery_typing.sql')
+ await db.exec("alter table public.profiles add column if not exists date_of_birth date, add column if not exists full_name text; update public.profiles set date_of_birth='1980-01-01' where role<>'student'; alter table public.students add column class_id uuid; alter table public.parent_student_links add column school_id uuid; create table public.vibechat_blocks(blocker_id uuid,blocked_id uuid);")
+ await db.exec(section(migration('20261124235200_vibechat_idempotent_send.sql'),'create table if not exists private.vibechat_send_operations(','create or replace function public.vibechat_send_once('))
+ await db.exec(section(migration('20261124235400_vibechat_conversation_tools.sql'),'create table private.vibechat_conversation_preferences(','create or replace function public.vibechat_my_conversation_preferences('))
+ await db.exec(section(groups,'create table private.vibechat_group_invites(','create or replace function private.vibechat_is_group('))
+ await db.exec(fn(receipts,'private.vibechat_presence_eligible'))
+ await db.exec(fn(discovery,'private.vibechat_pair_blocked'))
+ for(const name of ['private.vibechat_group_joined','private.vibechat_group_visible_message','public.vibechat_group_send','public.vibechat_group_invite','public.vibechat_group_respond','public.vibechat_group_list','public.vibechat_group_messages','private.vibechat_push_member'])await db.exec(fn(groups,name))
+ // Mirror predecessor grants: CREATE OR REPLACE must retain them.
+ await db.exec("revoke all on function private.vibechat_group_joined(uuid) from public,anon,authenticated; grant execute on function private.vibechat_group_joined(uuid) to authenticated; revoke all on function public.vibechat_group_send(uuid,uuid,uuid,text) from public,anon,authenticated; grant execute on function public.vibechat_group_send(uuid,uuid,uuid,text) to authenticated; revoke all on function private.vibechat_push_member(uuid,text,uuid) from public,anon,authenticated;")
+ await db.exec(section(discovery,'create table if not exists public.vibechat_reports (','create or replace function private.vibechat_room_peer('))
+ await db.exec(fn(groups,'private.vibechat_is_group'))
+ await db.exec('alter table public.vc_messages enable row level security; grant select on public.vc_messages to authenticated; grant usage on schema private to authenticated; grant execute on function private.vibechat_is_group(uuid),private.vibechat_group_visible_message(uuid,uuid,timestamptz) to authenticated;')
+ // A permissive fixture policy deliberately models a broad legacy grant; the real restrictive policy must win.
+ await db.exec('create policy fixture_broad_read on public.vc_messages for select to authenticated using(true);')
+ await db.exec(section(groups,'create policy vibechat_group_message_read on public.vc_messages','create policy vibechat_group_message_insert on public.vc_messages'))
+ const tuitionBase=migration('20261106123211_vibetutor_private_lessons.sql')
+ await db.exec('alter table public.vibetutor_student_invitations add primary key(id);')
+ const rich=migration('20261124235300_vibechat_rich_messages.sql')
+ await db.exec(section(tuitionBase,'create table public.vibetutor_lesson_messages(','create or replace function public.vibetutor_private_access('))
+ await db.exec('alter table public.vibetutor_lesson_messages add column deleted_at timestamptz;')
+ await db.exec(fn(tuitionBase,'public.vibetutor_private_access'))
+ await db.exec(fn(discovery,'private.vc_user_is_thread_participant'))
+ await db.exec(fn(discovery,'private.vibechat_room_peer'))
+ await db.exec(fn(discovery,'private.vibechat_room_blocked'))
+ await db.exec(fn(discovery,'private.vibechat_can_use_typing_topic'))
+ await db.exec('revoke all on function private.vibechat_can_use_typing_topic(text) from public,anon; grant execute on function private.vibechat_can_use_typing_topic(text) to authenticated;')
+ await db.exec(fn(discovery,'public.vibetutor_send_lesson_message'))
+ await db.exec(fn(migration('20261124235200_vibechat_idempotent_send.sql'),'public.vibechat_send_once'))
+ await db.exec(section(receipts,'create table if not exists private.vibechat_receipts(','create index if not exists vibechat_vc_message_recent'))
+ await db.exec(fn(rich,'public.vibechat_ack_message'))
+ await db.exec(section(rich,'create table private.vibechat_reactions(','create or replace function private.vibechat_rich_peer('))
+ await db.exec('alter table public.vc_messages add column edited_at timestamptz, add column reply_to_id uuid; alter table public.vibetutor_lesson_messages add column edited_at timestamptz, add column reply_to_id uuid;')
+ await db.exec(fn(rich,'private.vibechat_rich_peer'))
+ await db.exec(section(receipts,'create table if not exists private.vibechat_presence(','create or replace function private.vibechat_presence_eligible('))
+ await db.exec(fn(rich,'public.vibechat_my_inbox_state'))
+ await db.exec('revoke all on function public.vibechat_my_inbox_state() from public,anon; grant execute on function public.vibechat_my_inbox_state() to authenticated;')
+ await db.exec(fn(rich,'public.vibechat_rich_messages'))
+ await db.exec(fn(rich,'public.vibechat_send_rich'))
+ await db.exec(fn(discovery,'public.vibechat_thread_safety'))
+ await db.exec('revoke all on function public.vibechat_send_rich(uuid,text,uuid,uuid,text,uuid),public.vibechat_thread_safety(text,uuid) from public,anon; grant execute on function public.vibechat_send_rich(uuid,text,uuid,uuid,text,uuid),public.vibechat_thread_safety(text,uuid) to authenticated;')
+ await db.exec('revoke all on function public.vibechat_rich_messages(text,uuid) from public,anon; grant execute on function public.vibechat_rich_messages(text,uuid) to authenticated;')
+
+ await db.exec('revoke all on function public.vibechat_send_once(uuid,text,uuid,uuid,text) from public,anon; grant execute on function public.vibechat_send_once(uuid,text,uuid,uuid,text) to authenticated;')
+ // Record inbox invalidations in the disposable fixture; no external realtime service.
+ await db.exec("create table private.fixture_inbox_events(profile_id uuid); create function private.vibechat_notify_inbox(p_user uuid) returns void language sql as $$insert into private.fixture_inbox_events values(p_user)$$;")
+ await db.exec(fn(groups,'public.vibechat_group_ack'))
+ await db.exec('revoke all on function public.vibechat_group_ack(uuid,uuid) from public,anon; grant execute on function public.vibechat_group_ack(uuid,uuid) to authenticated;')
+ await db.exec(migration('20261129201115_vibechat_classroom_scope_authority.sql'))
+ return {migration,section,fn,groups,receipts,discovery,tuitionBase,rich}
 }
