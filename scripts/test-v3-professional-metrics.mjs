@@ -41,6 +41,7 @@ test('public profile details only expose opted-in active professional data',()=>
 test('creator metrics aggregate canonical views, saves and follows for auth.uid only',()=>{
  assert.match(migration,/v_owner uuid := auth\.uid\(\)/)
  assert.match(migration,/public\.vibe_publication_views/)
+ assert.match(migration,/v\.viewer_id is not null/)
  assert.match(migration,/public\.vibe_workspace_items/)
  assert.match(migration,/public\.global_profile_follows/)
  assert.match(migration,/p\.author_id = v_owner/)
@@ -59,7 +60,8 @@ test('metrics API requires the canonical authenticated account and returns actio
 
 test('publishing panel loads real performance data and identifies its scope',()=>{
  assert.match(panel,/\/api\/onlineteacherv3\/creator-metrics/)
- assert.match(panel,/Views/)
+ assert.match(panel,/Signed-in views/)
+ assert.match(panel,/Anonymous reads are excluded/ )
  assert.match(panel,/Saves/)
  assert.match(panel,/Followers/)
  assert.match(panel,/Save engagement/)
