@@ -25,7 +25,7 @@ try{
  const foundation=read('20261124044148_mini_lessons_foundation_v1.sql')
  await db.exec(foundation.slice(foundation.indexOf('create or replace function public.mini_active_account'),foundation.indexOf('create or replace function public.mini_creator_can_submit')))
  await db.exec(read('20261124044155_mini_lessons_verified_creator_clearance.sql'))
- const zone=read('20261201170000_vibezone_opportunities.sql')
+ const zone=read('20261201202239_vibezone_opportunities.sql')
  await db.exec(zone.slice(zone.indexOf('create or replace function private.vibezone_v3_account_active'),zone.indexOf('create or replace function public.vibezone_list_opportunities')))
  await db.exec(read('20261202085237_canonical_adult_verification_requests.sql'))
  for(const id of [a,b,c,d,e,f]){

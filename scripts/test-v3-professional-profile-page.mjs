@@ -4,7 +4,7 @@ import test from 'node:test'
 
 const page=readFileSync(new URL('../app/global/u/[username]/page.tsx',import.meta.url),'utf8')
 const people=readFileSync(new URL('../app/api/onlineteacherv3/people/route.ts',import.meta.url),'utf8')
-const migration=readFileSync(new URL('../supabase/migrations/20261202151516_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
+const migration=readFileSync(new URL('../supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
 
 test('V3 professional details render on the canonical profile page even when the wider Global profile is private',()=>{
  assert.match(page,/\/api\/onlineteacherv3\/people\?username=/)

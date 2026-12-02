@@ -359,11 +359,43 @@
       "config/service-role-boundaries.json",
       "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
       "lib/onlineteacherv3/adult-verification-shell-source.ts",
-      "scripts/test-adult-verification.mjs",
       "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
     ],
     "acquiredAt": "2026-12-02T09:33:47.232Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-02T17:51:58.055Z",
+        "previousPaths": [
+          ".github/workflows/adult-verification.yml",
+          "app/api/hq/adult-verification/route.ts",
+          "app/api/onlineteacherv3/adult-verification/route.ts",
+          "app/hq/adult-verification/page.tsx",
+          "app/hq/security/page.tsx",
+          "app/onlineteacherv3/adult-verification/page.tsx",
+          "app/onlineteacherv3/route.ts",
+          "config/service-role-boundaries.json",
+          "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
+          "lib/onlineteacherv3/adult-verification-shell-source.ts",
+          "scripts/test-adult-verification.mjs",
+          "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
+        ],
+        "paths": [
+          ".github/workflows/adult-verification.yml",
+          "app/api/hq/adult-verification/route.ts",
+          "app/api/onlineteacherv3/adult-verification/route.ts",
+          "app/hq/adult-verification/page.tsx",
+          "app/hq/security/page.tsx",
+          "app/onlineteacherv3/adult-verification/page.tsx",
+          "app/onlineteacherv3/route.ts",
+          "config/service-role-boundaries.json",
+          "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
+          "lib/onlineteacherv3/adult-verification-shell-source.ts",
+          "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
+        ],
+        "previousRevision": "a3ef9eaa571f176add9299171bef46af96fb757cf32204a38406de49f78e731f"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261202090811-dd4992",
@@ -431,16 +463,33 @@
     ]
   },
   {
+    "missionId": "CYBORG-20261202174210-cf6f04",
+    "runId": "0f9e1545-c079-4b42-9686-afe450ed2cf0",
+    "paths": [
+      "scripts/test-adult-verification.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-professional-metrics-db.mjs",
+      "scripts/test-v3-professional-metrics.mjs",
+      "scripts/test-v3-professional-profile-page.mjs",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261201170000_vibezone_opportunities.sql",
+      "supabase/migrations/20261201202239_vibezone_opportunities.sql",
+      "supabase/migrations/20261202151516_onlineteacherv3_professional_metrics.sql",
+      "supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql"
+    ],
+    "acquiredAt": "2026-12-02T17:42:39.426Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261202193103-6e31ba",
     "runId": "cb157b7d-70d6-44a5-b24e-6467cfd12c39",
     "paths": [
       ".github/workflows/vibeclass-session-archive.yml",
       "docs/engineering/vibeclass-session-archive.md",
-      "scripts/sql/vibeclass_session_archive_regression.sql",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql"
     ],
-    "acquiredAt": "2026-12-02T19:31:23.049Z",
+    "acquiredAt": "2026-12-02T19:41:06.718Z",
     "releasedAt": null
   }
 ]

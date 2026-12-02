@@ -32,7 +32,6 @@
     "activeMutationPaths": [
       ".github/workflows/vibeclass-session-archive.yml",
       "docs/engineering/vibeclass-session-archive.md",
-      "scripts/sql/vibeclass_session_archive_regression.sql",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql"
     ]
@@ -370,7 +369,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-02T19:38:01.305Z",
+  "updatedAt": "2026-12-02T19:41:06.723Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -379,5 +378,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "fc96e7b57d112cd367bfc52c90a4fb66f990ba9eda1156c486e0b680998fb86d"
+  "lastJournalHash": "38435354abcc4ed97058c296e6047b3347a011caae228200bb81736522cc6ad0"
 }
