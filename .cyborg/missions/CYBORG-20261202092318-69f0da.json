@@ -1,0 +1,764 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261202092318-69f0da",
+  "runId": "dac8bdb8-7528-4650-8cd0-d7c7297ebaed",
+  "missionType": "SECURITY",
+  "intent": "P0 V3 only: enable the first real online VibeSchool class by recovering current VibeClass and VibeStudio work, repairing essential production blockers, using canonical backend, proving the real teacher and separately authorized Viber journey with two authenticated browser sessions, preserving approved V3 frontend, coordinating identity/VibeMesh/Studio missions, adding first-class blocker register, GitHub CI merge deploy and production verification, then prepare Grade 4 Fractions controlled pilot. repo",
+  "baseSha": "d6c04093f79e04508694b13b44a7dea35e9644f7",
+  "headSha": "d7cb44559a9ff7f510e779ec8062f2499256629c",
+  "riskLevel": "R5",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      ".github/workflows/live-classroom-pilot.yml",
+      "docs/engineering/first-real-vibeclass-launch-blockers.md",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-live-invite.mjs",
+      ".github/workflows/v3-liveclass-invite.yml"
+    ],
+    "affectedDependencies": [
+      "app/onlineteacherv3/route.ts",
+      "app/api/onlineteacherv3/studio/route.ts",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "components/live-classroom/LiveClassroom.tsx",
+      "app/student/live/page.tsx",
+      "supabase/migrations/20261130132000_live_public_studio_access.sql",
+      "lib/live/mesh-*"
+    ],
+    "excluded": [
+      "VibeChat platform-wide redesign",
+      "Personal Workspace implementation",
+      "canonical identity provisioning",
+      "VibeMesh media engine changes",
+      "VibeStudio persistence/storage changes",
+      "all non-V3 routes and products"
+    ],
+    "activeMutationPaths": [
+      ".github/workflows/v3-liveclass-invite.yml",
+      "docs/engineering/first-real-vibeclass-launch-blockers.md",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-live-invite.mjs"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-user_visible_entrypoint",
+      "description": "user visible entrypoint",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-input_validation",
+      "description": "input validation",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-canonical_data_contract",
+      "description": "canonical data contract",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-authorization_and_tenant_isolation",
+      "description": "authorization and tenant isolation",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-happy_path",
+      "description": "happy path",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-retry_and_idempotency",
+      "description": "retry and idempotency",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-error_recovery",
+      "description": "error recovery",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-observability",
+      "description": "observability",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-mobile_or_runtime_when_applicable",
+      "description": "mobile or runtime when applicable",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-production_configuration_when_claiming_production_ready",
+      "description": "production configuration when claiming production ready",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-01-teacher-signin",
+      "description": "Teacher signs in through canonical V3 identity and account authorization.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-02-prepared-materials",
+      "description": "Teacher prepares and recovers canonical VibeStudio slides and whiteboard.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-03-real-room-start",
+      "description": "Teacher starts a real canonical classroom and receives its production room ID.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-04-invite-recovery",
+      "description": "The V3 invitation resolves to the same room through the canonical Viber entry.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-03-real-room-start"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-05-authorized-admission",
+      "description": "A separate authorized Viber waits, is admitted, and an unauthorized account is denied.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-04-invite-recovery"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-06-vibemesh-audio",
+      "description": "Teacher and Viber exchange real VibeMesh audio with real microphone state.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-05-authorized-admission"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-07-presentation-sync",
+      "description": "Slides and whiteboard updates reach the admitted Viber and recover after refresh.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-05-authorized-admission"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-08-hand-chat",
+      "description": "Viber hand-raise and moderated class chat work across the two accounts.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-05-authorized-admission"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-09-end-evidence",
+      "description": "Ending the class retains retrievable canonical session evidence.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-07-presentation-sync",
+        "VC-P0-08-hand-chat"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-10-failure-recovery",
+      "description": "Refresh, microphone denial, network interruption and reconnection fail or recover safely.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-06-vibemesh-audio"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-11-no-simulation",
+      "description": "Composed V3 UI cannot fabricate participants, admission, hand state or connectivity.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-12-fractions-pilot",
+      "description": "Grade 4 Fractions lesson is loaded from canonical prepared material for a controlled pilot.",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [
+        "VC-P0-01-teacher-signin",
+        "VC-P0-02-prepared-materials",
+        "VC-P0-09-end-evidence"
+      ],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-04a-invite-contract",
+      "description": "V3 invite and student recovery share the exact resumeRoom query contract.",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E2",
+      "evidenceIds": [
+        "b2754c9c-d09c-4aa8-a204-552efb7e09d6",
+        "d6e8d6e0-4960-4d33-b6e9-dbf40ef95f1b",
+        "775a830e-473b-436f-a6a8-2786a5a42804",
+        "2b2751b3-b758-494e-b5a8-355fc22ce6df",
+        "1c462a2e-44be-4742-a2c7-9b035b7fee5e"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "VC-P0-11a-static-simulator-guard",
+      "description": "Legacy local join, admission, hand and offline actions are blocked in the V3 production binding.",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E2",
+      "evidenceIds": [
+        "78dce6df-8a19-423b-99dc-3b2561b921b7",
+        "6159ad0b-3b62-4e23-a07f-46b8c155d1de",
+        "6a419e27-d06c-4465-93be-75b09d87a4b5",
+        "58681d0f-abec-40eb-b7f7-ffc185b3af76",
+        "413251d6-bfee-48a1-87bc-4a29c77a4fe4",
+        "ee308f1f-d8de-407e-9d8b-d6ff99b0adb0"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "supabase-rls-security",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    },
+    {
+      "id": "journey-integrity",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    },
+    {
+      "id": "production-readiness",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "b2754c9c-d09c-4aa8-a204-552efb7e09d6",
+      "headSha": "0e28555d845ce054b23e6f9a941fda456c22a42b",
+      "createdAt": "2026-12-02T09:44:56.185Z",
+      "fresh": true,
+      "producer": "codex-host",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "0e28555d845ce054b23e6f9a941fda456c22a42b",
+        "baselineFailure": "test failed on room vs resumeRoom mismatch before repair"
+      },
+      "requirementId": "VC-P0-04a-invite-contract",
+      "kind": "regression_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact GitHub candidate 0e28555d845ce054b23e6f9a941fda456c22a42b"
+    },
+    {
+      "id": "78dce6df-8a19-423b-99dc-3b2561b921b7",
+      "headSha": "0e28555d845ce054b23e6f9a941fda456c22a42b",
+      "createdAt": "2026-12-02T09:44:56.254Z",
+      "fresh": false,
+      "producer": "codex-host",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "0e28555d845ce054b23b23b",
+        "test": "legacy VIBE-DEMO join, remote admission, hand action and offline toggle are intercepted; unrelated action delegates"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact GitHub candidate 0e28555d845ce054b23b23b",
+      "invalidatedAt": "2026-12-02T09:45:06.298Z",
+      "invalidationReason": "Evidence provenance SHA was mistyped; replacing it with the exact tested candidate SHA."
+    },
+    {
+      "id": "6159ad0b-3b62-4e23-a07f-46b8c155d1de",
+      "headSha": "0e28555d845ce054b23e6f9a941fda456c22a42b",
+      "createdAt": "2026-12-02T09:45:06.364Z",
+      "fresh": true,
+      "producer": "codex-host",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "0e28555d845ce054b23e6f9a941fda456c22a42b",
+        "test": "legacy VIBE-DEMO join, remote admission, hand action and offline toggle are intercepted; unrelated action delegates"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact GitHub candidate 0e28555d845ce054b23e6f9a941fda456c22a42b"
+    },
+    {
+      "id": "d6e8d6e0-4960-4d33-b6e9-dbf40ef95f1b",
+      "headSha": "38f2928d179a058799deab6e618ef9b5f351fa26",
+      "createdAt": "2026-12-02T09:47:17.771Z",
+      "fresh": false,
+      "producer": "codex-host",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "38f2928d179a058799deab6e618ef9b5f351fa26",
+        "baselineFailure": "test failed on room vs resumeRoom mismatch before repair"
+      },
+      "requirementId": "VC-P0-04a-invite-contract",
+      "kind": "regression_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact GitHub candidate 38f2928d179a058799deab6e618ef9b5f351fa26",
+      "invalidatedAt": "2026-12-02T10:09:52.649Z",
+      "invalidationReason": "Candidate rebased onto current main; exact-head evidence must be refreshed."
+    },
+    {
+      "id": "6a419e27-d06c-4465-93be-75b09d87a4b5",
+      "headSha": "38f2928d179a058799deab6e618ef9b5f351fa26",
+      "createdAt": "2026-12-02T09:47:17.866Z",
+      "fresh": false,
+      "producer": "codex-host",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "38f2928d179a058799deab6e618ef9b5f351fa26",
+        "test": "legacy VIBE-DEMO join, remote admission, hand action and offline toggle are intercepted; unrelated action delegates"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact GitHub candidate 38f2928d179a058799deab6e618ef9b5f351fa26",
+      "invalidatedAt": "2026-12-02T10:09:52.749Z",
+      "invalidationReason": "Candidate rebased onto current main; exact-head evidence must be refreshed."
+    },
+    {
+      "id": "775a830e-473b-436f-a6a8-2786a5a42804",
+      "headSha": "1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+      "createdAt": "2026-12-02T10:10:17.215Z",
+      "fresh": false,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+        "baseSha": "84f01be2a6e3f66dcf332c06cef5b9eb12e82199"
+      },
+      "requirementId": "VC-P0-04a-invite-contract",
+      "kind": "regression_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate 1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+      "invalidatedAt": "2026-12-02T10:18:33.585Z",
+      "invalidationReason": "Candidate reconciled with latest main and isolated from the VibeStudio workflow lease; refresh exact-head evidence."
+    },
+    {
+      "id": "58681d0f-abec-40eb-b7f7-ffc185b3af76",
+      "headSha": "1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+      "createdAt": "2026-12-02T10:10:17.285Z",
+      "fresh": false,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+        "baseSha": "84f01be2a6e3f66dcf332c06cef5b9eb12e82199",
+        "test": "legacy demo actions are intercepted and unrelated actions delegate"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate 1e4c2d157b206e44d6cfa8461cb2f2911c98f95e",
+      "invalidatedAt": "2026-12-02T10:18:33.657Z",
+      "invalidationReason": "Candidate reconciled with latest main and isolated from the VibeStudio workflow lease; refresh exact-head evidence."
+    },
+    {
+      "id": "2b2751b3-b758-494e-b5a8-355fc22ce6df",
+      "headSha": "187f4169a95cddc7b6cce30a876f90a478b891d3",
+      "createdAt": "2026-12-02T10:18:33.742Z",
+      "fresh": false,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "187f4169a95cddc7b6cce30a876f90a478b891d3",
+        "baseSha": "b69d7b702de5e3a0726d9cf6e2aafbcd111c650f"
+      },
+      "requirementId": "VC-P0-04a-invite-contract",
+      "kind": "regression_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate 187f4169a95cddc7b6cce30a876f90a478b891d3",
+      "invalidatedAt": "2026-12-02T10:24:45.225Z",
+      "invalidationReason": "Candidate reconciled with latest main; refresh exact-head evidence."
+    },
+    {
+      "id": "413251d6-bfee-48a1-87bc-4a29c77a4fe4",
+      "headSha": "187f4169a95cddc7b6cce30a876f90a478b891d3",
+      "createdAt": "2026-12-02T10:18:33.843Z",
+      "fresh": false,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "187f4169a95cddc7b6cce30a876f90a478b891d3",
+        "baseSha": "b69d7b702de5e3a0726d9cf6e2aafbcd111c650f",
+        "test": "legacy demo actions are intercepted and unrelated actions delegate"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate 187f4169a95cddc7b6cce30a876f90a478b891d3",
+      "invalidatedAt": "2026-12-02T10:24:45.345Z",
+      "invalidationReason": "Candidate reconciled with latest main; refresh exact-head evidence."
+    },
+    {
+      "id": "1c462a2e-44be-4742-a2c7-9b035b7fee5e",
+      "headSha": "d7cb44559a9ff7f510e779ec8062f2499256629c",
+      "createdAt": "2026-12-02T10:24:45.461Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "d7cb44559a9ff7f510e779ec8062f2499256629c",
+        "baseSha": "d6c04093f79e04508694b13b44a7dea35e9644f7"
+      },
+      "requirementId": "VC-P0-04a-invite-contract",
+      "kind": "regression_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate d7cb44559a9ff7f510e779ec8062f2499256629c"
+    },
+    {
+      "id": "ee308f1f-d8de-407e-9d8b-d6ff99b0adb0",
+      "headSha": "d7cb44559a9ff7f510e779ec8062f2499256629c",
+      "createdAt": "2026-12-02T10:24:45.540Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidateSha": "d7cb44559a9ff7f510e779ec8062f2499256629c",
+        "baseSha": "d6c04093f79e04508694b13b44a7dea35e9644f7",
+        "test": "legacy demo actions are intercepted and unrelated actions delegate"
+      },
+      "requirementId": "VC-P0-11a-static-simulator-guard",
+      "kind": "behavior_test",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "node scripts/test-v3-live-invite.mjs on exact candidate d7cb44559a9ff7f510e779ec8062f2499256629c"
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "INVESTIGATE",
+  "learningClosure": false,
+  "createdAt": "2026-12-02T09:23:18.073Z",
+  "updatedAt": "2026-12-02T10:40:33.851Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "2ba4e23a0c4663d1503294e6e1b88f7489dc39b50e7b57973fc42b50ae2df491"
+}

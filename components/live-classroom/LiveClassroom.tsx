@@ -39,7 +39,7 @@ import {LiveCurrentSlideEditor,canEditCurrentSlide} from './LiveCurrentSlideEdit
 import { TeachingLibrary, isMaterial } from './LiveTeachingLibrary'
 import {validateStudioResources} from './LiveStudioResourceValidation'
 import {studioResource,studioFile} from './LiveSlideProtocol'
-import {presentStudioFile,validateStudioFiles} from './LiveStudioFiles'
+import {presentStudioFile,validateStudioBoardFiles,validateStudioFiles} from './LiveStudioFiles'
 import { LiveResourcePicker } from './LiveResourcePicker'
 import { LiveClassFiles } from './LiveClassFiles'
 import { LiveFilePresentation } from './LiveFilePresentation'
@@ -281,7 +281,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [deletedSlide,setDeletedSlide]=useState<{slide:LiveSlide;index:number}|null>(null)
   const [beforeLibrary,setBeforeLibrary]=useState(initialStudio&&teacher&&!launchOnly)
   const preparedRoomId=useRef<string|null>(null)
-  const preparedDeck=useRef<{title:string;slides:LiveSlide[]}|null>(null)
+  const preparedDeck=useRef<{title:string;slides:LiveSlide[];boardPages:string[]}|null>(null)
   const [preparedTitle,setPreparedTitle]=useState('')
   const [linkedPlan,setLinkedPlan]=useState<{id:string;schemeId:string|null;title:string;steps:LessonDeliveryStep[]}|null>(null)
   const [selectedPlanId,setSelectedPlanId]=useState<string|null>(null)
@@ -667,7 +667,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
             if(cancelled)return
             if(!isMaterial(material)||material.id!==attachment.data)throw new Error('The attached presentation is unavailable.')
             if(!active.current){
-              preparedDeck.current={title:material.title,slides:material.slides}
+              preparedDeck.current={title:material.title,slides:material.slides,boardPages:material.boardPages}
               setPreparedTitle(material.title)
               setAttachedPresentation(material.id)
             }
@@ -738,7 +738,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     mutating.current=true;lock.current=true;setBusy(true);setError('')
     try {
       let requestPayload=payload
-      if(action==='start'&&preparedDeck.current){await validateStudioResources(preparedDeck.current.slides);await validateStudioFiles(preparedDeck.current.slides);if(!mounted.current||generation.current!==stamp)return}
+      if(action==='start'&&preparedDeck.current){await validateStudioResources(preparedDeck.current.slides);await validateStudioFiles(preparedDeck.current.slides);await validateStudioBoardFiles(preparedDeck.current.boardPages);if(!mounted.current||generation.current!==stamp)return}
       const startingPrepared=action==='start'&&instantEntry&&!!preparedDeck.current
       if(startingPrepared){
         const openRooms=await call('list') as Summary[]
@@ -1015,6 +1015,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(draft){restoreDraft(draft)}
       else if(preparedDeck.current&&(!instantEntry||preparedRoomId.current===roomId)){
         setSlides(preparedDeck.current.slides);setSlideIndex(0)
+        if(preparedDeck.current.boardPages.length){setBoardPages(preparedDeck.current.boardPages);setBoardPage(0);setBoard(preparedDeck.current.boardPages[0]||'');setUndoBoards([]);setRedoBoards([]);boardInitialized.current=true}
         if(instantEntry){setStudioInspector('notes');setPanel('slides')}
       }
       else{
@@ -1407,19 +1408,24 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     })
     return body
   }
-  function useMaterial(material:{title:string;slides:LiveSlide[]}){
-    if(room&&room.status!=='ended'){if(!window.confirm('Replace the current draft deck? Shared lesson history remains.'))return;setSlides(material.slides);setSlideIndex(0);setDeletedSlide(null);openSlides()}
-    else {preparedDeck.current={title:material.title,slides:material.slides};setPreparedTitle(material.title);setTitle(material.title);setBeforeLibrary(false)}
+  function useMaterial(material:{title:string;slides:LiveSlide[];boardPages:string[]}){
+    if(room&&room.status!=='ended'){
+      if(!window.confirm('Replace the current lesson draft? Shared lesson history remains.'))return
+      setSlides(material.slides);setSlideIndex(0);setDeletedSlide(null)
+      setBoardPages(material.boardPages.length?material.boardPages:['']);setBoardPage(0);setBoard(material.boardPages[0]||'');setUndoBoards([]);setRedoBoards([]);boardInitialized.current=true
+      openSlides()
+    }
+    else {preparedDeck.current={title:material.title,slides:material.slides,boardPages:material.boardPages};setPreparedTitle(material.title);setTitle(material.title);setBeforeLibrary(false)}
   }
 
-  async function attachPlanPresentation(material:{id:string;title:string;slides:LiveSlide[]}){
+  async function attachPlanPresentation(material:{id:string;title:string;slides:LiveSlide[];boardPages:string[]}){
     if(!linkedPlan||linkedPlan.id!==selectedPlanId||active.current)throw new Error('Select a Lesson Plan before attaching a presentation.')
     const result=await supabase.rpc('vibe_live_plan_presentation',{
       p_plan_id:linkedPlan.id,p_presentation_id:material.id,p_write:true,
     })
     if(result.error||result.data!==material.id)throw new Error('Could not attach this presentation to the Lesson Plan.')
     setAttachedPresentation(material.id)
-    preparedDeck.current={title:material.title,slides:material.slides}
+    preparedDeck.current={title:material.title,slides:material.slides,boardPages:material.boardPages}
     setPreparedTitle(material.title)
     setAttachingPlan(false)
     setBeforeLibrary(false)
@@ -1434,7 +1440,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         void act('start',null,{title:sessionTitle||preparedTitle||'Untitled lesson',mode:'open',groupId:null})
       }}/>
   }
-  if(teacher&&launchOnly&&rehearsalOpen&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={true} aria-label="Private rehearsal"><LiveStudioRehearsal vibeStudio title={preparedTitle||'Untitled session'} slides={preparedDeck.current?.slides??[]} initialIndex={0} exitLabel="Exit rehearsal" onClose={()=>setRehearsalOpen(false)} onPrepare={()=>setRehearsalOpen(false)} saveDisabled={false} prepareLabel="Prepare for Live" status="Prepared presentation" error=""/></main>
+  if(teacher&&launchOnly&&rehearsalOpen&&!room&&!loading)return <main className={`${styles.live} ${styles.studioPage}`} data-vibe-studio={true} aria-label="Private rehearsal"><LiveStudioRehearsal vibeStudio title={preparedTitle||'Untitled session'} slides={preparedDeck.current?.slides??[]} boardPages={preparedDeck.current?.boardPages??[]} initialIndex={0} exitLabel="Exit rehearsal" onClose={()=>setRehearsalOpen(false)} onPrepare={()=>setRehearsalOpen(false)} saveDisabled={false} prepareLabel="Prepare for Live" status="Prepared presentation" error=""/></main>
   if(teacher&&rehearsalOpen&&!room&&!loading)return <main className={styles.live} aria-label="Private rehearsal"><StudioRehearsal slides={preparedDeck.current?.slides??[]} title={preparedTitle||'Untitled lesson'} onClose={()=>setRehearsalOpen(false)} /></main>
   if(launchOnly&&instantEntry&&teacher&&!classId&&immersive&&room&&!scheduledBooking){
     const locked=busy||draftLoading||photoPreparing||!!conflictDraft

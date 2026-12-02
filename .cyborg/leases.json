@@ -302,14 +302,112 @@
       "app/onlineteacherv3/route.ts",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "lib/database.types.ts",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/personal-shell-source.ts",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
       "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202090515-6393a8",
+    "runId": "cd6cf3db-f357-479a-99db-f4b4a7ee89ac",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".github/workflows/live-classroom-pilot.yml",
+      "app/api/onlineteacherv3/studio/route.ts",
+      "components/live-classroom/LiveBoardProtocol.ts",
+      "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "components/live-classroom/LiveStudioRehearsal.tsx",
+      "components/live-classroom/LiveTeachingLibrary.tsx",
+      "components/live-classroom/VibeStudioPro.module.css",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/live-classroom-test-fixture.mjs",
+      "scripts/test-live-classroom-pilot.mjs",
+      "scripts/test-live-studio-autosave-regression.mjs",
+      "scripts/test-live-vibestudio-persistence.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "supabase/migrations/20261202140000_live_vibestudio_board_materials.sql"
+    ],
+    "acquiredAt": "2026-12-02T09:10:46.646Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202090811-dd4992",
+    "runId": "820389a5-58d5-496c-953d-fa5f04a30938",
+    "paths": [
+      ".github/workflows/vibemesh-reliability.yml",
+      "components/live-classroom/ClassroomManager.tsx",
+      "components/live-classroom/LiveVoice.module.css",
+      "components/live-classroom/LiveVoice.tsx",
+      "components/live-classroom/MeshLiveVoice.tsx",
+      "components/live-classroom/ViberVoicePanel.ts",
+      "docs/engineering/live-mesh-pilot.md",
+      "lib/live/mesh-mic.d.mts",
+      "lib/live/mesh-mic.mjs",
+      "lib/live/mesh-mic.test.mjs",
+      "lib/live/mesh-protocol.ts",
+      "scripts/test-live-mesh-browser.mjs",
+      "scripts/test-live-mesh.mjs",
+      "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
+    ],
+    "acquiredAt": "2026-12-02T09:08:20.726Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-02T10:03:36.720Z",
+        "previousPaths": [
+          ".github/workflows/live-classroom-pilot.yml",
+          ".github/workflows/vibemesh-reliability.yml",
+          "components/live-classroom/ClassroomManager.tsx",
+          "components/live-classroom/LiveVoice.module.css",
+          "components/live-classroom/LiveVoice.tsx",
+          "components/live-classroom/MeshLiveVoice.tsx",
+          "components/live-classroom/ViberVoicePanel.ts",
+          "docs/engineering/live-mesh-pilot.md",
+          "lib/live/mesh-mic.d.mts",
+          "lib/live/mesh-mic.mjs",
+          "lib/live/mesh-mic.test.mjs",
+          "lib/live/mesh-protocol.ts",
+          "scripts/test-live-mesh-browser.mjs",
+          "scripts/test-live-mesh.mjs",
+          "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
+        ],
+        "paths": [
+          ".github/workflows/vibemesh-reliability.yml",
+          "components/live-classroom/ClassroomManager.tsx",
+          "components/live-classroom/LiveVoice.module.css",
+          "components/live-classroom/LiveVoice.tsx",
+          "components/live-classroom/MeshLiveVoice.tsx",
+          "components/live-classroom/ViberVoicePanel.ts",
+          "docs/engineering/live-mesh-pilot.md",
+          "lib/live/mesh-mic.d.mts",
+          "lib/live/mesh-mic.mjs",
+          "lib/live/mesh-mic.test.mjs",
+          "lib/live/mesh-protocol.ts",
+          "scripts/test-live-mesh-browser.mjs",
+          "scripts/test-live-mesh.mjs",
+          "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
+        ],
+        "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261202092318-69f0da",
+    "runId": "dac8bdb8-7528-4650-8cd0-d7c7297ebaed",
+    "paths": [
+      ".github/workflows/v3-liveclass-invite.yml",
+      "docs/engineering/first-real-vibeclass-launch-blockers.md",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-live-invite.mjs"
+    ],
+    "acquiredAt": "2026-12-02T10:40:33.846Z",
     "releasedAt": null
   },
   {
@@ -331,6 +429,28 @@
       "supabase/tests/v3_person_identity_provisioning.sql"
     ],
     "acquiredAt": "2026-12-02T08:44:33.603Z",
+    "releasedAt": "2026-12-02T10:44:56.726Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104351-e64aae",
+    "runId": "0cd0b160-f1e5-4775-acc3-8ca002492b81",
+    "paths": [
+      ".github/workflows/v3-person-identity.yml",
+      ".github/workflows/v3-scheduling.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "app/onlineteacherv3/account.ts",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
+      "scripts/test-v3-canonical-identity-db.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-person-identity-provisioning.mjs",
+      "scripts/test-vibetutor-online-publication.mjs",
+      "supabase/migrations/20261202110000_v3_person_identity_provisioning.sql",
+      "supabase/tests/v3_person_identity_provisioning.sql"
+    ],
+    "acquiredAt": "2026-12-02T10:44:56.831Z",
     "releasedAt": null
   }
 ]
