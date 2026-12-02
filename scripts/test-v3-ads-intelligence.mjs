@@ -98,7 +98,7 @@ try {
  assert.equal(await receipt(lapse.id,w),false)
  await assert.rejects(manage(a,'create',null,{...payload,audience:{age:'child'}}),/Invalid audience/)
  console.log('PASS ads ownership, persistence, moderation, transitions, schedules, event idempotency and analytics')
- await db.exec(migration('20261202080734_vibeads_image_delivery_pilot.sql'))
+ await db.exec(migration('20261202083436_vibeads_image_delivery_pilot.sql'))
  const feed=(who,id=null,role='service_role')=>call(null,'select public.vibeads_pilot_delivery($1,$2) as out',[who,id],role)
  const pilotReview=(actor,id,decision='approved',role='service_role')=>call(null,'select public.vibeads_pilot_review($1,$2,$3,$4) as out',[actor,id,decision,'Permission and image checked'],role)
  const hide=(who,id,reason=null,role='service_role')=>call(null,'select public.vibeads_pilot_hide($1,$2,$3) as out',[who,id,reason],role)
