@@ -13,7 +13,7 @@ const follower='00000000-0000-4000-8000-000000000002'
 const outsider='00000000-0000-4000-8000-000000000003'
 const pub='10000000-0000-4000-8000-000000000001'
 const privatePub='10000000-0000-4000-8000-000000000002'
-const migration=readFileSync(new URL('../supabase/migrations/20261202151516_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
+const migration=readFileSync(new URL('../supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
 
 await db.exec(`
  create role anon; create role authenticated; create role service_role;

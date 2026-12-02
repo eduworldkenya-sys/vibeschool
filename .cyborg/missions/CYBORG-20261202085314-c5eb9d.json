@@ -48,7 +48,6 @@
       "config/service-role-boundaries.json",
       "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
       "lib/onlineteacherv3/adult-verification-shell-source.ts",
-      "scripts/test-adult-verification.mjs",
       "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
     ]
   },
@@ -373,7 +372,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:53:14.355Z",
-  "updatedAt": "2026-12-02T09:33:47.234Z",
+  "updatedAt": "2026-12-02T17:51:58.061Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202085314-c5eb9d.ndjson",
   "activation": {
     "runtime": false,
@@ -382,5 +381,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b2188b6ff9f44a770813c42db3003ec8a4f04246482897ded4dbac406e6c1662"
+  "lastJournalHash": "4a27390612a779414ae1bcdc7da5155286c777fa2dc7cdaca88f949e766ef105"
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
-const migration=readFileSync(new URL('../supabase/migrations/20261202151516_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
+const migration=readFileSync(new URL('../supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
 const account=readFileSync(new URL('../app/api/onlineteacherv3/account/route.ts',import.meta.url),'utf8')
 const accountReader=readFileSync(new URL('../app/onlineteacherv3/account.ts',import.meta.url),'utf8')
 const people=readFileSync(new URL('../app/api/onlineteacherv3/people/route.ts',import.meta.url),'utf8')
