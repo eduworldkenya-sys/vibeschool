@@ -43,8 +43,7 @@ export async function GET() {
     const [saved, reading, readingHistory, notifications, profile] = await Promise.all([
       client.rpc('get_saved_publications', { limit_input: 100 }),
       client.rpc('get_continue_reading', { limit_input: 100 }),
-      (client.rpc as unknown as (name: string, args: Record<string, number>) => Promise<{ data: unknown; error: unknown }>)
-        ('get_v3_personal_reading_history', { limit_input: 50 }),
+      client.rpc.call(client, 'get_v3_personal_reading_history', { limit_input: 50 }),
       client.from('notifications').select('id,title,body,type,related_id,is_read,created_at')
         .eq('user_id', account.id).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
       client.from('profiles').select('account_preferences,notification_prefs').eq('id', account.id).maybeSingle(),
