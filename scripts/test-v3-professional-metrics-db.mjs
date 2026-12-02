@@ -3,8 +3,9 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 const require=createRequire(import.meta.url)
 let PGlite
+const pgliteModule=process.env.PORTFOLIO_PGLITE_MODULE||((process.env.PRO_PUBLISH_TEST_MODULES||'/tmp/pro-pub-test/node_modules')+'/@electric-sql/pglite')
 try{({PGlite}=await import('@electric-sql/pglite'))}
-catch{({PGlite}=require((process.env.PRO_PUBLISH_TEST_MODULES||'/tmp/pro-pub-test/node_modules')+'/@electric-sql/pglite'))}
+catch{({PGlite}=require(pgliteModule))}
 
 const db=new PGlite()
 const owner='00000000-0000-4000-8000-000000000001'
