@@ -316,6 +316,7 @@
     "runId": "820389a5-58d5-496c-953d-fa5f04a30938",
     "paths": [
       ".github/workflows/live-classroom-pilot.yml",
+      ".github/workflows/vibemesh-reliability.yml",
       "components/live-classroom/ClassroomManager.tsx",
       "components/live-classroom/LiveVoice.module.css",
       "components/live-classroom/LiveVoice.tsx",
