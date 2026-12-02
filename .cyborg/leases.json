@@ -148,6 +148,41 @@
     "releasedAt": null
   },
   {
+    "missionId": "CYBORG-20261202003722-227542",
+    "runId": "e506c3ec-4a64-43fb-9c8b-a6c260a141ec",
+    "paths": [
+      ".github/workflows/v3-viberequests.yml",
+      "app/api/onlineteacherv3/requests/route.ts",
+      "app/onlineteacherv3/requests/respond/[id]/page.tsx",
+      "components/public/MiniLiveExplore.tsx",
+      "scripts/test-v3-viberequests.mjs"
+    ],
+    "acquiredAt": "2026-12-02T00:37:41.874Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-02T05:37:22.027Z",
+        "previousPaths": [
+          ".github/workflows/v3-viberequests.yml",
+          "app/api/onlineteacherv3/requests/route.ts",
+          "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+          "app/onlineteacherv3/requests/respond/[id]/page.tsx",
+          "components/public/MiniLiveExplore.tsx",
+          "lib/onlineteacherv3/requests-shell-binding.js",
+          "scripts/test-v3-viberequests.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-viberequests.yml",
+          "app/api/onlineteacherv3/requests/route.ts",
+          "app/onlineteacherv3/requests/respond/[id]/page.tsx",
+          "components/public/MiniLiveExplore.tsx",
+          "scripts/test-v3-viberequests.mjs"
+        ],
+        "previousRevision": "cd223036a4fa9f0b79d04b42d60a80dfd39a4fffb828b374fe65dbfd9776eebe"
+      }
+    ]
+  },
+  {
     "missionId": "CYBORG-20261202053733-02a16f",
     "runId": "70021725-1144-46f4-84b5-ee6e95b237b6",
     "paths": [
