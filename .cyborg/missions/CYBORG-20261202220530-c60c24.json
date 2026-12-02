@@ -50,7 +50,8 @@
       "scripts/test-v3-opportunity-identity-recovery.mjs",
       "scripts/test-vibezone-opportunities.mjs",
       "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql",
-      "app/api/onlineteacherv3/opportunities/route.ts"
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "supabase/migrations/20261202224147_live_universal_viber_admission.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -84,6 +85,7 @@
       "scripts/test-vibeclass-universal-account-contract.mjs",
       "scripts/test-vibetutor-online-live-discovery.mjs",
       "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261202224147_live_universal_viber_admission.sql",
       "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
     ]
   },
@@ -409,7 +411,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:05:30.219Z",
-  "updatedAt": "2026-12-02T22:53:11.100Z",
+  "updatedAt": "2026-12-02T23:10:38.753Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202220530-c60c24.ndjson",
   "activation": {
     "runtime": false,
@@ -418,5 +420,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "62453b3f8055ab276f162e35be7dd79ad48fd65066f4c451fb63e9d27e318afc"
+  "lastJournalHash": "44a94516ecee9f47965066f2ad64f3d54ca98be7445f7d1d63163c3f1729e159"
 }

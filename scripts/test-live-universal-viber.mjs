@@ -21,6 +21,12 @@ async function fixture() {
       await db.query("insert into profiles(id,account_status,role,is_anonymized,date_of_birth) values($1,'active',$2,false,'1990-01-01')",[p.account,p.role])
       await db.query("insert into public.vs_identities(id,auth_user_id,kind) values($1,$2,'person')",[p.identity,p.account])
     }
+    const clearanceSql=readFileSync(new URL('../supabase/migrations/20261124044155_mini_lessons_verified_creator_clearance.sql',import.meta.url),'utf8')
+    const clearanceEnd=clearanceSql.indexOf('create or replace function public.mini_creator_can_submit')
+    assert.ok(clearanceEnd>0)
+    await db.exec(clearanceSql.slice(0,clearanceEnd))
+    for(const p of people)await db.query("insert into public.mini_creator_clearances(profile_id,verified_birthdate,verified_by,evidence_reference) values($1,'1990-01-01',$2,'fixture-evidence')",[p.account,parent])
+    await db.exec(readFileSync(new URL('../supabase/migrations/20261202224147_live_universal_viber_admission.sql',import.meta.url),'utf8'))
     const cmd=(actor,action,room=null,version=null,payload={})=>rpc(actor,action,room,version,payload,null)
     const room=await cmd(parent,'start',null,null,{mode:'open',title:'Universal V3 test class'})
     async function noStudents(){

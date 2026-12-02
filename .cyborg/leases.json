@@ -650,6 +650,7 @@
       "scripts/test-vibeclass-universal-account-contract.mjs",
       "scripts/test-vibetutor-online-live-discovery.mjs",
       "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261202224147_live_universal_viber_admission.sql",
       "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
     ],
     "acquiredAt": "2026-12-02T22:05:30.536Z",
