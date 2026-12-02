@@ -508,6 +508,7 @@
       "lib/onlineteacherv3/archive-shell-binding.js",
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-archive-shell.mjs",
       "scripts/test-vibeclass-archive-transport.mjs",
