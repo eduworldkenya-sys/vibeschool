@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
-import { listPrivateResourceEntries, mutatePrivateResource, type PrivateResourceAction } from '@/lib/live/private-resource-library.mjs'
+import { listPrivateResourceEntries, mutatePrivateResource, privateResourceQuota, type PrivateResourceAction } from '@/lib/live/private-resource-library.mjs'
 import { validPrivateFile, readPrivateFile, privateFilePath } from '@/lib/live/private-file.mjs'
 
 export const dynamic = 'force-dynamic'
@@ -24,6 +24,10 @@ export async function GET(request: NextRequest) {
         const filename=privateFilePath(account.id,ref).split('/')[1]
         return new Response(blob,{headers:{...headers,'Content-Type':ref.mime,'Content-Disposition':'attachment; filename="'+filename+'"'}})
       } catch {return fail('Resource is unavailable.',404)}
+    }
+    if(query.get('quota')==='true'){
+      const quota=await privateResourceQuota((action,payload)=>client.rpc('viberesource_quota_command',{p_action:action,p_payload:payload}))
+      return NextResponse.json(quota,{headers})
     }
     const rawOffset=query.get('offset')??'0',search=query.get('search')??''
     if(!/^\d{1,7}$/.test(rawOffset)||Number(rawOffset)>1000000||search.length>128||/[\u0000-\u001f\u007f]/.test(search))return fail('Invalid resource query.',400)

@@ -30,7 +30,10 @@
       "lib/live/private-resource-library.d.mts",
       "components/live-classroom/LiveStudioFiles.tsx",
       "scripts/test-v3-private-resource-metadata.mjs",
-      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql"
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261202201341_v3_private_resource_quota.sql",
+      "scripts/test-v3-private-resource-quota-concurrency.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -44,7 +47,10 @@
       "lib/live/private-resource-library.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-metadata.mjs",
-      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql"
+      "scripts/test-v3-private-resource-quota-concurrency.mjs",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
+      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
     ]
   },
   "requirements": [
@@ -394,7 +400,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-02T19:51:48.773Z",
+  "updatedAt": "2026-12-02T20:19:01.978Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -403,5 +409,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "cc5e760b4c001e853393dbb17fa011e9825bcc6f2aa35c78a8ce401d8330cc5c"
+  "lastJournalHash": "185198700570503ab37e38b0780bb2fa01fb946ca27550acc5428506702818de"
 }

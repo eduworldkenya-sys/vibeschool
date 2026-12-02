@@ -12,3 +12,5 @@ export type PrivateResourceQuery = {offset?:number;search?:string;mime?:string;f
 export type PrivateResourceRpc = (action:string,payload:Record<string,unknown>)=>PromiseLike<{data:unknown;error:unknown}>
 export function listPrivateResourceEntries(call:PrivateResourceRpc,options?:PrivateResourceQuery):Promise<{items:PrivateResourceEntry[];nextOffset:number|null;usageBytes:number}>
 export function mutatePrivateResource(call:PrivateResourceRpc,action:PrivateResourceAction,payload:Record<string,unknown>):Promise<Pick<PrivateResourceEntry,'id'|'hash'|'mime'|'filename'|'originalFilename'|'folder'|'archivedAt'>>
+export type PrivateResourceQuota = {ok:true;quotaBytes:number;usedBytes:number;reservedBytes:number;availableBytes:number;alreadyStored?:boolean;expiresAt?:string}
+export function privateResourceQuota(call:PrivateResourceRpc,action?:'status'|'reserve'|'cancel',payload?:Record<string,unknown>):Promise<PrivateResourceQuota>

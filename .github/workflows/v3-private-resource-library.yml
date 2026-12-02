@@ -9,6 +9,9 @@ on:
       - 'components/live-classroom/LiveContentDrawer.tsx'
       - 'components/live-classroom/LiveStudioFiles.tsx'
       - 'supabase/migrations/*v3_private_resource_metadata.sql'
+      - 'supabase/migrations/*v3_private_resource_quota.sql'
+      - 'scripts/test-v3-private-resource-quota.mjs'
+      - 'scripts/test-v3-private-resource-quota-concurrency.mjs'
       - 'scripts/test-v3-private-resource-metadata.mjs'
       - 'scripts/live-classroom-test-fixture.mjs'
       - 'scripts/test-v3-private-resource-library.mjs'
@@ -26,3 +29,27 @@ jobs:
       - run: node --test scripts/test-v3-private-resource-library.mjs
       - run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
       - run: node scripts/test-v3-private-resource-metadata.mjs
+      - run: node scripts/test-v3-private-resource-quota.mjs
+  private-resource-quota-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: quota-test-only
+          POSTGRES_DB: viberesource_quota_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d viberesource_quota_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-v3-private-resource-quota-concurrency.mjs
+        env:
+          PGPASSWORD: quota-test-only

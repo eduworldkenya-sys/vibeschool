@@ -508,7 +508,10 @@
       "lib/live/private-resource-library.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-metadata.mjs",
-      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql"
+      "scripts/test-v3-private-resource-quota-concurrency.mjs",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
+      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
     ],
     "acquiredAt": "2026-12-02T19:24:17.384Z",
     "releasedAt": null
