@@ -4,14 +4,28 @@ on:
     paths:
       - 'app/onlineteacherv3/**'
       - 'app/api/onlineteacherv3/portfolio/**'
+      - 'app/api/onlineteacherv3/account/route.ts'
+      - 'app/api/onlineteacherv3/creator-metrics/**'
+      - 'app/api/onlineteacherv3/people/route.ts'
+      - 'app/global/u/**'
+      - 'lib/pro-publishing/ProPublishingPanel.tsx'
+      - 'supabase/migrations/*onlineteacherv3_professional_metrics.sql'
       - 'scripts/test-v3-portfolio-frontend.mjs'
+      - 'scripts/test-v3-professional-*.mjs'
       - '.github/workflows/v3-portfolio-frontend.yml'
   push:
     branches: [main]
     paths:
       - 'app/onlineteacherv3/**'
       - 'app/api/onlineteacherv3/portfolio/**'
+      - 'app/api/onlineteacherv3/account/route.ts'
+      - 'app/api/onlineteacherv3/creator-metrics/**'
+      - 'app/api/onlineteacherv3/people/route.ts'
+      - 'app/global/u/**'
+      - 'lib/pro-publishing/ProPublishingPanel.tsx'
+      - 'supabase/migrations/*onlineteacherv3_professional_metrics.sql'
       - 'scripts/test-v3-portfolio-frontend.mjs'
+      - 'scripts/test-v3-professional-*.mjs'
       - '.github/workflows/v3-portfolio-frontend.yml'
 permissions:
   contents: read
@@ -23,7 +37,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test scripts/test-v3-portfolio-frontend.mjs scripts/test-onlineteacherv3-account.mjs
+      - run: node --test scripts/test-v3-portfolio-frontend.mjs scripts/test-onlineteacherv3-account.mjs scripts/test-v3-professional-metrics.mjs scripts/test-v3-professional-profile-page.mjs
       - run: npm install --prefix /tmp/portfolio-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
       - run: PORTFOLIO_PGLITE_MODULE=/tmp/portfolio-test/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-pro-professional-portfolio-db.mjs
+      - run: PORTFOLIO_PGLITE_MODULE=/tmp/portfolio-test/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-v3-professional-metrics-db.mjs
 
