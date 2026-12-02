@@ -289,5 +289,20 @@
     "acquiredAt": "2026-12-02T08:06:42.157Z",
     "releasedAt": "2026-12-02T08:35:45.850Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202082733-7b09c6",
+    "runId": "47b0e4f7-5cc4-4903-8f43-81b9816bf8d2",
+    "paths": [
+      ".github/workflows/v3-personal-workspace.yml",
+      "app/api/onlineteacherv3/workspace/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "lib/onlineteacherv3/workspace-shell-binding.js",
+      "lib/onlineteacherv3/workspace-shell-source.ts",
+      "scripts/test-v3-personal-workspace.mjs",
+      "supabase/migrations/20261202090000_v3_personal_workspace_preferences.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:27:54.997Z",
+    "releasedAt": null
   }
 ]
