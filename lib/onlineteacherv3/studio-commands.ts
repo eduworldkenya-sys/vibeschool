@@ -54,7 +54,7 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
   return encoded
 }
-const roomActions=new Set(['get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+const roomActions=new Set(['archive_get','archive_reflection_save','get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
 export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<unknown>{
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
@@ -64,6 +64,25 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
     const rows=await call('list')
     if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom response.',503)
     return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.own===true)
+  }
+  if(action==='archive_list'){
+    const payload:RecordValue={archiveMode:'open'}
+    if(b.query!==undefined){
+      if(typeof b.query!=='string'||b.query.length>120)throw new StudioCommandError('Invalid archive search.')
+      payload.archiveQuery=b.query.trim()
+    }
+    for(const [field,key] of [['from','archiveFrom'],['to','archiveTo']] as const){
+      const value=b[field]
+      if(value!==undefined){
+        if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw new StudioCommandError('Invalid archive date.')
+        payload[key]=value
+      }
+    }
+    if(typeof payload.archiveFrom==='string'&&typeof payload.archiveTo==='string'&&payload.archiveFrom>payload.archiveTo)throw new StudioCommandError('Invalid archive date range.')
+    if(b.offset!==undefined)payload.archiveOffset=integer(b.offset,0,9999)
+    const rows=await call('past_list',null,null,payload)
+    if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom history response.',503)
+    return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.status==='ended')
   }
   if(action==='materials_list')return call('materials_list')
   if(action==='materials_get')return call('materials_get',null,null,{id:uuid(b.materialId)})
@@ -83,6 +102,13 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
   const current=record(await call('get',room))
   // Refuse school, tuition, and non-host room mutations even if the caller has other roles.
   if(current.id!==room||current.mode!=='open'||current.teacher!==true)throw new StudioCommandError('Open classroom access required.',403)
+  if(action==='archive_get'||action==='archive_reflection_save'){
+    if(current.status!=='ended')throw new StudioCommandError('Classroom has not ended.',409)
+    if(!current.archive||typeof current.archive!=='object'||Array.isArray(current.archive))throw new StudioCommandError('Classroom archive is not available yet.',503)
+    if(action==='archive_get')return current.archive
+    if(typeof b.reflection!=='string'||b.reflection.length>8000)throw new StudioCommandError('Invalid teacher reflection.')
+    return call('archive_reflection_save',room,null,{reflection:b.reflection,revision:integer(b.revision,0,999999999)})
+  }
   if(action==='get')return current
   if(action==='activity_get')return current
   if(action==='activity_start'){

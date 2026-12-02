@@ -4,6 +4,9 @@ on:
     paths:
       - 'supabase/migrations/**'
       - 'scripts/test-vibeclass-session-archive.mjs'
+      - 'scripts/test-vibeclass-archive-*.mjs'
+      - 'lib/onlineteacherv3/studio-commands.ts'
+      - 'lib/onlineteacherv3/creator-shell-binding.js'
       - 'scripts/live-classroom-test-fixture.mjs'
       - '.github/workflows/vibeclass-session-archive.yml'
 permissions:
@@ -21,3 +24,5 @@ jobs:
       - run: node scripts/test-vibeclass-session-archive.mjs
       - run: VIBECLASS_TEST_PRESENCE=1 node scripts/test-vibeclass-session-archive.mjs
       - run: node scripts/test-vibeclass-archive-attendance.mjs
+      - run: node scripts/test-live-viber-evidence.mjs
+      - run: node scripts/test-vibeclass-archive-transport.mjs

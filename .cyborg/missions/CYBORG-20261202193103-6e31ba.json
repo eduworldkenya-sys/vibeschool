@@ -27,14 +27,22 @@
       "scripts/test-vibeclass-session-archive.mjs",
       ".github/workflows/vibeclass-session-archive.yml",
       "scripts/test-vibeclass-archive-attendance.mjs",
-      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/test-vibeclass-archive-shell.mjs",
+      "scripts/test-vibeclass-archive-transport.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/vibeclass-session-archive.yml",
       "docs/engineering/vibeclass-session-archive.md",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-vibeclass-archive-attendance.mjs",
+      "scripts/test-vibeclass-archive-shell.mjs",
+      "scripts/test-vibeclass-archive-transport.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
       "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
@@ -368,12 +376,19 @@
         "narrow_repair"
       ],
       "strategy": "narrow_repair"
+    },
+    "EPHEMERAL_SANDBOX_TIMEOUT_RECOVERY: restore verified archive edits from execution transcript": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
     }
   },
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-02T19:55:48.249Z",
+  "updatedAt": "2026-12-02T20:31:08.354Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -382,5 +397,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "84caed2b6d1b0f7a2012055d09ccf3ef8ec94a2787c841d29bb4135a9b2719c5"
+  "lastJournalHash": "51f4b7ec0af4fd87ab608f6365e1541d6734e779b151755c4429d1cc80912f0a"
 }

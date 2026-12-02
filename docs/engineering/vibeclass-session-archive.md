@@ -91,3 +91,33 @@ Production migration ledger readback also found no registered version for
 the existing Viber evidence/presence pair (20261129194203 and
 20261129200004). Verify and reconcile those exact dependencies through
 the migration release authority before any archive deployment.
+
+## Final integration: dependency order and device-aware evidence
+
+Production read-only inspection on December 2 found neither migration
+20261129194203 nor 20261129200004 registered, neither Viber evidence nor
+observePresence in the canonical command, and neither presence column.
+The roster and final projection anchors each matched once, the broadcast
+anchor matched once, and workbook, study, classroom asset and presentation
+dependencies exist. Apply the existing evidence migration, then presence,
+then 20261202193200 and 20261202195000 only after release authorization and
+fresh drift checks. Do not replay a migration whose ledger and schema
+already establish application. The disposable test exercises that order.
+
+The unmerged attendance migration now accepts an optional room-local
+presenceDeviceId on join, observed get and leave. Device observation
+tokens remain private on the existing participant row; the canonical
+multirange combines observed intervals without counting overlapping devices
+twice. Leaving one device does not mean all known devices departed. Silent
+interruptions are not departures. No time is inferred from a silent gap.
+Old clients without tokens continue to use the account-level legacy lane.
+The client integration belongs to the shared LiveClassroom scope held by
+VibeMesh #2318; do not mutate that file while the scope is active.
+
+The existing Studio command supports owner-scoped archive_list with title,
+UTC creation-date filters, and bounded pagination, archive_get, and
+archive_reflection_save. The room's existing ownership check is retained.
+The canonical study authority permits open-class create_from_room only
+from an ended room owned by the caller, assigning only to actual admitted
+and currently eligible participants. Direct arbitrary open assignments
+remain denied. Existing revocation and learner material access apply.
