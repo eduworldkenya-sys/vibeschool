@@ -87,3 +87,17 @@ test('approved UI uses backend records and adds the authorized actions inside ex
   assert.match(html, /savedOpportunitySection\(\)/)
   assert.doesNotMatch(html, /opportunities-v1/)
 })
+
+test('Explore opportunities renders only canonical API data with loading, empty, error and retry states', () => {
+  const page = html.slice(html.indexOf('function opportunityPage()'), html.indexOf('function opportunityDialog'))
+  const refresh = html.slice(html.indexOf('async function refreshOpportunities()'), html.indexOf('async function refreshSavedOpportunities'))
+  assert.doesNotMatch(html, /oppSamples/)
+  assert.match(page, /opps\.filter\(searchMatch\)/)
+  assert.match(page, /Loading opportunities/)
+  assert.match(page, /No opportunities yet/)
+  assert.match(page, /Opportunities unavailable/)
+  assert.match(page, /universal:opportunities/)
+  assert.match(html, /case'opportunities':zoneTab='Opportunities';oppsError=''/)
+  assert.match(refresh, /oppsError/)
+  assert.match(refresh, /renderProduct\(\)/)
+})
