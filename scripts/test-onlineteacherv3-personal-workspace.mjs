@@ -65,6 +65,26 @@ test('reading history and personal resources remain scoped to the authenticated 
   assert.doesNotMatch(binding, /records\.map/)
 })
 
+
+test('saved Minis use the existing approved-Mini save lifecycle and reader path', () => {
+  const api = read('app/api/onlineteacherv3/personal/route.ts')
+  const binding = read('lib/onlineteacherv3/personal-shell-binding.js')
+  const discovery = read('lib/onlineteacherv3/discovery-shell-binding.js')
+  const publisher = read('lib/pro-publishing/server.ts')
+  assert.match(api, /readPublishing, writePublishing/)
+  assert.match(api, /action=saved&kind=mini/)
+  assert.match(api, /body\.action === 'save-mini'/)
+  assert.match(api, /action: 'save', kind: 'mini'/)
+  assert.match(publisher, /db\.from\('mini_interactions'\)[\s\S]*?\.eq\('kind','save'\)/)
+  assert.match(publisher, /if\(body\.kind==='mini'\)[\s\S]*?readPublicMini\(publicationId\)/)
+  assert.match(publisher, /function projectMini\([\s\S]*?readHref:row\.status==='approved'\?readerPath\('mini',row\.id\)/)
+  assert.match(binding, /action=item\?\.kind==='mini'\?'save-mini':'save-publication'/)
+  assert.match(binding, /personal-open:[\s\S]*?item\?\.readHref/)
+  assert.doesNotMatch(discovery, /item\.kind!==['"]mini['"]&&user/)
+  assert.match(discovery, /B\(v3DiscoveryIsSaved\(item\.id\)\?['"]Saved['"]:['"]Save['"],'bookmark','hub-savepub:'\+item\.id\)/)
+  assert.doesNotMatch(binding, /localStorage|sample Mini|fake Mini/i)
+})
+
 test('30-day reading aggregates use the authenticated canonical session ledger', () => {
   const migration = read('supabase/migrations/20261202095547_v3_personal_reading_history.sql')
   assert.match(migration, /security invoker/i)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
+import { readPublishing, writePublishing } from '@/lib/pro-publishing/server'
 import type { Database } from '@/lib/database.types'
 
 export const dynamic = 'force-dynamic'
@@ -40,8 +41,9 @@ export async function GET() {
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
 
-    const [saved, reading, notifications, profile, activity, resources, history] = await Promise.all([
+    const [saved, miniSaved, reading, notifications, profile, activity, resources, history] = await Promise.all([
       client.rpc('get_saved_publications', { limit_input: 100 }),
+      readPublishing(client, new URLSearchParams('action=saved&kind=mini')),
       client.rpc('get_continue_reading', { limit_input: 100 }),
       client.from('notifications').select('id,title,body,type,related_id,is_read,created_at')
         .eq('user_id', account.id).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
@@ -61,6 +63,9 @@ export async function GET() {
     if (saved.error || reading.error || notifications.error || profile.error || activity.error || resources.error || history.error ||
         !savedItems || !readingItems || !historyValue || historyValue.ok !== true)
       return fail('Your personal workspace is temporarily unavailable.', 503)
+
+    const savedMiniItems = miniSaved.items.filter((item) => item && typeof item === 'object' && !Array.isArray(item) &&
+      (item as { kind?: unknown }).kind === 'mini')
 
     const sessions = activity.data ?? []
     const publicationIds = [...new Set(sessions.map(item => item.publication_id))]
@@ -83,7 +88,7 @@ export async function GET() {
     const readingActivity = sessions.filter(item => publicationById.has(item.publication_id) && chapterById.has(item.chapter_id))
       .map(item => ({ ...item, publication: publicationById.get(item.publication_id), chapter: chapterById.get(item.chapter_id) }))
 
-    return reply({ ok: true, saved: savedItems, reading: readingItems,
+    return reply({ ok: true, saved: [...savedItems, ...savedMiniItems], reading: readingItems,
       activity: readingActivity, resources: resources.data ?? [],
       readingStats: historyValue.stats ?? null, lastVisited: historyValue.last_visited ?? null,
       notifications: notifications.data ?? [], unreadCount: (notifications.data ?? []).filter(n => !n.is_read).length,
@@ -120,6 +125,15 @@ export async function POST(req: NextRequest) {
       const result = await client.rpc('toggle_saved_publication', { publication_id_input: body.id })
       if (result.error || !rpcSaved(result.data, body.saved))
         return fail('The saved list could not be updated. Refresh and try again.', 409)
+      return reply({ ok: true, saved: body.saved })
+    }
+
+    if (body.action === 'save-mini') {
+      if (typeof body.id !== 'string' || !uuid.test(body.id) || typeof body.saved !== 'boolean') return fail('Invalid saved item.')
+      const result = await writePublishing(client, {
+        action: 'save', kind: 'mini', id: body.id, saved: body.saved, expectedId: account.id,
+      })
+      if (result.saved !== body.saved) return fail('The saved Mini could not be updated. Refresh and try again.', 409)
       return reply({ ok: true, saved: body.saved })
     }
 
