@@ -41,6 +41,9 @@ on:
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-vibestudio-persistence.mjs'
+      - 'scripts/test-live-studio-autosave-regression.mjs'
+      - 'supabase/migrations/*live_vibestudio_board_materials*'
       - 'scripts/test-live-presentation-cue.mjs'
       - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
@@ -87,6 +90,9 @@ on:
       - 'scripts/test-live-mesh.mjs'
       - 'scripts/test-live-mesh-browser.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-vibestudio-persistence.mjs'
+      - 'scripts/test-live-studio-autosave-regression.mjs'
+      - 'supabase/migrations/*live_vibestudio_board_materials*'
       - 'scripts/test-live-presentation-cue.mjs'
       - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
@@ -134,6 +140,8 @@ jobs:
         run: node --test scripts/test-live-public-studio.mjs
       - name: Verify V3 canonical studio transport and private presentation authority
         run: node --experimental-strip-types --test scripts/test-onlineteacherv3-studio.mjs
+      - name: Verify durable VibeStudio board persistence and autosave recovery
+        run: node --test scripts/test-live-vibestudio-persistence.mjs scripts/test-live-studio-autosave-regression.mjs
       - name: Verify private persistent VibeChat class scope and group binding
         run: node scripts/test-vibechat-classroom-authority.mjs
       - name: Verify adaptive intelligence SQL in disposable PostgreSQL
