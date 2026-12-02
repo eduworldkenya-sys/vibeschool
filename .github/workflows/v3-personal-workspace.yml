@@ -1,0 +1,28 @@
+name: V3 Personal Workspace Contract
+
+on:
+  pull_request:
+    paths:
+      - 'app/api/onlineteacherv3/workspace/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/onlineteacherv3/workspace-shell-*'
+      - 'supabase/migrations/*v3_personal_workspace*'
+      - 'scripts/test-v3-personal-workspace.mjs'
+      - '.github/workflows/v3-personal-workspace.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run Personal Workspace contract tests
+        run: node --test scripts/test-v3-personal-workspace.mjs
+      - name: Check injected shell syntax
+        run: node --check lib/onlineteacherv3/workspace-shell-binding.js
