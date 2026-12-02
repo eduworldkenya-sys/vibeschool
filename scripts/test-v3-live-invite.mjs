@@ -36,8 +36,12 @@ assert.equal(new URL(assignments.at(-1)).searchParams.has('resumeRoom'),false,
 guardedAction('remote-admit')
 guardedAction('raise-hand')
 guardedAction('toggle-offline')
+guardedAction('answer')
 assert.deepEqual(delegated,[],'simulated admission, hand and network actions must be blocked')
-assert.equal(toasts.length,3)
+assert.equal(toasts.length,4,'simulated answers must direct teachers to a real authorized Viber account')
+assert.match(binding,/activity_start/,'V3 live activity launch must use the canonical room command')
+assert.match(binding,/activity_get/,'V3 live activity results must read the canonical room state')
+assert.match(binding,/activity_end/,'V3 live activity lifecycle must close through the canonical room command')
 guardedAction('unrelated-action')
 assert.deepEqual(delegated,['unrelated-action'],'unrelated V3 actions must retain their existing handler')
 
