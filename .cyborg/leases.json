@@ -203,13 +203,33 @@
     "paths": [
       ".github/workflows/v3-communities-frontend.yml",
       "app/api/onlineteacherv3/communities/route.ts",
-      "app/onlineteacherv3/route.ts",
       "lib/onlineteacherv3/communities-shell-binding.js",
       "lib/onlineteacherv3/communities-shell-source.ts",
       "scripts/test-v3-communities-frontend.mjs"
     ],
     "acquiredAt": "2026-12-02T05:37:45.649Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-02T07:32:00.159Z",
+        "previousPaths": [
+          ".github/workflows/v3-communities-frontend.yml",
+          "app/api/onlineteacherv3/communities/route.ts",
+          "app/onlineteacherv3/route.ts",
+          "lib/onlineteacherv3/communities-shell-binding.js",
+          "lib/onlineteacherv3/communities-shell-source.ts",
+          "scripts/test-v3-communities-frontend.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-communities-frontend.yml",
+          "app/api/onlineteacherv3/communities/route.ts",
+          "lib/onlineteacherv3/communities-shell-binding.js",
+          "lib/onlineteacherv3/communities-shell-source.ts",
+          "scripts/test-v3-communities-frontend.mjs"
+        ],
+        "previousRevision": "485b049a2481fde0baf7bf482d564fc2fa45e56693bfd003c9ddf58d193f7f7d"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261202054400-cde51c",
