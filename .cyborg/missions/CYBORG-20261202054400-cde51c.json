@@ -31,7 +31,10 @@
       "scripts/test-vibetutor-online-publication.mjs",
       "scripts/test-vibetutor-online-room-integration.mjs",
       "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
-      "supabase/migrations/20261202055838_online_scheduling_appointments.sql"
+      "supabase/migrations/20261202055838_online_scheduling_appointments.sql",
+      "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "lib/onlineteacherv3/scheduling-shell-source.ts",
+      "scripts/test-v3-scheduling-shell.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -42,7 +45,10 @@
       "docs/vibetutor/online-booking.candidate.sql",
       "docs/vibetutor/online-schedule.candidate.sql",
       "lib/onlineteacherv3/scheduling-client.mjs",
+      "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "lib/onlineteacherv3/scheduling-shell-source.ts",
       "scripts/test-v3-scheduling-client.mjs",
+      "scripts/test-v3-scheduling-shell.mjs",
       "scripts/test-vibetutor-online-publication.mjs",
       "scripts/test-vibetutor-online-room-integration.mjs",
       "supabase/migrations/20261202055837_online_creator_publication_prerequisite.sql",
@@ -377,7 +383,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T05:44:00.697Z",
-  "updatedAt": "2026-12-02T05:58:50.558Z",
+  "updatedAt": "2026-12-02T06:10:09.919Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202054400-cde51c.ndjson",
   "activation": {
     "runtime": false,
@@ -386,5 +392,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "5b41589279972215faef79c27c9b254cbcb793d0d1349db2b5214cf3c2daf963"
+  "lastJournalHash": "a937e4ec26084b16a148a7b76cb684e6bec218407eedc9183c466007078b6109"
 }

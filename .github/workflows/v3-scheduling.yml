@@ -31,3 +31,6 @@ jobs:
       - run: node scripts/test-vibetutor-online-room-integration.mjs
         env:
           LIVE_TEST_ENGINE: ${{ runner.temp }}/live-test/node_modules/@electric-sql/pglite/dist/index.js
+      - run: npm install --prefix "$RUNNER_TEMP/v3-sched-browser" --ignore-scripts --no-audit --no-fund playwright@1.64.0
+      - run: "$RUNNER_TEMP/v3-sched-browser/node_modules/.bin/playwright" install --with-deps chromium
+      - run: V3_SCHED_PLAYWRIGHT="$RUNNER_TEMP/v3-sched-browser/node_modules/playwright" node --experimental-strip-types scripts/test-v3-scheduling-shell.mjs
