@@ -20,9 +20,22 @@
     "CREATE_PR"
   ],
   "scope": {
-    "mission": [],
+    "mission": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/journal/CYBORG-20261202104351-e64aae.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".cyborg/missions/CYBORG-20261202092318-69f0da.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      ".cyborg/missions/CYBORG-20261202104351-e64aae.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
     "affectedDependencies": [],
-    "excluded": []
+    "excluded": [],
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -343,10 +356,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T10:41:09.663Z",
-  "updatedAt": "2026-12-02T10:41:09.663Z",
+  "updatedAt": "2026-12-02T17:27:40.608Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
   "activation": {
     "runtime": false,
@@ -355,5 +368,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "46d40de4841643ab2ea99c9247acb1ae9a38893118c43acd0fee65dcab9f713e"
+  "lastJournalHash": "816c6a01160ed16155078ec54a2d59796d98dde8297aef9936c76f1d8f71880c",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "Engineering release PRs #2284/#2285/#2289/#2290 are merged; main 71daea869caaeb7018642440ed681e0fd979b23e is deployed READY as dpl_Db87Tugx6VcvnsvUq8Fx5FUi9ENA. CI evidence remains #2284 33/33 and #2285 35/35. Applied release migrations include 20261202104422, 20261202113344 and 20261202114955. Public checks confirm V3 HTML 200, Personal/Studio/opportunity-create/mesh-ice/adult-verification unauthenticated denials, and opportunity discovery 200 empty. Remaining acceptance requires authenticated owner accounts for identity, opportunity publishing, adult verification, Studio persistence and the two-account first class; VibeMesh additionally requires external Coturn and Vercel TURN variables. Studio migration 20261202140000 has schema/ledger drift and must not be replayed. No sign-in or simulated acceptance performed. Original mission head was unresolved; exact current main/deployment recorded here and in the completion register.",
+    "createdAt": "2026-12-02T17:27:31.802Z"
+  }
 }

@@ -39,22 +39,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
-      ".cyborg/leases.json",
-      ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
-      ".github/workflows/v3-personal-workspace.yml",
-      "app/api/onlineteacherv3/personal/route.ts",
-      "app/onlineteacherv3/route.ts",
-      "docs/engineering/onlineteacherv3-p0-completion-register.md",
-      "lib/database.types.ts",
-      "lib/onlineteacherv3/personal-shell-binding.js",
-      "lib/onlineteacherv3/personal-shell-source.ts",
-      "scripts/test-onlineteacherv3-personal-workspace.mjs",
-      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
-      "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
-      "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -361,10 +346,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:26:48.461Z",
-  "updatedAt": "2026-12-02T10:03:30.545Z",
+  "updatedAt": "2026-12-02T17:26:05.847Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
   "activation": {
     "runtime": false,
@@ -373,5 +358,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c8b2bdee7f32b5a2877771281b5bfb9de80eecbfbcef9d5522b202184dca4aa0"
+  "lastJournalHash": "cd50e35d86c331ea7811c300226cca9183be947d7526e122ecc6d465824ad71f",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "Implementation is merged and the current production deployment is READY, but the Personal Workspace requires an authorized teacher session to accept persistence, refresh recovery and cross-device behavior. Public check returned 401. No sign-in was performed; the implementation lease is no longer needed.",
+    "createdAt": "2026-12-02T17:25:58.247Z"
+  }
 }

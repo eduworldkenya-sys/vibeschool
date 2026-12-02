@@ -37,20 +37,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/adult-verification.yml",
-      "app/api/hq/adult-verification/route.ts",
-      "app/api/onlineteacherv3/adult-verification/route.ts",
-      "app/hq/adult-verification/page.tsx",
-      "app/hq/security/page.tsx",
-      "app/onlineteacherv3/adult-verification/page.tsx",
-      "app/onlineteacherv3/route.ts",
-      "config/service-role-boundaries.json",
-      "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
-      "lib/onlineteacherv3/adult-verification-shell-source.ts",
-      "scripts/test-adult-verification.mjs",
-      "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -370,10 +357,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:53:14.355Z",
-  "updatedAt": "2026-12-02T09:33:47.234Z",
+  "updatedAt": "2026-12-02T17:26:18.525Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202085314-c5eb9d.ndjson",
   "activation": {
     "runtime": false,
@@ -382,5 +369,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b2188b6ff9f44a770813c42db3003ec8a4f04246482897ded4dbac406e6c1662"
+  "lastJournalHash": "269ace1f6009809b5fdbb3b7430964b714456d5c615b152cbaecb41423fd5659",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "#2285 is merged with 35/35 CI and migration 20261202114955 is applied; production denies unauthenticated requests with 401. Request submission and independent HQ approval/rejection/revocation require authorized accounts. No sign-in was performed; implementation lease is no longer needed.",
+    "createdAt": "2026-12-02T17:26:10.916Z"
+  }
 }

@@ -308,7 +308,7 @@
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql"
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T17:26:05.842Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T09:33:46.687Z",
@@ -343,7 +343,8 @@
         ],
         "previousRevision": "4d54df034c029d4dbd95e3b94cbb89389e85869ac55feb00e4b8538dff0166e1"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202085314-c5eb9d",
@@ -363,7 +364,8 @@
       "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
     ],
     "acquiredAt": "2026-12-02T09:33:47.232Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T17:26:18.519Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202090811-dd4992",
@@ -389,7 +391,7 @@
       "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
     ],
     "acquiredAt": "2026-12-02T09:08:20.726Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T17:26:31.194Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T10:03:36.720Z",
@@ -428,6 +430,27 @@
         ],
         "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/journal/CYBORG-20261202104351-e64aae.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".cyborg/missions/CYBORG-20261202092318-69f0da.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      ".cyborg/missions/CYBORG-20261202104351-e64aae.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T17:26:56.619Z",
+    "releasedAt": "2026-12-02T17:27:40.604Z",
+    "releaseReason": "explicit-release"
   }
 ]
