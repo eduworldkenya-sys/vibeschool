@@ -56,6 +56,13 @@ export async function GET() {
         .eq('created_by', account.id).order('updated_at', { ascending: false }).limit(50),
       client.rpc.call(client, 'get_v3_personal_reading_history', { limit_input: 50 }),
     ])
+    // The canonical Live RPC returns only ended sessions the caller hosted or
+    // attended through an eligible, explicitly linked learner identity. Keep
+    // the two authorization modes separate; never infer a school identity.
+    const [hostedSessions, attendedSessions] = await Promise.all([
+      client.rpc('vibe_live_command', { p_action: 'past_list', p_class_id: null, p_session_id: null, p_version: null, p_payload: { host: true } }),
+      client.rpc('vibe_live_command', { p_action: 'past_list', p_class_id: null, p_session_id: null, p_version: null, p_payload: { host: false } }),
+    ])
     const savedItems = rpcItems(saved.data), readingItems = rpcItems(reading.data)
     const historyValue = history.data && typeof history.data === 'object' && !Array.isArray(history.data)
       ? history.data as { ok?: unknown; stats?: unknown; last_visited?: unknown }
@@ -63,6 +70,20 @@ export async function GET() {
     if (saved.error || reading.error || notifications.error || profile.error || activity.error || resources.error || history.error ||
         !savedItems || !readingItems || !historyValue || historyValue.ok !== true)
       return fail('Your personal workspace is temporarily unavailable.', 503)
+    const liveResults = [hostedSessions, attendedSessions]
+    if (liveResults.some(result => result.error && result.error.code !== '42501'))
+      return fail('Your session history is temporarily unavailable.', 503)
+    if (liveResults.some(result => !result.error && !Array.isArray(result.data)))
+      return fail('Your session history is temporarily unavailable.', 503)
+    const sessionRows = liveResults.flatMap(result => {
+      if (result.error?.code === '42501') return []
+      return Array.isArray(result.data) ? result.data : []
+    }).filter((item): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item))
+    const sessionHistory = [...new Map(sessionRows.filter(item =>
+      typeof item.id === 'string' && typeof item.title === 'string' &&
+      typeof item.startedAt === 'string' && Number.isFinite(Date.parse(item.startedAt)) &&
+      ['school', 'tuition', 'homeschool', 'open'].includes(String(item.mode)) && item.status === 'ended'
+    ).map(item => [String(item.id), item])).values()]
 
     const savedMiniItems = miniSaved.items.filter((item) => item && typeof item === 'object' && !Array.isArray(item) &&
       (item as { kind?: unknown }).kind === 'mini')
@@ -89,7 +110,7 @@ export async function GET() {
       .map(item => ({ ...item, publication: publicationById.get(item.publication_id), chapter: chapterById.get(item.chapter_id) }))
 
     return reply({ ok: true, saved: [...savedItems, ...savedMiniItems], reading: readingItems,
-      activity: readingActivity, resources: resources.data ?? [],
+      activity: readingActivity, sessions: sessionHistory, resources: resources.data ?? [],
       readingStats: historyValue.stats ?? null, lastVisited: historyValue.last_visited ?? null,
       notifications: notifications.data ?? [], unreadCount: (notifications.data ?? []).filter(n => !n.is_read).length,
       preferences: profile.data?.account_preferences ?? {}, notificationPreferences: profile.data?.notification_prefs ?? {} })
