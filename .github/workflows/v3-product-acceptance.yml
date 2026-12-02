@@ -6,6 +6,9 @@ on:
       - 'app/api/onlineteacherv3/**'
       - 'lib/onlineteacherv3/**'
       - 'scripts/test-v3-product-acceptance-browser.mjs'
+      - 'scripts/test-v3-feature-registry.mjs'
+      - 'docs/engineering/v3-feature-registry.json'
+      - 'docs/engineering/VIBEASSURANCE.md'
       - '.github/workflows/v3-product-acceptance.yml'
   push:
     branches: [main]
@@ -14,6 +17,9 @@ on:
       - 'app/api/onlineteacherv3/**'
       - 'lib/onlineteacherv3/**'
       - 'scripts/test-v3-product-acceptance-browser.mjs'
+      - 'scripts/test-v3-feature-registry.mjs'
+      - 'docs/engineering/v3-feature-registry.json'
+      - 'docs/engineering/VIBEASSURANCE.md'
       - '.github/workflows/v3-product-acceptance.yml'
 permissions:
   contents: read
@@ -26,6 +32,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Validate feature registry and expose coverage gaps
+        run: node scripts/test-v3-feature-registry.mjs
       - name: Reuse pinned Playwright runner
         run: |
           npm install --prefix /tmp/v3-qa --ignore-scripts --no-audit --no-fund playwright@1.56.1
@@ -37,6 +45,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: v3-product-acceptance
-          path: artifacts/v3-product-acceptance.json
+          path: |
+            artifacts/v3-product-acceptance.json
+            artifacts/v3-feature-coverage.json
           if-no-files-found: warn
           retention-days: 14
