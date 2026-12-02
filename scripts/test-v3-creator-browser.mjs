@@ -26,7 +26,30 @@ const bound=bindV3CreatorShell(approved)
 const account={id:'00000000-0000-4000-8000-000000000003',name:'Creator Fixture',email:'creator@example.test',handle:'@creatorfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
 const html=bound.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
 const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
+const savedMaterials=new Map()
 const server=createServer((req,res)=>{
+  if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
+    let input=''
+    req.on('data',chunk=>input+=chunk)
+    req.on('end',()=>{
+      res.setHeader('Content-Type','application/json')
+      const reply=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(status===200?{ok:true,data}:{ok:false,message:data}))}
+      try{
+        const body=JSON.parse(input)
+        if(body.expectedId!==account.id)return reply(403,'Wrong owner')
+        if(body.action==='materials_list')return reply(200,{materials:[...savedMaterials.values()].map(m=>({id:m.id,title:m.title,revision:m.revision,slideCount:m.slides.length,boardCount:m.boardPages.length})).reverse()})
+        if(body.action==='materials_get'){const material=savedMaterials.get(body.materialId);return material?reply(200,material):reply(404,'Lesson missing')}
+        if(body.action==='materials_save'){
+          const previous=savedMaterials.get(body.materialId)
+          if(body.revision!==(previous?.revision||0))return reply(409,'Revision conflict')
+          const material={id:body.materialId,revision:body.revision+1,title:body.title,slides:body.slides,boardPages:body.boardPages}
+          savedMaterials.set(material.id,material);return reply(200,material)
+        }
+        return reply(400,'Unsupported fixture action')
+      }catch{return reply(400,'Invalid request')}
+    })
+    return
+  }
   if(req.url==='/onlineteacherv3'){
     res.setHeader('Content-Type','text/html; charset=utf-8')
     res.setHeader('Content-Security-Policy',"default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self' https://www.youtube-nocookie.com; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
@@ -156,16 +179,30 @@ try{
  assert.deepEqual(errors,[])
  console.log('PASS: actual approved-shell microphone and camera recording downloads (nonempty local files).')
  {
+ savedMaterials.clear()
  const approvedContext=await browser.newContext({viewport:{width:1100,height:720}})
  const actualShell=await approvedContext.newPage()
  const actualErrors=[];actualShell.on('pageerror',e=>actualErrors.push(e.message))
  await actualShell.goto(origin+'/onlineteacherv3')
  await actualShell.locator('[data-do="universal:tools"]:visible').first().click()
  await actualShell.locator('[data-u="slides"]').click()
+ await actualShell.waitForFunction(()=>!document.getElementById('app').inert)
  await actualShell.locator('#slideTitle').fill('Approved slide title')
  await actualShell.locator('#slideBody').fill('Approved audience body')
  await actualShell.locator('#teachTab').click()
  await actualShell.locator('#quickNotes').fill('PRIVATE PRESENTER NOTE')
+ await actualShell.waitForFunction(()=>document.getElementById('saveText')?.textContent==='Saved to VibeSchool')
+ assert.ok([...savedMaterials.values()].some(m=>m.slides[0].title==='Approved slide title'&&m.slides[0].notes==='PRIVATE PRESENTER NOTE'))
+ const otherDevice=await browser.newContext({viewport:{width:1100,height:720}})
+ const restored=await otherDevice.newPage()
+ await restored.goto(origin+'/onlineteacherv3')
+ await restored.locator('[data-do="universal:tools"]:visible').first().click()
+ await restored.locator('[data-u="slides"]').click()
+ await restored.waitForFunction(()=>document.getElementById('slideTitle')?.textContent==='Approved slide title')
+ await restored.locator('#teachTab').click()
+ assert.equal(await restored.locator('#quickNotes').inputValue(),'PRIVATE PRESENTER NOTE')
+ await otherDevice.close()
+
  await actualShell.locator('#roleSwitch').click()
  await actualShell.locator('[data-do="universal:tools"]:visible').first().click()
  await actualShell.locator('[data-u="broadcast"]').click()
@@ -203,12 +240,14 @@ try{
  await approvedContext.close()
  }
  {
+ savedMaterials.clear()
  const ctx=await browser.newContext({viewport:{width:1400,height:900}})
  const shell=await ctx.newPage()
  const errors=[];shell.on('pageerror',e=>errors.push(e.message))
  await shell.goto(origin+'/onlineteacherv3')
  await shell.locator('[data-do="universal:tools"]:visible').first().click()
  await shell.locator('[data-u="slides"]').click()
+ await shell.waitForFunction(()=>!document.getElementById('app').inert)
  await shell.locator('#slideTitle').fill('Canonical rich lesson')
  await shell.locator('#slideBody').fill('Canonical selected text')
  await shell.locator('[data-mode="Canvas"]').click()
