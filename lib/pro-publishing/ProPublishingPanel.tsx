@@ -106,11 +106,11 @@ export function ProPublishingPanel({owner,initialTab='discover',initialKind}:{ow
   {error&&<p role="alert">{error} <button type="button" disabled={loading} onClick={()=>void refresh()}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {tab==='performance'&&!loading&&metrics&&<section aria-label="Creator performance" style={{marginTop:16}}>
    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))',gap:12}}>
-    {([['Published',metrics.published_count],['Views',metrics.views],['Saves',metrics.saves],['Followers',metrics.followers],['Save engagement',metrics.save_rate===null?'—':metrics.save_rate+'%']] as const).map(([label,value])=><article key={label} style={{background:'white',border:'1px solid #d8e2f1',padding:16}}><small>{label}</small><p><strong>{value}</strong></p></article>)}
+    {([['Published',metrics.published_count],['Signed-in views',metrics.views],['Saves',metrics.saves],['Followers',metrics.followers],['Save engagement',metrics.save_rate===null?'—':metrics.save_rate+'%']] as const).map(([label,value])=><article key={label} style={{background:'white',border:'1px solid #d8e2f1',padding:16}}><small>{label}</small><p><strong>{value}</strong></p></article>)}
    </div>
-   <p>Metrics use real VibePress publication views, saves and profile follows. Minis are not included.</p>
+   <p>Metrics use authenticated VibePress publication views, saves and profile follows. Anonymous reads are excluded. Minis are not included.</p>
    <h2>Recent publication activity</h2>
-   {metrics.recent_activity.length?<div style={{display:'grid',gap:8}}>{metrics.recent_activity.map(item=><article key={item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:12}}><strong>{item.title||'Untitled publication'}</strong><p>{item.format} · {item.status} · {item.views} views · {item.saves} saves</p><small>Updated {new Date(item.updated_at).toLocaleString()}</small></article>)}</div>:<p>No publication activity yet.</p>}
+   {metrics.recent_activity.length?<div style={{display:'grid',gap:8}}>{metrics.recent_activity.map(item=><article key={item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:12}}><strong>{item.title||'Untitled publication'}</strong><p>{item.format} · {item.status} · {item.views} signed-in views · {item.saves} saves</p><small>Updated {new Date(item.updated_at).toLocaleString()}</small></article>)}</div>:<p>No publication activity yet.</p>}
   </section>}
   {loading?<p role="status">Loading…</p>:tab!=='performance'&&!items.length?<p>No available publications.</p>:tab!=='performance'&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:12}}>
    {items.map(item=><article key={item.kind+':'+item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:16,minWidth:0}}>
