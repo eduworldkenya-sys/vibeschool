@@ -7,6 +7,7 @@ import { bindV3CommunitiesShell } from '@/lib/onlineteacherv3/communities-shell-
 import { bindV3CreatorShell } from '@/lib/onlineteacherv3/creator-shell-source'
 import { bindV3SchedulingShell } from '@/lib/onlineteacherv3/scheduling-shell-source'
 import { bindV3DiscoveryShell } from '@/lib/onlineteacherv3/discovery-shell-source'
+import { bindV3AdultVerificationShell } from '@/lib/onlineteacherv3/adult-verification-shell-source'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -26,7 +27,7 @@ export async function GET() {
     // Escape HTML delimiters before embedding; hash the trusted scripts.
     const json = JSON.stringify(account).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
     const bootstrap = '<script>window.__v3Account=' + json + ';window.__v3Scope="vibe-v3:"+(window.__v3Account?.id||"guest")+":";</script>'
-    const html = bindV3DiscoveryShell(bindV3SchedulingShell(bindV3CommunitiesShell(bindV3CreatorShell(source)))).replace('</head>', () => bootstrap + '</head>')
+    const html = bindV3AdultVerificationShell(bindV3DiscoveryShell(bindV3SchedulingShell(bindV3CommunitiesShell(bindV3CreatorShell(source))))).replace('</head>', () => bootstrap + '</head>')
     const hashes = Array.from(html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi), match =>
       "'sha256-" + createHash('sha256').update(match[1]).digest('base64') + "'")
     if (hashes.length !== 5) throw new Error('unexpected_script_count')

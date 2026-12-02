@@ -289,5 +289,25 @@
     "acquiredAt": "2026-12-02T08:06:42.157Z",
     "releasedAt": "2026-12-02T08:35:45.850Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202085314-c5eb9d",
+    "runId": "eba44ba0-0173-45d0-bf15-db96bdf617b9",
+    "paths": [
+      ".github/workflows/adult-verification.yml",
+      "app/api/hq/adult-verification/route.ts",
+      "app/api/onlineteacherv3/adult-verification/route.ts",
+      "app/hq/adult-verification/page.tsx",
+      "app/hq/security/page.tsx",
+      "app/onlineteacherv3/adult-verification/page.tsx",
+      "app/onlineteacherv3/route.ts",
+      "config/service-role-boundaries.json",
+      "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
+      "lib/onlineteacherv3/adult-verification-shell-source.ts",
+      "scripts/test-adult-verification.mjs",
+      "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:53:33.163Z",
+    "releasedAt": null
   }
 ]
