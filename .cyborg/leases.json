@@ -481,6 +481,21 @@
     "releasedAt": null
   },
   {
+    "missionId": "CYBORG-20261202180716-cdc9a4",
+    "runId": "7a1845b8-0f3b-4425-b2de-453494c92fcc",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "lib/onlineteacherv3/studio-materials-model.mjs",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-publishing-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-02T18:07:26.808Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261202194321-afc435",
     "runId": "5f578f05-66ca-4042-8c17-9113ea14eaf1",
     "paths": [
