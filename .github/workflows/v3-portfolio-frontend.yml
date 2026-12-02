@@ -30,6 +30,7 @@ on:
 permissions:
   contents: read
 jobs:
+  # Keep V3 professional profile and author-only metric contracts on the PR release path.
   portfolio-contract:
     runs-on: ubuntu-latest
     steps:
