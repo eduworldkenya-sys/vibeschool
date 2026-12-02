@@ -39,7 +39,7 @@ await db.exec(`
  insert into public.mini_interactions values ('${other}','${mini}','like','2026-11-02'),('${other}','${mini}','save','2026-11-02');
  insert into public.vibezone_opportunities values ('${owner}','published'),('${other}','published');
 `)
-await db.exec(readFileSync(new URL('../supabase/migrations/20261202195000_v3_creator_analytics.sql',import.meta.url),'utf8'))
+await db.exec(readFileSync(new URL('../supabase/migrations/20261202202000_v3_creator_analytics.sql',import.meta.url),'utf8'))
 await db.exec("set role authenticated; set time zone 'Africa/Nairobi'")
 const call=async(grain='day')=>(await db.query("select public.v3_get_my_creator_metrics('2026-11-01','2026-11-04',$1) as out",[grain])).rows[0].out
 await assert.rejects(call(),/Authentication required/)

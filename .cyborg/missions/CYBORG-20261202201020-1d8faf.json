@@ -26,7 +26,8 @@
       "docs/engineering/V3_CREATOR_ANALYTICS.md",
       "lib/vibe-intelligence/creatorAnalytics.ts",
       "scripts/test-v3-creator-analytics.mjs",
-      "supabase/migrations/20261202195000_v3_creator_analytics.sql"
+      "supabase/migrations/20261202195000_v3_creator_analytics.sql",
+      "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -36,7 +37,7 @@
       "docs/engineering/V3_CREATOR_ANALYTICS.md",
       "lib/vibe-intelligence/creatorAnalytics.ts",
       "scripts/test-v3-creator-analytics.mjs",
-      "supabase/migrations/20261202195000_v3_creator_analytics.sql"
+      "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ]
   },
   "requirements": [
@@ -391,7 +392,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:10:20.043Z",
-  "updatedAt": "2026-12-02T20:10:41.520Z",
+  "updatedAt": "2026-12-02T20:19:18.232Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202201020-1d8faf.ndjson",
   "activation": {
     "runtime": false,
@@ -400,5 +401,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "7738284d5baa4e65009614a8e451f1f1fb97f4a1d19fb0d201963be913ba2ff6"
+  "lastJournalHash": "2c78e9dd9e70cff6dddaeacd33fa0fbdb43678c4549f2f98ee039cc3669f9c92"
 }
