@@ -40,17 +40,24 @@ export async function GET() {
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
 
-    const [saved, reading, notifications, profile] = await Promise.all([
+    const [saved, reading, readingHistory, notifications, profile] = await Promise.all([
       client.rpc('get_saved_publications', { limit_input: 100 }),
       client.rpc('get_continue_reading', { limit_input: 100 }),
+      client.rpc('get_v3_personal_reading_history', { limit_input: 50 }),
       client.from('notifications').select('id,title,body,type,related_id,is_read,created_at')
         .eq('user_id', account.id).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
       client.from('profiles').select('account_preferences,notification_prefs').eq('id', account.id).maybeSingle(),
     ])
     const savedItems = rpcItems(saved.data), readingItems = rpcItems(reading.data)
-    if (saved.error || reading.error || notifications.error || profile.error || !savedItems || !readingItems)
+    const historyValue = readingHistory.data && typeof readingHistory.data === 'object' && !Array.isArray(readingHistory.data)
+      ? readingHistory.data as { ok?: unknown; items?: unknown; stats?: unknown; last_visited?: unknown }
+      : null
+    if (saved.error || reading.error || readingHistory.error || notifications.error || profile.error || !savedItems || !readingItems ||
+        !historyValue || historyValue.ok !== true || !Array.isArray(historyValue.items))
       return fail('Your personal workspace is temporarily unavailable.', 503)
     return reply({ ok: true, saved: savedItems, reading: readingItems,
+      readingHistory: historyValue.items, readingStats: historyValue.stats ?? null,
+      lastVisited: historyValue.last_visited ?? null,
       notifications: notifications.data ?? [], unreadCount: (notifications.data ?? []).filter(n => !n.is_read).length,
       preferences: profile.data?.account_preferences ?? {}, notificationPreferences: profile.data?.notification_prefs ?? {} })
   } catch { return fail('Your personal workspace is temporarily unavailable.', 503) }
