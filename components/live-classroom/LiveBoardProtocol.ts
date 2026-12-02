@@ -165,6 +165,10 @@ export function slidePreparedImages(body:string):PreparedBoardImage[]{
  return payload===null?[]:decodeBoard(payload)?.objects.flatMap(object=>object.preparedImage?[object.preparedImage]:[])??[]
 }
 
+export function boardPreparedImages(pages:readonly string[]):PreparedBoardImage[]{
+ return pages.flatMap(value=>decodeBoard(value)?.objects.flatMap(object=>object.preparedImage?[object.preparedImage]:[])??[])
+}
+
 /** Copy editable teaching objects without losing protected source or asset references. */
 export function resourceInsertObjects(source:LiveSlide,makeId:()=>string):BoardObject[]|null{
  if(studioFile(source)||studioResource(source)||isAssessmentBody(source.body)||isPhotoBody(source.body)||source.diagram&&source.diagram!=='none')return null

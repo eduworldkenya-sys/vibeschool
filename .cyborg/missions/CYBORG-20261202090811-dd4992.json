@@ -40,7 +40,6 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      ".github/workflows/live-classroom-pilot.yml",
       ".github/workflows/vibemesh-reliability.yml",
       "components/live-classroom/ClassroomManager.tsx",
       "components/live-classroom/LiveVoice.module.css",
@@ -386,7 +385,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:08:11.483Z",
-  "updatedAt": "2026-12-02T09:49:25.303Z",
+  "updatedAt": "2026-12-02T10:03:36.723Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202090811-dd4992.ndjson",
   "activation": {
     "runtime": false,
@@ -395,5 +394,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "10cbd55cefec10c495ff67a50ca117828d8e707473029eb5acaf4bdf1e99ecf5"
+  "lastJournalHash": "5d1469e2371d1a58a08dbb9d1f38fb9b03948338cb5c422b228549c507ba2e05"
 }

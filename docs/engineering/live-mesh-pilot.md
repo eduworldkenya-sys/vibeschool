@@ -13,7 +13,7 @@ Each learner connects to the teacher. Microphones initially stay off. The teache
 
 ## Verification evidence and limits
 
-The isolated Chromium fixture uses fake microphone devices, local ICE and in-memory SQL signaling. Its latest run measured 6,349 ms to connect three participants, 106 ms teacher-to-learner audio, 3 ms learner-to-teacher audio, 15,974 ms for a forced peer restart, and 20,028 ms for offline/online recovery. Microphone denial created no track; class termination released tracks and closed peers. These figures are regression evidence for the test fixture, not production service-level measurements.
+The isolated Chromium fixture uses fake microphone devices, local ICE and in-memory SQL signaling. Its latest run measured 6,381 ms to connect three participants, 173 ms teacher-to-learner audio, 6 ms learner-to-teacher audio, 16,364 ms for a forced peer restart, and 20,006 ms for offline/online recovery. Microphone denial created no track; class termination released tracks and closed peers. These figures are regression evidence for the test fixture, not production service-level measurements.
 
 Production has no TURN server or credential issuer configured. The current transport uses STUN only, so networks that block peer-to-peer UDP can still fail. No two authenticated production sessions or physical mobile devices were available for this run. TURN connectivity, real production audio, and Safari/iOS/Android device compatibility remain unverified and are required before calling this production-ready.
 
