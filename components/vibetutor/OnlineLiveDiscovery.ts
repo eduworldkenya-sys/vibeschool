@@ -16,7 +16,7 @@ export function onlineLiveRooms(value:unknown):OnlineLiveRoom[]{
 }
 export function onlineLiveRoomHref(id:string):string{
  if(!roomId.test(id))throw new Error('Invalid VibeClass room ID')
- return '/onlineteacherv1/join?room='+encodeURIComponent(id)
+ return '/onlineteacherv3/join?room='+encodeURIComponent(id)
 }
 
 export function matchesOnlineLiveRoom(room:OnlineLiveRoom,query:string):boolean{

@@ -616,5 +616,30 @@
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202220530-c60c24",
+    "runId": "7413ac34-08ea-47ea-b4f3-f3eb5d097fee",
+    "paths": [
+      ".github/workflows/v3-liveclass-invite.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv1/join/page.tsx",
+      "app/onlineteacherv3/join",
+      "components/live-classroom/VibeClassAccountMenu.tsx",
+      "components/vibetutor/OnlineLiveDiscovery.ts",
+      "components/vibetutor/OnlineMarketplace.tsx",
+      "components/vibetutor/OnlineUpcomingClasses.tsx",
+      "lib/live/v3-join-route.d.mts",
+      "lib/live/v3-join-route.mjs",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-join-route.mjs",
+      "scripts/test-vibeclass-universal-account-contract.mjs",
+      "scripts/test-vibetutor-online-live-discovery.mjs"
+    ],
+    "acquiredAt": "2026-12-02T22:05:30.536Z",
+    "releasedAt": null
   }
 ]

@@ -35,7 +35,7 @@ export default function OnlineUpcomingClasses({openLogin}:{openLogin:()=>void}){
    if('action' in body&&body.action==='join_link'){
     const id=result.result?.room_id
     if(typeof id!=='string'||!/^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i.test(id))throw Error('Class is not available.')
-    window.location.assign('/onlineteacherv1/join?room='+encodeURIComponent(id));return
+    window.location.assign('/onlineteacherv3/join?room='+encodeURIComponent(id));return
    }
    setNotice('Class schedule updated.');if('action' in body&&(body.action==='rsvp'||body.action==='unrsvp')){setRetry(n=>n+1);return}setEdit(false);setForm({title:'',description:'',start:'',minutes:'60'});setRetry(n=>n+1)
   }catch(e){setError(e instanceof Error?e.message:'Could not save.')}
