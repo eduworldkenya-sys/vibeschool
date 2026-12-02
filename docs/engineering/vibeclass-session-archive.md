@@ -121,3 +121,35 @@ The canonical study authority permits open-class create_from_room only
 from an ended room owned by the caller, assigning only to actual admitted
 and currently eligible participants. Direct arbitrary open assignments
 remain denied. Existing revocation and learner material access apply.
+
+## Approved V3 archive binding
+
+The existing creator shell injects archive-shell-binding.js in the approved
+IIFE and uses the canonical Studio endpoint. The active summary does not
+read local prototype session counters. It obtains the current authoritative
+version before End Class, recovers a lost acknowledgement through get,
+and renders actual server timestamps, observed intervals, distinct
+presentation/activity prompts, recorded answers and currently accessible
+resource references. Historical missing timestamps and incomplete
+delivery totals display Not recorded. The approved four summary tabs,
+export and return controls are retained; Past classes is also accessible
+from the Go Live modal, with server-side title/UTC-date filters and
+pagination. Reflections are saved through the revision-checked owner
+command and are held in memory, not draft storage. Export is a teacher
+private export. Existing study assignments are created and revoked via
+the canonical study RPC, using only saved material revisions and admitted
+eligible Vibers. No private presenter notes are exposed.
+
+The actual Chromium regression uses the approved bound shell, disposable
+PostgreSQL with synthetic teacher/Viber identities, the real command
+transport and separate desktop/phone browser contexts. It verifies actual
+End Class after a version change, real attendance and delivery, private
+reflection persistence, open-class assignment/revocation, cross-context
+archive recovery and historical unknown values. This is not authenticated
+production acceptance. The overlapping creator-shell-binding.js file is
+left unchanged for recording PR #2314; the archive injection overrides the
+old prototype functions in the same IIFE. The Personal workspace and
+LiveClassroom.tsx remain out of scope while their active missions hold
+leases. Coordinate #2318 for actual learner device token and leave binding,
+and #2311 for reusable resource metadata. No release or migration is
+authorized solely by these tests.

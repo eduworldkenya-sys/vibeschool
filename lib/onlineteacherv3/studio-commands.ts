@@ -4,6 +4,7 @@ import {liveAnswerChoices} from '../live/learnerActivity.ts'
 
 type RecordValue = Record<string, unknown>
 export type StudioInvoke = (action:string, room:string|null, version:number|null, payload:RecordValue)=>Promise<unknown>
+export type StudioStudyInvoke = (action:'create_from_room'|'revoke', assignment:string, payload:RecordValue)=>Promise<unknown>
 export class StudioCommandError extends Error {
   readonly status:number
   constructor(message:string,status=400) {super(message);this.name='StudioCommandError';this.status=status}
@@ -54,8 +55,8 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
   return encoded
 }
-const roomActions=new Set(['archive_get','archive_reflection_save','get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
-export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<unknown>{
+const roomActions=new Set(['archive_get','archive_reflection_save','archive_followup_create','archive_followup_revoke','get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:StudioStudyInvoke):Promise<unknown>{
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
   const call=(name:string,room:string|null=null,version:number|null=null,payload:RecordValue={})=>invoke(name,room,version,{...payload,host:true})
@@ -102,10 +103,18 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
   const current=record(await call('get',room))
   // Refuse school, tuition, and non-host room mutations even if the caller has other roles.
   if(current.id!==room||current.mode!=='open'||current.teacher!==true)throw new StudioCommandError('Open classroom access required.',403)
-  if(action==='archive_get'||action==='archive_reflection_save'){
+  if(action==='archive_get'||action==='archive_reflection_save'||action==='archive_followup_create'||action==='archive_followup_revoke'){
     if(current.status!=='ended')throw new StudioCommandError('Classroom has not ended.',409)
     if(!current.archive||typeof current.archive!=='object'||Array.isArray(current.archive))throw new StudioCommandError('Classroom archive is not available yet.',503)
     if(action==='archive_get')return current.archive
+    if(action==='archive_followup_create'||action==='archive_followup_revoke'){
+      if(!study)throw new StudioCommandError('Follow-up service is temporarily unavailable.',503)
+      const assignment=uuid(b.assignmentId)
+      if(action==='archive_followup_create')return study('create_from_room',assignment,{roomId:room,materialId:uuid(b.materialId),revision:integer(b.revision,1,999999999)})
+      const entries=record(current.archive).followupAssignments
+      if(!Array.isArray(entries)||!entries.some(row=>row&&typeof row==='object'&&row.id===assignment))throw new StudioCommandError('Follow-up does not belong to this class.',403)
+      return study('revoke',assignment,{})
+    }
     if(typeof b.reflection!=='string'||b.reflection.length>8000)throw new StudioCommandError('Invalid teacher reflection.')
     return call('archive_reflection_save',room,null,{reflection:b.reflection,revision:integer(b.revision,0,999999999)})
   }

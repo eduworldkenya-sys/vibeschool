@@ -503,8 +503,10 @@
     "runId": "cb157b7d-70d6-44a5-b24e-6467cfd12c39",
     "paths": [
       ".github/workflows/vibeclass-session-archive.yml",
+      "app/api/onlineteacherv3/studio/route.ts",
       "docs/engineering/vibeclass-session-archive.md",
-      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/archive-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-archive-shell.mjs",
@@ -514,6 +516,39 @@
       "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
     ],
     "acquiredAt": "2026-12-02T20:31:08.264Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-02T20:39:47.197Z",
+        "previousPaths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
+        ],
+        "paths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
+        ],
+        "previousRevision": "712a0bc130fb19b15d6667d0c0540d3c5f8249eb707ab5703ae685e83c0defa7"
+      }
+    ]
   }
 ]

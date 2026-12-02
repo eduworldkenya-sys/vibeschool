@@ -7,6 +7,10 @@ on:
       - 'scripts/test-vibeclass-archive-*.mjs'
       - 'lib/onlineteacherv3/studio-commands.ts'
       - 'lib/onlineteacherv3/creator-shell-binding.js'
+      - 'lib/onlineteacherv3/creator-shell-source.ts'
+      - 'lib/onlineteacherv3/archive-shell-binding.js'
+      - 'app/api/onlineteacherv3/studio/route.ts'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
       - 'scripts/live-classroom-test-fixture.mjs'
       - '.github/workflows/vibeclass-session-archive.yml'
 permissions:
@@ -14,7 +18,7 @@ permissions:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -26,3 +30,6 @@ jobs:
       - run: node scripts/test-vibeclass-archive-attendance.mjs
       - run: node scripts/test-live-viber-evidence.mjs
       - run: node scripts/test-vibeclass-archive-transport.mjs
+      - run: npm install --prefix /tmp/archive-browser --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: /tmp/archive-browser/node_modules/.bin/playwright install --with-deps chromium
+      - run: node scripts/test-vibeclass-archive-shell.mjs
