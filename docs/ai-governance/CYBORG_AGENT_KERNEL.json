@@ -1,5 +1,6 @@
 {
   "version": 2,
+  "pullRequestRelease": {"entrypoint":"scripts/cyborg-certify.mjs --pull-request","policy":".github/control-plane/policy.json","trustedRevision":"current-protected-main","protectedSelfModification":true},
   "owner": "vibeschool-cyborg-executor",
   "mode": "persistent-governed-autonomous-supervisor",
   "principles": {
