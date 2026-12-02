@@ -27,7 +27,7 @@ await db.exec(migration)
 await db.exec(readFileSync(new URL(
   '../supabase/migrations/20261124222141_live_classroom_mesh_classroom_admission.sql', import.meta.url,
 ), 'utf8'))
-await db.exec(readFileSync(new URL('../supabase/migrations/20261202150000_live_mesh_peer_restart.sql', import.meta.url), 'utf8'))
+await db.exec(readFileSync(new URL('../supabase/migrations/20261202104422_live_mesh_peer_restart.sql', import.meta.url), 'utf8'))
 const room = await rpc(teacher, 'start', null, null, { title: 'VibeMesh browser fixture' })
 for (const seat of seats.slice(2)) {
   await db.query('insert into auth.users(id) values($1)', [seat.user])
