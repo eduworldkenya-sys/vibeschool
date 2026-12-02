@@ -46,7 +46,7 @@
   },
   {
     "missionId": "CYBORG-20261201165731-8c1f47",
-    "runId": "55798f86-136c-49e4-b513-51fba05e4adc",
+    "runId": "55798f86-42d9-4b63-a622-22877f70002a",
     "paths": [
       "app/api/onlineteacherv3/opportunities/route.ts",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
@@ -308,7 +308,7 @@
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql"
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T21:28:56.445Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T09:33:46.687Z",
@@ -343,7 +343,8 @@
         ],
         "previousRevision": "4d54df034c029d4dbd95e3b94cbb89389e85869ac55feb00e4b8538dff0166e1"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202085314-c5eb9d",
@@ -362,7 +363,7 @@
       "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
     ],
     "acquiredAt": "2026-12-02T09:33:47.232Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T21:28:56.569Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T17:51:58.055Z",
@@ -395,7 +396,8 @@
         ],
         "previousRevision": "a3ef9eaa571f176add9299171bef46af96fb757cf32204a38406de49f78e731f"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202090811-dd4992",
@@ -421,7 +423,7 @@
       "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
     ],
     "acquiredAt": "2026-12-02T09:08:20.726Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-02T12:32:45.592Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T10:03:36.720Z",
@@ -460,7 +462,8 @@
         ],
         "previousRevision": "dde36d705fae29f3f6e992eb8c38747458a5d775b87f0cb11663f7ac74cd048b"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202174210-cf6f04",
@@ -478,7 +481,8 @@
       "supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql"
     ],
     "acquiredAt": "2026-12-02T17:42:39.426Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T19:51:15.932Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202180716-cdc9a4",
@@ -493,6 +497,134 @@
       "scripts/test-v3-publishing-shell.mjs"
     ],
     "acquiredAt": "2026-12-02T18:07:26.808Z",
+    "releasedAt": "2026-12-02T19:51:16.032Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202205920-a3cfc0",
+    "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
+    "paths": [
+      ".github/control-plane/policy.json",
+      ".github/workflows/agent-governance.yml",
+      "AGENTS.md",
+      "docs/ai-governance",
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T20:59:20.398Z",
+    "releasedAt": "2026-12-02T21:01:51.622Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202205920-a3cfc0",
+    "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
+    "paths": [
+      "AGENTS.md",
+      "docs/ai-governance",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T21:11:12.698Z",
+    "releasedAt": "2026-12-02T21:11:25.210Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
+      ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/journal/CYBORG-20261202104351-e64aae.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202090515-6393a8.json",
+      ".cyborg/missions/CYBORG-20261202092318-69f0da.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      ".cyborg/missions/CYBORG-20261202104351-e64aae.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T17:26:56.619Z",
+    "releasedAt": "2026-12-02T17:27:40.604Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T20:48:34.185Z",
+    "releasedAt": "2026-12-02T20:49:16.670Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/institutional-memory.ndjson",
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json"
+    ],
+    "acquiredAt": "2026-12-02T20:51:06.994Z",
+    "releasedAt": "2026-12-02T20:51:07.159Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T20:52:40.481Z",
+    "releasedAt": "2026-12-02T20:52:40.586Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T21:28:56.658Z",
+    "releasedAt": "2026-12-02T21:28:57.319Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202201915-d91a09",
+    "runId": "8b95d534-0089-463d-8999-846d5b65d2fb",
+    "paths": [
+      "components/live-classroom/LiveClassroom.tsx",
+      "lib/live/mesh-turn.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T20:19:15.755Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202223443-9bbf47",
+    "runId": "3fda8c9d-ad6b-491d-a229-8eae1e92b431",
+    "paths": [
+      ".github/workflows/v3-product-acceptance.yml",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "docs/engineering/VIBEASSURANCE.md",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md",
+      "docs/engineering/v3-feature-registry.json",
+      "scripts/test-v3-feature-registry.mjs",
+      "scripts/test-v3-product-acceptance-browser.mjs",
+      "scripts/test-v3-universal-viber-db.mjs"
+    ],
+    "acquiredAt": "2026-12-02T22:35:05.986Z",
     "releasedAt": null
   },
   {
