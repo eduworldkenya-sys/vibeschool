@@ -43,26 +43,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/vibemesh-reliability.yml",
-      "app/api/live/mesh-ice/route.ts",
-      "components/live-classroom/ClassroomManager.tsx",
-      "components/live-classroom/LiveVoice.module.css",
-      "components/live-classroom/LiveVoice.tsx",
-      "components/live-classroom/MeshLiveVoice.tsx",
-      "components/live-classroom/ViberVoicePanel.ts",
-      "docs/engineering/live-mesh-pilot.md",
-      "lib/live/mesh-mic.d.mts",
-      "lib/live/mesh-mic.mjs",
-      "lib/live/mesh-mic.test.mjs",
-      "lib/live/mesh-protocol.ts",
-      "lib/live/mesh-turn.d.mts",
-      "lib/live/mesh-turn.mjs",
-      "lib/live/mesh-turn.test.mjs",
-      "scripts/test-live-mesh-browser.mjs",
-      "scripts/test-live-mesh.mjs",
-      "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -390,10 +371,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_EXTERNAL",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:08:11.483Z",
-  "updatedAt": "2026-12-02T10:49:00.041Z",
+  "updatedAt": "2026-12-02T12:32:45.611Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202090811-dd4992.ndjson",
   "activation": {
     "runtime": false,
@@ -402,5 +383,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "5e9b5f5b656985ea546ea8980fcae29a7d4bf2c082e06e7f73ecb4182260004c"
+  "lastJournalHash": "495801a0a140242e7df3fbbf48683d7724437c7f9c726a83d4f4417a9d9ba0fa",
+  "blocker": {
+    "type": "BLOCKED_EXTERNAL",
+    "reason": "Production VibeMesh audio acceptance remains blocked externally: production has no configured VIBE_LIVE_TURN_URLS or VIBE_LIVE_TURN_SHARED_SECRET, leaving only the STUN fallback, and no authorized signed-in teacher/Viber accounts were available for the production two-account journey. PR #2297 is merged and deployed, but this is not an acceptance claim.",
+    "createdAt": "2026-12-02T12:32:45.591Z"
+  }
 }
