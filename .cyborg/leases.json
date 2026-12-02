@@ -526,5 +526,21 @@
     "acquiredAt": "2026-12-02T21:11:12.698Z",
     "releasedAt": "2026-12-02T21:11:25.210Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202213003-845d5d",
+    "runId": "2948f9c7-b929-4b46-afcd-10e1c52069b2",
+    "paths": [
+      "app/page.tsx",
+      "components/public/PublicBottomNav.tsx",
+      "components/public/PublicHeader.tsx",
+      "middleware.ts",
+      "scripts/test-entry-contract.mjs",
+      "scripts/test-public-browser.mjs",
+      "scripts/test-public-sandbox.mjs",
+      "scripts/test-public-trust-contract.py"
+    ],
+    "acquiredAt": "2026-12-02T21:30:47.469Z",
+    "releasedAt": null
   }
 ]
