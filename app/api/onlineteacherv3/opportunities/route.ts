@@ -12,11 +12,11 @@ const reply = (body: object, status = 200) => NextResponse.json(body, {
 })
 const failure = (message: string, status = 400, code?: string) => reply({ ok: false, message, ...(code ? { code } : {}) }, status)
 const identityFailure = () => failure(
-  'Your VibeSchool identity could not be set up. Refresh this page; if it still fails, sign out and sign in with Google again.',
+  'Your VibeSchool identity could not be set up. Refresh this page; if it still fails, sign out and sign in again.',
   503, 'identity_setup_unavailable',
 )
 const isCanonicalIdentityFailure = (error: { message?: string } | null) =>
-  typeof error?.message === 'string' && /Active VibeSchool Google account required|canonical person identity/i.test(error.message)
+  typeof error?.message === 'string' && /Active VibeSchool (?:Google )?account required|canonical person identity/i.test(error.message)
 const kindValue = (value: unknown) => typeof value === 'string'
   ? kinds.find(kind => kind.toLowerCase() === value.toLowerCase())?.toLowerCase() ?? null
   : null

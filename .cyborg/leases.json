@@ -623,7 +623,9 @@
     "paths": [
       ".github/workflows/live-classroom-pilot.yml",
       ".github/workflows/v3-liveclass-invite.yml",
+      ".github/workflows/v3-person-identity.yml",
       "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/opportunities/route.ts",
       "app/auth/callback/route.ts",
       "app/onlineteacherv1/join/page.tsx",
       "app/onlineteacherv3/account.ts",
@@ -641,10 +643,14 @@
       "scripts/test-live-universal-viber.mjs",
       "scripts/test-onlineteacherv3-account.mjs",
       "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-canonical-identity-db.mjs",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
+      "scripts/test-v3-opportunity-identity-recovery.mjs",
       "scripts/test-vibeclass-universal-account-contract.mjs",
-      "scripts/test-vibetutor-online-live-discovery.mjs"
+      "scripts/test-vibetutor-online-live-discovery.mjs",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
     ],
     "acquiredAt": "2026-12-02T22:05:30.536Z",
     "releasedAt": null

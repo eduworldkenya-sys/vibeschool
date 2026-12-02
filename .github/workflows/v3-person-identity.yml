@@ -11,6 +11,8 @@ on:
       - 'scripts/test-v3-person-identity-provisioning.mjs'
       - 'scripts/test-v3-opportunity-identity-recovery.mjs'
       - 'supabase/migrations/20261202110000_v3_person_identity_provisioning.sql'
+      - 'supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql'
+      - 'scripts/test-vibezone-opportunities.mjs'
       - 'supabase/tests/v3_person_identity_provisioning.sql'
       - '.github/workflows/v3-person-identity.yml'
   push:
@@ -25,6 +27,8 @@ on:
       - 'scripts/test-v3-person-identity-provisioning.mjs'
       - 'scripts/test-v3-opportunity-identity-recovery.mjs'
       - 'supabase/migrations/20261202110000_v3_person_identity_provisioning.sql'
+      - 'supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql'
+      - 'scripts/test-vibezone-opportunities.mjs'
       - 'supabase/tests/v3_person_identity_provisioning.sql'
       - '.github/workflows/v3-person-identity.yml'
 permissions:
@@ -37,6 +41,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test scripts/test-v3-person-identity-provisioning.mjs scripts/test-v3-opportunity-identity-recovery.mjs
+      - run: node --test scripts/test-v3-person-identity-provisioning.mjs scripts/test-v3-opportunity-identity-recovery.mjs scripts/test-vibezone-opportunities.mjs
       - run: npm install --prefix /tmp/v3-identity-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
       - run: V3_IDENTITY_PGLITE_MODULE=/tmp/v3-identity-test/node_modules/@electric-sql/pglite/dist/index.js node scripts/test-v3-canonical-identity-db.mjs
