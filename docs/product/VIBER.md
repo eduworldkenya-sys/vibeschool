@@ -12,6 +12,8 @@ Use **Viber** (plural **Vibers**) instead of Learner in approved user-facing int
 
 ### V3 participation authority
 
+- New verified Google sign-ins provision the existing canonical person identity idempotently and may enter V3 without claiming a school role. Existing eligible accounts must not be rejected merely for using a different supported authentication method.
+
 - Every eligible authenticated account may access standalone V3 independently of its existing school, student, teacher, parent or independent role. New Google-authenticated accounts do not need school enrolment. Institutional roles neither restrict standalone access nor automatically confer privileged V3 capabilities.
 - Resolve the authenticated account through the existing canonical `public.vs_identities` person relationship to the authenticated user and existing profile. Do not trust a client-selected identity, a display name, user-editable metadata or school role as standalone authority.
 - Apply account status, age-appropriate safeguards, guardian/managed-learner restrictions, teaching permission, room scope and host-controlled admission independently of school affiliation. Unknown age or missing permission must not be interpreted as adult or teacher authorization.
@@ -175,6 +177,14 @@ Reuse the existing end-class summary and attendance/assessment records. Include 
 - [ ] Relevant repository tests, CI and production smoke verification are recorded before declaring the delivered scope complete.
 
 Optional improvements in section 7 are not acceptance gates for initial delivery. A genuine safety or access-control defect must not be bypassed to meet a release target. Do not claim deferred or unverified features work.
+
+### Mandatory universal V3 acceptance — #2319, #2321 and VibeAssurance #2322
+
+- [ ] Existing eligible school student, teacher, parent and independent accounts, plus a new Google account with no institutional role, enter the approved V3 experience without duplicate profiles or student enrolment.
+- [ ] An authorized Teacher can participate as a Viber using the same account, and a Viber without teaching permission cannot host or exercise privileged actions by changing mode or institutional role.
+- [ ] Standalone admission, discovery, communication, attendance and learning history use canonical account identity, including leave, rejoin, termination and cross-device recovery; no synthetic student records.
+- [ ] Suspended, anonymized, unauthenticated and unauthorized actors are denied as applicable. Unknown age, guardian restrictions, private records, school isolation and rejected admission remain protected by server-side checks.
+- [ ] Verify real browser journeys, backend responses, persisted account-linked records and negative authorization tests with isolated fixtures. VibeAssurance must record exact candidate evidence; static checks alone cannot certify these gates.
 
 ### End-to-end release verification matrix
 

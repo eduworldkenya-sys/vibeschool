@@ -41,7 +41,10 @@
       "scripts/test-signup-role-integrity.mjs",
       ".github/workflows/live-classroom-pilot.yml",
       "docs/product/VIBER.md",
-      "scripts/test-live-universal-viber.mjs"
+      "scripts/test-live-universal-viber.mjs",
+      "app/onlineteacherv3/account.ts",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
+      "scripts/test-onlineteacherv3-account.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -51,17 +54,20 @@
       "app/api/onlineteacherv3/account/route.ts",
       "app/auth/callback/route.ts",
       "app/onlineteacherv1/join/page.tsx",
+      "app/onlineteacherv3/account.ts",
       "app/onlineteacherv3/join",
       "components/live-classroom/VibeClassAccountMenu.tsx",
       "components/vibetutor/OnlineLiveDiscovery.ts",
       "components/vibetutor/OnlineMarketplace.tsx",
       "components/vibetutor/OnlineUpcomingClasses.tsx",
+      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
       "docs/product/VIBER.md",
       "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
       "scripts/test-live-universal-viber.mjs",
+      "scripts/test-onlineteacherv3-account.mjs",
       "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
@@ -391,7 +397,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:05:30.219Z",
-  "updatedAt": "2026-12-02T22:36:18.170Z",
+  "updatedAt": "2026-12-02T22:46:45.588Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202220530-c60c24.ndjson",
   "activation": {
     "runtime": false,
@@ -400,5 +406,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "43d29f1d60a7638afadf65d2720b96522577bd41da049409317b783d5971131b"
+  "lastJournalHash": "e206b43a88209771782dfe54d7b8683914e196d5b6e7b29159de3fd68a894206"
 }

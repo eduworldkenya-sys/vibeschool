@@ -134,6 +134,20 @@ export async function GET(req: NextRequest) {
     return authError(req, 'profile_resolution_failed', pendingCookies)
   }
 
+  // V3 public participation is independent of school onboarding and roles.
+  // Keep institutional error handling below for existing institutional journeys.
+  if (onlineDestination && !requestedRole && onlineDestination !== '/onlineteacherv1') {
+    if (!user.email?.trim() || !user.email_confirmed_at) {
+      await supabase.auth.signOut()
+      return redirectWithCookies(req, onlineDestination, pendingCookies)
+    }
+    if (access.status !== 'active' || access.anonymized) {
+      await supabase.auth.signOut()
+      return authError(req, 'account_unavailable', pendingCookies)
+    }
+    return redirectWithCookies(req, onlineDestination, pendingCookies)
+  }
+
   const initialFailure = accessFailureReason(access)
   if (initialFailure) {
     if (initialFailure === 'account_unavailable') await supabase.auth.signOut()
