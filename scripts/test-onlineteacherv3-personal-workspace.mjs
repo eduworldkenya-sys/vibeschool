@@ -52,12 +52,28 @@ test('reading history and personal resources remain scoped to the authenticated 
   assert.match(api, /new Map<string, PublicationMetadata>\([\s\S]*?\): \[string, PublicationMetadata\]/)
   assert.match(api, /new Map<string, ChapterMetadata>\([\s\S]*?\): \[string, ChapterMetadata\]/)
   assert.match(api, /activity: readingActivity, resources: resources\.data \?\? \[\]/)
+  assert.match(api, /get_v3_personal_reading_history/)
+  assert.match(api, /readingStats: historyValue\.stats/)
+  assert.match(api, /lastVisited: historyValue\.last_visited/)
   assert.match(binding, /historyPage=function\(\)[\s\S]*?v3PersonalWorkspace\?\.activity/)
+  assert.match(binding, /Sessions · 30 days/)
+  assert.match(binding, /personal-continue:/)
   assert.match(binding, /function v3PersonalResourcesPage\(\)[\s\S]*?v3PersonalWorkspace\?\.resources/)
   assert.match(binding, /route==='resources'\?v3PersonalResourcesPage\(\)/)
   assert.match(binding, /Uploaded studio files and file management are still being connected/)
   assert.doesNotMatch(api, /\.eq\('student_id'|learner_id|students\.id|service_role/)
   assert.doesNotMatch(binding, /records\.map/)
+})
+
+test('30-day reading aggregates use the authenticated canonical session ledger', () => {
+  const migration = read('supabase/migrations/20261202133000_v3_personal_reading_history.sql')
+  assert.match(migration, /security invoker/i)
+  assert.match(migration, /auth\.uid\(\)/)
+  assert.match(migration, /where r\.viewer_id = v_viewer/)
+  assert.match(migration, /active_seconds_30d/)
+  assert.match(migration, /last_visited/)
+  assert.match(migration, /revoke all .* from public, anon/i)
+  assert.doesNotMatch(migration, /service_role|student_id|school learner/i)
 })
 
 test('preferences migration is additive and does not overwrite notification preferences', () => {
