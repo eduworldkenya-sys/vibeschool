@@ -497,5 +497,21 @@
     "acquiredAt": "2026-12-02T18:07:26.808Z",
     "releasedAt": "2026-12-02T19:51:16.032Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202205920-a3cfc0",
+    "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
+    "paths": [
+      ".github/control-plane/policy.json",
+      ".github/workflows/agent-governance.yml",
+      "AGENTS.md",
+      "docs/ai-governance",
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T20:59:20.398Z",
+    "releasedAt": "2026-12-02T21:01:51.622Z",
+    "releaseReason": "explicit-release"
   }
 ]
