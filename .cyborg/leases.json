@@ -181,5 +181,17 @@
         "previousRevision": "cd223036a4fa9f0b79d04b42d60a80dfd39a4fffb828b374fe65dbfd9776eebe"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261202054830-a65bb9",
+    "runId": "9abc0c8d-921c-4ab9-ba8f-960f4600d243",
+    "paths": [
+      ".github/workflows/v3-publishing.yml",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "lib/onlineteacherv3/publishing-shell-binding.js",
+      "scripts/test-v3-publishing-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-02T05:48:58.144Z",
+    "releasedAt": null
   }
 ]
