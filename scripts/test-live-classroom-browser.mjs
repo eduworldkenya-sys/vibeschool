@@ -281,8 +281,8 @@ try{
  await t.getByLabel('Lesson title').fill('Browser lesson')
  await button(t,'Go Live').click()
  await dialog(t).waitFor()
- await t.getByRole('button',{name:'Microphone off'}).waitFor()
- assert.equal(await t.getByRole('button',{name:'Microphone off'}).isDisabled(),true,'Voice feature gate must keep the mic unavailable')
+ await t.getByRole('button',{name:'Unmute',exact:true}).waitFor()
+ assert.equal(await t.getByRole('button',{name:'Unmute',exact:true}).isDisabled(),true,'Voice feature gate must keep the mic unavailable')
  await assertStageUsesViewport(t,0.68)
  // Exercise the standalone Executive shell against the same real room.
  const executiveId=new URL(t.url()).searchParams.get('resumeRoom')
@@ -326,8 +326,8 @@ try{
  assert.equal(await button(t,'Hide tools').count(),0,'Choosing a tool should close the floating shelf to avoid obscuring lesson controls')
  const learner=await open('learner'),l=learner.page
  await join(l);await see(l,'Equivalent fractions')
- await l.getByRole('button',{name:'Microphone off'}).waitFor()
- assert.equal(await l.getByRole('button',{name:'Microphone off'}).isDisabled(),true,'Learners cannot unmute without audio commissioning')
+ await l.getByRole('button',{name:'Unmute',exact:true}).waitFor()
+ assert.equal(await l.getByRole('button',{name:'Unmute',exact:true}).isDisabled(),true,'Learners cannot unmute without audio commissioning')
  assert.equal(await l.getByText('Private presenter fixture',{exact:true}).count(),0)
  await noPageOverflow(l);await noPageOverflow(t)
  // Draw on the actual presentation and share only approved learner drawings.

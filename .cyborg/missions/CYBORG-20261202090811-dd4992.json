@@ -35,12 +35,17 @@
       "components/live-classroom/ViberVoicePanel.ts",
       "components/live-classroom/ClassroomManager.tsx",
       ".github/workflows/vibemesh-reliability.yml",
-      "lib/live/mesh-mic.d.mts"
+      "lib/live/mesh-mic.d.mts",
+      "app/api/live/mesh-ice/route.ts",
+      "lib/live/mesh-turn.mjs",
+      "lib/live/mesh-turn.test.mjs",
+      "lib/live/mesh-turn.d.mts"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/vibemesh-reliability.yml",
+      "app/api/live/mesh-ice/route.ts",
       "components/live-classroom/ClassroomManager.tsx",
       "components/live-classroom/LiveVoice.module.css",
       "components/live-classroom/LiveVoice.tsx",
@@ -51,6 +56,9 @@
       "lib/live/mesh-mic.mjs",
       "lib/live/mesh-mic.test.mjs",
       "lib/live/mesh-protocol.ts",
+      "lib/live/mesh-turn.d.mts",
+      "lib/live/mesh-turn.mjs",
+      "lib/live/mesh-turn.test.mjs",
       "scripts/test-live-mesh-browser.mjs",
       "scripts/test-live-mesh.mjs",
       "supabase/migrations/20261202150000_live_mesh_peer_restart.sql"
@@ -385,7 +393,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:08:11.483Z",
-  "updatedAt": "2026-12-02T10:03:36.723Z",
+  "updatedAt": "2026-12-02T10:49:00.041Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202090811-dd4992.ndjson",
   "activation": {
     "runtime": false,
@@ -394,5 +402,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "5d1469e2371d1a58a08dbb9d1f38fb9b03948338cb5c422b228549c507ba2e05"
+  "lastJournalHash": "5e9b5f5b656985ea546ea8980fcae29a7d4bf2c082e06e7f73ecb4182260004c"
 }

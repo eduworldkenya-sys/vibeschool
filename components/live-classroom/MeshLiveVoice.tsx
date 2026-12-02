@@ -18,13 +18,12 @@ type Props = {
   learners: Array<{ studentId: string; name: string; needsHelp: boolean }>
   compact?: boolean
   simple?: boolean
-  onFallback?: () => void
   onVoicePanel?: (value:ViberVoicePanel|null)=>void
 }
 
 type MicState = 'muted' | 'requesting' | 'on' | 'error'
-type Action = 'join' | 'poll' | 'offer' | 'answer' | 'allow' | 'revoke' | 'leave' | 'restart' | 'fallback'
-type Control = 'allow' | 'revoke' | 'fallback'
+type Action = 'join' | 'poll' | 'offer' | 'answer' | 'allow' | 'revoke' | 'leave' | 'restart'
+type Control = 'allow' | 'revoke'
 type Peer = {
   studentId: string
   epoch: number
@@ -84,7 +83,7 @@ class HostMixer {
   }
 }
 
-export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onFallback, onVoicePanel, compact=false, simple=false }: Props) {
+export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learners, onVoicePanel, compact=false, simple=false }: Props) {
   const [audioDetails,setAudioDetails]=useState(false)
   const [phase, setPhase] = useState('Connecting…')
   const [micState, setMicState] = useState<MicState>('muted')
@@ -100,6 +99,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
   const [listenVolume,setListenVolume]=useState(100)
   const [audioInputs,setAudioInputs]=useState<Array<{deviceId:string;label:string}>>([])
   const [selectedAudioInput,setSelectedAudioInput]=useState('')
+  const [relayAvailable,setRelayAvailable]=useState(true)
   const playerRef = useRef<HTMLAudioElement>(null)
   const micRef = useRef<MicController|null>(null)
   const selectedAudioInputRef = useRef('')
@@ -119,8 +119,6 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
   useEffect(()=>{if(playerRef.current)playerRef.current.volume=listenVolume/100},[listenVolume])
   const micClick = useRef<(() => Promise<void>) | null>(null)
   const controls = useRef<((action: Control, studentId?: string) => Promise<void>) | null>(null)
-  const fallback = useRef(onFallback)
-  fallback.current = onFallback
   useEffect(()=>{
     if(!onVoicePanel||!teacher||!enabled||status!=='active'||!admitted||failure){onVoicePanel?.(null);return}
     onVoicePanel({connectedIds,permittedId:speaker,speakingId,busy,grant:id=>{if(!busy&&connectedIds.includes(id)&&learners.some(p=>p.studentId===id&&p.needsHelp))void controls.current?.('allow',id)},revoke:id=>{if(!busy&&speaker===id)void controls.current?.('revoke',id)}})
@@ -137,6 +135,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     setMicState('muted')
     setSoundBlocked(false)
     setSpeaker(null)
+    setRelayAvailable(true)
     if (!enabled || status !== 'active') {
       setPhase('Audio off')
       return
@@ -164,6 +163,8 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     let networkInterrupted = !navigator.onLine
     let lease: ReturnType<typeof setTimeout> | undefined
     let learnerSender: RTCRtpSender | undefined
+    let iceConfigured=false
+    let iceServers:RTCIceServer[]=[{urls:'stun:stun.cloudflare.com:3478'}]
 
     const request = async (action: Action, edge?: Peer, sdp?: string, detached = false) => {
       const bounded=meshRequestSignal(detached?[]:[lifetime.signal,...(edge?[edge.controller.signal]:[])],SIGNAL_TIMEOUT_MS)
@@ -221,10 +222,26 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       })
     }
 
-    const handoff = () => {
-      if (!fallback.current) return stop('VibeMesh audio unavailable.', true, false)
-      stop('Switching audio', false, false)
-      fallback.current()
+    const loadIceServers = async () => {
+      const {data:{session}}=await supabase.auth.getSession()
+      if(!session?.access_token)throw new Error('Audio session is not authenticated')
+      const response=await fetch('/api/live/mesh-ice',{
+        method:'POST',credentials:'same-origin',cache:'no-store',
+        headers:{'content-type':'application/json',authorization:`Bearer ${session.access_token}`},
+        body:JSON.stringify({roomId,classId,clientId:client}),signal:lifetime.signal,
+      })
+      if(!response.ok)throw new Error('Could not load relay configuration')
+      const value=await response.json() as {iceServers?:unknown;turnAvailable?:unknown}
+      if(!Array.isArray(value.iceServers)||!value.iceServers.length||value.iceServers.length>4||
+         !value.iceServers.every(server=>server&&typeof server==='object'&&
+           (typeof (server as RTCIceServer).urls==='string'||Array.isArray((server as RTCIceServer).urls))))
+        throw new Error('Invalid relay configuration')
+      iceServers=value.iceServers as RTCIceServer[]
+      iceConfigured=true
+      setRelayAvailable(value.turnAvailable===true)
+    }
+    const unavailable = () => {
+      stop('VibeMesh audio is unavailable for this classroom.',true)
     }
 
     const play = () => {
@@ -280,7 +297,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       edge.restarting=true
       void request('restart',edge).then(state=>{
         if(lifetime.signal.aborted)return
-        if(state?.fallback)return handoff()
+        if(state?.fallback)return unavailable()
         if(state){apply(state);return}
         failedEdges.set(edge.studentId,edge.epoch)
         closePeer(edge)
@@ -378,7 +395,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     }
 
     const openPeer = (state: MeshPeer) => {
-      const call = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }] })
+      const call = new RTCPeerConnection({ iceServers })
       const edge: Peer = {
         studentId: state.studentId, epoch: state.epoch, call,
         controller: new AbortController(), negotiating: false, restarting:false,
@@ -446,7 +463,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         if (controller.signal.aborted) return
         const sdp = (call.pendingLocalDescription ?? call.currentLocalDescription)?.sdp
         if (!audioSdp(sdp)) throw Error('Invalid audio description')
-        if ((await request(teacher ? 'offer' : 'answer', edge, sdp))?.fallback) handoff()
+        if ((await request(teacher ? 'offer' : 'answer', edge, sdp))?.fallback) unavailable()
       } catch {
         failPeer(edge)
       } finally {
@@ -456,7 +473,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
 
     const apply = (state: MeshState) => {
       if (lifetime.signal.aborted) return
-      if (state.fallback) return handoff()
+      if (state.fallback) return unavailable()
       clearTimeout(lease)
       lease = setTimeout(() => stop('Voice connection expired.', true),
         Math.min(SIGNAL_TIMEOUT_MS, Date.parse(state.expiresAt) - Date.now()))
@@ -481,11 +498,16 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       try {
         const state = await request(admitted ? 'poll' : 'join')
         if (lifetime.signal.aborted) return
-        if (!state) return handoff()
+        if (!state) return unavailable()
+        if(state.fallback)return unavailable()
+        if(!iceConfigured){
+          try{await loadIceServers()}catch{if(lifetime.signal.aborted)return;iceConfigured=true;setRelayAvailable(false)}
+        }
+        if(lifetime.signal.aborted)return
         leaseRetryCount.current=0
         admitted = true
         setAdmitted(true)
-        if (version === moderationVersion || state.fallback) apply(state)
+        if (version === moderationVersion) apply(state)
       } catch (error) {
         if(error instanceof MeshRequestError&&error.code==='P0001'&&error.message==='Audio is active on another device or tab. Close it, then retry audio.'){
           if(leaseRetryCount.current>=1){stop('Audio is active on another device or tab.',true,false);return}
@@ -502,7 +524,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
 
     controls.current = async (action, studentId) => {
       const edge = studentId ? peers.get(studentId) : undefined
-      if (!teacher || (action !== 'fallback' && (lifetime.signal.aborted || !edge))) return
+      if (!teacher || lifetime.signal.aborted || !edge) return
       setBusy(true)
       moderationVersion++
       suppressedSpeaker = group?.peers.find(peer => peer.speaking)?.studentId ?? null
@@ -512,7 +534,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         const state = await request(action, edge, undefined, lifetime.signal.aborted)
         moderationVersion++
         suppressedSpeaker = null
-        if (state?.fallback) handoff()
+        if (state?.fallback) unavailable()
         else if (state) apply(state)
       } catch {
         moderationVersion++
@@ -586,8 +608,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       </button>}
       {status === 'active' && failure &&
         <button type="button" disabled={busy||phase==='Reconnecting…'||!navigator.onLine} onClick={() => setRetry(value => value + 1)}>Retry audio</button>}
-      {status === 'active' && teacher && onFallback && (failure || (!simple && admitted)) &&
-        <button type="button" disabled={busy} onClick={() => void controls.current?.('fallback')}>Use Daily audio</button>}
+      {!relayAvailable&&status==='active'&&<span className={styles.detail} role="status">Direct audio only · relay is not configured</span>}
       {compact&&(!simple||!!failure||!!speaker||micState==='error'||learners.some(l=>l.needsHelp))&&<button type="button" aria-expanded={audioDetails} title={failure||"Audio settings and speaking requests"} onClick={()=>setAudioDetails(v=>!v)}>{failure?"Audio issue":learners.some(l=>l.needsHelp)?"Audio · requests":"Audio settings"}</button>}
     </div>
     <audio ref={playerRef} autoPlay hidden />
