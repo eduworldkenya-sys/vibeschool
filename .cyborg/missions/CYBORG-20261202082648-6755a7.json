@@ -1,0 +1,372 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261202082648-6755a7",
+  "runId": "517b34f2-7ed3-4926-8d59-d7036b4d8146",
+  "missionType": "SECURITY",
+  "intent": "VibeSchool V3 P0-A Personal Workspace: connect saved publications, reading progress, notifications and account preferences to canonical user-owned backend services; preserve auth and RLS, remove browser-local prototype behavior for these surfaces, record remaining scope in a durable completion register; continue into other P0 work after this slice.",
+  "baseSha": "5e89e9dde22a1a307fec05a2b2fc37366bea659a",
+  "headSha": "5e89e9dde22a1a307fec05a2b2fc37366bea659a",
+  "riskLevel": "R5",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
+      "app/api/onlineteacherv3/personal/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md",
+      "lib/database.types.ts",
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "lib/onlineteacherv3/personal-shell-source.ts",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
+      ".github/workflows/v3-personal-workspace.yml"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": [
+      ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
+      ".github/workflows/v3-personal-workspace.yml",
+      "app/api/onlineteacherv3/personal/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md",
+      "lib/database.types.ts",
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "lib/onlineteacherv3/personal-shell-source.ts",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-user_visible_entrypoint",
+      "description": "user visible entrypoint",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-input_validation",
+      "description": "input validation",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-canonical_data_contract",
+      "description": "canonical data contract",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-authorization_and_tenant_isolation",
+      "description": "authorization and tenant isolation",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-happy_path",
+      "description": "happy path",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-retry_and_idempotency",
+      "description": "retry and idempotency",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-error_recovery",
+      "description": "error recovery",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-observability",
+      "description": "observability",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-mobile_or_runtime_when_applicable",
+      "description": "mobile or runtime when applicable",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-production_configuration_when_claiming_production_ready",
+      "description": "production configuration when claiming production ready",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "supabase-rls-security",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "MISSION",
+  "learningClosure": false,
+  "createdAt": "2026-12-02T08:26:48.461Z",
+  "updatedAt": "2026-12-02T08:53:13.932Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "20fe4efc43c0d07ef09bc6f02512144f2336a7b16cf2f8c2c0973ea17aa40fb1"
+}

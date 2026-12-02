@@ -289,5 +289,25 @@
     "acquiredAt": "2026-12-02T08:06:42.157Z",
     "releasedAt": "2026-12-02T08:35:45.850Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202082648-6755a7",
+    "runId": "517b34f2-7ed3-4926-8d59-d7036b4d8146",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
+      ".github/workflows/v3-personal-workspace.yml",
+      "app/api/onlineteacherv3/personal/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md",
+      "lib/database.types.ts",
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "lib/onlineteacherv3/personal-shell-source.ts",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql"
+    ],
+    "acquiredAt": "2026-12-02T08:27:08.277Z",
+    "releasedAt": null
   }
 ]
