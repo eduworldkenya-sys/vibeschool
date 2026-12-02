@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 
-const migration = readFileSync('supabase/migrations/20261201170000_vibezone_opportunities.sql', 'utf8')
+const migration = readFileSync('supabase/migrations/20261201202239_vibezone_opportunities.sql', 'utf8')
 const accountMigration = readFileSync('supabase/migrations/20261202110000_v3_person_identity_provisioning.sql', 'utf8')
 const account = readFileSync('app/onlineteacherv3/account.ts', 'utf8')
 const api = readFileSync('app/api/onlineteacherv3/opportunities/route.ts', 'utf8')
