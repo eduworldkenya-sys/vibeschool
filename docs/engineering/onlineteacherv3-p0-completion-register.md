@@ -1,6 +1,6 @@
 # Online Teacher V3 P0 Completion Register
 
-Reviewed 2026-12-03 (Africa/Nairobi). The register distinguishes current repository and GitHub deployment records from earlier production observations. Signed-in production acceptance is not inferred from public route checks.
+Reviewed 2026-12-02 (Africa/Nairobi). The register distinguishes current repository and GitHub deployment records from earlier production observations. Signed-in production acceptance is not inferred from public route checks.
 
 | Requirement | Canonical authority | Implementation and release evidence | Migration | Production and verification | Remaining blocker |
 |---|---|---|---|---|---|
