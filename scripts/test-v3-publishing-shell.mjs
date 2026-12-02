@@ -98,7 +98,7 @@ test('the real Me template retains the profile and removes fabricated local post
 
 test('creator opportunities render canonical counts, range comparisons and unavailable states',async()=>{
  const requests=[];
- const h=shell(async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,metrics:{snapshot:{published_minis:0,published_teaching_opportunities:2,followers:3},current:{publication_views:5},previous:{publication_views:1},series:[]}})}});
+ const h=shell(async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,metrics:{snapshot:{published_minis:0,published_teaching_opportunities:2,followers:3},current:{publication_views:5},previous:{publication_views:1},series:[],top_publications:[{title:'<script>',views:5,saves:2}],top_minis:[]}})}});
  h.go('earn');await new Promise(resolve=>setImmediate(resolve));
  const html=h.hubEarnings();
  assert.match(html,/My published Minis<\/small><strong>0/);
@@ -106,6 +106,10 @@ test('creator opportunities render canonical counts, range comparisons and unava
  assert.match(html,/Sessions hosted<\/small><strong>Unavailable/);
  assert.match(html,/Published opportunities<\/small><strong>2/);
  assert.match(html,/Publication views<\/small><strong>5<\/strong><p>Previous: 1/);
+ assert.match(html,/Top publications by recorded views/);
+ assert.ok(html.includes('&lt;script>'));
+ assert.ok(!html.includes('<script>'));
+ assert.match(html,/No eligible published content yet/);
  assert.match(requests[0],/creator-metrics\?from=/);
  h.hubAction('hub-analytics','7');await new Promise(resolve=>setImmediate(resolve));
  assert.match(h.hubEarnings(),/Selected: 7 days/);

@@ -26,3 +26,16 @@ feature flags are unchanged. No analytics data is written.
 This is a first bounded backend slice; dashboard wiring, broader metric coverage,
 full production acceptance and realistic-volume performance remain separate
 requirements. Existing no-argument RPC remains backward compatible.
+
+## Content and professional activity extension
+
+`approved_mini_comments` counts currently approved comments by their original
+creation date, never pending/hidden comments or commenter identities.
+`opportunities_published` counts currently published opportunities whose
+publication timestamp falls in the selected period; it is not applications or
+appointment attendance. The bounded top-publication list is ordered by recorded
+views, then ID; the top-Mini list by retained likes + saves + approved comments,
+then ID. Both contain only currently eligible content owned by the caller,
+at most ten items per type. Publication views include a prior-period count.
+These are separate ranking measures, not a unified popularity or conversion
+score. All values are derived from the same existing event projection.
