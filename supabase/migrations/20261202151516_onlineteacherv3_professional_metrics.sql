@@ -78,6 +78,7 @@ begin
   from public.vibe_publication_views v
   join public.vibe_publications p on p.id = v.publication_id
   where p.author_id = v_owner and p.status = 'published'
+    and v.viewer_id is not null
     and p.tags && array['vibepro_ebook','vibepro_guide','vibepro_article','vibepro_video'];
 
   select count(*) into v_saves
@@ -101,7 +102,7 @@ begin
       select jsonb_agg(jsonb_build_object(
         'id', recent.id, 'title', recent.title, 'format', recent.format,
         'status', recent.status, 'updated_at', recent.updated_at,
-        'views', (select count(*) from public.vibe_publication_views v where v.publication_id = recent.id),
+        'views', (select count(*) from public.vibe_publication_views v where v.publication_id = recent.id and v.viewer_id is not null),
         'saves', (select count(*) from public.vibe_workspace_items w
           where w.publication_id = recent.id and w.item_type = 'publication_save')
       ) order by recent.updated_at desc)
