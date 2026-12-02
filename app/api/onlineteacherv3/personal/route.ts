@@ -41,7 +41,7 @@ export async function GET() {
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
 
-    const [saved, miniSaved, reading, notifications, profile, activity, resources, history] = await Promise.all([
+    const [saved, miniSaved, reading, notifications, profile, activity, resources, history, vibeChatPush] = await Promise.all([
       client.rpc('get_saved_publications', { limit_input: 100 }),
       readPublishing(client, new URLSearchParams('action=saved&kind=mini')),
       client.rpc('get_continue_reading', { limit_input: 100 }),
@@ -55,6 +55,7 @@ export async function GET() {
         .select('id,title,description,source_type,publication_id,chapter_id,grade,subject,status,visibility,updated_at')
         .eq('created_by', account.id).order('updated_at', { ascending: false }).limit(50),
       client.rpc.call(client, 'get_v3_personal_reading_history', { limit_input: 50 }),
+      client.rpc('vibechat_notification_preferences', {}),
     ])
     // The canonical Live RPC returns only ended sessions the caller hosted or
     // attended through an eligible, explicitly linked learner identity. Keep
@@ -67,9 +68,10 @@ export async function GET() {
     const historyValue = history.data && typeof history.data === 'object' && !Array.isArray(history.data)
       ? history.data as { ok?: unknown; stats?: unknown; last_visited?: unknown }
       : null
-    if (saved.error || reading.error || notifications.error || profile.error || activity.error || resources.error || history.error ||
+    if (saved.error || reading.error || notifications.error || profile.error || activity.error || resources.error || history.error || vibeChatPush.error ||
         !savedItems || !readingItems || !historyValue || historyValue.ok !== true)
       return fail('Your personal workspace is temporarily unavailable.', 503)
+    if (typeof vibeChatPush.data !== 'boolean') return fail('Your notification preferences are temporarily unavailable.', 503)
     const liveResults = [hostedSessions, attendedSessions]
     if (liveResults.some(result => result.error && result.error.code !== '42501'))
       return fail('Your session history is temporarily unavailable.', 503)
@@ -113,6 +115,7 @@ export async function GET() {
       activity: readingActivity, sessions: sessionHistory, resources: resources.data ?? [],
       readingStats: historyValue.stats ?? null, lastVisited: historyValue.last_visited ?? null,
       notifications: notifications.data ?? [], unreadCount: (notifications.data ?? []).filter(n => !n.is_read).length,
+      vibeChatPush: vibeChatPush.data,
       preferences: profile.data?.account_preferences ?? {}, notificationPreferences: profile.data?.notification_prefs ?? {} })
   } catch { return fail('Your personal workspace is temporarily unavailable.', 503) }
 }
@@ -188,6 +191,13 @@ export async function POST(req: NextRequest) {
         .eq('user_id', account.id).eq('is_read', false).is('deleted_at', null)
       if (error) return fail('Notifications could not be updated. Try again.', 409)
       return reply({ ok: true })
+    }
+
+    if (body.action === 'vibechat-push-preferences') {
+      if (typeof body.enabled !== 'boolean') return fail('Invalid VibeChat notification preference.')
+      const { data, error } = await client.rpc('vibechat_notification_preferences', { p_enabled: body.enabled })
+      if (error || data !== body.enabled) return fail('VibeChat push preferences could not be saved. Try again.', 409)
+      return reply({ ok: true, enabled: data })
     }
 
     if (body.action === 'preferences') {
