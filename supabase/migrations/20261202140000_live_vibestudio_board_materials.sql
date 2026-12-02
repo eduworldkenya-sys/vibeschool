@@ -112,7 +112,8 @@ BEGIN
    insert into vibe_live.teacher_materials(id,owner_id,title,revision,deck,board_pages)
      values(material_id,caller,material_title,expected_revision+1,p_payload->'slides',coalesce(p_payload->'boardPages','[]'::jsonb))
      on conflict(id) do update set title=excluded.title,revision=excluded.revision,deck=excluded.deck,
-       board_pages=excluded.board_pages,updated_at=clock_timestamp()
+       board_pages=case when p_payload ? 'boardPages' then excluded.board_pages else vibe_live.teacher_materials.board_pages end,
+       updated_at=clock_timestamp()
      where vibe_live.teacher_materials.owner_id=caller returning * into material_row;$b$;
   IF position(old in src)=0 THEN RAISE EXCEPTION 'Unexpected materials save contract'; END IF;
   src := replace(src,old,new);
