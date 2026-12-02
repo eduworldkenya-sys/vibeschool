@@ -22,12 +22,16 @@
   "scope": {
     "mission": [
       "lib/onlineteacherv3/creator-tools.mjs",
-      "scripts/test-v3-creator-tools.mjs"
+      "scripts/test-v3-creator-tools.mjs",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-creator-browser.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/creator-tools.mjs",
+      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-creator-tools.mjs"
     ]
   },
@@ -370,7 +374,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:04:02.028Z",
-  "updatedAt": "2026-12-02T20:10:36.852Z",
+  "updatedAt": "2026-12-02T20:20:22.176Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202200402-c43f17.ndjson",
   "activation": {
     "runtime": false,
@@ -379,7 +383,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b2e227d3c13236d5384e0e05ab1f1de29b4c5bedfe6f85837ab5df72be1f535a",
+  "lastJournalHash": "b2de31efd48f8e6f42ed1977a32d435ee1a5e3a80ceb6612a7e38dd6874699a5",
   "blocker": {
     "type": "BLOCKED_AUTHORITY",
     "reason": "At current candidate e394ac0d52fd5479d9f9590196e228f003dac524 (exact tested tree 920cbabe5e45d378b7f3018b1cd867ed5deae244), 9/9 local controller tests pass and GitHub V3 Creator Tools browser job 143744653886 passes. Latest full release build gate still pending. Actual interface binding is under unreleased #2308 lease; #2316 closeout remains open. Canonical private resource authority/quota and formats remain owned by open #2311. No overlapping mutation or production certification allowed. Retain the narrow recording-controller lease for resumption; no historical journal fabricated.",
