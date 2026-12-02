@@ -31,6 +31,28 @@ test('canonical public slide and board projection excludes private notes and for
   await assert.rejects(runStudioCommand({action:'publish_board',roomId:sid,version:2,requestId:rid,board:'bad'},invoke),/Invalid board/)
   await assert.rejects(runStudioCommand({action:'presentation_cue',roomId:sid,promptId:rid,mode:'pointer',x:1001,y:0},invoke),/Invalid version or position/)
 })
+test('V3 live activity adapter validates and delegates only canonical quiz/poll actions',async()=>{
+  const calls=[]
+  let current={id:sid,mode:'open',teacher:true,status:'active',version:4,prompt:null}
+  const invoke=async(action,room,version,payload)=>{calls.push({action,room,version,payload});if(action==='get')return current;if(action==='publish')current={...current,version:5,prompt:{id:rid,kind:payload.kind,body:payload.body,answerKey:payload.answerKey,revealed:false}};if(action==='reveal')current={...current,version:6,prompt:{...current.prompt,revealed:true}};return current}
+  const body='What is 1/2?\nA. One half\nB. One quarter'
+  await assert.rejects(runStudioCommand({action:'activity_start',roomId:sid,version:4,requestId:rid,kind:'quiz',body,answerKey:'C. Other'},invoke),/correct quiz option/)
+  assert.equal(calls.filter(x=>x.action==='publish').length,0)
+  const launched=await runStudioCommand({action:'activity_start',roomId:sid,version:4,requestId:rid,kind:'quiz',body,answerKey:'A. One half'},invoke)
+  assert.equal(calls.at(-1).action,'publish')
+  assert.equal(calls.at(-1).payload.host,true)
+  assert.equal(calls.at(-1).payload.kind,'quiz')
+  assert.equal(launched.prompt.kind,'quiz')
+  calls.length=0
+  await runStudioCommand({action:'activity_get',roomId:sid},invoke)
+  assert.equal(calls.map(x=>x.action).join(','),'get')
+  calls.length=0
+  const closed=await runStudioCommand({action:'activity_end',roomId:sid,version:5},invoke)
+  assert.equal(calls.at(-1).action,'reveal')
+  assert.equal(closed.prompt.kind,'quiz')
+  await assert.rejects(runStudioCommand({action:'activity_start',roomId:sid,version:4,requestId:rid,kind:'poll',body:'Question\nA. Yes\nB. No',answerKey:'A. Yes'},invoke),/Polls do not have a correct answer/)
+  await assert.rejects(runStudioCommand({action:'activity_start',roomId:sid,version:4,requestId:rid,kind:'quiz',body:'Question\nA. Yes',answerKey:'A. Yes'},invoke),/at least two options/)
+})
 test('actual canonical SQL: V3 host saves and reloads a private draft, publishes to a separate Viber, controls cue and blank',async()=>{
   const {db,rpc,id,teacher,solo,outsider}=await createLiveFixture({learning:true,publicStudio:true})
   try{
@@ -66,6 +88,31 @@ test('actual canonical SQL: V3 host saves and reloads a private draft, publishes
     assert.equal((await rpc(solo,'get',roomId,null,{},null)).prompt.body,board)
     assert.equal((await rpc(solo,'get',roomId,null,{},null)).presentationBlank,false)
     await assert.rejects(runStudioCommand({action:'get',roomId},transport(outsider)),/Open classroom access|required|not_authorized|join_required/)
+  }finally{await db.close()}
+})
+
+test('V3 activity start, response results and close use canonical room state and isolate outsiders',async()=>{
+  const {db,rpc,id,teacher,solo,outsider}=await createLiveFixture({learning:true,publicStudio:true})
+  try{
+    const transport=who=>(action,room,version,payload)=>rpc(who,action,room,version,payload,null)
+    const host=transport(teacher)
+    let room=await runStudioCommand({action:'start',title:'Live quiz'},host)
+    const roomId=room.id
+    await rpc(solo,'wait_request',roomId,null,{},null)
+    await rpc(teacher,'wait_decide',roomId,null,{host:true,studentId:id(33),admit:true},null)
+    await rpc(solo,'join',roomId,null,{},null)
+    room=await runStudioCommand({action:'get',roomId},host)
+    const body='What is 1/2?\nA. One half\nB. One quarter'
+    let activity=await runStudioCommand({action:'activity_start',roomId,version:room.version,requestId:rid,kind:'quiz',body,answerKey:'A. One half'},host)
+    assert.equal(activity.prompt.kind,'quiz')
+    const learner=await rpc(solo,'get',roomId,null,{},null)
+    await rpc(solo,'answer',roomId,learner.version,{promptId:learner.prompt.id,body:'B. One quarter'},null)
+    room=await runStudioCommand({action:'activity_get',roomId},host)
+    assert.equal(room.participants.filter(p=>p.answer==='B. One quarter').length,1)
+    activity=await runStudioCommand({action:'activity_end',roomId,version:room.version},host)
+    assert.equal(activity.prompt.revealed,true)
+    assert.equal(activity.prompt.answerKey,'A. One half')
+    await assert.rejects(runStudioCommand({action:'activity_get',roomId},transport(outsider)),/Open classroom access|required|not_authorized|join_required/)
   }finally{await db.close()}
 })
 
