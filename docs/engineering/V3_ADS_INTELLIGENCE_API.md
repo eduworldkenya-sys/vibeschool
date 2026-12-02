@@ -1,7 +1,6 @@
 # VibeSchool Pro — Ads and discovery API
 
-Backend-only integration. No change to approved HTML, no delivery, no payments,
-no advertising scheduler, no activation of behavioural profiling.
+The image-backed VibeAds pilot extends the canonical management contract. The approved HTML is unchanged; delivery remains default-off until commissioned. No payments, advertising scheduler or behavioural profiling.
 
 ## Common
 
@@ -75,3 +74,9 @@ Do not substitute a simplified profile table or bypass the default-off flag.
 Apply only reviewed exact migrations after release gates and verify the actual
 production schema, RPC grants and two-account negative paths. Synthetic
 PGlite tests are not signed-in production evidence.
+
+## Image-backed free pilot (Issue #2276)
+
+Authenticated same-origin multipart POST to /api/onlineteacherv3/ads accepts a JSON campaign field (action create/edit, title, advertiser, body, phone, CTA, start/end ISO timestamps, explicit permission confirmation) and JPEG/PNG/WebP image up to 3 MB. The server decodes, bounds and re-encodes to JPEG in private vibeads-creatives storage. Edits can retain their original image. Existing text-only management clients are compatible but their creatives are not deliverable. Old/unreferenced private assets need a later retention cleanup; they are not available to viewers.
+
+GET ?view=review and JSON action review use active HQ founder authority, explicit review confirmation, canonical moderation and an atomic HQ audit entry. GET ?view=feed returns only limited approved, scheduled, active-owner, existing-image campaigns to verified-adult V3 viewers, when VIBE_ADS_DELIVERY_ENABLED=true is explicitly commissioned. GET ?view=image&id=...&scope=own|review|feed independently rechecks ownership, founder review or eligible delivery on every request. No public bucket or arbitrary media path. JSON actions hide/report store only viewer-controlled suppression/feedback; no impression tracking or behavioural ranking. WhatsApp uses a validated international telephone number and a clearly labelled advertisement card. No payment or automatic approval. Disable the server flag to stop delivery; pause/cancel remain available. No production activation or advertiser consent inferred from CI.
