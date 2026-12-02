@@ -60,5 +60,8 @@ finally{
  console.log(JSON.stringify(report,null,2))
 }
 const failed=results.filter(x=>x.status!=='PASS')
-if(failed.length && !process.argv.includes('--report-only')) process.exitCode=1
-if(results.some(x=>x.status==='BLOCKED'))process.exitCode=1
+// Diagnostic CI allows only the two precisely reproduced P0 failures tracked
+// under #2319. Any new failure (including safeguards or positive control) fails CI.
+const known=new Set(['universal.profile-only.admission','universal.teacher-as-viber.admission'])
+const unexpected=failed.filter(x=>x.status!=='FAIL'||!known.has(x.id)||x.error!=='live_not_authorized')
+if(failed.length && (!process.argv.includes('--report-only')||unexpected.length)) process.exitCode=1
