@@ -40,17 +40,46 @@ export async function GET() {
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.', 401)
 
-    const [saved, reading, notifications, profile] = await Promise.all([
+    const [saved, reading, notifications, profile, activity, resources] = await Promise.all([
       client.rpc('get_saved_publications', { limit_input: 100 }),
       client.rpc('get_continue_reading', { limit_input: 100 }),
       client.from('notifications').select('id,title,body,type,related_id,is_read,created_at')
         .eq('user_id', account.id).is('deleted_at', null).order('created_at', { ascending: false }).limit(100),
       client.from('profiles').select('account_preferences,notification_prefs').eq('id', account.id).maybeSingle(),
+      client.from('vibe_reading_sessions')
+        .select('id,publication_id,chapter_id,started_at,last_active_at,ended_at,active_seconds,max_progress_percent,completed_at')
+        .eq('viewer_id', account.id).order('last_active_at', { ascending: false }).limit(50),
+      client.from('learning_resources')
+        .select('id,title,description,source_type,publication_id,chapter_id,grade,subject,status,visibility,updated_at')
+        .eq('created_by', account.id).order('updated_at', { ascending: false }).limit(50),
     ])
     const savedItems = rpcItems(saved.data), readingItems = rpcItems(reading.data)
-    if (saved.error || reading.error || notifications.error || profile.error || !savedItems || !readingItems)
+    if (saved.error || reading.error || notifications.error || profile.error || activity.error || resources.error || !savedItems || !readingItems)
       return fail('Your personal workspace is temporarily unavailable.', 503)
+
+    const sessions = activity.data ?? []
+    const publicationIds = [...new Set(sessions.map(item => item.publication_id))]
+    const chapterIds = [...new Set(sessions.map(item => item.chapter_id))]
+    const [publicationResult, chapterResult] = await Promise.all([
+      client.from('vibe_publications').select('id,title,cover_url,format,status').in('id', publicationIds).eq('status', 'published'),
+      client.from('vibe_chapters').select('id,title,number,publication_id,status').in('id', chapterIds).eq('status', 'published'),
+    ])
+    if (publicationResult.error || chapterResult.error)
+      return fail('Your reading history is temporarily unavailable.', 503)
+
+    type PublicationMetadata = Pick<Database['public']['Tables']['vibe_publications']['Row'], 'id' | 'title' | 'cover_url' | 'format' | 'status'>
+    type ChapterMetadata = Pick<Database['public']['Tables']['vibe_chapters']['Row'], 'id' | 'title' | 'number' | 'publication_id' | 'status'>
+    const publicationById = new Map<string, PublicationMetadata>(
+      (publicationResult.data ?? []).map((item): [string, PublicationMetadata] => [item.id, item]),
+    )
+    const chapterById = new Map<string, ChapterMetadata>(
+      (chapterResult.data ?? []).map((item): [string, ChapterMetadata] => [item.id, item]),
+    )
+    const readingActivity = sessions.filter(item => publicationById.has(item.publication_id) && chapterById.has(item.chapter_id))
+      .map(item => ({ ...item, publication: publicationById.get(item.publication_id), chapter: chapterById.get(item.chapter_id) }))
+
     return reply({ ok: true, saved: savedItems, reading: readingItems,
+      activity: readingActivity, resources: resources.data ?? [],
       notifications: notifications.data ?? [], unreadCount: (notifications.data ?? []).filter(n => !n.is_read).length,
       preferences: profile.data?.account_preferences ?? {}, notificationPreferences: profile.data?.notification_prefs ?? {} })
   } catch { return fail('Your personal workspace is temporarily unavailable.', 503) }
