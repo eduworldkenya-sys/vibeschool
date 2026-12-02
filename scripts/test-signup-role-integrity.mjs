@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as joinRouting from '../lib/live/v3-join-route.mjs'
 
 const callback = readFileSync('app/auth/callback/route.ts', 'utf8')
 const migration = readFileSync('supabase/migrations/20261112091500_auth_new_user_role_integrity.sql', 'utf8')
@@ -14,7 +15,7 @@ assert.match(callback, /signup_role_conflict[\s\S]*?supabase\.auth\.signOut\(\)[
 const code = ts.transpileModule(callback, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const dashboards = { teacher: '/teacher/pulse', student: '/student', parent: '/parent', admin: '/admin' }
 
-async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' }) {
+async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false }) {
   let role = actualRole
   let signedOut = 0
   let claims = 0
@@ -22,7 +23,7 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' })
   const client = {
     auth: {
       exchangeCodeForSession: async () => ({ error: null }),
-      getUser: async () => ({ data: { user: { id: 'fixture-user', email: 'learner@example.test' } }, error: null }),
+      getUser: async () => ({ data: { user: { id: 'fixture-user', email: 'learner@example.test', ...(verifiedGoogle ? { email_confirmed_at: '2026-12-01T00:00:00Z', identities: [{ provider: 'google', identity_data: { email: 'learner@example.test', email_verified: true } }] } : {}) } }, error: null }),
       signOut: async () => { signedOut++; return { error: null } },
     },
     rpc: async (name, args) => {
@@ -50,12 +51,14 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' })
       'next/headers': { cookies: () => ({ getAll: () => [], set: () => {} }) },
       '@/lib/auth-routing': { AUTH_DASHBOARDS: dashboards, safeInternalPath: path => path?.startsWith('/') && !path.startsWith('//') ? path : null, roleCanVisit: (r, path) => !['/student', '/teacher', '/parent', '/admin'].some(prefix => path.startsWith(prefix)) || path.startsWith('/' + r) },
       '@/lib/identity/features': { unifiedIdentityEnabled: false },
+      '@/lib/live/v3-join-route.mjs': joinRouting,
     })[name] ?? (() => { throw Error('Unexpected import: ' + name) })(),
   })
   const url = new URL('https://vibeschool.co.ke/auth/callback')
   url.searchParams.set('code', 'fixture-code')
   url.searchParams.set('intent', intent)
   if (requestedRole) url.searchParams.set('role', requestedRole)
+  if (next) url.searchParams.set('next', next)
   url.searchParams.set('flow', 'test-flow')
   const response = await exports.GET({ nextUrl: url })
   return { path: new URL(response.url).pathname + new URL(response.url).search, signedOut, claims, onboardingCalls }
@@ -87,6 +90,24 @@ assert.equal(unclaimed.claims, 0)
 const newTeacher = await journey({ intent: 'signup', requestedRole: 'teacher', actualRole: null, reasonCode: 'ROLE_UNCLAIMED' })
 assert.equal(newTeacher.path, '/teacher/pulse')
 assert.equal(newTeacher.claims, 1)
+
+// Standalone V3 joining continues through Google without granting a school role.
+const room='00000000-0000-4000-8000-000000000001'
+const joinPath='/onlineteacherv3/join?room='+room
+for(const next of [joinPath,'/onlineteacherv1/join?room='+room]){
+  const online=await journey({intent:'signin',actualRole:null,reasonCode:'ROLE_UNCLAIMED',next,verifiedGoogle:true})
+  assert.equal(online.path,joinPath)
+  assert.equal(online.signedOut,0)
+  assert.equal(online.claims,0)
+  assert.equal(online.onboardingCalls,0)
+}
+const unverified=await journey({intent:'signin',actualRole:'teacher',next:joinPath})
+assert.equal(unverified.path,joinPath)
+assert.equal(unverified.signedOut,1)
+assert.equal(unverified.claims,0)
+const foreign=await journey({intent:'signin',actualRole:'teacher',next:'https://example.invalid'+joinPath,verifiedGoogle:true})
+assert.equal(foreign.path,'/teacher/pulse')
+assert.equal(foreign.claims,0)
 
 // The generic sign-in entry must preserve the learner/parent role for protected
 // deep links, rather than silently sending every visitor to the teacher form.

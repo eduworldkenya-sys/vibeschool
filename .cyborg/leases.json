@@ -634,6 +634,7 @@
       "lib/live/v3-join-route.mjs",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
       "scripts/test-vibeclass-universal-account-contract.mjs",
