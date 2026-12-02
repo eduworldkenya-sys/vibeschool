@@ -31,22 +31,12 @@
       "scripts/test-v3-ads-shell.mjs",
       "lib/onlineteacherv3/ads-contract.ts",
       "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql",
-      "config/service-role-boundaries.json"
+      "config/service-role-boundaries.json",
+      "supabase/migrations/20261202083436_vibeads_image_delivery_pilot.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-ads-intelligence.yml",
-      "app/api/onlineteacherv3/ads",
-      "config/service-role-boundaries.json",
-      "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
-      "lib/onlineteacherv3/ads-contract.ts",
-      "lib/onlineteacherv3/ads-shell-binding.js",
-      "lib/onlineteacherv3/creator-shell-source.ts",
-      "scripts/test-v3-ads-intelligence.mjs",
-      "scripts/test-v3-ads-shell.mjs",
-      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -366,10 +356,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:06:34.514Z",
-  "updatedAt": "2026-12-02T08:18:59.048Z",
+  "updatedAt": "2026-12-02T08:35:45.852Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202080634-805abe.ndjson",
   "activation": {
     "runtime": false,
@@ -378,5 +368,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "43295a9c066b5d25aa8208bb7919c254d792799e6341a7d7f6cee6faba661390"
+  "lastJournalHash": "f94f4a2481dde951fe73c54b7ae739d4ca9e43d1098f78b4264713c9e6a8a41c",
+  "blocker": {
+    "type": "BLOCKED_OWNER",
+    "reason": "Implementation PR #2279 exact head d35a06967ce6580e4e27c7322a0c6ca8af288a2a passed 28/28 CI; merged b40cc88157a58e3fe898e5702c768e6379de8c04. Production migration applied as 20261202083436; repository SQL MD5 58b74130570ed2e58f878367c5d8079d equals stored production migration. RLS and RPC grants verified; private image bucket; null-viewer delivery empty. Zero adult clearances, zero campaigns. Advertiser permission and independent adult clearance not evidenced. Production deployment was BUILDING when checked; signed-in publication and lifecycle verification remain unavailable. Do not enable delivery until these gates are met. Release merged code scope only; do not claim mission COMPLETE.",
+    "createdAt": "2026-12-02T08:35:45.743Z"
+  }
 }

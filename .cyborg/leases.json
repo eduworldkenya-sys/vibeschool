@@ -283,9 +283,11 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "scripts/test-v3-ads-intelligence.mjs",
       "scripts/test-v3-ads-shell.mjs",
-      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql"
+      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql",
+      "supabase/migrations/20261202083436_vibeads_image_delivery_pilot.sql"
     ],
     "acquiredAt": "2026-12-02T08:06:42.157Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-02T08:35:45.850Z",
+    "releaseReason": "explicit-release"
   }
 ]
