@@ -104,8 +104,19 @@ try {
  const hide=(who,id,reason=null,role='service_role')=>call(null,'select public.vibeads_pilot_hide($1,$2,$3) as out',[who,id,reason],role)
  await db.query("insert into public.hq_human_members values($1,'founder','active',null)",[b])
  const asset=a+'/'+x+'.jpg'
- const pilotCreative={version:1,advertiser:'Example advertiser',body:'Request a quotation',phone:'254700000001',cta:'Contact',imagePath:asset}
- const pilot=await manage(a,'create',null,{...payload,title:'Real advertiser',creative:JSON.stringify(pilotCreative)})
+ const pilotCreative={version:1,permissionConfirmed:true,advertiser:'Example advertiser',body:'Request a quotation',phone:'254700000001',cta:'Contact',imagePath:asset}
+ const pilotPayload={...payload,title:'Real advertiser',creative:JSON.stringify(pilotCreative)}
+ const createPilot=(who,request,p=pilotPayload,role='authenticated')=>call(who,'select public.vibeads_pilot_create($1,$2::jsonb) as out',[request,JSON.stringify(p)],role)
+ await assert.rejects(createPilot(a,x),/Valid image-backed campaign required/)
+ await db.query("insert into storage.objects values('vibeads-creatives',$1)",[asset])
+ const pilot=await createPilot(a,x)
+ assert.equal((await createPilot(a,x)).id,pilot.id)
+ await assert.rejects(createPilot(a,x,{...pilotPayload,title:'Different request'}),/Campaign request already used/)
+ await assert.rejects(createPilot(b,x),/Valid image-backed campaign required/)
+ await assert.rejects(createPilot(unverified,x),/Verified adult advertiser required/)
+ await assert.rejects(createPilot(null,x,pilotPayload,'anon'),/permission denied/)
+ await assert.rejects(createPilot(a,x,{...pilotPayload,creative:JSON.stringify({...pilotCreative,permissionConfirmed:false})}),/Valid image-backed campaign required/)
+ await db.query('delete from storage.objects where name=$1',[asset])
  assert.deepEqual(await feed(b),[])
  await manage(a,'submit',pilot.id)
  await assert.rejects(pilotReview(a,pilot.id),/Founder authority required/)
@@ -114,6 +125,8 @@ try {
  await db.query("insert into storage.objects values('vibeads-creatives',$1)",[asset])
  assert.equal(await pilotReview(b,pilot.id),true)
  assert.equal((await feed(b))[0].id,pilot.id)
+ await db.query('update public.mini_creator_clearances set revoked_at=now() where profile_id=$1',[a]);assert.deepEqual(await feed(b),[])
+ await db.query('update public.mini_creator_clearances set revoked_at=null where profile_id=$1',[a])
  assert.equal((await feed(b,pilot.id))[0].creative.phone,'254700000001')
  for(const actor of [minor,unverified,underage,null])assert.deepEqual(await feed(actor),[])
  await assert.rejects(feed(b,null,'authenticated'),/permission denied/)

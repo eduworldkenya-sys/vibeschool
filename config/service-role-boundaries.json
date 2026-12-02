@@ -211,6 +211,24 @@
         "authorityError?.code === '54000'",
         "admin.auth.admin.updateUserById(childAuthUserId, { password })"
       ]
+    },
+    "app/api/onlineteacherv3/ads/route.ts": {
+      "authority": "verified_session_account_and_same_origin_mutation; canonical campaign owner; adult-only commissioned delivery; active founder review; private immutable image projection",
+      "requiredEvidence": [
+        "db.auth.getUser()",
+        "X-Vibe-Account",
+        "req.headers.get('origin')!==req.nextUrl.origin",
+        "VIBE_ADS_DELIVERY_ENABLED==='true'",
+        "vibeads_pilot_delivery",
+        "mini_verified_adult",
+        "row.owner_id!==owner",
+        "vibeads_manage",
+        "vibeads_pilot_create",
+        "founder(admin,user.id)",
+        "vibeads_pilot_review",
+        "scope==='own'",
+        "upsert:false"
+      ]
     }
   }
 }

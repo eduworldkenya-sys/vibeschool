@@ -83,6 +83,8 @@ async function saveImageCampaign(req:NextRequest,db:Awaited<ReturnType<typeof id
  if(!input||!['create','edit'].includes(String(input.action)))return reply({error:'Invalid campaign action'},400)
  const editing=input.action==='edit',id=editing&&typeof input.id==='string'&&AD_UUID.test(input.id)?input.id:null
  if(editing&&!id)return reply({error:'Invalid campaign'},400)
+ const requestId=!editing&&typeof input.requestId==='string'&&AD_UUID.test(input.requestId)?input.requestId.toLowerCase():null
+ if(!editing&&!requestId)return reply({error:'Invalid campaign request'},400)
  const adult=await db.rpc('mini_verified_adult',{p_user:owner})
  if(adult.error||adult.data!==true)return reply({error:'Verified adult advertiser account required'},403)
  let oldPath:string|null=null
@@ -90,13 +92,14 @@ async function saveImageCampaign(req:NextRequest,db:Awaited<ReturnType<typeof id
   const current=await db.rpc('vibeads_manage',{p_action:'get',p_id:id})
   const row=adRows([current.data])[0]
   if(current.error||!row||row.owner_id!==owner)return reply({error:'Campaign unavailable'},403)
+  if(!row.pilot_request_id)return reply({error:'Create a new image-backed campaign for this legacy promotion'},400)
   if(!['draft','rejected','approved','paused'].includes(row.status||''))return reply({error:'Campaign cannot be edited'},400)
   oldPath=adCreative(row.creative,owner)?.imagePath||null
  }
  const hasImage=image instanceof File&&image.size>0
  if(!hasImage&&!oldPath)return reply({error:'Select an image'},400)
  if(hasImage&&(!['image/jpeg','image/png','image/webp'].includes(image.type)||image.size>AD_MAX_IMAGE))return reply({error:'Choose JPEG, PNG or WebP up to 3 MB'},400)
- const path=hasImage?owner+'/'+randomUUID()+'.jpg':oldPath!
+ const path=hasImage?owner+'/'+(editing?randomUUID():requestId)+'.jpg':oldPath!
  const payload=adInput(input,owner,path)
  if(!payload)return reply({error:'Complete campaign details, dates and permission confirmation'},400)
  const admin=service()
@@ -110,9 +113,15 @@ async function saveImageCampaign(req:NextRequest,db:Awaited<ReturnType<typeof id
    if(!clean.length||clean.length>AD_MAX_IMAGE)return reply({error:'Image too large'},413)
   }catch{return reply({error:'Invalid image'},400)}
   const {error}=await admin.storage.from(AD_BUCKET).upload(path,clean,{contentType:'image/jpeg',upsert:false})
-  if(error)return reply({error:'Image upload failed'},503)
+  if(error){
+   if(editing)return reply({error:'Image upload failed'},503)
+   // An earlier attempt may have uploaded the same immutable request asset.
+   const previous=await admin.storage.from(AD_BUCKET).download(path)
+   if(previous.error||!previous.data||previous.data.size>AD_MAX_IMAGE)return reply({error:'Image upload failed'},503)
+   if(!Buffer.from(await previous.data.arrayBuffer()).equals(clean))return reply({error:'This request already has a different image. Open a new campaign.'},409)
+  }
  }
- const {data,error}=await db.rpc('vibeads_manage',{p_action:editing?'edit':'create',p_id:id,p_payload:payload})
+ const {data,error}=editing?await db.rpc('vibeads_manage',{p_action:'edit',p_id:id,p_payload:payload}):await db.rpc('vibeads_pilot_create',{p_request_id:requestId,p_payload:payload})
  // Never delete an uploaded object on an ambiguous response: the write may
  // have committed. Unreferenced private files are not deliverable.
  if(error)return reply({error:'Campaign operation denied'},error.code==='42501'?403:400)

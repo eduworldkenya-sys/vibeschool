@@ -30,13 +30,15 @@
       "scripts/test-v3-ads-intelligence.mjs",
       "scripts/test-v3-ads-shell.mjs",
       "lib/onlineteacherv3/ads-contract.ts",
-      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql"
+      "supabase/migrations/20261202080734_vibeads_image_delivery_pilot.sql",
+      "config/service-role-boundaries.json"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-ads-intelligence.yml",
       "app/api/onlineteacherv3/ads",
+      "config/service-role-boundaries.json",
       "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
       "lib/onlineteacherv3/ads-contract.ts",
       "lib/onlineteacherv3/ads-shell-binding.js",
@@ -367,7 +369,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:06:34.514Z",
-  "updatedAt": "2026-12-02T08:08:07.680Z",
+  "updatedAt": "2026-12-02T08:18:59.048Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202080634-805abe.ndjson",
   "activation": {
     "runtime": false,
@@ -376,5 +378,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "8b1d2f118f37f024aff1e11ee4c9ff19b07fa93b2c37b81162cbebb0278d5315"
+  "lastJournalHash": "43295a9c066b5d25aa8208bb7919c254d792799e6341a7d7f6cee6faba661390"
 }
