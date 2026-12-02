@@ -349,7 +349,7 @@
   "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:26:48.461Z",
-  "updatedAt": "2026-12-02T20:48:33.964Z",
+  "updatedAt": "2026-12-02T21:28:56.448Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
   "activation": {
     "runtime": false,
@@ -358,10 +358,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a1f75556bcf3ef06bc38d389c12429bd0f17265cd54f11d40381055faa428207",
+  "lastJournalHash": "cd52913b201962e3e1f9c27f4167f90d5c6ae6327765590bd3b791c9762e1272",
   "blocker": {
     "type": "BLOCKED_ACCESS",
-    "reason": "Personal Workspace implementation is present on main through #2294. Signed-in teacher persistence, refresh and cross-device acceptance require an authorized account. The implementation mutation lease has no remaining edits under this mission.",
-    "createdAt": "2026-12-02T20:48:33.883Z"
+    "reason": "Personal Workspace implementation is present on main through #2294. Signed-in teacher persistence, refresh and cross-device acceptance require an authorized account. The implementation mutation lease has no remaining edits in this scope.",
+    "createdAt": "2026-12-02T21:28:56.348Z"
   }
 }

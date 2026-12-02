@@ -308,7 +308,7 @@
       "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql"
     ],
     "acquiredAt": "2026-12-02T08:27:08.277Z",
-    "releasedAt": "2026-12-02T20:48:33.960Z",
+    "releasedAt": "2026-12-02T21:28:56.445Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T09:33:46.687Z",
@@ -363,7 +363,7 @@
       "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
     ],
     "acquiredAt": "2026-12-02T09:33:47.232Z",
-    "releasedAt": "2026-12-02T20:48:34.076Z",
+    "releasedAt": "2026-12-02T21:28:56.569Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T17:51:58.055Z",
@@ -501,6 +501,35 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261202205920-a3cfc0",
+    "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
+    "paths": [
+      ".github/control-plane/policy.json",
+      ".github/workflows/agent-governance.yml",
+      "AGENTS.md",
+      "docs/ai-governance",
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T20:59:20.398Z",
+    "releasedAt": "2026-12-02T21:01:51.622Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202205920-a3cfc0",
+    "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
+    "paths": [
+      "AGENTS.md",
+      "docs/ai-governance",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-02T21:11:12.698Z",
+    "releasedAt": "2026-12-02T21:11:25.210Z",
+    "releaseReason": "explicit-release"
+  },
+  {
     "missionId": "CYBORG-20261202104109-2c14fb",
     "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
     "paths": [
@@ -557,6 +586,19 @@
     ],
     "acquiredAt": "2026-12-02T20:52:40.481Z",
     "releasedAt": "2026-12-02T20:52:40.586Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261202104109-2c14fb",
+    "runId": "51bd9338-a71b-41e0-afeb-5046631203c1",
+    "paths": [
+      ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
+      ".cyborg/leases.json",
+      ".cyborg/missions/CYBORG-20261202104109-2c14fb.json",
+      "docs/engineering/onlineteacherv3-p0-completion-register.md"
+    ],
+    "acquiredAt": "2026-12-02T21:28:56.658Z",
+    "releasedAt": "2026-12-02T21:28:57.319Z",
     "releaseReason": "explicit-release"
   }
 ]

@@ -29,5 +29,54 @@
     "TELEMETRY": ["telemetry", "analytics", "observability", "metric", "event"],
     "PAYMENTS": ["mpesa", "payment", "daraja", "wallet", "finance"],
     "CI": [".github/workflows/", ".github/actions/", ".github/control-plane/", "engineering_control_plane", "ci/"]
+  },
+  "cyborg_release": {
+    "documentation": [
+      "docs/",
+      "README"
+    ],
+    "standard": [
+      "app/",
+      "components/",
+      "lib/",
+      "src/",
+      "docs/"
+    ],
+    "protectedPrefixes": [
+      ".cyborg/",
+      ".github/",
+      "docs/ai-governance/",
+      "scripts/",
+      "supabase/",
+      "app/api/",
+      "src/app/api/",
+      "lib/server/",
+      "src/lib/server/"
+    ],
+    "protectedNames": [
+      "agents.md",
+      "credential",
+      "secret",
+      "webhook",
+      "admin",
+      "access",
+      "session",
+      "supabase",
+      "publish",
+      "scheduler",
+      "runtime",
+      "database",
+      "release",
+      "governance",
+      "deployment",
+      "service-role",
+      "privilege",
+      "token",
+      "billing",
+      "permission",
+      "tenant",
+      "migration",
+      "cyborg"
+    ]
   }
 }

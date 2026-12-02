@@ -45,7 +45,8 @@
       "state": "PASS",
       "minimumEvidenceGrade": "E1",
       "evidenceIds": [
-        "944af5f8-1664-4d31-947d-bcbe56ffbde9"
+        "944af5f8-1664-4d31-947d-bcbe56ffbde9",
+        "75762ebf-8f18-4fea-88f7-dfc6f45ef885"
       ],
       "dependencies": [],
       "negativePaths": []
@@ -366,6 +367,20 @@
       "result": "PASS",
       "grade": "E1",
       "source": "origin/main 5c78be2776d7ee8afc33d1ca975439546b2db507, PRs #2304/#2301/#2316 and issue #2319"
+    },
+    {
+      "id": "75762ebf-8f18-4fea-88f7-dfc6f45ef885",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-02T21:28:57.176Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R01-repository_truth",
+      "kind": "git",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Current main 28c341d8039b5dc0df5f89286dc298191725e3a6, PRs #2304/#2301/#2320, production deployments 8238803025 and 8225745264; original #2320 journal and two released lease rows retained"
     }
   ],
   "contradictions": [],
@@ -376,7 +391,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T10:41:09.663Z",
-  "updatedAt": "2026-12-02T20:52:40.590Z",
+  "updatedAt": "2026-12-02T21:28:57.322Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202104109-2c14fb.ndjson",
   "activation": {
     "runtime": false,
@@ -385,10 +400,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "407efd94dad3f78974f4498ec1862c6dce5ed478b5710b92607f26218233ddab",
+  "lastJournalHash": "21e99406beb28c222e95e06178e0a613eeeb71d066435b6d368dc39bbac3c10d",
   "blocker": {
     "type": "BLOCKED_AUTHORITY",
-    "reason": "Governance closeout on #2304 requires exact-head provider checks, independent assurance and the coordinated release authorization. The historical production acceptance blocker remains in the journal.",
-    "createdAt": "2026-12-02T20:49:16.571Z"
+    "reason": "Canonical #2320 assessment applies to this reconciliation. Explicit releases for accepted implementation with pending authenticated validation are protected bookkeeping. The #2320 waiver has no effect on #2304. Fresh exact-head CI and the applicable assurance or owner decision are required.",
+    "createdAt": "2026-12-02T21:28:57.229Z"
   }
 }
