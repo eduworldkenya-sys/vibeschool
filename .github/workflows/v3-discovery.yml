@@ -1,0 +1,21 @@
+name: V3 Discovery
+on:
+  pull_request:
+    paths:
+      - 'app/api/onlineteacherv3/discovery/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/onlineteacherv3/discovery-shell-*'
+      - 'scripts/test-v3-discovery-shell.mjs'
+      - '.github/workflows/v3-discovery.yml'
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated discovery integration tests
+        run: node --test scripts/test-v3-discovery-shell.mjs

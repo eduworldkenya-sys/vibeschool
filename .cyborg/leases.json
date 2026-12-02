@@ -252,5 +252,19 @@
     ],
     "acquiredAt": "2026-12-02T06:22:41.446Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202064144-9f4c2f",
+    "runId": "0b03ba12-ccbd-4ab5-b97c-eca102b79fa7",
+    "paths": [
+      ".github/workflows/v3-discovery.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "lib/onlineteacherv3/discovery-shell-source.ts",
+      "scripts/test-v3-discovery-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-02T07:40:24.626Z",
+    "releasedAt": null
   }
 ]
