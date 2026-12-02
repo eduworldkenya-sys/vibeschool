@@ -55,7 +55,10 @@
       "scripts/sql/pro_vibecommunities_authorization.sql",
       "scripts/sql/pro_vibepods_authorization.sql",
       "scripts/live-classroom-test-fixture.mjs",
-      "scripts/test-vibechat-classroom-authority.mjs"
+      "scripts/test-vibechat-classroom-authority.mjs",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "scripts/test-v3-live-invite.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -77,6 +80,8 @@
       "docs/product/VIBER.md",
       "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
       "scripts/live-classroom-test-fixture.mjs",
@@ -88,6 +93,7 @@
       "scripts/test-v3-canonical-identity-db.mjs",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
+      "scripts/test-v3-live-invite.mjs",
       "scripts/test-v3-opportunity-identity-recovery.mjs",
       "scripts/test-vibechat-classroom-authority.mjs",
       "scripts/test-vibeclass-universal-account-contract.mjs",
@@ -419,7 +425,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:05:30.219Z",
-  "updatedAt": "2026-12-02T23:35:14.932Z",
+  "updatedAt": "2026-12-02T23:52:17.335Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202220530-c60c24.ndjson",
   "activation": {
     "runtime": false,
@@ -428,5 +434,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "22aa823e334f0ead4340abed59ad2f8bf560ef8dfe86db41f6b535dd434b67af"
+  "lastJournalHash": "13644965233fe699ce02f2fa35f9ffa538084df6e8e9c584a18bab9bad672c4f"
 }
