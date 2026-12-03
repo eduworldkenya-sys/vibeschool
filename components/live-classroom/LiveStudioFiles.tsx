@@ -19,15 +19,16 @@ export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<
  const ownerId=await owner(),ref={hash:await digest(file),mime}
  if(expectedOwner&&ownerId!==expectedOwner)throw Error('Account changed. File not uploaded.')
  const quota=await privateResourceQuota((action,payload)=>supabase.rpc.call(supabase,'viberesource_quota_command',{p_action:action,p_payload:payload}),'reserve',{...ref,byteSize:file.size,expectedOwner:ownerId})
- if(quota.alreadyStored){await read(ref,ownerId)}
- else {
-  const saved=await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
-  if(saved.error){
-   try{await read(ref,ownerId)}catch{throw Error('Upload interrupted. Retry the same file to recover its reservation.')}
-  }
+ const saved=quota.alreadyStored?null:await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
+ // A lost acknowledgement may still have committed immutable bytes. A successful
+ // response is also not sufficient: verify the actual stored digest and format.
+ try{await read(ref,ownerId)}catch{
+  if(saved?.error)throw Error('Upload interrupted. Retry the same file to recover its reservation.')
+  throw Error('Stored file could not be verified. Retry the same file.')
  }
  if(await owner()!==ownerId)throw Error('Account changed. Reopen the original account to recover the upload.')
- await mutatePrivateResource((action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload}),'register',{...ref,name:file.name,expectedOwner:ownerId})
+ const entry=await mutatePrivateResource((action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload}),'register',{...ref,name:file.name,expectedOwner:ownerId})
+ if(entry.hash!==ref.hash||entry.mime!==ref.mime||entry.archivedAt!==null)throw Error('File metadata could not be confirmed. Retry the same file.')
  return ref
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){

@@ -241,3 +241,25 @@ test('Studio upload embeds the canonical authenticated uploader and accepts only
  assert.equal(accept({...message,source:{}},frame,owner,origin),false)
  assert.equal(accept({...message,data:{...message.data,ownerId:'account-b'}},frame,owner,origin),false)
 })
+
+test('embedded resource uploader rejects cross-origin ancestors and confirms stored bytes before acknowledging metadata',()=>{
+ const source=readFileSync(new URL('../components/live-classroom/PrivateResourceUpload.tsx',import.meta.url),'utf8')
+ const studio=readFileSync(new URL('../components/live-classroom/LiveStudioFiles.tsx',import.meta.url),'utf8')
+ const start=source.indexOf('function isTrustedUploadFrame('),end=source.indexOf('\n/**',start)
+ assert.ok(start>=0&&end>start)
+ const check=new Function(source.slice(start,end).replace('frame:Window','frame')+';return isTrustedUploadFrame')()
+ const origin='https://example.invalid'
+ const same={location:{origin}}
+ same.parent=same;same.top=same
+ assert.equal(check(same),true)
+ const other={location:{origin:'https://other.invalid'}}
+ assert.equal(check({...same,parent:other,top:other}),false)
+ assert.equal(check({...same,parent:same,top:other}),false)
+ const hostile={get location(){throw Error('Cross-origin frame')}}
+ assert.equal(check({...same,parent:hostile}),false)
+ const uploader=studio.slice(studio.indexOf('export async function uploadStudioFile'),studio.indexOf('export async function validateStudioFiles'))
+ assert.ok(uploader.includes('await read(ref,ownerId)'))
+ assert.ok(uploader.includes("),'register'"))
+ assert.ok(uploader.indexOf('await read(ref,ownerId)')<uploader.indexOf("),'register'"))
+ assert.ok(uploader.includes('entry.hash!==ref.hash||entry.mime!==ref.mime'))
+})

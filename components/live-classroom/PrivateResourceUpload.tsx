@@ -3,6 +3,11 @@ import {useEffect,useRef,useState,type FormEvent} from 'react'
 import {supabase} from '@/lib/supabase'
 import {uploadStudioFile} from './LiveStudioFiles'
 
+function isTrustedUploadFrame(frame:Window){
+ try{return frame.parent.location.origin===frame.location.origin&&frame.top?.location.origin===frame.location.origin}
+ catch{return false}
+}
+
 /** A small same-origin surface for the approved Studio panel. It deliberately
  * reuses the existing canonical upload, digest, quota and metadata authority. */
 export function PrivateResourceUpload({ownerId}:{ownerId:string}){
@@ -10,6 +15,7 @@ export function PrivateResourceUpload({ownerId}:{ownerId:string}){
  const input=useRef<HTMLInputElement>(null),alive=useRef(false),currentOwner=useRef<string|null>(null),lock=useRef(false)
  useEffect(()=>{
   alive.current=true
+  if(!isTrustedUploadFrame(window)){setReady(false);setError('Open this uploader from VibeSchool.');return()=>{alive.current=false}}
   let changed=false
   function setAccount(id:string|null){
    if(!alive.current)return
@@ -24,7 +30,7 @@ export function PrivateResourceUpload({ownerId}:{ownerId:string}){
  },[ownerId])
  async function submit(event:FormEvent<HTMLFormElement>){
   event.preventDefault()
-  if(!file||lock.current||currentOwner.current!==ownerId)return
+  if(!file||lock.current||currentOwner.current!==ownerId||!isTrustedUploadFrame(window))return
   lock.current=true;setBusy(true);setError('');setNotice('')
   try{
    await uploadStudioFile(file,ownerId)
