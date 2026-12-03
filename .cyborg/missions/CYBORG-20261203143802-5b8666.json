@@ -27,11 +27,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-communication-acceptance.yml",
-      "scripts/test-v3-communication-browser.mjs",
-      "scripts/test-v3-communication-db.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -417,7 +413,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T14:38:02.952Z",
-  "updatedAt": "2026-12-03T17:11:05.184Z",
+  "updatedAt": "2026-12-03T17:29:47.924Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203143802-5b8666.ndjson",
   "activation": {
     "runtime": false,
@@ -426,5 +422,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e84140267f7d254feab290969d31c309767f99c29c07096ef25152f1030be6df"
+  "lastJournalHash": "414c4d1b0b2d25fa512cd3adbe4e75cbd0c2dc3304c2e69a7bd032f0b7f24729"
 }

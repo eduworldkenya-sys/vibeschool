@@ -1063,6 +1063,7 @@
       "scripts/test-v3-communication-db.mjs"
     ],
     "acquiredAt": "2026-12-03T17:11:05.181Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T17:29:47.916Z",
+    "releaseReason": "explicit-release"
   }
 ]
