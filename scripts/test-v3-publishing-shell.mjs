@@ -17,7 +17,7 @@ function shell(fetcher=async()=>({ok:true,status:200,json:async()=>({ok:true,ite
   E:x=>String(x).replaceAll('<','&lt;'),I:()=>'',D:{open:false,close(){},querySelector:()=>null},
   location:{assign:href=>h.urls.push(href)},urls:[],errors:[],toast:x=>h.errors.push(x),fetch:fetcher,renderProduct:()=>{},
   hubCreate:()=>{},hubMe:()=>'<span><strong>0</strong> Posts</span>My contentNo postsCreate:hub-create',
-  openHubItem:()=>{},hubAction:()=>false,findItem:()=>null};
+  openHubItem:()=>{},hubAction:()=>false,findItem:()=>null,go:next=>{h.route=next},actor:()=>h.user?.id||'@guest',title:a=>a,URLSearchParams};
  vm.createContext(h);vm.runInContext(code,h);return h;
 }
 test('create controls route to canonical free editors and reject unknown types',()=>{
@@ -94,4 +94,23 @@ test('the real Me template retains the profile and removes fabricated local post
  vm.runInContext('(()=>{'+code+'})()',h);
  await new Promise(r=>setImmediate(r));const markup=h.hubMe();
  assert.match(markup,/Real account/);assert.doesNotMatch(markup,/Prototype local post|\d+<\/strong> Posts/);assert.match(markup,/Manage:hub-publishing:mine/);
+});
+
+test('creator opportunities render canonical counts, range comparisons and unavailable states',async()=>{
+ const requests=[];
+ const h=shell(async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,metrics:{snapshot:{published_minis:0,published_teaching_opportunities:2,followers:3},current:{publication_views:5},previous:{publication_views:1},series:[],top_publications:[{title:'<script>',views:5,saves:2}],top_minis:[]}})}});
+ h.go('earn');await new Promise(resolve=>setImmediate(resolve));
+ const html=h.hubEarnings();
+ assert.match(html,/My published Minis<\/small><strong>0/);
+ assert.match(html,/My episodes<\/small><strong>Unavailable/);
+ assert.match(html,/Sessions hosted<\/small><strong>Unavailable/);
+ assert.match(html,/Published opportunities<\/small><strong>2/);
+ assert.match(html,/Publication views<\/small><strong>5<\/strong><p>Previous: 1/);
+ assert.match(html,/Top publications by recorded views/);
+ assert.ok(html.includes('&lt;script>'));
+ assert.ok(!html.includes('<script>'));
+ assert.match(html,/No eligible published content yet/);
+ assert.match(requests[0],/creator-metrics\?from=/);
+ h.hubAction('hub-analytics','7');await new Promise(resolve=>setImmediate(resolve));
+ assert.match(h.hubEarnings(),/Selected: 7 days/);
 });
