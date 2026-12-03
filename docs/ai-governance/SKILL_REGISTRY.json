@@ -1,5 +1,6 @@
 {
   "version": 5,
+  "releaseDecision": {"owner":"vibeschool-cyborg-executor","skill":"merge-certification-gate","entrypoint":"scripts/cyborg-certify.mjs --pull-request"},
   "mandatoryForAllAgents": true,
   "ownership": {
     "owner": "vibeschool-cyborg-executor",

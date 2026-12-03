@@ -126,6 +126,55 @@ try {
   await assert.rejects(db.query('select public.vs_ensure_my_person_identity()'), /Account unavailable/i, 'suspended accounts cannot self-repair access')
   await db.exec('reset role')
 
+  // Load the real opportunity table, owner policies, canonical predicate and
+  // RPC definitions from the historical migration; do not mock authorization.
+  const opportunities = readFileSync('supabase/migrations/20261201202239_vibezone_opportunities.sql','utf8')
+  const slice = (start,end) => {
+    const a=opportunities.indexOf(start),b=opportunities.indexOf(end)
+    assert.ok(a>=0 && b>a)
+    return opportunities.slice(a,b)
+  }
+  await db.exec('create schema private; revoke all on schema private from public,anon,authenticated;')
+  await db.exec(slice('create table if not exists public.vibezone_opportunities','-- Reuse the canonical personal workspace'))
+  await db.exec(slice('create or replace function private.vibezone_v3_account_active','create or replace function public.vibezone_list_opportunities'))
+  await db.exec(slice('create or replace function public.vibezone_create_opportunity','create or replace function public.vibezone_set_opportunity_saved'))
+  await db.exec(readFileSync('supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql','utf8'))
+  const request='20000000-0000-4000-8000-000000000001'
+  async function asAccount(id,fn){
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||''])
+    await db.exec('set role authenticated')
+    try{return await fn()}finally{await db.exec('reset role')}
+  }
+  const create=(id,requestId=request,publish=false)=>db.query("select public.vibezone_create_opportunity($1,$2,'project','Test project','Learning project','Skills',$3,$3) as id",[id,requestId,publish])
+  const draftIds=[]
+  for(const [id,role] of [[ids.google,'teacher'],[ids.email,'student'],[ids.newOther,'parent'],[ids.newGoogle,null]]){
+    await db.query('update public.profiles set role=$2 where id=$1',[id,role])
+    await asAccount(id,async()=>{
+      await db.query('select public.vs_ensure_my_person_identity()')
+      const d=await create(id)
+      draftIds.push(d.rows[0].id)
+      assert.equal((await create(id)).rows[0].id,d.rows[0].id,'request retries remain idempotent')
+      await assert.rejects(db.query('select private.vibezone_v3_account_active($1)',[id]),/permission denied/i)
+    })
+  }
+  assert.equal(new Set(draftIds).size,4)
+  await asAccount(ids.email,async()=>{
+    await assert.rejects(create(ids.google),/account required/i)
+    await assert.rejects(db.query("select public.vibezone_update_opportunity($1,$2,'project','Changed','Changed details','')",[ids.email,draftIds[0]]),/Opportunity unavailable/i)
+    await assert.rejects(db.query('select public.vibezone_publish_opportunity($1,$2,false)',[ids.email,draftIds[1]]),/confirmation required/i)
+    await assert.rejects(db.query('select public.vibezone_publish_opportunity($1,$2,true)',[ids.email,draftIds[1]]),/canonical username/i)
+    await db.query("select public.vs_claim_my_username('verified_email_owner')")
+    assert.equal((await db.query('select public.vibezone_publish_opportunity($1,$2,true) as ok',[ids.email,draftIds[1]])).rows[0].ok,true)
+    await assert.rejects(db.query('select * from public.vibezone_opportunities'),/permission denied/i)
+  })
+  await db.query("update auth.users set email_confirmed_at=null where id=$1",[ids.newOther])
+  // Materialize denied account identities as historical rows so the status and
+  // confirmation checks, not simply missing identity rows, are exercised.
+  for(const id of [ids.suspended,ids.anonymized])await db.query("insert into public.vs_identities(auth_user_id,kind) values($1,'person') on conflict do nothing",[id])
+  for(const id of [ids.suspended,ids.anonymized,ids.newOther])await asAccount(id,async()=>{await assert.rejects(create(id),/account required/i)})
+  await asAccount(null,async()=>{await assert.rejects(create(ids.email),/account required/i)})
+  assert.equal((await db.query('select count(*)::int as n from public.vibezone_opportunities')).rows[0].n,4)
+  console.log('Provider-independent opportunity RPC regressions passed: four role/provider combinations, persistent idempotent drafts, publishing/username checks, cross-account denial, private helper grants, and suspended/anonymized/unconfirmed/unauthenticated rejection.')
   console.log('V3 canonical identity DB regressions passed: existing backfill, new auth users, idempotency, chosen username preservation, RLS, grants, and status denial.')
 } finally {
   await db.close()

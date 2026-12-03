@@ -39,22 +39,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
-      ".cyborg/leases.json",
-      ".cyborg/missions/CYBORG-20261202082648-6755a7.json",
-      ".github/workflows/v3-personal-workspace.yml",
-      "app/api/onlineteacherv3/personal/route.ts",
-      "app/onlineteacherv3/route.ts",
-      "docs/engineering/onlineteacherv3-p0-completion-register.md",
-      "lib/database.types.ts",
-      "lib/onlineteacherv3/personal-shell-binding.js",
-      "lib/onlineteacherv3/personal-shell-source.ts",
-      "scripts/test-onlineteacherv3-personal-workspace.mjs",
-      "supabase/migrations/20261202095547_v3_personal_reading_history.sql",
-      "supabase/migrations/20261202123000_onlineteacherv3_account_preferences.sql",
-      "supabase/migrations/20261202133000_v3_personal_reading_history.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -361,10 +346,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:26:48.461Z",
-  "updatedAt": "2026-12-02T10:03:30.545Z",
+  "updatedAt": "2026-12-02T21:28:56.448Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202082648-6755a7.ndjson",
   "activation": {
     "runtime": false,
@@ -373,5 +358,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c8b2bdee7f32b5a2877771281b5bfb9de80eecbfbcef9d5522b202184dca4aa0"
+  "lastJournalHash": "cd52913b201962e3e1f9c27f4167f90d5c6ae6327765590bd3b791c9762e1272",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "Personal Workspace implementation is present on main through #2294. Signed-in teacher persistence, refresh and cross-device acceptance require an authorized account. The implementation mutation lease has no remaining edits in this scope.",
+    "createdAt": "2026-12-02T21:28:56.348Z"
+  }
 }

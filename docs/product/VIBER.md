@@ -1,14 +1,27 @@
 # VIBER.md — Canonical Viber Specification
 
-Status: Product naming decision approved; baseline product and engineering contract finalized for implementation review. Repository adoption, trademark clearance and production implementation are not verified.
+Status: Canonical product identity directive approved on 3 December 2026. Implementation and production acceptance of universal V3 participation remain release-gated. Trademark clearance remains pending.
 
-Scope: Viber naming, live participation, the existing roster, class heatmap and individual Viber heatmap. VibeChat integration follows its canonical contract and is not a second messaging project.
+Scope: Universal V3 account participation, existing live classroom, roster, class heatmap, individual Viber heatmap and learning evidence. VibeChat and VibeMesh retain their canonical engines.
 
 ## 1. Identity and purpose
 
-A Viber is a person who learns and participates in VibeSchool. VibeTutor teaches, VibeClass hosts live teaching, and VibeChat handles communication.
+VibeSchool V3 is a universal teaching and learning platform, not a school platform. A Viber is any learning participant, regardless of age, qualification, institution or educational background. A Teacher is an authorized knowledge provider. Viber and Teacher are participation modes, not mutually exclusive account types.
 
-Use **Viber** (plural **Vibers**) instead of Learner in approved user-facing interfaces. Preserve existing learner IDs, database relationships, roles, API contracts, permissions and parent-managed accounts. One Viber, one identity. Do not require existing users to register again. Viber is a community name, not a separate product brand; trademark clearance remains pending.
+Use **Viber** (plural **Vibers**) instead of Learner in approved user-facing interfaces. One account, one canonical person identity, one profile; the same eligible account may learn or teach where authorized. Do not require existing users to register again, choose a school role, claim an institutional identity or create an artificial student record.
+
+### V3 participation authority
+
+- New verified Google sign-ins provision the existing canonical person identity idempotently and may enter V3 without claiming a school role. Existing eligible accounts must not be rejected merely for using a different supported authentication method.
+
+- Every eligible authenticated account may access standalone V3 independently of its existing school, student, teacher, parent or independent role. New Google-authenticated accounts do not need school enrolment. Institutional roles neither restrict standalone access nor automatically confer privileged V3 capabilities.
+- Resolve the authenticated account through the existing canonical `public.vs_identities` person relationship to the authenticated user and existing profile. Do not trust a client-selected identity, a display name, user-editable metadata or school role as standalone authority.
+- Apply account status, age-appropriate safeguards, guardian/managed-learner restrictions, teaching permission, room scope and host-controlled admission independently of school affiliation. Unknown age or missing permission must not be interpreted as adult or teacher authorization.
+- Standalone discovery, admission, membership, messaging, assessment, attendance, learning history, realtime and VibeMesh must use canonical account identity. Preserve actual institutional learner IDs and school/tuition/homeschool authorization as compatibility boundaries; do not use school infrastructure as standalone V3 authority.
+- Extend the existing VibeClass participant and waiting authority and its dependent VibeChat, VibeMesh and evidence contracts. Preserve durable history and existing invitation compatibility. No new identity registry, duplicate classroom, shadow admission engine or dual-written message authority.
+- Invitation and authentication establish navigation and account identity only. A valid URL is not admission. Host and participant access must be checked on every consequential server action, including rejoin, revocation and session termination.
+
+Viber is a community name, not a separate product brand; trademark clearance remains pending.
 
 ## 2. Product principles
 
@@ -106,7 +119,7 @@ This is a responsibility map, not a mandate to create files or services. Resolve
 | Responsibility | Canonical owner / reuse rule |
 | --- | --- |
 | Session, admission, permissions, shared content | Existing VibeClass engine and server-authorized session commands. |
-| Viber identity | Existing unified account and learner identity authority; UI naming only. |
+| Viber identity | Existing canonical person identity for standalone V3; existing institutional learner and managed identity relationships for authorized compatibility. |
 | Roster, presence, attendance | Existing classroom roster, connection state and attendance authority; distinguish them rather than conflate them. |
 | Activities and marks | Existing classroom activity and assessment contracts; no second marking engine. |
 | Class and individual heatmaps | Derived views within the existing roster overlay; no independent write authority. |
@@ -153,7 +166,7 @@ Reuse the existing end-class summary and attendance/assessment records. Include 
 
 ### Initial delivery — essential
 
-- [ ] User-facing Viber/Vibers naming is consistent in the approved surfaces; internal identities, roles and APIs are unchanged.
+- [ ] User-facing Viber/Vibers naming is consistent; standalone V3 uses canonical account identity without mandatory student records, and existing institutional compatibility is preserved.
 - [ ] The existing classroom join, leave, audio, hand raise, chat, slide and activity paths remain usable.
 - [ ] One Vibers control opens the roster and class heatmap without shrinking or leaving the teaching canvas.
 - [ ] Selecting a tile opens individual detail in the same workspace; return/close takes one action.
@@ -164,6 +177,14 @@ Reuse the existing end-class summary and attendance/assessment records. Include 
 - [ ] Relevant repository tests, CI and production smoke verification are recorded before declaring the delivered scope complete.
 
 Optional improvements in section 7 are not acceptance gates for initial delivery. A genuine safety or access-control defect must not be bypassed to meet a release target. Do not claim deferred or unverified features work.
+
+### Mandatory universal V3 acceptance — #2319, #2321 and VibeAssurance #2322
+
+- [ ] Existing eligible school student, teacher, parent and independent accounts, plus a new Google account with no institutional role, enter the approved V3 experience without duplicate profiles or student enrolment.
+- [ ] An authorized Teacher can participate as a Viber using the same account, and a Viber without teaching permission cannot host or exercise privileged actions by changing mode or institutional role.
+- [ ] Standalone admission, discovery, communication, attendance and learning history use canonical account identity, including leave, rejoin, termination and cross-device recovery; no synthetic student records.
+- [ ] Suspended, anonymized, unauthenticated and unauthorized actors are denied as applicable. Unknown age, guardian restrictions, private records, school isolation and rejected admission remain protected by server-side checks.
+- [ ] Verify real browser journeys, backend responses, persisted account-linked records and negative authorization tests with isolated fixtures. VibeAssurance must record exact candidate evidence; static checks alone cannot certify these gates.
 
 ### End-to-end release verification matrix
 
@@ -182,6 +203,20 @@ Run the applicable checks against the actual candidate revision, using distinct 
 | End class | Existing end-class flow succeeds, live subscriptions stop, authorized historical evidence remains accessible as supported. |
 | Desktop and phone | Roster and heatmaps remain accessible and dismissible; canvas and audio stay intact; keyboard and non-color statuses work. |
 | VibeChat integration (separate release) | Same conversation/message IDs in both surfaces, no duplicate notification on retry, authorized history after class, moderation and negative access checks preserved. If integration is pending, verify the existing safe chat path instead and explicitly label the integration unverified. |
+
+### Universal V3 launch acceptance (#2319 / #2321 / #2322)
+
+| Scenario | Required result |
+| --- | --- |
+| Eligible authenticated account with no school/student record | Discover, request admission, join after approval and use permitted classroom controls under its canonical person identity; no artificial student created. |
+| Teacher or parent account participating as Viber | Same account/profile/identity; no role conversion, duplicate roster or teaching privilege in another host's room. |
+| Two admitted unrelated accounts | Correct isolated membership, VibeChat identity, responses, attendance/history and VibeMesh connectivity; no cross-account data. |
+| Pending, rejected, removed or suspended account | Denied unauthorized room content, messaging, media, responses and history; no bypass by invite, refresh, role or alternate device. |
+| Underage or age-unknown account / managed learner | Existing age and guardian authority enforced; no adult-only permission from institutional role or Google identity. |
+| Existing school, tuition or homeschool learner | Existing scoped participation and history preserved; no access to an unrelated institutional room. |
+| Departure, rejoin, class end | Canonical participant identity preserved, attendance deduplicated, admission rechecked, VibeMesh and VibeChat lifecycle consistent, ended class not reopened. |
+
+The failing database scenarios must remain executable release regressions. Preserve the approved V3 interface and record genuine browser and database evidence through VibeAssurance (#2322). A positive route or sign-in result does not establish membership or any downstream capability.
 
 All initial-scope mandatory checks require fresh evidence. Optional extensions are tested only when included. Follow the repository's existing exact-head CI, independent assurance when required, migration and release gates. A passed CI run alone does not establish multi-account production behavior.
 

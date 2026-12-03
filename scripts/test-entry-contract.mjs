@@ -17,7 +17,8 @@ const guardianConsent = fs.readFileSync('lib/learner/guardian-consent.ts', 'utf8
 
 const checks = [
   [middleware.includes("loginUrl.pathname = '/login'"), 'protected routes redirect signed-out users to /login'],
-  [!middleware.includes("welcomeUrl.pathname = '/welcome'") && home.includes('href="/onlineteacherv1"') && home.includes('<PublicHeader') && explore.includes('<PublicHeader') && explore.includes('id="main-content"'), 'signed-out root renders the canonical public homepage directly'],
+  [home.includes("redirect('/onlineteacherv3')") && explore.includes('<PublicHeader') && explore.includes('id="main-content"'), 'signed-out root redirects to the approved V3 experience'],
+  [middleware.includes("const ONLINE_TEACHER_HOME = '/onlineteacherv3'") && middleware.includes('get_my_auth_access_state') && middleware.includes('get_my_onboarding_state') && middleware.includes('AUTH_DASHBOARDS[role]'), 'online-only teachers default to V3 while authoritative school destinations remain in middleware'],
   [welcome.includes('href="/login"'), 'legacy public landing exposes generic sign in'],
   [welcome.includes('/signup/teacher'), 'teacher leads have a direct signup path'],
   [welcome.includes('/login/student') && welcome.includes('/login/parent'), 'learner and parent leads preserve role intent'],
@@ -51,7 +52,6 @@ const checks = [
   [authCallback.includes("const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])"), 'independent student OAuth signup stays closed until its release gate passes'],
   [guardianConsent.includes("process.env.LEARNER_GUARDIAN_CONSENT_ENABLED === 'true'"), 'guardian consent service remains explicitly feature gated'],
   [roleLogin.includes("parent: { label: 'Parent', destination: '/parent', email: true }"), 'parent sign in uses the focused parent path'],
-  [home.includes("alternates:{canonical:'/'}") || home.includes("alternates: { canonical: '/' }"), 'canonical public homepage declares the root canonical URL'],
   [sitemap.includes('{ url: SITE_URL,'), 'sitemap includes the canonical root'],
   [robots.includes("'/signup/'") && robots.includes("'/teacher/'") && robots.includes("'/student/'"), 'robots keeps auth and private workspaces out of crawl paths'],
 ]

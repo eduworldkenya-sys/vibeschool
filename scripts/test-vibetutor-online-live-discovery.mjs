@@ -7,7 +7,7 @@ for(const override of [{mode:'school'},{mode:'tuition'},{mode:'homeschool'},{sta
 assert.deepEqual(onlineLiveRooms([{...valid,teacherName:undefined,waitingStatus:'unknown'}]),[{id,title:valid.title,teacherName:null,waitingStatus:null}])
 assert.throws(()=>onlineLiveRooms(null))
 assert.throws(()=>onlineLiveRoomHref('https://example.com'))
-assert.equal(onlineLiveRoomHref(id),'/onlineteacherv1/join?room='+id)
+assert.equal(onlineLiveRoomHref(id),'/onlineteacherv3/join?room='+id)
 console.log('PASS: public classroom discovery scope and canonical join path')
 
 const [room]=onlineLiveRooms([valid])

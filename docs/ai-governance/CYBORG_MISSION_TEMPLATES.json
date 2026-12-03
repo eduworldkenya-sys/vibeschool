@@ -1,5 +1,6 @@
 {
   "version": 1,
+  "releaseAssuranceApplicability": {"documentation":"exact-head automated validation","standard":"exact-head regression, integration and applicable security checks","protected":"exact-head adversarial verification and separately governed assurance where required"},
   "owner": "vibeschool-cyborg-executor",
   "templates": {
     "QUESTION": ["repository_truth","claim_decomposition","authoritative_sources","contradiction_resolution","answer_coverage"],

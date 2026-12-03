@@ -4,7 +4,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly } from '@/lib/auth-routing'
 
-const ONLINE_TEACHER_HOME = '/onlineteacherv1'
+const ONLINE_TEACHER_HOME = '/onlineteacherv3'
 const HQ_PUBLIC_AUTH_ROUTES = new Set(['/hq/login', '/hq/reset-password'])
 const PUBLIC_AUTH_ROUTES = new Set(['/login', '/reset-password', '/auth/forgot-password', '/auth/reset-password', '/auth/error'])
 type OnboardingState = { state?: unknown; destination?: unknown }
@@ -281,9 +281,11 @@ export async function middleware(request: NextRequest) {
       const requested = safeInternalPath(request.nextUrl.searchParams.get('redirect'))
       const requestedPath = requested ? pathnameOnly(requested) : ''
       const requestedClassroom = /^\/tuition\/lessons\/[^/]+$/.test(requestedPath)
+      const requestedOnline = [ONLINE_TEACHER_HOME, '/onlineteacherv1'].some(path =>
+        requestedPath === path || requestedPath.startsWith(`${path}/`)
+      )
       const target = request.nextUrl.clone()
-      const destination = (pathname === '/login' && requested &&
-        (requestedClassroom || requestedPath === ONLINE_TEACHER_HOME || requestedPath.startsWith(`${ONLINE_TEACHER_HOME}/`)))
+      const destination = (pathname === '/login' && requested && (requestedClassroom || requestedOnline))
         ? requested : ONLINE_TEACHER_HOME
       target.pathname = pathnameOnly(destination)
       target.search = destination.includes('?') ? destination.slice(destination.indexOf('?')) : ''

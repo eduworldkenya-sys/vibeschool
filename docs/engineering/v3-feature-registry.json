@@ -1,0 +1,593 @@
+{
+  "schemaVersion": 1,
+  "ownerIssue": 2322,
+  "scope": "Initial journey-level registry; not an exhaustive rendered-control inventory",
+  "evidenceRule": "Mappings indicate intended coverage, not execution or certification. All production acceptance remains UNTESTED until attributable evidence.",
+  "features": [
+    {
+      "id": "v3.guest.entry",
+      "priority": "P0",
+      "authority": "Approved V3 shell and account route",
+      "required": [
+        "desktop/mobile Home",
+        "VibeZone navigation",
+        "all nine tabs selected",
+        "sign-in screen",
+        "Go Live guest guard",
+        "no horizontal overflow",
+        "root cutover",
+        "OAuth return"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-product-acceptance-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
+        }
+      ],
+      "unmapped": [
+        "root cutover",
+        "OAuth return"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.identity.universal",
+      "priority": "P0",
+      "authority": "Canonical profiles.id = auth.uid(); Viber/Teacher modes independent of school",
+      "required": [
+        "new Google account without school",
+        "existing school student, teacher, parent and independent account eligible",
+        "non-school adult Viber without student record",
+        "teacher as Viber without role escalation",
+        "age-restricted account safeguards",
+        "suspended/anonymized denial",
+        "cross-account isolation"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-canonical-identity-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-person-identity.yml"
+        },
+        {
+          "path": "scripts/test-live-public-studio.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-universal-viber-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
+        }
+      ],
+      "unmapped": [
+        "existing school student, teacher, parent and independent account eligible",
+        "non-school adult Viber without student record",
+        "teacher as Viber without role escalation",
+        "age-restricted account safeguards"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.discovery",
+      "priority": "P1",
+      "authority": "V3 discovery and canonical publication/people/room APIs",
+      "required": [
+        "search",
+        "filters",
+        "live discovery",
+        "follow/unfollow",
+        "saved item",
+        "backend error/retry"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-discovery-shell.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-discovery.yml"
+        },
+        {
+          "path": "scripts/test-v3-product-acceptance-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
+        }
+      ],
+      "unmapped": [
+        "live discovery",
+        "follow/unfollow",
+        "saved item",
+        "backend error/retry"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.publishing",
+      "priority": "P1",
+      "authority": "Canonical publishing authority",
+      "required": [
+        "Mini/article/ebook/guide/video create/edit/preview",
+        "publish/update/unpublish",
+        "owner/non-owner denial",
+        "read after reload"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-publishing-shell.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-publishing.yml"
+        },
+        {
+          "path": "scripts/test-v3-publishing-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-publishing.yml"
+        }
+      ],
+      "unmapped": [
+        "Mini/article/ebook/guide/video create/edit/preview",
+        "read after reload"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.requests",
+      "priority": "P1",
+      "authority": "V3 requests and professional opportunity authority",
+      "required": [
+        "post",
+        "edit",
+        "close",
+        "respond",
+        "contact",
+        "save",
+        "owner isolation"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-viberequests.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-viberequests.yml"
+        },
+        {
+          "path": "scripts/test-pro-viberequests-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-viberequests.yml"
+        }
+      ],
+      "unmapped": [
+        "contact",
+        "save"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.profile.portfolio",
+      "priority": "P1",
+      "authority": "Canonical profiles and portfolio",
+      "required": [
+        "claim username",
+        "profile save",
+        "public visibility",
+        "ownership",
+        "creator metrics"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-canonical-identity-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-person-identity.yml"
+        },
+        {
+          "path": "scripts/test-v3-portfolio-frontend.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-portfolio-frontend.yml"
+        },
+        {
+          "path": "scripts/test-v3-professional-metrics-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-portfolio-frontend.yml"
+        }
+      ],
+      "unmapped": [
+        "profile save",
+        "public visibility"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.community.pods",
+      "priority": "P1",
+      "authority": "Canonical communities and podcast APIs",
+      "required": [
+        "create",
+        "join",
+        "moderate",
+        "post",
+        "record",
+        "publish",
+        "playback",
+        "permissions"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-communities-frontend.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-communities-frontend.yml"
+        }
+      ],
+      "unmapped": [
+        "create",
+        "join",
+        "moderate",
+        "post",
+        "record",
+        "publish",
+        "playback",
+        "permissions"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.personal.resources",
+      "priority": "P0",
+      "authority": "Personal workspace and private resource library",
+      "required": [
+        "save/remove",
+        "history",
+        "notes",
+        "resource list/upload/rename/archive",
+        "cross-device persistence",
+        "quota and owner denial"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-onlineteacherv3-personal-workspace.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-personal-workspace.yml"
+        }
+      ],
+      "unmapped": [
+        "save/remove",
+        "history",
+        "notes",
+        "resource list/upload/rename/archive",
+        "cross-device persistence",
+        "quota and owner denial"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.studio.persistence",
+      "priority": "P0",
+      "authority": "Canonical materials command and private material revisions",
+      "required": [
+        "save/reopen via separate clients",
+        "slides and boards",
+        "private notes",
+        "stale revision rejection",
+        "non-owner rejection",
+        "actual approved interface autosave",
+        "prepared lesson handoff",
+        "cross-device browser persistence"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-onlineteacherv3-studio.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-vibestudio-persistence.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-creator-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-creator-tools.yml"
+        }
+      ],
+      "unmapped": [
+        "actual approved interface autosave",
+        "prepared lesson handoff",
+        "cross-device browser persistence"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.classroom.lifecycle",
+      "priority": "P0",
+      "authority": "VibeClass canonical session and admission authority",
+      "required": [
+        "create",
+        "school learner join",
+        "standalone canonical account invitation and join",
+        "teacher admit/reject",
+        "depart/rejoin",
+        "end",
+        "archive",
+        "teacher as Viber",
+        "age and institutional isolation"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-live-classroom-pilot.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-public-studio.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-classroom-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-viber-evidence.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-universal-viber-db.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
+        }
+      ],
+      "unmapped": [
+        "standalone canonical account invitation and join",
+        "depart/rejoin",
+        "archive",
+        "teacher as Viber",
+        "age and institutional isolation"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.classroom.evidence",
+      "priority": "P0",
+      "authority": "Canonical presence and history",
+      "required": [
+        "attendance idempotency",
+        "school isolation",
+        "non-school canonical attendance",
+        "non-school history",
+        "rejoin from second device",
+        "end timestamp and summary"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-live-viber-evidence.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-classroom-pilot.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        }
+      ],
+      "unmapped": [
+        "non-school canonical attendance",
+        "non-school history",
+        "rejoin from second device",
+        "end timestamp and summary"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.mesh.audio",
+      "priority": "P0",
+      "authority": "VibeMesh signaling and media permissions",
+      "required": [
+        "two-browser audio",
+        "mic permission",
+        "reconnect",
+        "TURN relay",
+        "end cleanup"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-live-mesh-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-live-mesh.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        }
+      ],
+      "unmapped": [
+        "TURN relay",
+        "end cleanup"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.chat.notifications",
+      "priority": "P1",
+      "authority": "Canonical VibeChat, recipient notifications",
+      "required": [
+        "two accounts message/typing",
+        "attachments",
+        "history",
+        "class moderation",
+        "standalone Viber communication",
+        "notification delivery/recipient privacy"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-live-classroom-pilot.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/live-classroom-pilot.yml"
+        },
+        {
+          "path": "scripts/test-v3-communication-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": null
+        },
+        {
+          "path": "scripts/test-v3-communication-db.mjs",
+          "kind": "database-fixture",
+          "workflow": null
+        }
+      ],
+      "unmapped": [
+        "standalone Viber communication",
+        "notification delivery/recipient privacy"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.recording",
+      "priority": "P1",
+      "authority": "Canonical CreatorTools recording lifecycle",
+      "required": [
+        "start/pause/resume/stop",
+        "private preview",
+        "save/discard",
+        "private storage",
+        "media cleanup"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-creator-tools.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-creator-tools.yml"
+        },
+        {
+          "path": "scripts/test-v3-creator-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-creator-tools.yml"
+        }
+      ],
+      "unmapped": [
+        "start/pause/resume/stop",
+        "private storage"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.scheduling",
+      "priority": "P1",
+      "authority": "Canonical schedule and appointment commands",
+      "required": [
+        "create/change/cancel",
+        "accept/reject",
+        "reminders",
+        "authorized handoff"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-scheduling-shell.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-scheduling.yml"
+        },
+        {
+          "path": "scripts/test-vibetutor-online-room-integration.mjs",
+          "kind": "database-fixture",
+          "workflow": ".github/workflows/v3-scheduling.yml"
+        }
+      ],
+      "unmapped": [
+        "reminders",
+        "authorized handoff"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.settings.safety.ads",
+      "priority": "P0",
+      "authority": "Account settings, safeguarding, VibeAds",
+      "required": [
+        "preferences",
+        "adult verification",
+        "report/block",
+        "authorized ads",
+        "privacy"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-ads-intelligence.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-ads-intelligence.yml"
+        },
+        {
+          "path": "scripts/test-v3-ads-shell.mjs",
+          "kind": "contract",
+          "workflow": ".github/workflows/v3-ads-intelligence.yml"
+        }
+      ],
+      "unmapped": [
+        "preferences",
+        "adult verification",
+        "report/block",
+        "authorized ads",
+        "privacy"
+      ],
+      "productionAcceptance": "UNTESTED"
+    },
+    {
+      "id": "v3.resilience",
+      "priority": "P2",
+      "authority": "Approved responsive shell and recovery",
+      "required": [
+        "desktop/mobile layout",
+        "page errors",
+        "network failures",
+        "keyboard",
+        "offline",
+        "refresh"
+      ],
+      "tests": [
+        {
+          "path": "scripts/test-v3-product-acceptance-browser.mjs",
+          "kind": "browser-fixture",
+          "workflow": ".github/workflows/v3-product-acceptance.yml"
+        }
+      ],
+      "unmapped": [
+        "network failures",
+        "keyboard",
+        "offline",
+        "refresh"
+      ],
+      "productionAcceptance": "UNTESTED"
+    }
+  ],
+  "knownDefects": [
+    {
+      "id": "V3-GUEST-DESKTOP-NAV",
+      "priority": "P1",
+      "feature": "v3.guest.entry",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "LOCAL_BOUND_SHELL_READ_ONLY_FIXTURE",
+      "evidence": "GitHub run 46987223949: desktop guest.zone click intercepted by pro-hero; 27/28 cases passed.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
+    },
+    {
+      "id": "V3-LIVE-POD-LOCAL-ONLY",
+      "priority": "P1",
+      "feature": "v3.community.pods",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "SOURCE_INSPECTION_AND_CONTAINMENT",
+      "evidence": "Live Pod creation only rehearses locally. Creation disabled pending canonical backend persistence; existing drafts retained.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
+    },
+    {
+      "id": "V3-EPISODE-LOCAL-ONLY",
+      "priority": "P1",
+      "feature": "v3.community.pods",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "SOURCE_INSPECTION_AND_CONTAINMENT",
+      "evidence": "Episode publication uses local storage only. Creation disabled pending canonical backend persistence; existing drafts retained.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
+    }
+  ]
+}
