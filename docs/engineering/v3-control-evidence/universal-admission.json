@@ -1,0 +1,26 @@
+{
+  "scope": "DISPOSABLE_CANONICAL_SQL_FIXTURE",
+  "productionAcceptance": "UNTESTED",
+  "results": [
+    {
+      "id": "universal.positive-control.legacy-adult",
+      "status": "PASS"
+    },
+    {
+      "id": "universal.profile-only.admission",
+      "status": "PASS"
+    },
+    {
+      "id": "universal.teacher-as-viber.admission",
+      "status": "PASS"
+    },
+    {
+      "id": "universal.unapproved-minor.safeguard",
+      "status": "PASS"
+    },
+    {
+      "id": "universal.unrelated-teacher.no-admission-authority",
+      "status": "PASS"
+    }
+  ]
+}

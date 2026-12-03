@@ -748,5 +748,17 @@
     "acquiredAt": "2026-12-03T10:39:30.694Z",
     "releasedAt": "2026-12-03T11:04:19.738Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203091741-3b2965",
+    "runId": "5c359e43-8af7-418a-8966-150fbdd09e36",
+    "paths": [
+      "docs/engineering/v3-control-connections.json",
+      "docs/engineering/v3-control-evidence",
+      "scripts/audit-v3-control-connections.mjs",
+      "scripts/test-v3-control-connections.mjs"
+    ],
+    "acquiredAt": "2026-12-03T09:18:13.955Z",
+    "releasedAt": null
   }
 ]
