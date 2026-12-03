@@ -847,6 +847,7 @@
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
       "lib/auth-routing.ts",
+      "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",

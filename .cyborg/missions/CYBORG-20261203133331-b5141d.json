@@ -33,7 +33,8 @@
       "scripts/test-entry-contract.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
-      "scripts/test-v3-exclusive-routing.mjs"
+      "scripts/test-v3-exclusive-routing.mjs",
+      "lib/live/v3-join-route.d.mts"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -45,6 +46,7 @@
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
       "lib/auth-routing.ts",
+      "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
@@ -381,7 +383,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:33:31.207Z",
-  "updatedAt": "2026-12-03T13:33:31.317Z",
+  "updatedAt": "2026-12-03T13:37:31.660Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133331-b5141d.ndjson",
   "activation": {
     "runtime": false,
@@ -390,5 +392,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "9a51f381298a8048ef67b3be79673992492ce19a954e337b3cf257e431ca4127"
+  "lastJournalHash": "507bfa21ae8ed794bdfd6d3522eb8c7880f351d050b8d15bf6dc40031093c8e2"
 }
