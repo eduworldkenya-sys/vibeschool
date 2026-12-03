@@ -34,17 +34,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-creator-analytics.yml",
-      "app/api/onlineteacherv3/creator-metrics/route.ts",
-      "docs/engineering/V3_CREATOR_ANALYTICS.md",
-      "lib/onlineteacherv3/publishing-shell-binding.js",
-      "lib/vibe-intelligence/creatorAnalytics.ts",
-      "scripts/test-v3-creator-analytics.mjs",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-publishing-shell.mjs",
-      "supabase/migrations/20261202202000_v3_creator_analytics.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -398,7 +388,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:10:20.043Z",
-  "updatedAt": "2026-12-03T13:01:27.494Z",
+  "updatedAt": "2026-12-03T13:30:56.649Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202201020-1d8faf.ndjson",
   "activation": {
     "runtime": false,
@@ -407,5 +397,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "d1cab4b5a0bb6ec5b784cb8e418c5e8f317b39e146bd0b1a86b82860ac828e0d"
+  "lastJournalHash": "9efd8032c51e81c5b00d190e14169cd92c79979432c5b8ca82c51f03535b3b3a"
 }

@@ -625,7 +625,7 @@
       "scripts/test-v3-product-acceptance-browser.mjs"
     ],
     "acquiredAt": "2026-12-02T22:35:05.986Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-03T13:30:56.308Z",
     "narrowingHistory": [
       {
         "at": "2026-12-03T00:01:41.724Z",
@@ -649,7 +649,8 @@
         ],
         "previousRevision": "6d3f4f9c5746d23ea48204501badea4001f0eff3182943cbae9e3709b3f1d9e2"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202213003-845d5d",
@@ -760,7 +761,8 @@
       "scripts/test-v3-control-connections.mjs"
     ],
     "acquiredAt": "2026-12-03T09:18:13.955Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T13:31:46.159Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202192333-118279",
@@ -794,7 +796,8 @@
       "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
     ],
     "acquiredAt": "2026-12-02T19:24:17.384Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T13:30:56.454Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202201020-1d8faf",
@@ -811,7 +814,7 @@
       "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ],
     "acquiredAt": "2026-12-02T20:19:18.117Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-03T13:30:56.610Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T20:19:18.231Z",
@@ -834,7 +837,8 @@
         ],
         "previousRevision": "23c4cad0879694af29c6edfaf29f8d2ad87873dd77c195a8bf67ad253fa6583b"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261203133331-b5141d",
@@ -856,9 +860,11 @@
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
       "scripts/test-signup-role-integrity.mjs",
-      "scripts/test-v3-exclusive-routing.mjs"
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
-    "acquiredAt": "2026-12-03T13:33:31.314Z",
+    "acquiredAt": "2026-12-03T14:07:27.524Z",
     "releasedAt": null
   }
 ]

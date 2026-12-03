@@ -372,7 +372,7 @@ try{
   assert.equal(roomStarts,3)
   assert.match(await shell.locator('#roleSwitch').innerText(),/Invite Vibers/)
   await shell.locator('#roleSwitch').click()
-  assert.equal(await shell.locator('#v3InviteUrl').inputValue(),origin+'/onlineteacherv3/join?room='+realRoomId)
+  assert.equal(await shell.locator('#v3InviteUrl').inputValue(),origin+'/vibeclass/join?room='+realRoomId)
   await shell.locator('#modalDone').click()
   await shell.locator('#livePeople').click()
   await shell.locator('[data-v3-admit="true"]').click()
