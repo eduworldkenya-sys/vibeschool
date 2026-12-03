@@ -93,3 +93,21 @@ test('metadata operations reject invalid input, wrong immutable identity and unc
     ['organize',{folder:'Math',hash:'b'.repeat(64)},{folder:'Math'}],
   ])await assert.rejects(managePrivateResource(async()=>({data:{...saved,...changed,ok:true},error:null}),saved,action,opts),/could not be confirmed/)
 })
+
+test('publishing reuse validates private bytes, owner, limits and the existing private draft reference',async()=>{
+ const {reusePrivatePublicationImage}=await import('../lib/live/private-resource-publishing.mjs')
+ const {privateFileDigest}=await import('../lib/live/private-file.mjs')
+ const bytes=new Blob([new Uint8Array([137,80,78,71,13,10,26,10,1])],{type:'image/png'})
+ const entry={hash:await privateFileDigest(bytes),mime:'image/png',byteSize:bytes.size,archivedAt:null}
+ const storage={from(bucket){assert.equal(bucket,PRIVATE_FILE_BUCKET);return {async download(path){assert.equal(path,owner+'/'+entry.hash+'.png');return {data:bytes,error:null}}}}}
+ let account=owner,active=true,uploads=0
+ const getOwner=async()=>account
+ const save=async(file)=>{uploads++;assert.equal(file.type,'image/png');assert.equal(file.size,bytes.size);assert.equal(await privateFileDigest(file),entry.hash);return 'vibepress-draft://'+owner+'/images/copy.png'}
+ assert.equal(await reusePrivatePublicationImage(storage,owner,entry,getOwner,save,()=>active),'vibepress-draft://'+owner+'/images/copy.png')
+ for(const bad of [{...entry,archivedAt:'2026-12-03'},{...entry,byteSize:6*1024*1024},{...entry,mime:'application/pdf'}])await assert.rejects(reusePrivatePublicationImage(storage,owner,bad,getOwner,save,()=>active),/Choose a private/)
+ account='other';await assert.rejects(reusePrivatePublicationImage(storage,owner,entry,getOwner,save,()=>active),/Account or draft changed/)
+ account=owner;active=false;await assert.rejects(reusePrivatePublicationImage(storage,owner,entry,getOwner,save,()=>active),/Account or draft changed/)
+ active=true;await assert.rejects(reusePrivatePublicationImage(storage,owner,{...entry,byteSize:10},getOwner,save,()=>active),/size changed/)
+ await assert.rejects(reusePrivatePublicationImage(storage,owner,entry,getOwner,async()=> 'https://public.invalid/file.png',()=>active),/Draft image could not be confirmed/)
+ assert.equal(uploads,1)
+})

@@ -38,20 +38,34 @@
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
       "app/onlineteacherv3/resources/upload/page.tsx",
-      "components/live-classroom/PrivateResourceUpload.tsx"
+      "components/live-classroom/PrivateResourceUpload.tsx",
+      "app/onlineteacherv3/resources/page.tsx",
+      "components/global/publish/ContentBlockEditor.tsx",
+      "components/global/publish/PublicationEditor.tsx",
+      "components/live-classroom/PrivateResourceWorkspace.tsx",
+      "lib/live/private-resource-publishing.d.mts",
+      "lib/live/private-resource-publishing.mjs",
+      "lib/onlineteacherv3/personal-shell-binding.js"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-private-resource-library.yml",
       "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/page.tsx",
       "app/onlineteacherv3/resources/upload/page.tsx",
+      "components/global/publish/ContentBlockEditor.tsx",
+      "components/global/publish/PublicationEditor.tsx",
       "components/live-classroom/LiveContentDrawer.tsx",
       "components/live-classroom/LiveStudioFiles.tsx",
       "components/live-classroom/PrivateResourceFiles.tsx",
       "components/live-classroom/PrivateResourceUpload.tsx",
+      "components/live-classroom/PrivateResourceWorkspace.tsx",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
+      "lib/live/private-resource-publishing.d.mts",
+      "lib/live/private-resource-publishing.mjs",
+      "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
@@ -418,7 +432,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-03T09:37:07.495Z",
+  "updatedAt": "2026-12-03T09:45:07.989Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -427,5 +441,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "f20e6caae6283a63faee539fbd27ea1b215f6a655009c69c87159bc380e4901e"
+  "lastJournalHash": "b6f72e8c4c5b8c438d5be542ed2984b04bdd2a221192976b11b6dc3b2149a822"
 }

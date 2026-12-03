@@ -10,7 +10,7 @@ function isTrustedUploadFrame(frame:Window){
 
 /** A small same-origin surface for the approved Studio panel. It deliberately
  * reuses the existing canonical upload, digest, quota and metadata authority. */
-export function PrivateResourceUpload({ownerId}:{ownerId:string}){
+export function PrivateResourceUpload({ownerId,onSaved}:{ownerId:string;onSaved?:()=>void}){
  const [file,setFile]=useState<File|null>(null),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
  const input=useRef<HTMLInputElement>(null),alive=useRef(false),currentOwner=useRef<string|null>(null),lock=useRef(false)
  useEffect(()=>{
@@ -37,6 +37,7 @@ export function PrivateResourceUpload({ownerId}:{ownerId:string}){
    if(!alive.current||currentOwner.current!==ownerId)return
    setFile(null);if(input.current)input.current.value=''
    setNotice('File saved to your private library.')
+   onSaved?.()
    if(window.parent!==window)window.parent.postMessage({type:'v3-private-resource-uploaded',ownerId},window.location.origin)
   }catch(e){
    if(alive.current&&currentOwner.current===ownerId)setError(e instanceof Error?e.message:'Upload failed. Retry the same file.')

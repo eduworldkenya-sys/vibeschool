@@ -3,6 +3,12 @@ on:
   pull_request:
     paths:
       - 'lib/live/private-resource-library.*'
+      - 'lib/live/private-resource-publishing.*'
+      - 'app/onlineteacherv3/resources/**'
+      - 'components/live-classroom/PrivateResourceWorkspace.tsx'
+      - 'lib/onlineteacherv3/personal-shell-binding.js'
+      - 'components/global/publish/ContentBlockEditor.tsx'
+      - 'components/global/publish/PublicationEditor.tsx'
       - 'lib/live/private-file.*'
       - 'app/api/onlineteacherv3/resources/**'
       - 'app/onlineteacherv3/resources/upload/**'
