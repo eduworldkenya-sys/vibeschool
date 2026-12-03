@@ -39,7 +39,7 @@ jobs:
       - name: Install isolated SQL test engine
         run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
       - name: Verify signaling authorization and microphone lifecycle
-        run: node --experimental-strip-types --test scripts/test-live-mesh.mjs lib/live/mesh-mic.test.mjs lib/live/mesh-turn.test.mjs
+        run: node --experimental-strip-types --test scripts/test-live-mesh.mjs lib/live/mesh-mic.test.mjs lib/live/mesh-turn.test.mjs lib/live/mesh-ice-lifecycle.test.mjs
       - name: Install pinned browser test dependencies
         run: |
           mapfile -t ui_packages < <(node -e 'const p=require("./package-lock.json").packages; for(const n of ["react","react-dom","lucide-react"]) { const v=p["node_modules/"+n]?.version; if(!v)throw Error("Missing locked package "+n); console.log(n+"@"+v) }')
