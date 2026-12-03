@@ -136,7 +136,10 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.ok(start >= 0 && end > start)
   const styles = new Map()
   const cue = { style: { setProperty: (name, value) => styles.set(name, value) } }
-  const page = { getBoundingClientRect: () => ({ left: 50, top: 25, width: 400, height: 200 }) }
+  const page = {
+    clientWidth: 800, clientHeight: 400,
+    getBoundingClientRect: () => ({ left: 50, top: 25, width: 400, height: 200 }),
+  }
   const host = { querySelector: () => page }
   const requests = []
   let completeRequest, failRequest
@@ -191,7 +194,8 @@ test('Studio cues move locally while a room cue request is in flight', async () 
 
   context.programCue = 'spotlight'
   context.v3CuePrompt = null
-  await host.onpointermove({ clientX: 650, clientY: -25 })
+  await host.onpointerdown({ pointerType: 'touch', clientX: 650, clientY: -25 })
+  assert.match(styles.get('background'), /circle 56(?:\.0+)?px at/)
   assert.equal(styles.get('--px'), '100%')
   assert.equal(styles.get('--py'), '0%')
   assert.equal(requests.length, 2, 'A missing prompt suppresses the remote update')
@@ -213,4 +217,6 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   context.session.paused = true
   await expired.callback()
   assert.equal(requests.length, 3, 'Pausing discards a queued position')
+  context.showProgram()
+  assert.equal(context.programCue, 'none')
 })
