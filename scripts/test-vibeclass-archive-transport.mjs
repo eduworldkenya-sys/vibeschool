@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {runStudioCommand} from '../lib/onlineteacherv3/studio-commands.ts'
 const {db,rpc,id,teacher,solo,outsider,otherTeacher}=await createLiveFixture({learning:true,publicStudio:true})
 try{
@@ -62,3 +62,56 @@ try{
  assert.deepEqual((await learner('get',roomId,null,{})).archive.followupAssignments,[])
  console.log('Archive V3 command transport: owner history/filter/reopen, end, reflection privacy, admitted open follow-up and revocation passed')
 }finally{await db.close()}
+
+// Production dependency order: canonical standalone admission is already
+// installed before the pending archive migrations. Exercise real SQL in a
+// separate disposable fixture; keep every existing school/legacy assertion.
+{
+ const {db,rpc,id,parent,otherTeacher,cpa}=await createLiveFixture({learning:true,publicStudio:true})
+ try{
+  const adult=id(99),unadmitted=id(98),person=id(199),unadmittedPerson=id(198)
+  await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
+  for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql'])
+   await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
+  await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01')",[adult,unadmitted])
+  await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
+  await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
+  await installUniversalViberFixture(db,[{account:adult,identity:person},{account:unadmitted,identity:unadmittedPerson}],parent)
+  for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql','20261203133700_vibeclass_archive_person_followup.sql'])
+   await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
+  const host=(action,room=null,version=null,payload={})=>rpc(parent,action,room,version,payload,null)
+  async function study(who,action,assignment,payload={}){
+   await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+who+"',false)")
+   try{return (await db.query('select public.vibe_live_study_command($1,null,$2,$3::jsonb) as out',[action,assignment,JSON.stringify(payload)])).rows[0].out}
+   finally{await db.exec('reset role')}
+  }
+  let room=await host('start',null,null,{mode:'open',title:'Universal archive follow-up'})
+  const sid=room.id,material=id(921),assignment=id(922)
+  await rpc(adult,'wait_request',sid,null,{},null)
+  await rpc(unadmitted,'wait_request',sid,null,{},null)
+  await host('wait_decide',sid,null,{host:true,studentId:person,admit:true})
+  await rpc(adult,'join',sid,null,{presenceDeviceId:id(923)},null)
+  await assert.rejects(rpc(unadmitted,'join',sid,null,{},null),/live_waiting_approval_required|live_not_authorized/)
+  await runStudioCommand({action:'materials_save',materialId:material,title:'Universal review',revision:0,slides:[{title:'Review',body:'Review this lesson',notes:'PRIVATE'}]},host)
+  room=await host('get',sid)
+  const ended=await host('end',sid,room.version)
+  assert.ok(ended.archive.attendance.some(x=>x.studentId===person))
+  const payload={materialId:material,revision:1,roomId:sid,mode:'open'}
+  await assert.rejects(study(otherTeacher,'create_from_room',assignment,payload),/live_not_authorized/)
+  assert.equal((await study(parent,'create_from_room',assignment,payload)).recipientCount,1)
+  assert.equal((await study(parent,'create_from_room',assignment,payload)).id,assignment)
+  const actual=(await db.query('select student_id,person_identity_id,legacy_student_id from vibe_live.study_recipients where assignment_id=$1',[assignment])).rows
+  assert.deepEqual(actual,[{student_id:person,person_identity_id:person,legacy_student_id:null}])
+  assert.equal((await study(adult,'get',assignment)).title,'Universal review')
+  assert.ok(!JSON.stringify(await study(adult,'get',assignment)).includes('PRIVATE'))
+  assert.deepEqual((await study(adult,'advance',assignment,{page:0,complete:true})).visited,[0])
+  await assert.rejects(study(unadmitted,'get',assignment),/live_not_authorized/)
+  assert.ok(!(await study(unadmitted,'list',null)).some(x=>x.id===assignment))
+  assert.deepEqual((await rpc(adult,'get',sid,null,{},null)).archive.followupAssignments.map(x=>x.id),[assignment])
+  await study(parent,'revoke',assignment)
+  await assert.rejects(study(adult,'get',assignment),/live_not_authorized/)
+  assert.deepEqual((await rpc(adult,'get',sid,null,{},null)).archive.followupAssignments,[])
+  assert.equal((await db.query('select count(*)::int as n from students where profile_id in ($1,$2)',[adult,unadmitted])).rows[0].n,0)
+  console.log('Archive canonical person follow-up: actual SQL, admitted-only assignment, identity FK, privacy, progress and revocation passed')
+ }finally{await db.close()}
+}
