@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 import {audienceFrame,youtubeVideoId,recordingExtension,CreatorTools,CREATOR_PROTOCOL} from '../lib/onlineteacherv3/creator-tools.mjs'
 import {normalizeCreatorFrame} from '../lib/onlineteacherv3/creator-output.ts'
@@ -244,4 +245,97 @@ test('a final recorder flush that exceeds the hard byte cap never exports a part
  assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
  assert.match(statuses.at(-1),/No oversized or partial file was exported/)
  t.close()
+})
+
+
+test('Studio cues move locally while a room cue request is in flight', async () => {
+  const source = readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const v3ShowProgramLocal=showProgram')
+  const end = source.indexOf('const v3RenderToolsLocal=renderTools')
+  assert.ok(start >= 0 && end > start)
+  const styles = new Map()
+  const cue = { style: { setProperty: (name, value) => styles.set(name, value) } }
+  const page = {
+    clientWidth: 800, clientHeight: 400,
+    getBoundingClientRect: () => ({ left: 50, top: 25, width: 400, height: 200 }),
+  }
+  const host = { querySelector: () => page }
+  const requests = []
+  let completeRequest, failRequest
+  const failures = []
+  let now = 1000
+  let timerId = 0
+  const timers = new Map()
+  const context = {
+    showProgram() {}, studioMode: 'live', view: 'program', programCue: 'pointer',
+    v3RoomId: () => 'room', v3CuePrompt: 'prompt', v3CueBusy: false, v3CueAt: 0,
+    session: { paused: false }, programBlank: false,
+    Date: { now: () => now },
+    setTimeout(callback, delay) {
+      timers.set(++timerId, { callback, delay })
+      return timerId
+    },
+    $: id => id === 'programStage' ? host : cue,
+    uStatus: message => failures.push(message),
+    v3LiveCall(action, payload) {
+      requests.push({ action, ...payload })
+      return new Promise((resolve, reject) => { completeRequest = resolve; failRequest = reject })
+    },
+  }
+  runInNewContext(source.slice(start, end), context)
+  context.showProgram()
+  const first = host.onpointermove({ clientX: 150, clientY: 75 })
+  assert.equal(styles.get('--px'), '25%')
+  assert.equal(styles.get('--py'), '25%')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].x, 250)
+  assert.equal(requests[0].y, 250)
+  await host.onpointermove({ clientX: 350, clientY: 175 })
+  assert.equal(styles.get('--px'), '75%')
+  assert.equal(styles.get('--py'), '75%')
+  assert.equal(requests.length, 1)
+  completeRequest()
+  await first
+  assert.equal(styles.get('--px'), '75%', 'A late acknowledgement cannot move the local cue backward')
+  assert.equal(timers.size, 1)
+  await host.onpointermove({ clientX: 370, clientY: 185 })
+  assert.equal(timers.size, 1)
+  const [id, next] = timers.entries().next().value
+  assert.equal(next.delay, 250)
+  timers.delete(id)
+  now += next.delay
+  const dispatch = next.callback()
+  assert.equal(requests.length, 2)
+  assert.equal(requests[1].x, 800)
+  assert.equal(requests[1].y, 800)
+  completeRequest()
+  await dispatch
+
+  context.programCue = 'spotlight'
+  context.v3CuePrompt = null
+  await host.onpointerdown({ pointerType: 'touch', clientX: 650, clientY: -25 })
+  assert.match(styles.get('background'), /circle 56(?:\.0+)?px at/)
+  assert.equal(styles.get('--px'), '100%')
+  assert.equal(styles.get('--py'), '0%')
+  assert.equal(requests.length, 2, 'A missing prompt suppresses the remote update')
+
+  context.v3CuePrompt = 'prompt'
+  context.v3CueAt = 0
+  const failed = host.onpointermove({ clientX: 250, clientY: 125 })
+  failRequest(new Error('Cue sync refused'))
+  await failed
+  assert.deepEqual(failures, ['Cue sync refused'])
+  assert.equal(context.programCue, 'spotlight')
+  assert.equal(styles.get('--px'), '50%')
+  assert.equal(styles.get('--py'), '50%')
+
+  await host.onpointermove({ clientX: 330, clientY: 165 })
+  const [expiredId, expired] = timers.entries().next().value
+  timers.delete(expiredId)
+  now += expired.delay
+  context.session.paused = true
+  await expired.callback()
+  assert.equal(requests.length, 3, 'Pausing discards a queued position')
+  context.showProgram()
+  assert.equal(context.programCue, 'none')
 })
