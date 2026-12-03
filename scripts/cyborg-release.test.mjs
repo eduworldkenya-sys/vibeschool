@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases } from './cyborg-release.mjs';
+import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases, createGitHubApi, reviewDecisions, processReleaseQueue } from './cyborg-release.mjs';
 
 const policy = JSON.parse(readFileSync('.github/control-plane/policy.json'));
 const candidate = 'a'.repeat(40);
@@ -224,4 +224,108 @@ test('protected scope, missing grants and receipt failures cannot advance a depe
   });
   assert.equal(result.state, 'WAITING');
   assert.deepEqual(result.pending, [2313]);
+});
+
+test('authenticated fallback stays on GitHub, caches the read route, and never retries writes or policy denials', () => {
+  const calls = [];
+  const token = 'fixture_token';
+  const request = createGitHubApi({ env: { GH_TOKEN: token }, run: (file, args, options) => {
+    calls.push(file);
+    if (file === 'gh') return { status: null, error: { code: 'ENOENT' } };
+    assert.ok(args.at(-1).startsWith('https://api.github.com/repos/eduworldkenya-sys/vibeschool/'));
+    assert.ok(!args.some(arg => arg.includes(token)));
+    assert.match(options.input, /Bearer fixture_token/);
+    return { status: 0, stdout: '{"value":true}' };
+  } });
+  const resource = 'repos/eduworldkenya-sys/vibeschool/pulls/2328';
+  assert.deepEqual(request(resource), { value: true });
+  assert.deepEqual(request(resource), { value: true });
+  assert.throws(() => request(resource + '/merge', '--method', 'PUT'), /CLI request failed/);
+  assert.deepEqual(calls, ['gh', 'curl', 'curl', 'gh']);
+  assert.throws(() => request('https://untrusted.test/resource'), /Unexpected GitHub resource/);
+  let deniedCalls = 0;
+  const denied = createGitHubApi({ env: { GH_TOKEN: token }, run: () => {
+    deniedCalls++;
+    return { status: 1, stderr: 'HTTP 403: not logged in' };
+  } });
+  assert.throws(() => denied(resource), /CLI request failed/);
+  assert.equal(deniedCalls, 1);
+});
+
+test('owner and independent assurance receipts reject alternate actors, stale candidates, changed bases and dismissals', () => {
+  const pull = { user: { id: 9 }, head: { sha: candidate }, base: { repo: { owner: { id: 1, type: 'User' } } } };
+  const approval = {
+    id: 10, user: { id: 1 }, state: 'COMMENTED', commit_id: candidate, submitted_at: new Date(now).toISOString(),
+    body: 'CYBORG RELEASE APPROVE ' + candidate + ' ' + base,
+  };
+  const assurance = { ...approval, id: 11, user: { id: 2 }, state: 'APPROVED',
+    body: 'CYBORG INDEPENDENT ASSURANCE PASS ' + candidate + ' ' + base };
+  const check = (reviews, overrides = {}) => reviewDecisions({ pull, base, reviews, now,
+    contributorIds: new Set([3]), reviewerCanAssure: () => true, ...overrides });
+  assert.equal(check([approval, assurance]).owner.reviewId, 10);
+  assert.equal(check([approval, assurance]).assurance.reviewId, 11);
+  assert.equal(check([{ ...assurance, user: { id: 3 } }]).assurance, null);
+  assert.equal(check([{ ...assurance, user: { id: 9 } }]).assurance, null);
+  assert.equal(check([assurance], { reviewerCanAssure: () => false }).assurance, null);
+  assert.equal(check([{ ...approval, user: { id: 3 } }]).owner, null);
+  assert.equal(check([{ ...approval, commit_id: base }]).owner, null);
+  assert.equal(check([approval], { base: 'c'.repeat(40) }).owner, null);
+  assert.equal(check([approval], { now: now + 25 * 60 * 60 * 1000 }).owner, null);
+  assert.equal(check([approval, { ...approval, id: 12, state: 'DISMISSED' }]).owner, null);
+  assert.equal(check([assurance, { ...assurance, id: 13, state: 'CHANGES_REQUESTED' }]).assurance, null);
+});
+
+test('dependent releases complete after CI and reauthorization while eligible chains proceed', async () => {
+  const start = performance.now();
+  let providerCalls = 0;
+  let ownerDecisions = 0;
+  let primaryReady = false;
+  let primaryHead = candidate;
+  const replacement = 'f'.repeat(40);
+  const allowed = new Map();
+  const confirmed = new Set();
+  const contacts = [];
+  const approve = (number, head) => {
+    ownerDecisions++;
+    allowed.set(number, head);
+  };
+  const options = {
+    allowProviderDecision: true,
+    observe(number) {
+      providerCalls++;
+      if (confirmed.has(number)) return { decision: 'POST_MERGE_VERIFIED' };
+      if (number === 2311 && !primaryReady) return { decision: 'BLOCKED', phase: 'Repair' };
+      const head = number === 2311 ? primaryHead : candidate;
+      return { decision: 'CERTIFIED', candidate: head, base, risk: 'STANDARD',
+        reviews: { owner: allowed.get(number) ? { candidate: allowed.get(number), base } : null } };
+    },
+    integrate(number, receipt) {
+      providerCalls++;
+      assert.equal(receipt.candidate, allowed.get(number));
+      assert.ok(number !== 2313 || confirmed.has(2311));
+      assert.ok(!confirmed.has(number));
+      confirmed.add(number);
+      contacts.push(number);
+      return { decision: 'POST_MERGE_VERIFIED' };
+    },
+  };
+  approve(2311, candidate);
+  approve(2313, candidate);
+  approve(2317, candidate);
+  const chains = [[2311, 2313], [2317]];
+  const first = await processReleaseQueue(chains, options);
+  assert.deepEqual(first.chains[0].pending, [2313]);
+  assert.deepEqual(contacts, [2317]);
+  primaryReady = true;
+  primaryHead = replacement;
+  const stale = await processReleaseQueue(chains, options);
+  assert.equal(stale.chains[0].results[0].requiresAuthorization, true);
+  approve(2311, replacement);
+  assert.equal((await processReleaseQueue(chains, options)).state, 'CONFIRMED');
+  assert.deepEqual(contacts, [2317, 2311, 2313]);
+  assert.equal(providerCalls, 10);
+  assert.equal(ownerDecisions, 4);
+  console.log(JSON.stringify({ scope: 'isolated-release-fixture', elapsedMilliseconds: +(
+    performance.now() - start).toFixed(2), providerCalls, ownerDecisions, completedReleases: confirmed.size,
+  duplicateMerges: contacts.length - confirmed.size }));
 });

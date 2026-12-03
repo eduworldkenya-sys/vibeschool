@@ -1,8 +1,13 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import {runPullRequestRelease, runReleaseShadow} from './cyborg-release.mjs'
+import {runPullRequestRelease, runReleaseShadow, runReleaseQueue} from './cyborg-release.mjs'
 if(process.argv[2]==='--pull-request') {
   process.exitCode=runPullRequestRelease(process.argv.slice(3))?0:2
+} else if (['--shadow-queue','--authorized-queue'].includes(process.argv[2])) {
+  const result=await runReleaseQueue(process.argv.slice(3).map(chain=>chain.split(':')),
+    {authorizeMerge:process.argv[2]==='--authorized-queue'})
+  console.log(JSON.stringify(result,null,2))
+  process.exitCode=result.state==='CONFIRMED'?0:2
 } else if (process.argv[2]==='--shadow-sequence') {
   const result=await runReleaseShadow(process.argv.slice(3))
   console.log(JSON.stringify(result,null,2))

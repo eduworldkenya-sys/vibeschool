@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual as equal } from 'node:util';
@@ -167,9 +167,34 @@ function command(file, args) {
   return execFileSync(file, args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }).trimEnd();
 }
 
-function api(path, ...args) {
-  return JSON.parse(command('gh', ['api', path, ...args]));
+export function createGitHubApi({ run = spawnSync, env = process.env } = {}) {
+  let restReads = false;
+  return function request(path, ...args) {
+    if (!path.startsWith(endpoint + '/') || /[\r\n]/.test(path)) throw new Error('Unexpected GitHub resource');
+    if (!restReads || args.length) {
+      const cli = run('gh', ['api', '--hostname', 'github.com', path, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+      if (cli.status === 0) return JSON.parse(cli.stdout);
+      const unavailable = cli.error?.code === 'ENOENT' ||
+        /not logged in|gh auth login|connection refused|connection reset|timed out|could not resolve/i.test(cli.stderr ?? '');
+      // Never retry a mutation, or switch identities following an authorization denial.
+      if (args.length || !unavailable || /HTTP (401|403|404)/i.test(cli.stderr ?? '')) {
+        throw new Error('GitHub CLI request failed for ' + path);
+      }
+    }
+    const token = env.GH_TOKEN || env.GITHUB_TOKEN;
+    if (!/^[a-zA-Z0-9_-]+$/.test(token ?? '')) throw new Error('No authenticated GitHub read transport available');
+    const rest = run('curl', ['--disable', '--config', '-', '--silent', '--show-error', '--fail',
+      '--proto', '=https', '--connect-timeout', '10', '--max-time', '30', 'https://api.github.com/' + path], {
+      encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+      input: 'header = "Authorization: Bearer ' + token + '"\nheader = "Accept: application/vnd.github+json"\n',
+    });
+    if (rest.status !== 0) throw new Error('Authenticated GitHub REST request failed for ' + path);
+    restReads = true;
+    return JSON.parse(rest.stdout);
+  };
 }
+
+const api = createGitHubApi();
 
 function git(...args) {
   return command('git', args);
@@ -226,7 +251,7 @@ function verifyIntegration(mergeSha, candidate, expectedBase) {
 
 // Re-read the provider on every invocation. The caller supplies ordering, never
 // proof of a merge or a substitute for the canonical release decision.
-export async function sequenceReleases(numbers, { observe, integrate, approvals = [] }) {
+export async function sequenceReleases(numbers, { observe, integrate, approvals = [], allowProviderDecision = false }) {
   if (!numbers.length || numbers.some(number => !/^[1-9][0-9]*$/.test(String(number))) ||
       new Set(numbers.map(String)).size !== numbers.length) throw new Error('Supply unique ordered pull request numbers');
   const results = [];
@@ -236,7 +261,9 @@ export async function sequenceReleases(numbers, { observe, integrate, approvals 
       results.push({ ...observed, pullRequest: Number(number), phase: 'Confirm' });
       continue;
     }
-    const approved = approvals.some(grant => grant.pullRequest === Number(number) &&
+    const providerApproval = observed.reviews?.owner;
+    const approved = (allowProviderDecision && providerApproval?.candidate === observed.candidate &&
+      providerApproval?.base === observed.base) || approvals.some(grant => grant.pullRequest === Number(number) &&
       grant.candidate === observed.candidate && grant.base === observed.base);
     if (observed.decision === 'CERTIFIED' && observed.risk !== 'PROTECTED' && integrate && approved) {
       const integrated = await integrate(number, { candidate: observed.candidate, base: observed.base });
@@ -263,14 +290,88 @@ export function selectProviderRuns(providerRuns, pull, base) {
   return [...byWorkflow.values()];
 }
 
+export function reviewDecisions({ pull, base, reviews, contributorIds, reviewerCanAssure, now = Date.now() }) {
+  const owner = pull.base.repo.owner;
+  const head = pull.head.sha;
+  const decisions = { owner: null, assurance: null };
+  if (!shaPattern.test(head) || !shaPattern.test(base) || !Number.isSafeInteger(owner?.id)) return decisions;
+  const contract = `${head} ${base}`;
+  const latest = new Map();
+  for (const review of [...reviews].sort((a, b) => b.id - a.id)) {
+    if (!Number.isSafeInteger(review.user?.id) || review.state === 'PENDING' || latest.has(review.user.id)) continue;
+    latest.set(review.user.id, review);
+  }
+  for (const [id, review] of latest) {
+    const age = now - Date.parse(review.submitted_at);
+    if (review.commit_id !== head || !(age >= 0 && age <= 24 * 60 * 60 * 1000)) continue;
+    const receipt = { reviewId: review.id, actorId: id, candidate: head, base };
+    if (id === owner.id && owner.type === 'User' && ['APPROVED', 'COMMENTED'].includes(review.state) &&
+        review.body?.trim() === 'CYBORG RELEASE APPROVE ' + contract) decisions.owner = receipt;
+    if (id !== owner.id && id !== pull.user?.id && !contributorIds.has(id) &&
+        review.state === 'APPROVED' && review.body?.trim() === 'CYBORG INDEPENDENT ASSURANCE PASS ' + contract &&
+        reviewerCanAssure(review.user)) decisions.assurance ??= receipt;
+  }
+  return decisions;
+}
+
+function readReviewDecisions(pull, base, risk) {
+  const resource = `${endpoint}/pulls/${pull.number}`;
+  const reviews = api(resource + '/reviews?per_page=100');
+  if (reviews.length === 100) return { owner: null, assurance: null };
+  const possibleAssessor = risk === 'PROTECTED' && reviews.some(review =>
+    review.state === 'APPROVED' && review.commit_id === pull.head.sha &&
+    review.body?.trim() === `CYBORG INDEPENDENT ASSURANCE PASS ${pull.head.sha} ${base}`);
+  const commits = possibleAssessor ? api(resource + '/commits?per_page=100') : [];
+  const attributable = commits.length > 0 && commits.length < 100 &&
+    commits.every(commit => Number.isSafeInteger(commit.author?.id) && Number.isSafeInteger(commit.committer?.id));
+  return reviewDecisions({ pull, base, reviews,
+    contributorIds: new Set(commits.flatMap(commit => [commit.author?.id, commit.committer?.id])),
+    reviewerCanAssure: user => {
+      if (!attributable || !/^[a-z0-9][a-z0-9-]*$/i.test(user.login ?? '')) return false;
+      const access = api(`${endpoint}/collaborators/${user.login}/permission`);
+      return access.user?.id === user.id && ['maintain', 'admin'].includes(access.role_name);
+    },
+  });
+}
+
+export async function processReleaseQueue(chains, options) {
+  const numbers = chains.flat().map(String);
+  if (!chains.length || chains.some(chain => !chain.length) || numbers.some(number => !/^[1-9][0-9]*$/.test(number)) ||
+      new Set(numbers).size !== numbers.length) {
+    throw new Error('Supply disjoint ordered release chains');
+  }
+  const results = [];
+  for (const chain of chains) {
+    try {
+      results.push(await sequenceReleases(chain, options));
+    } catch (error) {
+      results.push({ state: 'WAITING', results: [], pending: chain.map(Number), reason: error.message });
+    }
+  }
+  return { state: results.every(item => item.state === 'CONFIRMED') ? 'CONFIRMED' : 'WAITING', chains: results };
+}
+
+export function runReleaseQueue(chains, { authorizeMerge = false } = {}) {
+  const trustedHead = authorizeMerge ? branchHead() : null;
+  if (trustedHead && (git('rev-parse', 'HEAD') !== trustedHead || git('status', '--porcelain'))) {
+    throw new Error('Start authorized execution from clean current protected main');
+  }
+  return processReleaseQueue(chains, {
+    observe: number => runPullRequestRelease([String(number)], { shadow: true, review: true }),
+    allowProviderDecision: authorizeMerge,
+    integrate: authorizeMerge ? (number, expected) => runPullRequestRelease([String(number), '--merge-authorized'],
+      { expected, trustedHead }) : undefined,
+  });
+}
+
 export function runReleaseShadow(numbers) {
   return sequenceReleases(numbers, { observe: number => runPullRequestRelease([String(number)], { shadow: true }) });
 }
 
-export function runPullRequestRelease(args, { shadow = false } = {}) {
+export function runPullRequestRelease(args, { shadow = false, review = false, expected, trustedHead } = {}) {
   const [number, operation = '--assess', ...extra] = args;
-  if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge'].includes(operation) || extra.length) {
-    throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge]');
+  if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge', '--merge-authorized'].includes(operation) || extra.length) {
+    throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge|--merge-authorized]');
   }
   if (shadow && operation !== '--assess') throw new Error('Shadow mode is read-only');
   const pull = api(`${endpoint}/pulls/${number}`);
@@ -287,10 +388,14 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
     || !shaPattern.test(pull.head.sha)) throw new Error('The candidate must be an open, ready pull request into VibeSchool main');
   const candidate = pull.head.sha;
   const base = branchHead();
-  if (!shaPattern.test(base) || (!shadow && (git('rev-parse', 'HEAD') !== base || git('status', '--porcelain')))) {
+  if (expected && (candidate !== expected.candidate || base !== expected.base)) {
+    return { decision: 'WAITING_FOR_RECONCILIATION', candidate, base, phase: 'Understand' };
+  }
+  const providerBase = shadow || Boolean(trustedHead);
+  if (!shaPattern.test(base) || (!providerBase && (git('rev-parse', 'HEAD') !== base || git('status', '--porcelain')))) {
     throw new Error('Run the release gate from a clean checkout of current protected main');
   }
-  if (shadow) {
+  if (providerBase) {
     git('fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, base, candidate);
     try {
       git('merge-base', '--is-ancestor', base, candidate);
@@ -303,6 +408,11 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
     if (git('rev-parse', 'FETCH_HEAD') !== candidate) throw new Error('Candidate head changed');
     git('merge-base', '--is-ancestor', base, candidate);
   }
+  if (trustedHead && (git('rev-parse', 'HEAD') !== trustedHead || git('status', '--porcelain') ||
+      git('diff', '--name-only', trustedHead, base, '--', 'scripts/cyborg-release.mjs',
+        'scripts/cyborg-certify.mjs', '.github/control-plane/', 'docs/ai-governance/'))) {
+    throw new Error('Trusted execution checkout or release policy changed during queue processing');
+  }
   const paths = git('diff', '--name-only', '--no-renames', '-z', base, candidate).split('\0').filter(Boolean);
   const diffSummary = git('diff', '--summary', '--no-renames', base, candidate);
   const specialMode = /(?:mode change|create mode (?!100644)|delete mode (?!100644))/.test(diffSummary);
@@ -312,13 +422,13 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
   const sensitiveContent = patch.split('\n').some(line =>
     /^[+-](?![+-])/.test(line) && authorityTerms.test(line));
   const policyPath = '.github/control-plane/policy.json';
-  const rawPolicy = shadow ? Buffer.from(git('show', `${base}:${policyPath}`) + '\n') : readFileSync(policyPath);
+  const rawPolicy = providerBase ? Buffer.from(git('show', `${base}:${policyPath}`) + '\n') : readFileSync(policyPath);
   const policy = JSON.parse(rawPolicy);
   const { total_count: count, workflow_runs: providerRuns } = api(
     `${endpoint}/actions/runs?head_sha=${candidate}&event=pull_request&per_page=100`,
   );
   if (count > providerRuns.length) throw new Error('Actions inventory exceeds the verified page');
-  const runs = selectProviderRuns(providerRuns, pull, shadow ? base : undefined);
+  const runs = selectProviderRuns(providerRuns, pull, shadow || operation === '--merge-authorized' ? base : undefined);
   const bookkeeping = validateBookkeeping(paths,
     (revision, path) => execFileSync('git', ['show', `${revision === 'base' ? base : candidate}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
     evidence => {
@@ -327,7 +437,7 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
       const run = api(`${endpoint}/actions/runs/${id}`);
       return String(run.id) === id && commonWorkflows.some(file => run.path === `.github/workflows/${file}`)
         && run.head_repository?.full_name === repository && validRun(run, evidence.headSha, Date.now());
-    }, JSON.parse(shadow ? git('show', `${base}:docs/ai-governance/CYBORG_AGENT_KERNEL.json`) :
+    }, JSON.parse(providerBase ? git('show', `${base}:docs/ai-governance/CYBORG_AGENT_KERNEL.json`) :
       readFileSync('docs/ai-governance/CYBORG_AGENT_KERNEL.json')).stagnation);
   const result = assessRelease({ candidate, base, paths, policy, runs, mergeable: pull.mergeable, sensitiveContent, bookkeeping });
   if (specialMode) {
@@ -341,6 +451,9 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
     evidence: runs.map(({ id, run_attempt, path, head_sha, conclusion, updated_at }) =>
       ({ id, run_attempt, path, head_sha, conclusion, updated_at, producer: 'GitHub Actions' })),
   };
+  if (review || operation === '--merge-authorized') {
+    record.reviews = readReviewDecisions(pull, base, result.risk);
+  }
   if (shadow) {
     const fresh = api(`${endpoint}/pulls/${number}`);
     if (fresh.head.sha !== candidate || fresh.state !== 'open' || fresh.draft || branchHead() !== base) {
@@ -351,13 +464,25 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
       : result.risk === 'PROTECTED' || result.decision === 'CERTIFIED' ? 'Release' : 'Verify';
     return { ...record, phase };
   }
-  printDecision(record);
+  if (!expected) printDecision(record);
+  if (expected && (result.decision !== 'CERTIFIED' || !record.reviews?.owner)) return record;
   if (result.decision !== 'CERTIFIED') return false;
-  if (operation !== '--merge') return true;
+  if (operation === '--assess') return true;
+  if (operation === '--merge-authorized' && !record.reviews.owner) {
+    throw new Error('An exact-candidate GitHub owner decision is required');
+  }
   if (!routineMergeSupported(result.risk)) throw new Error('Automatic merge requires observable strict current-main protection with the freshness check');
   const fresh = api(`${endpoint}/pulls/${number}`);
   if (fresh.head.sha !== candidate || fresh.state !== 'open' || fresh.draft || branchHead() !== base) {
     throw new Error('Release evidence became stale before merge');
+  }
+  if (operation === '--merge-authorized' &&
+      readReviewDecisions(fresh, base, result.risk).owner?.reviewId !== record.reviews.owner.reviewId) {
+    throw new Error('The GitHub owner decision changed before merge');
+  }
+  if (operation === '--merge-authorized' && branchHead() !== base) {
+    if (expected) return { decision: 'WAITING_FOR_RECONCILIATION', candidate, base, phase: 'Understand' };
+    throw new Error('Protected main changed during decision refresh');
   }
   const merged = api(`${endpoint}/pulls/${number}/merge`, '--method', 'PUT', '-f', `sha=${candidate}`, '-f', 'merge_method=merge');
   if (!merged.merged || !shaPattern.test(merged.sha)) throw new Error('GitHub did not confirm merge');
@@ -371,7 +496,9 @@ export function runPullRequestRelease(args, { shadow = false } = {}) {
       deployment = { status: status?.state ?? 'UNVERIFIED', id: latest.id, sha: latest.sha };
     }
   }
-  printDecision({ ...record, decision: verified ? 'POST_MERGE_VERIFIED' : 'POST_MERGE_BLOCKED',
-    mergeSha: merged.sha, main, deployment });
+  const confirmation = { ...record, decision: verified ? 'POST_MERGE_VERIFIED' : 'POST_MERGE_BLOCKED',
+    mergeSha: merged.sha, main, deployment };
+  if (expected) return confirmation;
+  printDecision(confirmation);
   return verified;
 }

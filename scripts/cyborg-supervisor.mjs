@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import {acquireLease,narrowLease,releaseLease,releaseCompletedLease,leaseSnapshot,inspectLeaseCandidates} from './cyborg-lease-registry.mjs'
+import {normalizeLeasePaths,acquireLease,narrowLease,releaseLease,releaseCompletedLease,leaseSnapshot,inspectLeaseCandidates} from './cyborg-lease-registry.mjs'
 
 const root=process.env.CYBORG_ROOT||'.cyborg'
 const missionsDir=`${root}/missions`, journalDir=`${root}/journal`
@@ -17,7 +17,7 @@ const missionPath=id=>`${missionsDir}/${id}.json`, journalPath=id=>`${journalDir
 const readJson=(p,fallback=null)=>fs.existsSync(p)?JSON.parse(fs.readFileSync(p,'utf8')):fallback
 const writeJson=(p,v)=>{fs.mkdirSync(p.slice(0,p.lastIndexOf('/'))||'.',{recursive:true});fs.writeFileSync(p,JSON.stringify(v,null,2)+'\n')}
 function restoreFile(p,raw){const temp=`${p}.${crypto.randomUUID()}.rollback`;try{const fd=fs.openSync(temp,'wx',0o600);try{fs.writeFileSync(fd,raw);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(temp,p)}finally{if(fs.existsSync(temp))fs.rmSync(temp,{force:true})}}
-function persistLeaseTransition(m,event){const mp=missionPath(m.missionId),jp=journalPath(m.missionId),oldMission=fs.readFileSync(mp),oldJournal=fs.readFileSync(jp),before=structuredClone(m);try{appendJournal(m,event);save(m)}catch(error){try{restoreFile(mp,oldMission);restoreFile(jp,oldJournal);Object.assign(m,before)}catch(rollbackError){throw new Error('LEASE_JOURNAL_ROLLBACK_FAILED',{cause:rollbackError})}throw error}}
+function persistLeaseTransition(m,event){const mp=missionPath(m.missionId),jp=journalPath(m.missionId),oldMission=fs.readFileSync(mp),oldJournal=fs.readFileSync(jp),before=structuredClone(m);if(JSON.parse(oldMission).lastJournalHash!==m.lastJournalHash)throw new Error('STALE_MISSION_REVISION');try{appendJournal(m,event);save(m)}catch(error){try{restoreFile(mp,oldMission);restoreFile(jp,oldJournal);Object.assign(m,before)}catch(rollbackError){throw new Error('LEASE_JOURNAL_ROLLBACK_FAILED',{cause:rollbackError})}throw error}}
 const gradeRank=g=>Number(String(g||'E0').slice(1))||0
 function id(){return `CYBORG-${new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14)}-${crypto.randomBytes(3).toString('hex')}`}
 function load(id){const m=readJson(missionPath(id));if(!m)throw new Error(`Unknown mission ${id}`);return m}
@@ -92,17 +92,71 @@ function contradiction(){const m=load(args[0]),c=JSON.parse(args[1]||'{}');if(!c
 function resolveContradiction(){const m=load(args[0]),c=m.contradictions.find(x=>x.id===args[1]);if(!c)throw new Error('Unknown contradiction');const resolution=JSON.parse(args[2]||'{}');if(!resolution.authoritativeSource||!resolution.reason)throw new Error('Resolution requires authoritativeSource and reason');Object.assign(c,resolution,{resolvedAt:now()});appendJournal(m,{action:'CONTRADICTION_RESOLVED',result:'PASS',contradictionId:c.id,authoritativeSource:c.authoritativeSource});save(m);return c}
 function learn(){const m=load(args[0]),item=JSON.parse(args[1]||'{}');if(!item.type||!item.claim||!item.source||!item.freshnessRule)throw new Error('Learning requires type, claim, source, freshnessRule');if(!['KNOWLEDGE','DECISION','INCIDENT','REGRESSION','TECH_DEBT','CONTRADICTION'].includes(item.type))throw new Error('Unsupported memory type');const row={id:item.id||crypto.randomUUID(),missionId:m.missionId,headSha:m.headSha,createdAt:now(),confidenceBasis:item.confidenceBasis||'derived-from-mission-evidence',invalidatedAt:null,...item};fs.mkdirSync(root,{recursive:true});fs.appendFileSync(memoryPath,JSON.stringify(row)+'\n');appendJournal(m,{action:'MEMORY_UPDATED',result:'PASS',memoryId:row.id,memoryType:row.type});save(m);return row}
 function closeLearning(){const m=load(args[0]);m.learningClosure=true;appendJournal(m,{action:'LEARNING_CLOSURE',result:'PASS'});save(m);return m}
+function grantLease(m,paths,revision,resume=false){
+ return acquireLease(leasesPath,m,paths,revision,result=>{
+   m.scope.mission=[...new Set([...m.scope.mission,...result.paths])]
+   m.scope.activeMutationPaths=result.paths
+   if(resume){m.state=m.blocker.previousState;delete m.blocker}
+   persistLeaseTransition(m,{action:'SCOPE_LEASE_ACQUIRED',result:'PASS',paths:result.paths,
+     registryRevision:result.revision,...(resume?{recoveredFrom:'LEASE_CONFLICT'}:{})})
+ })
+}
+const leaseConflict=error=>error.message.startsWith('SCOPE_COLLISION:')
 function lease(){
- const m=load(args[0]);let r;
- try{r=acquireLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2],result=>{m.scope.mission=[...new Set([...m.scope.mission,...result.paths])];m.scope.activeMutationPaths=result.paths;persistLeaseTransition(m,{action:'SCOPE_LEASE_ACQUIRED',result:'PASS',paths:result.paths,registryRevision:result.revision})})}
- catch(error){if(error instanceof Error&&error.message.startsWith('SCOPE_COLLISION:'))throw new Error(error.message+'; narrow or release the conflicting scope before retrying',{cause:error});throw error}
- return r.paths
+ const m=load(args[0])
+ try{return grantLease(m,JSON.parse(args[1]||'[]'),args[2]).paths}
+ catch(error){
+   if(leaseConflict(error))throw new Error(error.message+'; narrow or release the conflicting scope before retrying',{cause:error})
+   throw error
+ }
+}
+function waitForLease(){
+ const m=load(args[0])
+ assertHead(m)
+ if(m.shadow||!m.capabilities.includes('EDIT_CODE')||m.state==='COMPLETE'||String(m.state).startsWith('BLOCKED_')||
+    verifyJournal(m.missionId).lastHash!==m.lastJournalHash)throw new Error('LEASE_WAIT_AUTHORITY_DENIED')
+ const paths=normalizeLeasePaths(JSON.parse(args[1]||'[]'))
+ try{
+   grantLease(m,paths,args[2])
+   return {missionId:m.missionId,state:m.state,paths}
+ }catch(error){
+   if(!leaseConflict(error))throw error
+   m.blocker={type:'BLOCKED_ACCESS',kind:'LEASE_CONFLICT',reason:error.message,paths,
+     previousState:m.state,createdAt:now()}
+   m.state='BLOCKED_ACCESS'
+   persistLeaseTransition(m,{action:'MISSION_BLOCKED',result:'BLOCKED_ACCESS',reason:error.message,
+     kind:'LEASE_CONFLICT',paths})
+   return {missionId:m.missionId,state:m.state,paths}
+ }
+}
+function recoverLeases(){
+ const results=[]
+ const initial=inspectLeaseCandidates(leasesPath,id=>readJson(missionPath(id)))
+ for(const row of initial.filter(row=>row.status==='COMPLETION_REQUIRES_JOURNAL_VERIFICATION')){
+   try{
+     const release=releaseCompleted(load(row.missionId))
+     if(release.changed)results.push({missionId:row.missionId,state:'LEASE_RELEASED'})
+   }catch(error){results.push({missionId:row.missionId,state:'LEASE_HELD',reason:error.message})}
+ }
+ const head=process.env.CYBORG_HEAD_SHA||process.env.GITHUB_SHA
+ if(!head)return results
+ for(const file of fs.readdirSync(missionsDir).filter(file=>/^CYBORG-\d{14}-[0-9a-f]{6}\.json$/.test(file))){
+   const m=readJson(`${missionsDir}/${file}`)
+   if(m.headSha!==head||m.shadow||!m.capabilities.includes('EDIT_CODE')||
+      m.state!=='BLOCKED_ACCESS'||m.blocker?.kind!=='LEASE_CONFLICT')continue
+   try{
+     if(verifyJournal(m.missionId).lastHash!==m.lastJournalHash)throw new Error('Mission journal mismatch')
+     grantLease(m,m.blocker.paths,undefined,true)
+     results.push({missionId:m.missionId,state:m.state})
+   }catch(error){results.push({missionId:m.missionId,state:'BLOCKED_ACCESS',reason:error.message})}
+ }
+ return results
 }
 function narrow(){
  const m=load(args[0]);return narrowLease(leasesPath,m,JSON.parse(args[1]||'[]'),args[2],r=>{m.scope.activeMutationPaths=r.paths;persistLeaseTransition(m,{action:'SCOPE_LEASE_NARROWED',result:'PASS',previousPaths:r.previousPaths,paths:r.paths,registryRevision:r.revision})})
 }
 function release(){
- const m=load(args[0]);releaseLease(leasesPath,m,'explicit-release',args[1],r=>{m.scope.activeMutationPaths=[];persistLeaseTransition(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',paths:r.paths,registryRevision:r.revision})});return true
+ const m=load(args[0]);releaseLease(leasesPath,m,'explicit-release',args[1],r=>{m.scope.activeMutationPaths=[];persistLeaseTransition(m,{action:'SCOPE_LEASE_RELEASED',result:'PASS',paths:r.paths,registryRevision:r.revision})});recoverLeases();return true
 }
 function verifyCompletedMission(m){
  if(m.state!=='COMPLETE'||!m.completedAt)return false;
@@ -117,11 +171,11 @@ function leaseStatus(){return {revision:leaseSnapshot(leasesPath).revision,candi
 function capability(){const m=load(args[0]),cap=args[1],op=args[2]||'check';if(!kernel.capabilities.includes(cap))throw new Error(`Unknown capability ${cap}`);if(op==='check')return {capability:cap,granted:m.capabilities.includes(cap)};if(op!=='grant')throw new Error('Capability operation must be check or grant');if(kernel.defaultDeniedCapabilities.includes(cap)&&!(process.env.CYBORG_OWNER_AUTHORIZED==='true'&&process.env.CYBORG_SECURITY_GATE_PASS==='true'))throw new Error(`BLOCKED_AUTHORITY: ${cap} requires explicit owner authorization and security gate`);if(!m.capabilities.includes(cap))m.capabilities.push(cap);appendJournal(m,{action:'CAPABILITY_GRANTED',result:'PASS',capability:cap});save(m);return {capability:cap,granted:true}}
 function block(){const m=load(args[0]),type=args[1],reason=args.slice(2).join(' ');if(!typedBlockers.includes(type)||!kernel.terminalStates.includes(type))throw new Error('Use a typed blocker terminal state');if(!reason)throw new Error('Blocker reason required');m.state=type;m.blocker={type,reason,createdAt:now()};appendJournal(m,{action:'MISSION_BLOCKED',result:type,reason});save(m);return m}
 function verifyJournal(id){const p=journalPath(id);if(!fs.existsSync(p))throw new Error('Journal missing');let prev='GENESIS',count=0;for(const line of fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean)){const row=JSON.parse(line);if(row.prevHash!==prev)throw new Error(`JOURNAL_CHAIN_BROKEN at ${count}`);const {eventHash,...core}=row;if(sha(core)!==eventHash)throw new Error(`JOURNAL_HASH_INVALID at ${count}`);prev=eventHash;count++}return {valid:true,events:count,lastHash:prev}}
-function complete(){const m=load(args[0]);assertHead(m);const unresolved=m.requirements.filter(r=>r.mandatory&&!['PASS','NOT_APPLICABLE'].includes(r.state)),stale=m.evidence.filter(e=>e.result==='PASS'&&!e.fresh),contradictions=m.contradictions.filter(c=>!c.resolvedAt),failedSkills=m.selectedSkills.filter(s=>s.required&&s.result!=='PASS');if(unresolved.length)throw new Error(`COMPLETION_DENIED: unresolved requirements ${unresolved.map(x=>x.id).join(',')}`);if(stale.length)throw new Error('COMPLETION_DENIED: stale required evidence');if(contradictions.length)throw new Error('COMPLETION_DENIED: unresolved contradictions');if(failedSkills.length)throw new Error(`COMPLETION_DENIED: required skills not passing ${failedSkills.map(x=>x.id).join(',')}`);if(!m.learningClosure)throw new Error('COMPLETION_DENIED: learning closure missing');const journal=verifyJournal(m.missionId);m.state='COMPLETE';m.completedAt=now();appendJournal(m,{action:'COMPLETION_GATE',result:'PASS',coverage:1,journalEvents:journal.events});save(m);releaseCompleted(m);return m}
+function complete(){const m=load(args[0]);assertHead(m);const unresolved=m.requirements.filter(r=>r.mandatory&&!['PASS','NOT_APPLICABLE'].includes(r.state)),stale=m.evidence.filter(e=>e.result==='PASS'&&!e.fresh),contradictions=m.contradictions.filter(c=>!c.resolvedAt),failedSkills=m.selectedSkills.filter(s=>s.required&&s.result!=='PASS');if(unresolved.length)throw new Error(`COMPLETION_DENIED: unresolved requirements ${unresolved.map(x=>x.id).join(',')}`);if(stale.length)throw new Error('COMPLETION_DENIED: stale required evidence');if(contradictions.length)throw new Error('COMPLETION_DENIED: unresolved contradictions');if(failedSkills.length)throw new Error(`COMPLETION_DENIED: required skills not passing ${failedSkills.map(x=>x.id).join(',')}`);if(!m.learningClosure)throw new Error('COMPLETION_DENIED: learning closure missing');const journal=verifyJournal(m.missionId);m.state='COMPLETE';m.completedAt=now();appendJournal(m,{action:'COMPLETION_GATE',result:'PASS',coverage:1,journalEvents:journal.events});save(m);releaseCompleted(m);recoverLeases();return m}
 function replay(){const old=load(args[0]);const fresh=compileFrom(old.intent,old.missionType);fresh.replayOf=old.missionId;fresh.requirements=old.requirements.map(r=>({...r,state:'UNKNOWN',evidenceIds:[]}));fresh.selectedSkills=old.selectedSkills.map(s=>({...s,result:s.required?'PENDING':s.result,updatedAt:null}));save(fresh);return fresh}
 function compileFrom(intent,type){const saved=[...args];args[0]=intent;args[1]=type;const m=compile();args.length=0;args.push(...saved);return m}
 function status(){return load(args[0])}
-function help(){return {commands:['compile <intent> [type]','status <missionId>','next <missionId>','evidence <missionId> <json>','invalidate-evidence <missionId> <evidenceId> <reason>','skill <missionId> <skillId> <PASS|FAIL|BLOCKED|NOT_APPLICABLE> [reason]','attempt <missionId> <failureFingerprint>','contradiction <missionId> <json>','resolve-contradiction <missionId> <id> <json>','learn <missionId> <json>','learning-close <missionId>','lease <missionId> <jsonPaths> [expectedRevision]','lease-status','lease-narrow <missionId> <jsonPaths> <expectedRevision>','release <missionId> [expectedRevision]','release-completed <missionId>','capability <missionId> <capability> <check|grant>','block <missionId> <typedState> <reason>','complete <missionId>','replay <missionId>','journal-verify <missionId>']}}
+function help(){return {commands:['compile <intent> [type]','status <missionId>','next <missionId>','evidence <missionId> <json>','invalidate-evidence <missionId> <evidenceId> <reason>','skill <missionId> <skillId> <PASS|FAIL|BLOCKED|NOT_APPLICABLE> [reason]','attempt <missionId> <failureFingerprint>','contradiction <missionId> <json>','resolve-contradiction <missionId> <id> <json>','learn <missionId> <json>','learning-close <missionId>','lease <missionId> <jsonPaths> [expectedRevision]','wait-lease <missionId> <jsonPaths> [expectedRevision]','recover-leases','lease-status','lease-narrow <missionId> <jsonPaths> <expectedRevision>','release <missionId> [expectedRevision]','release-completed <missionId>','capability <missionId> <capability> <check|grant>','block <missionId> <typedState> <reason>','complete <missionId>','replay <missionId>','journal-verify <missionId>']}}
 let out
-if(['compile','compile-template'].includes(cmd))out=compile();else if(cmd==='discover-shadow')out=discoverShadow();else if(cmd==='reconcile-shadow')out=reconcileShadow();else if(cmd==='status')out=status();else if(cmd==='next')out=next();else if(cmd==='evidence')out=recordEvidence();else if(cmd==='invalidate-evidence')out=invalidateEvidence();else if(cmd==='skill')out=skill();else if(cmd==='attempt')out=attempt();else if(cmd==='contradiction')out=contradiction();else if(cmd==='resolve-contradiction')out=resolveContradiction();else if(cmd==='learn')out=learn();else if(cmd==='learning-close')out=closeLearning();else if(cmd==='lease')out=lease();else if(cmd==='lease-status')out=leaseStatus();else if(cmd==='lease-narrow')out=narrow();else if(cmd==='release-completed')out=releaseCompleted(load(args[0]));else if(cmd==='release')out=release();else if(cmd==='capability')out=capability();else if(cmd==='block')out=block();else if(cmd==='complete')out=complete();else if(cmd==='replay')out=replay();else if(cmd==='journal-verify')out=verifyJournal(args[0]);else out=help()
+if(['compile','compile-template'].includes(cmd))out=compile();else if(cmd==='discover-shadow')out=discoverShadow();else if(cmd==='reconcile-shadow')out=reconcileShadow();else if(cmd==='status')out=status();else if(cmd==='next')out=next();else if(cmd==='evidence')out=recordEvidence();else if(cmd==='invalidate-evidence')out=invalidateEvidence();else if(cmd==='skill')out=skill();else if(cmd==='attempt')out=attempt();else if(cmd==='contradiction')out=contradiction();else if(cmd==='resolve-contradiction')out=resolveContradiction();else if(cmd==='learn')out=learn();else if(cmd==='learning-close')out=closeLearning();else if(cmd==='lease')out=lease();else if(cmd==='wait-lease')out=waitForLease();else if(cmd==='recover-leases')out=recoverLeases();else if(cmd==='lease-status')out=leaseStatus();else if(cmd==='lease-narrow')out=narrow();else if(cmd==='release-completed')out=releaseCompleted(load(args[0]));else if(cmd==='release')out=release();else if(cmd==='capability')out=capability();else if(cmd==='block')out=block();else if(cmd==='complete')out=complete();else if(cmd==='replay')out=replay();else if(cmd==='journal-verify')out=verifyJournal(args[0]);else out=help()
 console.log(JSON.stringify(out,null,2))
