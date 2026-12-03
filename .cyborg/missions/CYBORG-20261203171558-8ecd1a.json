@@ -22,13 +22,35 @@
   "scope": {
     "mission": [
       "components/v3-onboarding",
-      "scripts/test-v3-onboarding-form.mjs"
+      "scripts/test-v3-onboarding-form.mjs",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/onboarding",
+      "app/auth/callback/route.ts",
+      "app/v3-onboarding",
+      "docs/legal/v3-onboarding-policy-review.md",
+      "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-v3-onboarding-db.mjs",
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql",
+      ".github/workflows/v3-onboarding.yml",
+      "app/onlineteacherv3/account.ts",
+      "scripts/test-v3-onboarding-browser.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      ".github/workflows/v3-onboarding.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/onboarding",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/account.ts",
+      "app/v3-onboarding",
       "components/v3-onboarding",
-      "scripts/test-v3-onboarding-form.mjs"
+      "docs/legal/v3-onboarding-policy-review.md",
+      "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-v3-onboarding-browser.mjs",
+      "scripts/test-v3-onboarding-db.mjs",
+      "scripts/test-v3-onboarding-form.mjs",
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
     ]
   },
   "requirements": [
@@ -71,7 +93,8 @@
       "state": "BLOCKED",
       "minimumEvidenceGrade": "E1",
       "evidenceIds": [
-        "2cfc85e5-fb53-4b78-be35-60da7070e3df"
+        "2cfc85e5-fb53-4b78-be35-60da7070e3df",
+        "6b12dce5-0156-4945-90df-f2acaba7ef29"
       ],
       "dependencies": [],
       "negativePaths": []
@@ -387,6 +410,23 @@
       "result": "BLOCKED",
       "grade": "E2",
       "source": "signup form and model; 9/9 focused tests, consent mutation failed as expected, targeted strict TypeScript and ESLint passed; integration not implemented"
+    },
+    {
+      "id": "6b12dce5-0156-4945-90df-f2acaba7ef29",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-03T17:40:00.728Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "base": "a2e161c8c22c6ee075dc0503c54b0a3b99fbdb53",
+        "codeTree": "4ea381f25b7e7a99fb78ceac4c78f040170e7567"
+      },
+      "requirementId": "R04-implementation",
+      "kind": "integration-checkpoint",
+      "result": "BLOCKED",
+      "grade": "E3",
+      "source": "local integrated onboarding RPC/API/OAuth and signup implementation; DB 19/19, form 9/9, portrait browser fixture passed at 320/360/375/390/430px; focused TypeScript and routing fixture passed; complete direct raw-RPC audit, owner-approved policies, CI and real accounts outstanding"
     }
   ],
   "contradictions": [],
@@ -394,10 +434,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "BLOCKED_AUTHORITY",
+  "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-03T17:21:15.577Z",
+  "updatedAt": "2026-12-03T17:40:00.761Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -406,10 +446,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "2c4ec67a4bb96fffebb6502059922107689bc43a9ee21db10a0b726541bc481f",
+  "lastJournalHash": "e01b18a1c366aca5b8176a556422467f1c6c295b45f12b0bb147f8eb7fa171a1",
   "blocker": {
-    "type": "BLOCKED_AUTHORITY",
-    "reason": "Existing routing mission CYBORG-20261203133331-b5141d retains OAuth callback, V3 route and account API; #2346 canonical age migration unmerged. Isolated presentation component implemented and tested; integration and release require coordinated scope handoff and actual approved V3 legal policies. Do not interrupt active classrooms.",
-    "createdAt": "2026-12-03T17:21:15.576Z"
+    "type": "BLOCKED_OWNER",
+    "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",
+    "createdAt": "2026-12-03T17:40:00.761Z"
   }
 }

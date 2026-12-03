@@ -5,6 +5,7 @@ import { cookies } from 'next/headers'
 import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath, publicV3Destination, V3_PUBLIC_HOME } from '@/lib/auth-routing'
 import { unifiedIdentityEnabled } from '@/lib/identity/features'
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
+import { onboardingPath, readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
 
 const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])
 
@@ -150,6 +151,15 @@ export async function GET(req: NextRequest) {
     if (!verifiedGoogle) {
       await supabase.auth.signOut()
       return redirectWithCookies(req, onlineDestination, pendingCookies)
+    }
+    if (v3OnboardingEnabled()) {
+      try {
+        const onboarding = await readV3Onboarding(supabase)
+        if (onboarding.enabled && (onboarding.blocked || !onboarding.complete)) return redirectWithCookies(req, onboardingPath(onlineDestination), pendingCookies)
+      } catch {
+        // Preserve the invitation, fail closed while onboarding is enabled.
+        return redirectWithCookies(req, onboardingPath(onlineDestination), pendingCookies)
+      }
     }
     return redirectWithCookies(req, onlineDestination, pendingCookies)
   }
