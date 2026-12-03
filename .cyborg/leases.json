@@ -616,6 +616,7 @@
     "missionId": "CYBORG-20261202223443-9bbf47",
     "runId": "3fda8c9d-ad6b-491d-a229-8eae1e92b431",
     "paths": [
+      ".github/workflows/v3-communication-acceptance.yml",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
       "docs/engineering/VIBEASSURANCE.md",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
