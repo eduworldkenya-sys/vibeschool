@@ -77,6 +77,19 @@ try{
   await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
   await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
   await installUniversalViberFixture(db,[{account:adult,identity:person},{account:unadmitted,identity:unadmittedPerson}],parent)
+  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
+ const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
+ const start=globalSql.indexOf('create table if not exists public.global_public_profiles')
+ const end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
+ assert.ok(start>=0&&end>start);await db.exec(globalSql.slice(start,end))
+ // Existing published-tutor projection dependency: the fixture has only the
+ // canonical tutor identity columns, not the unrelated marketplace profile fields.
+ await db.exec("create view public.vibetutor_online_public_tutors as select profile_id,display_name from public.vibetutor_tutors where status='published'")
+ const schedule=migration('20261202072856_online_scheduling_appointments.sql')
+ const eventStart=schedule.indexOf('create table if not exists vibe_live.online_class_events')
+ const eventEnd=schedule.indexOf('-- Candidate: private appointment agreement',eventStart)
+ assert.ok(eventStart>=0&&eventEnd>eventStart);await db.exec(schedule.slice(eventStart,eventEnd))
+ await db.exec(migration('20261203130814_v3_classroom_discovery_visibility.sql'))
   for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql','20261203133700_vibeclass_archive_person_followup.sql'])
    await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
   const host=(action,room=null,version=null,payload={})=>rpc(parent,action,room,version,payload,null)
@@ -85,7 +98,8 @@ try{
    try{return (await db.query('select public.vibe_live_study_command($1,null,$2,$3::jsonb) as out',[action,assignment,JSON.stringify(payload)])).rows[0].out}
    finally{await db.exec('reset role')}
   }
-  let room=await host('start',null,null,{mode:'open',title:'Universal archive follow-up'})
+  let room=await host('start',null,null,{mode:'open',title:'Universal archive follow-up',discoveryVisibility:'public'})
+  assert.equal(room.discoveryVisibility,'public')
   const sid=room.id,material=id(921),assignment=id(922)
   await rpc(adult,'wait_request',sid,null,{},null)
   await rpc(unadmitted,'wait_request',sid,null,{},null)
@@ -96,6 +110,7 @@ try{
   room=await host('get',sid)
   const ended=await host('end',sid,room.version)
   assert.ok(ended.archive.attendance.some(x=>x.studentId===person))
+  assert.ok(!(await db.query('select public.v3_public_live_rooms($1,0) as items',['Universal archive follow-up'])).rows[0].items.some(x=>x.id===sid))
   const payload={materialId:material,revision:1,roomId:sid,mode:'open'}
   await assert.rejects(study(otherTeacher,'create_from_room',assignment,payload),/live_not_authorized/)
   assert.equal((await study(parent,'create_from_room',assignment,payload)).recipientCount,1)

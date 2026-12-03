@@ -2,7 +2,7 @@ import { POST_SECONDARY_PUBLIC_ENABLED, isMutedPostSecondaryPublication, isGener
 import { VIBETWIN_ENABLED } from '@/lib/vibetwin-availability'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly, publicV3Destination, V3_PUBLIC_HOME } from '@/lib/auth-routing'
+import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly, publicV3Destination, publicImplementationPath, V3_PUBLIC_HOME } from '@/lib/auth-routing'
 
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 
@@ -25,7 +25,14 @@ export async function middleware(request: NextRequest) {
   // Public home is independent of institutional account authority. Do not
   // invoke school onboarding before entering the public product.
   if (request.method === 'GET' || request.method === 'HEAD') {
-    const legacy = /^\/onlineteacherv[12](?:\/|$)/.test(pathname)
+    const legacy = /^\/onlineteacherv[123](?:\/|$)/.test(pathname)
+    if (pathname === '/') {
+      const target = request.nextUrl.clone()
+      target.pathname = '/onlineteacherv3'
+      const response = NextResponse.rewrite(target)
+      response.headers.set('Cache-Control', 'private, no-store')
+      return response
+    }
     if (pathname === '/login') {
       const continuation = safeInternalPath(request.nextUrl.searchParams.get('redirect') ?? request.nextUrl.searchParams.get('next'))
       const publicContinuation = publicV3Destination(continuation, normalizeJoinDestination)
@@ -35,13 +42,8 @@ export async function middleware(request: NextRequest) {
         return response
       }
     }
-    if (pathname === '/' || pathname === '/welcome' ||
+    if (pathname === '/welcome' ||
         pathname === '/login/global' || legacy) {
-      // The existing V1 join page handles resumeRoom and malformed queries
-      // using the canonical resolveRoomQuery implementation.
-      if (pathname === '/onlineteacherv1/join' || pathname === '/onlineteacherv1/join/') {
-        return NextResponse.next({ request })
-      }
       const destination = publicV3Destination(pathname + request.nextUrl.search, normalizeJoinDestination)
       if (destination) {
         const target = new URL(destination, request.nextUrl.origin)
@@ -343,6 +345,18 @@ export async function middleware(request: NextRequest) {
     supabaseResponse.headers.set('Pragma', 'no-cache')
   }
 
+  // Rewrite official deep links after existing authentication refresh. The
+  // original route's authorization, cookies and query parameters are preserved.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const implementation = publicImplementationPath(pathname)
+    if (implementation && pathname !== '/') {
+      const target = request.nextUrl.clone()
+      target.pathname = implementation
+      const response = copyAuthState(NextResponse.rewrite(target))
+      response.headers.set('Cache-Control', 'private, no-store')
+      return response
+    }
+  }
   return supabaseResponse
 }
 

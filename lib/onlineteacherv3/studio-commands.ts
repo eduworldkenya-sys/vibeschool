@@ -60,7 +60,11 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:St
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
   const call=(name:string,room:string|null=null,version:number|null=null,payload:RecordValue={})=>invoke(name,room,version,{...payload,host:true})
-  if(action==='start')return call('start',null,null,{mode:'open',groupId:null,title:title(b.title)})
+  if(action==='start'){
+    const visibility=b.discoveryVisibility===undefined?'unlisted':b.discoveryVisibility
+    if(visibility!=='public'&&visibility!=='unlisted')throw new StudioCommandError('Choose Public or Unlisted.')
+    return call('start',null,null,{mode:'open',groupId:null,title:title(b.title),discoveryVisibility:visibility})
+  }
   if(action==='list'){
     const rows=await call('list')
     if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom response.',503)
