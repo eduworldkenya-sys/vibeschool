@@ -845,10 +845,8 @@
     "runId": "23aa237d-6cfa-4892-b835-9730d1b29688",
     "paths": [
       ".github/workflows/v3-discovery.yml",
-      "app/api/onlineteacherv3/discovery/route.ts",
       "app/onlineteacherv3/join/join.module.css",
       "app/onlineteacherv3/join/live-feed.mjs",
-      "app/onlineteacherv3/join/page.tsx",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
@@ -919,6 +917,30 @@
           "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
         ],
         "previousRevision": "b6469439c450b3b9cd18047ec37b783ae3f04dd327fa8d8f5b093733691b2e8a"
+      },
+      {
+        "at": "2026-12-03T17:11:04.819Z",
+        "previousPaths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "previousRevision": "4b7f475422338015981b7e66305970edece7e61eb9674bf5216140151ef28834"
       }
     ]
   },
@@ -1011,5 +1033,36 @@
     "acquiredAt": "2026-12-03T15:47:01.235Z",
     "releasedAt": "2026-12-03T16:17:27.351Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203163419-a50e8f",
+    "runId": "f7e61dc4-0e33-451a-a667-9050373590b1",
+    "paths": [
+      ".github/workflows/live-classroom-pilot.yml",
+      ".github/workflows/v3-liveclass-invite.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
+      "app/onlineteacherv3/join/page.tsx",
+      "lib/live/admission-error.d.mts",
+      "lib/live/admission-error.mjs",
+      "scripts/live-classroom-test-fixture.mjs",
+      "scripts/test-live-admission-error.mjs",
+      "scripts/test-live-universal-viber.mjs",
+      "scripts/test-v3-universal-viber-db.mjs",
+      "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
+    ],
+    "acquiredAt": "2026-12-03T17:11:04.995Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203143802-5b8666",
+    "runId": "fb76bb66-1f77-43ee-a8bd-beac1e68a5e9",
+    "paths": [
+      ".github/workflows/v3-communication-acceptance.yml",
+      "scripts/test-v3-communication-browser.mjs",
+      "scripts/test-v3-communication-db.mjs"
+    ],
+    "acquiredAt": "2026-12-03T17:11:05.181Z",
+    "releasedAt": null
   }
 ]
