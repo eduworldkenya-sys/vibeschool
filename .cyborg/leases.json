@@ -839,5 +839,27 @@
       }
     ],
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203133112-ba8a5a",
+    "runId": "23aa237d-6cfa-4892-b835-9730d1b29688",
+    "paths": [
+      ".github/workflows/v3-discovery.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/join/join.module.css",
+      "app/onlineteacherv3/join/live-feed.mjs",
+      "app/onlineteacherv3/join/page.tsx",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-join-route.mjs",
+      "scripts/test-v3-public-live-visibility.mjs",
+      "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+    ],
+    "acquiredAt": "2026-12-03T13:50:40.222Z",
+    "releasedAt": null
   }
 ]

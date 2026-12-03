@@ -23,6 +23,8 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   const {data:person,error:identityError}=await client.rpc('vs_ensure_my_person_identity')
   if(identityError||!person||typeof person.identity_id!=='string')
     return <main><h1>VibeClass</h1><p role="alert">Your account identity could not be verified. Refresh to try again.</p><Link href="/onlineteacherv3">Back to VibeSchool</Link></main>
+  const invitation=await client.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:room,p_version:null,p_payload:{host:false}})
+  if(invitation.error||!invitation.data)return <JoinPanel signedIn invalid initialError="This invitation is unavailable, expired, or the class has ended."/>
   // The canonical classroom RPC, not a URL or a browser role, controls admission.
   // Existing school learner sessions remain valid; no learner role is assigned here.
   return <LiveClassroom classId={null} teacher={false} back="/onlineteacherv3" launchOnly />
