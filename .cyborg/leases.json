@@ -1011,5 +1011,15 @@
     "acquiredAt": "2026-12-03T15:47:01.235Z",
     "releasedAt": "2026-12-03T16:17:27.351Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203171558-8ecd1a",
+    "runId": "99b277fa-a69d-49cf-b6ce-b9dc5ee5dd67",
+    "paths": [
+      "components/v3-onboarding",
+      "scripts/test-v3-onboarding-form.mjs"
+    ],
+    "acquiredAt": "2026-12-03T17:17:12.545Z",
+    "releasedAt": null
   }
 ]
