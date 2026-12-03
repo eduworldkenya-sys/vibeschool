@@ -99,8 +99,8 @@ assert.equal(newTeacher.claims, 1)
 
 // Standalone V3 joining continues through Google without granting a school role.
 const room='00000000-0000-4000-8000-000000000001'
-const joinPath='/onlineteacherv3/join?room='+room
-for(const next of [joinPath,'/onlineteacherv1/join?room='+room]){
+const joinPath='/vibeclass/join?room='+room
+for(const next of [joinPath,'/onlineteacherv1/join?room='+room,'/onlineteacherv2/join?room='+room,'/onlineteacherv3/join?room='+room]){
   const online=await journey({intent:'signin',actualRole:null,reasonCode:'ROLE_UNCLAIMED',next,verifiedGoogle:true})
   assert.equal(online.path,joinPath)
   assert.equal(online.signedOut,0)
@@ -130,7 +130,7 @@ assert.equal(unverified.path,joinPath)
 assert.equal(unverified.signedOut,1)
 assert.equal(unverified.claims,0)
 const foreign=await journey({intent:'signin',actualRole:'teacher',next:'https://example.invalid'+joinPath,verifiedGoogle:true})
-assert.equal(foreign.path,'/onlineteacherv3')
+assert.equal(foreign.path,'/')
 assert.equal(foreign.claims,0)
 
 // The generic sign-in entry must preserve the learner/parent role for protected

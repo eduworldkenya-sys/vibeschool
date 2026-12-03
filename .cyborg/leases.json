@@ -851,8 +851,11 @@
       "lib/live/v3-join-route.mjs",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
+      "scripts/test-onlineteacherv3-account.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-exclusive-routing.mjs"
     ],
     "acquiredAt": "2026-12-03T13:33:31.314Z",

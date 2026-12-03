@@ -99,5 +99,8 @@ assert.equal(routing.publicV3Destination('/onlineteacherv3/resources/upload?tab=
 assert.equal(routing.publicImplementationPath('/vibeschool/resources/upload'),'/onlineteacherv3/resources/upload')
 assert.equal(routing.publicImplementationPath('/vibeclass/join'),'/onlineteacherv3/join')
 assert.equal(routing.publicImplementationPath('/join'),null)
+assert.equal(join.parseClassroomInvitation('/onlineteacherv3/join?resumeRoom='+room,'https://vibeschool.co.ke'),null)
+assert.equal(join.normalizeJoinDestination('/vibeclass/join?room='+room+'&'),null)
+assert.equal(join.normalizeJoinDestination('/vibeclass/join?room='+room+'&resumeRoom=00000000-0000-4000-8000-000000000002'),null)
 assert.equal(routing.publicImplementationPath('/api/onlineteacherv3/account'),null)
 console.log('Studio sharing, official runtime branding, legacy invitations and internal aliases passed; approved HTML unchanged.')

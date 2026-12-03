@@ -31,7 +31,8 @@ test('V3 identity stays server verified and personalized HTML is not cached',()=
  assert.match(api,/\.eq\('id', account.id\)/)
  assert.match(api,/vs_claim_my_username/)
  assert.match(api,/req.headers.get\('origin'\) !== req.nextUrl.origin/)
- assert.match(read('app/auth/callback/route.ts'),/next === '\/onlineteacherv3'/)
+ assert.match(read('app/auth/callback/route.ts'),/publicV3Destination\(next, normalizeJoinDestination\)/)
+ assert.match(read('lib/auth-routing.ts'),/V3_PUBLIC_HOME = '\/'/)
 })
 test('V3 professional profiles persist to the owner row without importing browser drafts',()=>{
  assert.match(route,/window\.__v3Account=' \+ json/)
