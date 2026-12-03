@@ -403,7 +403,14 @@ try{
   await shell.waitForFunction(()=>document.querySelector('[data-session-tool="Pointer"]')?.getAttribute('aria-pressed')==='true')
   assert.ok(roomCommands.includes('presentation_cue'))
   await shell.locator('#v3BrowseLive').click()
-  await shell.locator('[data-v3-continuity] button').filter({hasText:'LIVE · Return to class'}).click()
+  const currentRoomLink=shell.locator('[data-v3-continuity] button')
+  await currentRoomLink.filter({hasText:'LIVE · Return to class'}).waitFor()
+  liveFixture.status='paused'
+  await currentRoomLink.filter({hasText:'Paused · Return to class'}).waitFor()
+  assert.equal(await currentRoomLink.filter({hasText:'LIVE · Return to class'}).count(),0)
+  assert.equal(roomStarts,3,'paused status must not create another room')
+  liveFixture.status='active'
+  await currentRoomLink.filter({hasText:'LIVE · Return to class'}).click()
   assert.equal(roomStarts,3,'return must not create a second room')
   assert.equal(await shell.locator('#modeChip').innerText(),'Live')
   assert.equal(await shell.locator('#programStage .programMark').isVisible(),true)

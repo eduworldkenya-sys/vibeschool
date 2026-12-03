@@ -367,11 +367,19 @@
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
-  "attempts": {},
+  "attempts": {
+    "paused-continuity-label-and-cache-key": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:16:19.152Z",
-  "updatedAt": "2026-12-03T17:48:34.801Z",
+  "updatedAt": "2026-12-03T18:26:39.496Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171619-3d93c8.ndjson",
   "activation": {
     "runtime": false,
@@ -380,5 +388,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e6c588b65a51223d46d5a95ce8d81cbc5812d30cc00c838840dd0cabecfc9009"
+  "lastJournalHash": "e01c6b48387184e5dfceea15435bd8cd5f118ec60dbb5471d1f6f53becf34284"
 }
