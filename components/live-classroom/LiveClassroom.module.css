@@ -1002,3 +1002,12 @@
 
 /* Online Viber delivery shares the flagship visual language, not teacher draft tools. */
 .immersive[data-online-viber=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;--vs-surface:#fff;--vs-text:#101c3c}.immersive[data-online-viber=true] .liveTop{background:#fff;border:1px solid #d8e2f1;border-radius:10px;padding:5px 8px;min-height:47px}.immersive[data-online-viber=true] .dock{background:#f9fbff;border-color:#d8e2f1}.immersive[data-online-viber=true] .learnerTools button[aria-pressed=true]{background:#e2edff;color:#0755ef;border-color:#c5d8ff}.live[data-online-viber-entry=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;min-height:100dvh}.live[data-online-viber-entry=true] .panel{border-color:#d8e2f1;background:white}.live[data-online-viber-entry=true] .discover{border:1px solid #d8e2f1;background:#f9fbff;border-radius:10px}
+
+@media (max-width:600px) and (orientation:portrait){
+  .presentationCanvas[data-learner-view=true]{
+    width:100%;
+    min-height:min(72dvh, 132vw);
+    aspect-ratio:auto;
+    margin:0 auto;
+  }
+}

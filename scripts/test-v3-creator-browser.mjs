@@ -372,9 +372,18 @@ try{
   startResult='invalid';await start.click()
   await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not acknowledged'))
   assert.equal(await shell.locator('#modeChip').innerText(),'Preparation')
+  await shell.getByRole('alert').filter({hasText:'VibeClass start was not acknowledged'}).waitFor()
+  let releaseHandoff
+  const pendingHandoff=new Promise(resolve=>{releaseHandoff=resolve})
+  await shell.route('**/api/onlineteacherv3/studio',async route=>{
+    const request=route.request()
+    if(request.method()==='POST'&&request.postDataJSON()?.action==='workspace_get')await pendingHandoff
+    await route.continue()
+  })
   startResult='ok';await start.click()
   await shell.waitForFunction(()=>document.getElementById('modeChip').textContent.trim()==='Live')
   await start.waitFor({state:'hidden'})
+  releaseHandoff()
   assert.equal(roomStarts,3)
   assert.equal(liveFixture.discoveryVisibility,'public')
   assert.match(await shell.locator('#roleSwitch').innerText(),/Invite Vibers/)
