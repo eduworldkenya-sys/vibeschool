@@ -1132,11 +1132,35 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-classroom-continuity.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ],
     "acquiredAt": "2026-12-03T17:48:34.798Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T21:03:00.316Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "components/live-classroom/LiveClassroom.module.css",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "components/live-classroom/LiveClassroom.module.css",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "previousRevision": "693fde2fce3944deb1de32f2c320ee03cbf009bfeef325adf36aace62355152c"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261203190142-906cc7",
@@ -1151,5 +1175,39 @@
     ],
     "acquiredAt": "2026-12-03T20:33:34.981Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203210057-167b81",
+    "runId": "616629cd-3bc4-4985-8cc1-72664e1e928d",
+    "paths": [
+      "app/onlineteacherv3/classroom-panel",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/studio/audio",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-creator-browser.mjs"
+    ],
+    "acquiredAt": "2026-12-03T21:00:57.634Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T21:10:25.872Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-creator-tools.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "scripts/test-v3-creator-browser.mjs"
+        ],
+        "previousRevision": "f615baf9647b35303080bc30f4945d6ba4d78d604e13fe16cd119fd18070c990"
+      }
+    ]
   }
 ]

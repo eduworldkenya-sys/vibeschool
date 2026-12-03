@@ -39,7 +39,6 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-classroom-continuity.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ]
   },
@@ -379,7 +378,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:16:19.152Z",
-  "updatedAt": "2026-12-03T18:26:39.496Z",
+  "updatedAt": "2026-12-03T21:03:00.322Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171619-3d93c8.ndjson",
   "activation": {
     "runtime": false,
@@ -388,5 +387,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e01c6b48387184e5dfceea15435bd8cd5f118ec60dbb5471d1f6f53becf34284"
+  "lastJournalHash": "51efdab089fa7bd8451a34772652f44abeb18f3196864e95bf489c6e0eb49846"
 }
