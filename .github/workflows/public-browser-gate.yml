@@ -5,6 +5,11 @@ on:
     branches: [main]
     paths:
       - 'app/page.tsx'
+      - 'app/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'lib/live/v3-join-route.mjs'
+      - 'next.config.js'
+      - 'scripts/test-v3-runtime-packaging.mjs'
       - 'app/product/**'
       - 'app/sandbox/**'
       - 'app/evidence/**'
@@ -32,6 +37,11 @@ on:
     branches: [main]
     paths:
       - 'app/page.tsx'
+      - 'app/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'lib/live/v3-join-route.mjs'
+      - 'next.config.js'
+      - 'scripts/test-v3-runtime-packaging.mjs'
       - 'app/product/**'
       - 'app/sandbox/**'
       - 'app/evidence/**'
@@ -75,6 +85,8 @@ jobs:
         with:
           supabase_url: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           supabase_anon_key: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      - name: Verify V3 deployed function assets
+        run: node scripts/test-v3-runtime-packaging.mjs
       - name: Install Playwright controller and verify runner Chrome
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
