@@ -9,7 +9,7 @@ import styles from './PublicBottomNav.module.css'
 // Students keep their existing student navigation; focused readers have none.
 const items = [
   { label: 'VibeClass', href: '/onlineteacherv3', icon: 'teachers' },
-  { label: 'Sign in', href: '/login', icon: 'signin' },
+  { label: 'Sign in', href: '/onlineteacherv3', icon: 'signin' },
 ] as const
 
 const learnItems = [

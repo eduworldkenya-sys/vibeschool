@@ -2,9 +2,11 @@ import { POST_SECONDARY_PUBLIC_ENABLED, isMutedPostSecondaryPublication, isGener
 import { VIBETWIN_ENABLED } from '@/lib/vibetwin-availability'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly } from '@/lib/auth-routing'
+import { AUTH_DASHBOARDS, requiredRoleForPath, roleCanVisit, safeInternalPath, pathnameOnly, publicV3Destination, V3_PUBLIC_HOME } from '@/lib/auth-routing'
 
-const ONLINE_TEACHER_HOME = '/onlineteacherv3'
+import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
+
+const ONLINE_TEACHER_HOME = V3_PUBLIC_HOME
 const HQ_PUBLIC_AUTH_ROUTES = new Set(['/hq/login', '/hq/reset-password'])
 const PUBLIC_AUTH_ROUTES = new Set(['/login', '/reset-password', '/auth/forgot-password', '/auth/reset-password', '/auth/error'])
 type OnboardingState = { state?: unknown; destination?: unknown }
@@ -18,6 +20,36 @@ export async function middleware(request: NextRequest) {
     canonical.protocol = 'https:'
     canonical.port = ''
     return NextResponse.redirect(canonical, 308)
+  }
+
+  // Public home is independent of institutional account authority. Do not
+  // invoke school onboarding before entering the public product.
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const legacy = /^\/onlineteacherv[12](?:\/|$)/.test(pathname)
+    if (pathname === '/login') {
+      const continuation = safeInternalPath(request.nextUrl.searchParams.get('redirect') ?? request.nextUrl.searchParams.get('next'))
+      const publicContinuation = publicV3Destination(continuation, normalizeJoinDestination)
+      if (!continuation || publicContinuation) {
+        const response = NextResponse.redirect(new URL(publicContinuation || ONLINE_TEACHER_HOME, request.nextUrl.origin), 307)
+        response.headers.set('Cache-Control', 'private, no-store')
+        return response
+      }
+    }
+    if (pathname === '/' || pathname === '/welcome' ||
+        pathname === '/login/global' || legacy) {
+      // The existing V1 join page handles resumeRoom and malformed queries
+      // using the canonical resolveRoomQuery implementation.
+      if (pathname === '/onlineteacherv1/join' || pathname === '/onlineteacherv1/join/') {
+        return NextResponse.next({ request })
+      }
+      const destination = publicV3Destination(pathname + request.nextUrl.search, normalizeJoinDestination)
+      if (destination) {
+        const target = new URL(destination, request.nextUrl.origin)
+        const response = NextResponse.redirect(target, 307)
+        response.headers.set('Cache-Control', 'private, no-store')
+        return response
+      }
+    }
   }
 
   // Owner-directed global VibeTwin pause: block even bookmarked routes and API calls.
@@ -103,12 +135,6 @@ export async function middleware(request: NextRequest) {
     home.pathname = '/'
     home.search = ''
     return NextResponse.redirect(home, 308)
-  }
-  if (pathname === '/login/global') {
-    const login = request.nextUrl.clone()
-    login.pathname = '/login'
-    login.search = ''
-    return NextResponse.redirect(login, 308)
   }
 
   if (pathname.startsWith('/hq')) {
@@ -281,12 +307,10 @@ export async function middleware(request: NextRequest) {
       const requested = safeInternalPath(request.nextUrl.searchParams.get('redirect'))
       const requestedPath = requested ? pathnameOnly(requested) : ''
       const requestedClassroom = /^\/tuition\/lessons\/[^/]+$/.test(requestedPath)
-      const requestedOnline = [ONLINE_TEACHER_HOME, '/onlineteacherv1'].some(path =>
-        requestedPath === path || requestedPath.startsWith(`${path}/`)
-      )
+      const requestedOnline = publicV3Destination(requested, normalizeJoinDestination)
       const target = request.nextUrl.clone()
       const destination = (pathname === '/login' && requested && (requestedClassroom || requestedOnline))
-        ? requested : ONLINE_TEACHER_HOME
+        ? (requestedOnline || requested) : ONLINE_TEACHER_HOME
       target.pathname = pathnameOnly(destination)
       target.search = destination.includes('?') ? destination.slice(destination.indexOf('?')) : ''
       return redirectWithAuth(target)
@@ -302,7 +326,8 @@ export async function middleware(request: NextRequest) {
     if (pathname === '/' || pathname === '/login') {
       const requested = safeInternalPath(request.nextUrl.searchParams.get('redirect'))
       const target = request.nextUrl.clone()
-      const next = requested && roleCanVisit(role, requested) ? requested : destination
+      const publicNext = publicV3Destination(requested, normalizeJoinDestination)
+      const next = publicNext || (requested && roleCanVisit(role, requested) ? requested : destination)
       // Preserve legitimate deep-link filters after sign-in (e.g. a selected swap).
       target.pathname = pathnameOnly(next)
       target.search = next.includes('?') ? next.slice(next.indexOf('?')) : ''

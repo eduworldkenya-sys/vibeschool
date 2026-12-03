@@ -18,7 +18,7 @@ const guardianConsent = fs.readFileSync('lib/learner/guardian-consent.ts', 'utf8
 const checks = [
   [middleware.includes("loginUrl.pathname = '/login'"), 'protected routes redirect signed-out users to /login'],
   [home.includes("redirect('/onlineteacherv3')") && explore.includes('<PublicHeader') && explore.includes('id="main-content"'), 'signed-out root redirects to the approved V3 experience'],
-  [middleware.includes("const ONLINE_TEACHER_HOME = '/onlineteacherv3'") && middleware.includes('get_my_auth_access_state') && middleware.includes('get_my_onboarding_state') && middleware.includes('AUTH_DASHBOARDS[role]'), 'online-only teachers default to V3 while authoritative school destinations remain in middleware'],
+  [middleware.includes('const ONLINE_TEACHER_HOME = V3_PUBLIC_HOME') && middleware.includes('get_my_auth_access_state') && middleware.includes('get_my_onboarding_state') && middleware.includes('AUTH_DASHBOARDS[role]'), 'online-only teachers default to V3 while authoritative school destinations remain in middleware'],
   [welcome.includes('href="/login"'), 'legacy public landing exposes generic sign in'],
   [welcome.includes('/signup/teacher'), 'teacher leads have a direct signup path'],
   [welcome.includes('/login/student') && welcome.includes('/login/parent'), 'learner and parent leads preserve role intent'],
