@@ -835,5 +835,26 @@
         "previousRevision": "23c4cad0879694af29c6edfaf29f8d2ad87873dd77c195a8bf67ad253fa6583b"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261203133331-b5141d",
+    "runId": "edcd3933-dbe4-42b1-a40b-fb057346da2a",
+    "paths": [
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "app/page.tsx",
+      "components/public/PublicBottomNav.tsx",
+      "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
+      "lib/live/v3-join-route.mjs",
+      "middleware.ts",
+      "scripts/test-entry-contract.mjs",
+      "scripts/test-public-browser.mjs",
+      "scripts/test-public-sandbox.mjs",
+      "scripts/test-v3-exclusive-routing.mjs"
+    ],
+    "acquiredAt": "2026-12-03T13:33:31.314Z",
+    "releasedAt": null
   }
 ]
