@@ -748,10 +748,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "INVESTIGATE",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:23:18.073Z",
-  "updatedAt": "2026-12-02T10:40:33.851Z",
+  "updatedAt": "2026-12-02T17:27:13.853Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202092318-69f0da.ndjson",
   "activation": {
     "runtime": false,
@@ -760,5 +760,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "2ba4e23a0c4663d1503294e6e1b88f7489dc39b50e7b57973fc42b50ae2df491"
+  "lastJournalHash": "12cda7ff7307d11d499e88d600763fc106f761b417dd0bb0cda3be2f8af77c7c",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "The real first-class journey requires two independent authenticated production accounts and TURN relay credentials. No sign-in was performed. Public production is available and unauthenticated endpoints deny access; the exact class, admission, audio, sync, recovery and termination journey remains unaccepted.",
+    "createdAt": "2026-12-02T17:27:13.851Z"
+  }
 }

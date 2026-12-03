@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
 const migration = readFileSync('supabase/migrations/20261201202239_vibezone_opportunities.sql', 'utf8')
+const eligibilityMigration = readFileSync('supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql', 'utf8')
 const route = readFileSync('app/api/onlineteacherv3/opportunities/route.ts', 'utf8')
 const html = readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html', 'utf8')
 
@@ -23,7 +24,8 @@ test('database gates private rows by owner and exposes published rows through a 
   assert.match(migration, /vibezone_list_opportunities[\s\S]*?owner_username text[\s\S]*?is_owner boolean/)
   assert.doesNotMatch(migration, /returns table \([\s\S]{0,250}owner_id uuid/)
   assert.match(migration, /private\.vibezone_v3_account_active/)
-  assert.match(migration, /auth\.identities[\s\S]*?provider = 'google'[\s\S]*?email_verified/)
+  assert.match(eligibilityMigration, /auth\.users[\s\S]*?email_confirmed_at is not null/)
+  assert.doesNotMatch(eligibilityMigration, /auth\.identities|provider\s*=/)
 })
 
 test('public opportunity text rejects direct contact details and precise coordinates', () => {

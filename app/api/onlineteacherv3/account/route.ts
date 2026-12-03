@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
+import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 
 export const dynamic = 'force-dynamic'
 function reply(body: object, status = 200) {
@@ -22,7 +23,9 @@ export async function POST(req: NextRequest) {
     if (body.action === 'login') {
       const redirect = new URL('/auth/callback', req.nextUrl.origin)
       redirect.searchParams.set('intent', 'signin')
-      redirect.searchParams.set('next', '/onlineteacherv3')
+      const next = body.next === undefined ? '/onlineteacherv3' : normalizeJoinDestination(body.next)
+      if (!next) return failure('Invalid classroom destination.', 400)
+      redirect.searchParams.set('next', next)
       const { data, error } = await client.auth.signInWithOAuth({ provider: 'google',
         options: { redirectTo: redirect.href, skipBrowserRedirect: true } })
       if (error || !data.url) return failure('Google sign-in could not be started.', 503)

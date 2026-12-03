@@ -13,14 +13,14 @@ export async function readV3Account(client: Awaited<ReturnType<typeof identityCl
   const { data: { user }, error } = await client.auth.getUser()
   if (error && error.name !== 'AuthSessionMissingError') throw new Error('session_unavailable')
   if (!user) return null
+  // Supabase verifies the account, not an institutional role or OAuth provider.
+  // Preserve the confirmed-contact requirement for the existing email account flow.
   const email = user.email?.trim().toLowerCase()
-  if (!email || !user.email_confirmed_at || !user.identities?.some(identity =>
-    identity.provider === 'google' && identity.identity_data?.email_verified === true &&
-    String(identity.identity_data?.email ?? '').trim().toLowerCase() === email)) return null
+  if (!email || !user.email_confirmed_at) return null
   const { data: access, error: accessError } = await client.rpc('get_my_auth_access_state')
   if (accessError || !access || typeof access !== 'object' || Array.isArray(access)) throw new Error('access_unavailable')
-  if (access.account_status !== 'active' || access.is_anonymized !== false ||
-    (!access.role && access.reason_code !== 'ROLE_UNCLAIMED')) return null
+  if (access.authenticated !== true || access.account_status !== 'active' ||
+    access.is_anonymized !== false) return null
   const { error: identityProvisionError } = await client.rpc('vs_ensure_my_person_identity')
   if (identityProvisionError) throw new Error('identity_setup_unavailable')
   const [{ data: profile, error: profileError }, { data: identity, error: identityError }, { data: professional, error: professionalError }] = await Promise.all([

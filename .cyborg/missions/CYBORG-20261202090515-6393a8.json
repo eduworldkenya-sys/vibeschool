@@ -548,10 +548,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_EXTERNAL",
   "learningClosure": false,
   "createdAt": "2026-12-02T09:05:15.483Z",
-  "updatedAt": "2026-12-02T09:40:43.895Z",
+  "updatedAt": "2026-12-02T17:27:08.222Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202090515-6393a8.ndjson",
   "activation": {
     "runtime": false,
@@ -560,5 +560,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "617d0522dcb1b2e202f790893176a2da57d597e195157f2414ca1796bbd83f4b"
+  "lastJournalHash": "c1fc5c3e67e34a541ff2dcbd219ed44f1abfea68f9f6cdd03e6e7c973da1edd4",
+  "blocker": {
+    "type": "BLOCKED_EXTERNAL",
+    "reason": "The current production deployment includes #2288, but authenticated persistence acceptance is unavailable without teacher sign-in. The 20261202140000 migration is absent from the Supabase ledger while some of its schema/RPC effects already exist; replay is unsafe. A governed schema-ledger reconciliation is required before claiming whiteboard revision recovery.",
+    "createdAt": "2026-12-02T17:27:08.221Z"
+  }
 }

@@ -2,8 +2,9 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
-import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath } from '@/lib/auth-routing'
+import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath, publicV3Destination, V3_PUBLIC_HOME } from '@/lib/auth-routing'
 import { unifiedIdentityEnabled } from '@/lib/identity/features'
+import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 
 const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])
 
@@ -70,10 +71,8 @@ export async function GET(req: NextRequest) {
   const next = safeInternalPath(searchParams.get('next'))
   const requestedRole = safeRequestedRole(searchParams.get('role'))
   // Standalone VibeClass reuses authentication without granting a school role.
-  const onlineDestination = next && (
-    next === '/onlineteacherv3' || next === '/onlineteacherv1' || next === '/onlineteacherv1/join' ||
-    /^\/onlineteacherv1\/join\?room=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(next)
-  ) ? next : null
+  const onlineDestination = next === '/onlineteacherv3' ? next :
+    (publicV3Destination(next, normalizeJoinDestination) ?? (!requestedRole && !next ? V3_PUBLIC_HOME : null))
   const intent = safeIntent(searchParams.get('intent'))
   const flowId = safeFlowId(searchParams.get('flow'))
   const pendingCookies: PendingCookie[] = []
@@ -135,15 +134,15 @@ export async function GET(req: NextRequest) {
     return authError(req, 'profile_resolution_failed', pendingCookies)
   }
 
-  const initialFailure = accessFailureReason(access)
-  if (initialFailure) {
-    if (initialFailure === 'account_unavailable') await supabase.auth.signOut()
-    logStage(initialFailure, flowId, access.reasonCode ?? undefined)
-    return authError(req, initialFailure, pendingCookies)
-  }
-
-  if (onlineDestination && !requestedRole) {
-    // Online entry supports Google only; normal role-specific auth journeys are unchanged.
+  // V3 public participation is independent of school onboarding and roles.
+  // Keep institutional error handling below for existing institutional journeys.
+  if (onlineDestination) {
+    // Public sign-in is Google-only; existing institutional journeys keep
+    // their separate authority rules. Never claim a school role here.
+    if (access.status !== 'active' || access.anonymized) {
+      await supabase.auth.signOut()
+      return authError(req, 'account_unavailable', pendingCookies)
+    }
     const email = user.email?.trim().toLowerCase()
     const verifiedGoogle = Boolean(email && user.email_confirmed_at &&
       user.identities?.some(identity => identity.provider === 'google' &&
@@ -153,12 +152,14 @@ export async function GET(req: NextRequest) {
       await supabase.auth.signOut()
       return redirectWithCookies(req, onlineDestination, pendingCookies)
     }
-    if (!user.email_confirmed_at || access.status !== 'active' || access.anonymized ||
-      (!access.role && access.reasonCode !== 'ROLE_UNCLAIMED')) {
-      await supabase.auth.signOut()
-      return authError(req, 'account_unavailable', pendingCookies)
-    }
     return redirectWithCookies(req, onlineDestination, pendingCookies)
+  }
+
+  const initialFailure = accessFailureReason(access)
+  if (initialFailure) {
+    if (initialFailure === 'account_unavailable') await supabase.auth.signOut()
+    logStage(initialFailure, flowId, access.reasonCode ?? undefined)
+    return authError(req, initialFailure, pendingCookies)
   }
 
   // A provider may return an existing account even when the user started at
