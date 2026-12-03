@@ -841,6 +841,165 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261203133112-ba8a5a",
+    "runId": "23aa237d-6cfa-4892-b835-9730d1b29688",
+    "paths": [
+      ".github/workflows/v3-discovery.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/join/join.module.css",
+      "app/onlineteacherv3/join/live-feed.mjs",
+      "app/onlineteacherv3/join/page.tsx",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-public-live-visibility.mjs",
+      "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+    ],
+    "acquiredAt": "2026-12-03T13:50:40.222Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T14:11:50.932Z",
+        "previousPaths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-join-route.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "previousRevision": "08fd71bc759792be5853980b4fd6c2caeb63ef285432809faae27ef244758d72"
+      },
+      {
+        "at": "2026-12-03T14:31:35.441Z",
+        "previousPaths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "previousRevision": "18303232432151b0cd015aff995fbe09fe194fc092406ee50aa3b2f42c981f31"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261203133331-b5141d",
+    "runId": "edcd3933-dbe4-42b1-a40b-fb057346da2a",
+    "paths": [
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/route.ts",
+      "app/page.tsx",
+      "components/public/PublicBottomNav.tsx",
+      "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
+      "lib/live/v3-join-route.d.mts",
+      "lib/live/v3-join-route.mjs",
+      "middleware.ts",
+      "scripts/test-entry-contract.mjs",
+      "scripts/test-onlineteacherv3-account.mjs",
+      "scripts/test-public-browser.mjs",
+      "scripts/test-public-sandbox.mjs",
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
+    ],
+    "acquiredAt": "2026-12-03T14:07:27.524Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T14:31:35.557Z",
+        "previousPaths": [
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/auth/callback/route.ts",
+          "app/onlineteacherv3/route.ts",
+          "app/page.tsx",
+          "components/public/PublicBottomNav.tsx",
+          "components/public/PublicHeader.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-exclusive-routing.mjs",
+          "scripts/test-v3-join-route.mjs"
+        ],
+        "paths": [
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/auth/callback/route.ts",
+          "app/onlineteacherv3/route.ts",
+          "app/page.tsx",
+          "components/public/PublicBottomNav.tsx",
+          "components/public/PublicHeader.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-exclusive-routing.mjs",
+          "scripts/test-v3-join-route.mjs"
+        ],
+        "previousRevision": "dc8cba2b1a6dc3b2d6dad6250f4238e117844c662bb5736038a8b0038a3e997a"
+      }
+    ]
+  },
+  {
     "missionId": "CYBORG-20261202200402-c43f17",
     "runId": "fd3327b2-2c39-4ec4-8bbd-a5a1197a6962",
     "paths": [

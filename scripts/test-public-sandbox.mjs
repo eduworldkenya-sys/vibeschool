@@ -44,10 +44,10 @@ try {
   if (!initial.focusedFooter) fail('sandbox missing public trust/footer navigation')
   if (!initial.mobileNavigationVisible) fail('sandbox missing public mobile bottom navigation')
   if (initial.overflow > 2) fail('mobile horizontal overflow: ' + initial.overflow + 'px')
-  for (const href of ['/onlineteacherv3']) {
+  for (const href of ['/']) {
     if (!initial.bottomLinks.includes(href)) fail('sandbox bottom navigation missing: ' + href)
   }
-  for (const href of ['/', '/sandbox', '/learn', '/product', '/evidence', '/onlineteacherv3', '/learn?grade=Grade+8&subject=Mathematics']) {
+  for (const href of ['/', '/sandbox', '/learn', '/product', '/evidence', '/learn?grade=Grade+8&subject=Mathematics']) {
     if (!initial.links.includes(href)) fail('sandbox shared navigation missing: ' + href)
   }
   for (const href of [...initial.links, ...initial.bottomLinks]) {
@@ -56,7 +56,7 @@ try {
     }
   }
   const headerSignIn = await page.locator('header a').filter({ hasText: /^Sign in$/ }).evaluateAll(links => links.map(link => link.getAttribute('href')))
-  if (!headerSignIn.length || headerSignIn.some(href => href !== '/onlineteacherv3')) fail('shared header sign-in must target V3 exclusively')
+  if (!headerSignIn.length || headerSignIn.some(href => href !== '/')) fail('shared header sign-in must target V3 exclusively')
   for (const phrase of ['No production learner data', 'Client-only demo state', 'Interactive learning sample']) {
     if (!initial.body.includes(phrase)) fail('missing demonstration truth phrase: ' + phrase)
   }
@@ -111,13 +111,13 @@ try {
   // Visiting V3 is allowed here; do not include its requests in the demo-only check above.
   await page.setViewportSize({ width: 390, height: 844 })
   const signIn = page.getByRole('navigation', { name: 'Public bottom navigation' }).getByRole('link', { name: 'Sign in', exact: true })
-  if (await signIn.getAttribute('href') !== '/onlineteacherv3') fail('mobile sign-in must point directly to V3')
+  if (await signIn.getAttribute('href') !== '/') fail('mobile sign-in must point directly to V3')
   await signIn.click()
-  await page.waitForURL(url => url.pathname === '/onlineteacherv3')
+  await page.waitForURL(url => url.pathname === '/')
   await page.locator('#product:visible').waitFor({ state: 'visible' })
   await page.locator('#product [data-do="go:auth"]:visible').first().click()
   await page.getByRole('button', { name: 'Continue with Google' }).waitFor({ state: 'visible' })
-  if (new URL(page.url()).pathname !== '/onlineteacherv3') fail('V3 sign-in opened a legacy role-selection page')
+  if (new URL(page.url()).pathname !== '/') fail('V3 sign-in opened a legacy role-selection page')
   await context.close()
 } finally {
   await browser.close()
