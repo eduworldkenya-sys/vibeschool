@@ -942,7 +942,7 @@
         "previousRevision": "4b7f475422338015981b7e66305970edece7e61eb9674bf5216140151ef28834"
       },
       {
-        "at": "2026-12-03T17:29:19.372Z",
+        "at": "2026-12-03T17:48:34.543Z",
         "previousPaths": [
           ".github/workflows/v3-discovery.yml",
           "app/onlineteacherv3/join/join.module.css",
@@ -960,7 +960,7 @@
           "scripts/test-v3-public-live-visibility.mjs",
           "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
         ],
-        "previousRevision": "4be3892d495d92b9e681569ec44376e5676d816bb947b196753b6555dec35505"
+        "previousRevision": "e395995cb92add549bf72a66c47d4d77a69c92370c7e5028a60348f827cf98e5"
       }
     ]
   },
@@ -1031,7 +1031,7 @@
         "previousRevision": "caf4af9cbbdfa91795d5d3b4698f994ba5243e71774affb684b550cc4cf13ca9"
       },
       {
-        "at": "2026-12-03T17:29:19.482Z",
+        "at": "2026-12-03T17:48:34.695Z",
         "previousPaths": [
           "app/api/onlineteacherv3/account/route.ts",
           "app/auth/callback/route.ts",
@@ -1067,7 +1067,7 @@
           "scripts/test-signup-role-integrity.mjs",
           "scripts/test-v3-exclusive-routing.mjs"
         ],
-        "previousRevision": "deb6e0ed23e9b60b2b9cafedd56b94f924708b16482c43aff994c4116d5fd4eb"
+        "previousRevision": "61d4eb5b60d0c261bd4a47a4e60a5a4fd82ebf731837d066560ccb80273d3148"
       }
     ]
   },
@@ -1119,7 +1119,8 @@
       "scripts/test-v3-communication-db.mjs"
     ],
     "acquiredAt": "2026-12-03T17:11:05.181Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T17:29:47.916Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261203171619-3d93c8",
@@ -1134,7 +1135,7 @@
       "scripts/test-v3-creator-browser.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ],
-    "acquiredAt": "2026-12-03T17:29:19.572Z",
+    "acquiredAt": "2026-12-03T17:48:34.798Z",
     "releasedAt": null
   }
 ]
