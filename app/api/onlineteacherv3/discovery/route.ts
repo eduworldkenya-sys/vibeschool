@@ -4,6 +4,7 @@ import {publicClient,minisPublicEnabled} from '@/lib/minis/public-server'
 import {KINDS,isId,publicationKind,publicationMarker,publicPublication,readerPath,searchText,type ProKind} from '@/lib/pro-publishing/contract.mjs'
 import {onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
 import {classroomJoinHref} from '@/lib/live/v3-join-route.mjs'
+import {classroomAdmissionError} from '@/lib/live/admission-error.mjs'
 
 export const dynamic='force-dynamic'
 const limit=24
@@ -126,13 +127,21 @@ export async function POST(req:NextRequest){
  try{
   const db=await identityClient()
   const {data:{user},error}=await db.auth.getUser()
-  if(error||!user)return fail(401,'Sign in to validate your invitation.')
+  if(error&&error.name!=='AuthSessionMissingError')return fail(503,'Could not verify your account. Try again.')
+  if(!user)return fail(401,'Sign in to validate your invitation.')
   const raw=await req.text()
   if(raw.length>1000)return fail(400,'Invalid invitation.')
   const body=JSON.parse(raw)
   if(body?.action!=='validate-invitation'||typeof body.room!=='string'||!uuid.test(body.room))return fail(400,'Invalid invitation.')
+  const identity=await db.rpc('vs_ensure_my_person_identity')
+  if(identity.error||!identity.data||typeof identity.data.identity_id!=='string')return fail(403,'Your account identity could not be verified.')
+  const age=await db.rpc('vibe_live_learning_age',{p_confirm:false})
+  if(age.error)return fail(503,'Could not check classroom eligibility. Try again.')
+  if(age.data==='confirm')return fail(403,'Confirm you are 18 or older on the classroom join page.')
+  if(age.data==='blocked')return fail(403,'This classroom pilot is for eligible adults aged 18 and over.')
+  if(age.data!=='eligible')return fail(503,'Could not check classroom eligibility. Try again.')
   const result=await db.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:body.room,p_version:null,p_payload:{host:false}})
-  if(result.error)return fail(404,'This invitation is unavailable, expired, or the class has ended.')
+  if(result.error){const outcome=classroomAdmissionError(result.error);return fail(outcome.status,outcome.message)}
   if(!result.data||typeof result.data!=='object')return fail(503,'Could not verify this invitation. Try again.')
   return reply({ok:true})
  }catch{return fail(503,'Could not verify this invitation. Try again.')}
