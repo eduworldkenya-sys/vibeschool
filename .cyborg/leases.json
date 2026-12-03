@@ -922,5 +922,14 @@
     ],
     "acquiredAt": "2026-12-03T14:07:27.524Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203143431-b831e3",
+    "runId": "4a834605-2631-40ad-b523-827b53e8bf85",
+    "paths": [
+      "scripts/audit-v3-control-connections.mjs"
+    ],
+    "acquiredAt": "2026-12-03T14:34:35.816Z",
+    "releasedAt": null
   }
 ]
