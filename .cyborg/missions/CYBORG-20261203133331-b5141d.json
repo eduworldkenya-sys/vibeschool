@@ -385,7 +385,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:33:31.207Z",
-  "updatedAt": "2026-12-03T20:35:14.467Z",
+  "updatedAt": "2026-12-03T20:59:47.696Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133331-b5141d.ndjson",
   "activation": {
     "runtime": false,
@@ -394,5 +394,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c457e5835379636e9f8e2beee087b2544db39b769763c5465cac710737201c18"
+  "lastJournalHash": "8cb29dd4d87ca5b4b270a62b81d30e2af2060d76fdb7a4b909471abf48c93d74"
 }
