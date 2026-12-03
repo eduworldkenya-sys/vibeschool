@@ -1364,5 +1364,14 @@
         "previousRevision": "3ebba306030867a745915b167cabf1d9ac85f3a99f1370ff86b4919f6236495c"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261203143431-b831e3",
+    "runId": "4a834605-2631-40ad-b523-827b53e8bf85",
+    "paths": [
+      "scripts/audit-v3-control-connections.mjs"
+    ],
+    "acquiredAt": "2026-12-03T14:34:35.816Z",
+    "releasedAt": null
   }
 ]
