@@ -50,3 +50,22 @@ test('actual entry and callback reuse canonical account and classroom paths',()=
   assert.doesNotMatch(file('lib/onlineteacherv3/discovery-shell-binding.js'),/onlineteacherv1\/join/)
   assert.doesNotMatch(file('lib/onlineteacherv3/scheduling-shell-binding.js'),/onlineteacherv1\/join/)
 })
+
+test('Join live feed and independent search use canonical discovery keys',async()=>{
+ const {feedUrl,liveRows,LIVE_REFRESH_MS}=await import('../app/onlineteacherv3/join/live-feed.mjs')
+ assert.notEqual(feedUrl('live',''),feedUrl('live','biology'))
+ assert.equal(LIVE_REFRESH_MS,15000)
+ const row={id,title:'Heart',teacherName:'Public teacher',notes:'private',participants:[{}]}
+ assert.deepEqual(liveRows({ok:true,items:[row,row,{id:'bad',title:'invalid'}]}),[{id,title:'Heart',teacherName:'Public teacher',waitingStatus:null}])
+ assert.throws(()=>liveRows({ok:false,items:[]}))
+ const panel=readFileSync('app/onlineteacherv3/join/JoinPanel.tsx','utf8')
+ assert.match(panel,/const live=useLiveFeed\(''\)/)
+ assert.match(panel,/const search=useLiveFeed\(query.trim\(\)/)
+ assert.match(panel,/rows\(live.feed\)/)
+ assert.match(panel,/rows\(search.feed,true\)/)
+ const migration=readFileSync('supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql','utf8')
+ assert.match(migration,/discovery_visibility text not null default 'unlisted'/)
+ assert.match(migration,/s.discovery_visibility='public' and s.status='active'/)
+ assert.match(migration,/grant execute on function public.v3_public_live_rooms\(text,integer\) to anon,authenticated/)
+ assert.doesNotMatch(migration,/grant execute on function public.vibe_live_command/)
+})

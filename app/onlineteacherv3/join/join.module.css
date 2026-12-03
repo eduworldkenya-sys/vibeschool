@@ -7,3 +7,14 @@
 .card input{box-sizing:border-box;width:100%;min-width:0;padding:12px;border:1px solid #b8c8de;font:inherit;color:inherit}
 .primary{background:#0755ef;color:white;border:0;padding:12px;font:inherit;font-weight:650;cursor:pointer}.primary:disabled{opacity:.6;cursor:default}
 .card a{color:#0755ef;font-size:14px}.error{color:#b42318}.primary:focus-visible,.card a:focus-visible,.card input:focus-visible{outline:2px solid #0755ef;outline-offset:3px}
+.card{width:min(100% - 32px,880px);margin:24px auto auto;border-radius:16px;gap:20px}
+.toolbar,.actions{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.toolbar h2,.card h2,.card h3{margin:0;line-height:1.25}.card h2{font-size:20px}.card h3{font-size:16px;overflow-wrap:anywhere}
+.actions{flex-shrink:0}.icon,.link{border:0;background:transparent;color:#0755ef;font:inherit;cursor:pointer;padding:8px;border-radius:8px}
+.icon{min-width:44px;min-height:44px;display:grid;place-items:center;font-size:24px}.icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+.icon[aria-expanded=true]{background:#e6efff}.icon:focus-visible,.link:focus-visible{outline:2px solid #0755ef;outline-offset:2px}
+.secondary{display:grid;gap:12px;background:#f3f7fd;border:1px solid #d8e2f1;padding:14px;border-radius:12px}
+.live{display:grid;gap:12px}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#dc2626;margin-right:10px;vertical-align:middle}
+.rooms{display:grid;gap:10px;margin-top:8px}.room{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid #d8e2f1;border-radius:12px;padding:14px;min-width:0}
+.room>div{min-width:0}.room p,.room time,.hint{color:#536580;font-size:13px}.liveLabel{font-size:11px;color:#b42318;font-weight:700}.room .primary{flex-shrink:0;border-radius:8px}.empty{padding:20px;background:#f5f8fc;border-radius:10px;color:#536580}
+@media(max-width:480px){.card{width:calc(100% - 20px);padding:16px;margin:10px auto}.room{align-items:stretch;flex-direction:column}.room .primary{width:100%}.toolbar h1{font-size:22px}}
