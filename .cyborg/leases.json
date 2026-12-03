@@ -625,7 +625,7 @@
       "scripts/test-v3-product-acceptance-browser.mjs"
     ],
     "acquiredAt": "2026-12-02T22:35:05.986Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-03T13:30:56.308Z",
     "narrowingHistory": [
       {
         "at": "2026-12-03T00:01:41.724Z",
@@ -649,7 +649,8 @@
         ],
         "previousRevision": "6d3f4f9c5746d23ea48204501badea4001f0eff3182943cbae9e3709b3f1d9e2"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202213003-845d5d",
@@ -760,7 +761,8 @@
       "scripts/test-v3-control-connections.mjs"
     ],
     "acquiredAt": "2026-12-03T09:18:13.955Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T13:31:46.159Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202192333-118279",
@@ -783,6 +785,7 @@
       "lib/live/private-resource-publishing.mjs",
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-model.mjs",
+      "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-personal-workspace.mjs",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-private-resource-library.mjs",
@@ -793,68 +796,8 @@
       "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
     ],
     "acquiredAt": "2026-12-02T19:24:17.384Z",
-    "releasedAt": null,
-    "narrowingHistory": [
-      {
-        "at": "2026-12-03T13:41:54.857Z",
-        "previousPaths": [
-          ".github/workflows/v3-private-resource-library.yml",
-          "app/api/onlineteacherv3/resources/route.ts",
-          "app/onlineteacherv3/resources/page.tsx",
-          "app/onlineteacherv3/resources/upload/page.tsx",
-          "components/global/publish/ContentBlockEditor.tsx",
-          "components/global/publish/PublicationEditor.tsx",
-          "components/live-classroom/LiveContentDrawer.tsx",
-          "components/live-classroom/LiveStudioFiles.tsx",
-          "components/live-classroom/PrivateResourceFiles.tsx",
-          "components/live-classroom/PrivateResourceUpload.tsx",
-          "components/live-classroom/PrivateResourceWorkspace.tsx",
-          "lib/live/private-resource-library.d.mts",
-          "lib/live/private-resource-library.mjs",
-          "lib/live/private-resource-publishing.d.mts",
-          "lib/live/private-resource-publishing.mjs",
-          "lib/onlineteacherv3/personal-shell-binding.js",
-          "lib/onlineteacherv3/studio-materials-model.mjs",
-          "lib/onlineteacherv3/studio-materials-shell.js",
-          "scripts/test-onlineteacherv3-personal-workspace.mjs",
-          "scripts/test-onlineteacherv3-studio.mjs",
-          "scripts/test-v3-private-resource-library.mjs",
-          "scripts/test-v3-private-resource-metadata.mjs",
-          "scripts/test-v3-private-resource-quota-concurrency.mjs",
-          "scripts/test-v3-private-resource-quota.mjs",
-          "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
-          "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
-        ],
-        "paths": [
-          ".github/workflows/v3-private-resource-library.yml",
-          "app/api/onlineteacherv3/resources/route.ts",
-          "app/onlineteacherv3/resources/page.tsx",
-          "app/onlineteacherv3/resources/upload/page.tsx",
-          "components/global/publish/ContentBlockEditor.tsx",
-          "components/global/publish/PublicationEditor.tsx",
-          "components/live-classroom/LiveContentDrawer.tsx",
-          "components/live-classroom/LiveStudioFiles.tsx",
-          "components/live-classroom/PrivateResourceFiles.tsx",
-          "components/live-classroom/PrivateResourceUpload.tsx",
-          "components/live-classroom/PrivateResourceWorkspace.tsx",
-          "lib/live/private-resource-library.d.mts",
-          "lib/live/private-resource-library.mjs",
-          "lib/live/private-resource-publishing.d.mts",
-          "lib/live/private-resource-publishing.mjs",
-          "lib/onlineteacherv3/personal-shell-binding.js",
-          "lib/onlineteacherv3/studio-materials-model.mjs",
-          "scripts/test-onlineteacherv3-personal-workspace.mjs",
-          "scripts/test-onlineteacherv3-studio.mjs",
-          "scripts/test-v3-private-resource-library.mjs",
-          "scripts/test-v3-private-resource-metadata.mjs",
-          "scripts/test-v3-private-resource-quota-concurrency.mjs",
-          "scripts/test-v3-private-resource-quota.mjs",
-          "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
-          "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
-        ],
-        "previousRevision": "e6d83c3249ae824f03e3809ef341a0f089900d784ace6d8feccd26430087fe61"
-      }
-    ]
+    "releasedAt": "2026-12-03T13:30:56.454Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202201020-1d8faf",
@@ -866,11 +809,12 @@
       "lib/onlineteacherv3/publishing-shell-binding.js",
       "lib/vibe-intelligence/creatorAnalytics.ts",
       "scripts/test-v3-creator-analytics.mjs",
+      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-publishing-shell.mjs",
       "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ],
     "acquiredAt": "2026-12-02T20:19:18.117Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-03T13:30:56.610Z",
     "narrowingHistory": [
       {
         "at": "2026-12-02T20:19:18.231Z",
@@ -892,33 +836,9 @@
           "supabase/migrations/20261202202000_v3_creator_analytics.sql"
         ],
         "previousRevision": "23c4cad0879694af29c6edfaf29f8d2ad87873dd77c195a8bf67ad253fa6583b"
-      },
-      {
-        "at": "2026-12-03T13:31:52.022Z",
-        "previousPaths": [
-          ".github/workflows/v3-creator-analytics.yml",
-          "app/api/onlineteacherv3/creator-metrics/route.ts",
-          "docs/engineering/V3_CREATOR_ANALYTICS.md",
-          "lib/onlineteacherv3/publishing-shell-binding.js",
-          "lib/vibe-intelligence/creatorAnalytics.ts",
-          "scripts/test-v3-creator-analytics.mjs",
-          "scripts/test-v3-creator-browser.mjs",
-          "scripts/test-v3-publishing-shell.mjs",
-          "supabase/migrations/20261202202000_v3_creator_analytics.sql"
-        ],
-        "paths": [
-          ".github/workflows/v3-creator-analytics.yml",
-          "app/api/onlineteacherv3/creator-metrics/route.ts",
-          "docs/engineering/V3_CREATOR_ANALYTICS.md",
-          "lib/onlineteacherv3/publishing-shell-binding.js",
-          "lib/vibe-intelligence/creatorAnalytics.ts",
-          "scripts/test-v3-creator-analytics.mjs",
-          "scripts/test-v3-publishing-shell.mjs",
-          "supabase/migrations/20261202202000_v3_creator_analytics.sql"
-        ],
-        "previousRevision": "f9de77b11991050d2929e02ade21514690a7899d94b2bc0dc634705b456bff00"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261203133112-ba8a5a",
@@ -939,7 +859,7 @@
       "scripts/test-v3-public-live-visibility.mjs",
       "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
     ],
-    "acquiredAt": "2026-12-03T13:31:52.151Z",
+    "acquiredAt": "2026-12-03T13:50:40.222Z",
     "releasedAt": null
   }
 ]

@@ -50,33 +50,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-private-resource-library.yml",
-      "app/api/onlineteacherv3/resources/route.ts",
-      "app/onlineteacherv3/resources/page.tsx",
-      "app/onlineteacherv3/resources/upload/page.tsx",
-      "components/global/publish/ContentBlockEditor.tsx",
-      "components/global/publish/PublicationEditor.tsx",
-      "components/live-classroom/LiveContentDrawer.tsx",
-      "components/live-classroom/LiveStudioFiles.tsx",
-      "components/live-classroom/PrivateResourceFiles.tsx",
-      "components/live-classroom/PrivateResourceUpload.tsx",
-      "components/live-classroom/PrivateResourceWorkspace.tsx",
-      "lib/live/private-resource-library.d.mts",
-      "lib/live/private-resource-library.mjs",
-      "lib/live/private-resource-publishing.d.mts",
-      "lib/live/private-resource-publishing.mjs",
-      "lib/onlineteacherv3/personal-shell-binding.js",
-      "lib/onlineteacherv3/studio-materials-model.mjs",
-      "scripts/test-onlineteacherv3-personal-workspace.mjs",
-      "scripts/test-onlineteacherv3-studio.mjs",
-      "scripts/test-v3-private-resource-library.mjs",
-      "scripts/test-v3-private-resource-metadata.mjs",
-      "scripts/test-v3-private-resource-quota-concurrency.mjs",
-      "scripts/test-v3-private-resource-quota.mjs",
-      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
-      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -433,7 +407,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-03T13:41:54.859Z",
+  "updatedAt": "2026-12-03T13:30:56.490Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -442,5 +416,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e26194c535906647befe7f9bb927f80f7751c00e45d17807e2914c77a95557ba"
+  "lastJournalHash": "828f10b3f0337a4b0153b4c43ba1dd907e43c817db9b9c79679865c94f05a931"
 }
