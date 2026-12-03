@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { listPrivateResourceEntries, listPrivateResources, parsePrivateResource, renamePrivateResource } from '../lib/live/private-resource-library.mjs'
+import { listPrivateResourceEntries, listPrivateResources, parsePrivateResource, renamePrivateResource, managePrivateResource } from '../lib/live/private-resource-library.mjs'
 import { PRIVATE_FILE_BUCKET } from '../lib/live/private-file.mjs'
 const owner = '12345678-1234-1234-1234-123456789abc'
 const row = (n = 0) => ({ id: String(n), name: n.toString(16).padStart(64, '0') + '.png', metadata: { size: 42, mimetype: 'image/png' }, created_at: '2026-12-02' })
@@ -60,4 +60,36 @@ test('invalid names, denied writes and stale resource responses fail closed', as
     const rpc=async()=>({data:{ok:true,...saved,filename:'New.png',...changed},error:null})
     await assert.rejects(renamePrivateResource(rpc,saved,'New.png'),/could not be confirmed/)
   }
+})
+
+test('duplicate, folder move, archive and restore reuse the existing metadata RPC and immutable reference', async () => {
+  const copyId='22222222-2222-2222-2222-222222222222',opId='33333333-3333-3333-3333-333333333333'
+  const calls=[]
+  const rpc=async(action,payload)=>{
+    calls.push([action,payload])
+    const changes=action==='duplicate'?{id:copyId,filename:payload.name}:action==='organize'?{folder:payload.folder}:action==='archive'?{archivedAt:'2026-12-03T00:00:00Z'}:{archivedAt:null}
+    return {data:{...saved,...changes,ok:true},error:null}
+  }
+  const duplicate=await managePrivateResource(rpc,saved,'duplicate',{name:'Copy.png',operationId:opId})
+  assert.equal(duplicate.id,copyId)
+  assert.equal((await managePrivateResource(rpc,saved,'duplicate',{name:'Copy.png',operationId:opId})).id,copyId)
+  assert.deepEqual(calls[0],calls[1])
+  assert.equal((await managePrivateResource(rpc,saved,'organize',{folder:'Math'})).folder,'Math')
+  assert.equal((await managePrivateResource(rpc,saved,'organize',{folder:''})).folder,'')
+  assert.ok((await managePrivateResource(rpc,saved,'archive')).archivedAt)
+  assert.equal((await managePrivateResource(rpc,saved,'restore')).archivedAt,null)
+  assert.ok(calls.every(([,p])=>p.id===saved.id))
+})
+test('metadata operations reject invalid input, wrong immutable identity and unconfirmed state', async () => {
+  const reject=async()=>assert.fail('Invalid input reached the RPC')
+  await assert.rejects(managePrivateResource(reject,saved,'duplicate',{name:'Copy.png',operationId:'bad'}),/Invalid copy/)
+  await assert.rejects(managePrivateResource(reject,saved,'organize',{folder:'../other'}),/folder name/)
+  await assert.rejects(managePrivateResource(reject,saved,'delete'),/Unsupported/)
+  for(const [action,changed,opts] of [
+    ['duplicate',{filename:'Copy.png'},{name:'Copy.png',operationId:'33333333-3333-3333-3333-333333333333'}],
+    ['archive',{archivedAt:null},{}],
+    ['restore',{archivedAt:'2026-12-03'},{}],
+    ['organize',{folder:'Other'},{folder:'Math'}],
+    ['organize',{folder:'Math',hash:'b'.repeat(64)},{folder:'Math'}],
+  ])await assert.rejects(managePrivateResource(async()=>({data:{...saved,...changed,ok:true},error:null}),saved,action,opts),/could not be confirmed/)
 })

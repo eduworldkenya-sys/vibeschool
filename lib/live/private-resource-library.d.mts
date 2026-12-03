@@ -13,5 +13,6 @@ export type PrivateResourceRpc = (action:string,payload:Record<string,unknown>)=
 export function listPrivateResourceEntries(call:PrivateResourceRpc,options?:PrivateResourceQuery):Promise<{items:PrivateResourceEntry[];nextOffset:number|null;usageBytes:number}>
 export function mutatePrivateResource(call:PrivateResourceRpc,action:PrivateResourceAction,payload:Record<string,unknown>):Promise<Pick<PrivateResourceEntry,'id'|'hash'|'mime'|'filename'|'originalFilename'|'folder'|'archivedAt'>>
 export function renamePrivateResource(call:PrivateResourceRpc,entry:Pick<PrivateResourceEntry,'id'|'hash'|'mime'>,name:string):ReturnType<typeof mutatePrivateResource>
+export function managePrivateResource(call:PrivateResourceRpc,entry:Pick<PrivateResourceEntry,'id'|'hash'|'mime'>,action:'duplicate'|'organize'|'archive'|'restore',options?:{name?:string;folder?:string;operationId?:string}):ReturnType<typeof mutatePrivateResource>
 export type PrivateResourceQuota = {ok:true;quotaBytes:number;usedBytes:number;reservedBytes:number;availableBytes:number;alreadyStored?:boolean;expiresAt?:string}
 export function privateResourceQuota(call:PrivateResourceRpc,action?:'status'|'reserve'|'cancel',payload?:Record<string,unknown>):Promise<PrivateResourceQuota>
