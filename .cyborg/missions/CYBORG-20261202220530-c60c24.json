@@ -455,7 +455,7 @@
   "state": "INVESTIGATE",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:05:30.219Z",
-  "updatedAt": "2026-12-03T00:45:06.157Z",
+  "updatedAt": "2026-12-03T06:23:48.947Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202220530-c60c24.ndjson",
   "activation": {
     "runtime": false,
@@ -464,5 +464,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "1b49a83d8bb6c9e6868daaf3350fb53bacfba4cf2d7e0c3f213fa834305c1010"
+  "lastJournalHash": "e085f0bcb4a03b896382a8b28b74827167528620b4cc847ae52395f5ab1c0d5f"
 }
