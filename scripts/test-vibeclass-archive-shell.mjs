@@ -13,7 +13,16 @@ try{
  await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
  for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql','20261129194203_live_classroom_viber_evidence.sql','20261129200004_live_classroom_viber_presence.sql'])
    await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
+ // This browser fixture exercises the actual classroom command, not the public
+ // Discovery projection or scheduling service. Install the exact committed
+ // visibility column and command patch before archive migrations, matching the
+ // live Go Live acknowledgement contract without inventing response fields.
+ const visibilitySql=readFileSync(new URL('../supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql',import.meta.url),'utf8')
+ const visibilityBoundary=visibilitySql.indexOf('-- Only explicitly published open, active, non-expired rooms.')
+ assert.ok(visibilityBoundary>0&&visibilitySql.slice(0,visibilityBoundary).includes('end $patch$;'))
+ await db.exec(visibilitySql.slice(0,visibilityBoundary)+'\ncommit;')
  const legacy=await rpc(teacher,'start',null,null,{mode:'open',title:'Legacy archive'},null)
+ assert.equal(legacy.discoveryVisibility,'unlisted','Canonical command must acknowledge unlisted visibility')
  await rpc(teacher,'end',legacy.id,legacy.version,{host:true},null)
  await db.query("update vibe_live.sessions set created_at=created_at-interval '1 minute' where id=$1",[legacy.id])
  for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql'])
@@ -42,7 +51,7 @@ try{
        let raw='';for await(const chunk of req)raw+=chunk
        const body=JSON.parse(raw);assert.equal(body.expectedId,teacher);calls.push(body.action)
        const data=await runStudioCommand(body,invoke,studyTransport)
-       if(body.action==='start')roomId=data.id
+       if(body.action==='start'){assert.equal(data.discoveryVisibility,body.discoveryVisibility,'Go Live response must acknowledge the requested visibility');roomId=data.id}
        res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,data}))
      }catch(e){console.error('Fixture request rejected:',e.message);res.statusCode=e.status||400;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:false,message:e.message}))}
    }
@@ -58,7 +67,8 @@ try{
  await page.locator('[data-do="start"]:visible').first().click()
  await page.locator('#readyName').fill('Real archive fixture')
  await page.locator('#startDemo').click()
- await page.waitForFunction(()=>document.getElementById('app').dataset.mode==='live')
+ try{await page.waitForFunction(()=>document.getElementById('app').dataset.mode==='live')}
+ catch(error){throw new Error('Archive start did not reach live mode; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
  await rpc(solo,'wait_request',roomId,null,{},null)
  await rpc(teacher,'wait_decide',roomId,null,{host:true,studentId:id(33),admit:true},null)
  await rpc(solo,'join',roomId,null,{presenceDeviceId:id(901)},null)
