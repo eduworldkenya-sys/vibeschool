@@ -961,7 +961,6 @@
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
-      "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-exclusive-routing.mjs"
     ],
     "acquiredAt": "2026-12-03T14:07:27.524Z",
@@ -1050,6 +1049,43 @@
           "scripts/test-v3-exclusive-routing.mjs"
         ],
         "previousRevision": "e395995cb92add549bf72a66c47d4d77a69c92370c7e5028a60348f827cf98e5"
+      },
+      {
+        "at": "2026-12-03T18:51:25.005Z",
+        "previousPaths": [
+          "app/onlineteacherv3/route.ts",
+          "app/page.tsx",
+          "components/public/PublicBottomNav.tsx",
+          "components/public/PublicHeader.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/route.ts",
+          "app/page.tsx",
+          "components/public/PublicBottomNav.tsx",
+          "components/public/PublicHeader.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "previousRevision": "86facffda7c967b74f07364af99d811a28a313b50017afcc4122e692ce78b4d6"
       }
     ]
   },
@@ -1150,6 +1186,7 @@
       "components/v3-onboarding",
       "docs/legal/v3-onboarding-policy-review.md",
       "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-onboarding-browser.mjs",
       "scripts/test-v3-onboarding-db.mjs",
       "scripts/test-v3-onboarding-form.mjs",

@@ -26,6 +26,15 @@ alter table private.v3_onboarding_receipts enable row level security;
 alter table private.v3_onboarding_policy_events enable row level security;
 revoke all on private.v3_onboarding_release,private.v3_onboarding_receipts,private.v3_onboarding_policy_events from public,anon,authenticated;
 
+-- Private tables are accessible only through the self-scoped RPCs; clients get no direct grants.
+-- access: owner-only private.v3_onboarding_release
+-- authorization-test: private.v3_onboarding_release scripts/test-v3-onboarding-db.mjs
+-- access: owner-only private.v3_onboarding_receipts
+-- authorization-test: private.v3_onboarding_receipts scripts/test-v3-onboarding-db.mjs
+-- access: owner-only private.v3_onboarding_policy_events
+-- authorization-test: private.v3_onboarding_policy_events scripts/test-v3-onboarding-db.mjs
+
+
 -- Extend the #2346 authority, never create an alternate age predicate. A
 -- declared minor cannot evade the existing confirmation RPC by retrying.
 do $repair$

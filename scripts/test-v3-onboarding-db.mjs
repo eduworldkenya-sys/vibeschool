@@ -42,7 +42,22 @@ try {
   assert.deepEqual(await complete(old,'Overwrite','hijack','2019-01-01'),{ok:true});assert.equal((await db.query('select username from vs_identities where auth_user_id=$1',[old])).rows[0].username,'existing_user');assert.equal((await db.query('select full_name from profiles where id=$1',[old])).rows[0].full_name,'Existing profile');checks++
   assert.deepEqual(await complete(minor,'Minor','minor_user','2020-01-01'),{ok:false,code:'age_blocked'});assert.equal((await state(minor)).blocked,true);assert.equal(await as(minor,'select public.vibe_live_learning_age(true) as result'),'blocked');assert.deepEqual(await complete(minor,'Minor','minor_user','1990-01-01'),{ok:false,code:'age_blocked'});checks++
   await assert.rejects(state(emailOnly));checks++
-  await assert.rejects(as(adult,'select * from private.v3_onboarding_receipts'));assert.equal((await db.query('select date_of_birth from profiles where id=$1',[adult])).rows[0].date_of_birth,null);checks++
+  // The migration declares owner-only access: verify RLS, every direct table grant,
+  // and actual denied reads for both API roles, even after successful onboarding.
+  for (const table of ['v3_onboarding_release','v3_onboarding_receipts','v3_onboarding_policy_events']) {
+    const qualified='private.'+table
+    assert.equal((await db.query("select relrowsecurity from pg_class where oid=$1::regclass",[qualified])).rows[0].relrowsecurity,true)
+    for (const role of ['authenticated','anon']) {
+      for (const privilege of ['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) {
+        assert.equal((await db.query('select has_table_privilege($1,$2,$3) as allowed',[role,qualified,privilege])).rows[0].allowed,false,role+' '+privilege+' '+qualified)
+      }
+      await db.exec('set role '+role)
+      try { await assert.rejects(db.query('select * from '+qualified),err=>err.code==='42501') }
+      finally { await db.exec('reset role') }
+    }
+    checks++
+  }
+  assert.equal((await db.query('select date_of_birth from profiles where id=$1',[adult])).rows[0].date_of_birth,null);checks++
   await db.exec('set role anon');try{await assert.rejects(db.query('select public.v3_onboarding_state()'))}finally{await db.exec('reset role')}checks++
   assert.equal((await db.query('select count(*)::int as n from private.v3_onboarding_policy_events where user_id=$1',[adult])).rows[0].n,1);checks++
   await db.exec("update private.v3_onboarding_release set terms_version='test-terms-2'");assert.deepEqual((await state(adult)).missing,{displayName:false,username:false,birthDate:false,policies:true});assert.equal((await state(adult)).initialComplete,true);assert.equal((await db.query("select vibe_live.host_allowed($1,'open',null,null,null) as allowed",[adult])).rows[0].allowed,true);checks++
