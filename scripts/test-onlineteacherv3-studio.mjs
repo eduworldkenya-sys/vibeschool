@@ -221,3 +221,23 @@ test('Studio resource requests pin the account and duplicate retries reuse the s
  await assert.rejects(client.v3ResourceRequest('',{action:'archive',id:file.id},'owner-a'),/Account changed/)
  assert.equal(calls.length,4)
 })
+
+test('Studio upload embeds the canonical authenticated uploader and accepts only its own completion message',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/studio-materials-shell.js',import.meta.url),'utf8')
+ const uploadPage=readFileSync(new URL('../app/onlineteacherv3/resources/upload/page.tsx',import.meta.url),'utf8')
+ const client=readFileSync(new URL('../components/live-classroom/PrivateResourceUpload.tsx',import.meta.url),'utf8')
+ assert.ok(uploadPage.includes('expectedOwner!==account.id'))
+ assert.ok(client.includes('await uploadStudioFile(file,ownerId)'))
+ assert.ok(client.includes('window.parent.postMessage'))
+ assert.ok(source.includes("frame.src='/onlineteacherv3/resources/upload?'"))
+ assert.ok(source.includes('v3ReleaseResourceUpload()'))
+ const start=source.indexOf('function v3ResourceUploadMessage('),end=source.indexOf('\nfunction v3ResourceOwner()',start)
+ assert.ok(start>=0&&end>start)
+ const accept=new Function(source.slice(start,end)+';return v3ResourceUploadMessage')()
+ const frame={contentWindow:{}},origin='https://example.invalid',owner='account-a'
+ const message={origin,source:frame.contentWindow,data:{type:'v3-private-resource-uploaded',ownerId:owner}}
+ assert.equal(accept(message,frame,owner,origin),true)
+ assert.equal(accept({...message,origin:'https://other.invalid'},frame,owner,origin),false)
+ assert.equal(accept({...message,source:{}},frame,owner,origin),false)
+ assert.equal(accept({...message,data:{...message.data,ownerId:'account-b'}},frame,owner,origin),false)
+})

@@ -36,16 +36,20 @@
       "scripts/test-v3-private-resource-quota-concurrency.mjs",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
-      "scripts/test-onlineteacherv3-studio.mjs"
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "app/onlineteacherv3/resources/upload/page.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-private-resource-library.yml",
       "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/upload/page.tsx",
       "components/live-classroom/LiveContentDrawer.tsx",
       "components/live-classroom/LiveStudioFiles.tsx",
       "components/live-classroom/PrivateResourceFiles.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
       "lib/onlineteacherv3/studio-materials-model.mjs",
@@ -414,7 +418,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-03T09:11:19.724Z",
+  "updatedAt": "2026-12-03T09:29:26.303Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -423,5 +427,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b6ab5b74a74cd7a1b78c2f72d6f344954cb5b8f700f7abd40f4177a0c6186d89"
+  "lastJournalHash": "51b953d6159c8ca71c03cace08f4ba27941bafe4e31c3241552c982fbbeaaab5"
 }

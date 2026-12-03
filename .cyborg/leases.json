@@ -492,9 +492,11 @@
     "paths": [
       ".github/workflows/v3-private-resource-library.yml",
       "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/upload/page.tsx",
       "components/live-classroom/LiveContentDrawer.tsx",
       "components/live-classroom/LiveStudioFiles.tsx",
       "components/live-classroom/PrivateResourceFiles.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
       "lib/onlineteacherv3/studio-materials-model.mjs",
