@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import {KINDS,publicationMarker,searchText} from '../lib/pro-publishing/contract.mjs';
+import {classroomJoinHref} from '../lib/live/v3-join-route.mjs';
 
 const binding=readFileSync(new URL('../lib/onlineteacherv3/discovery-shell-binding.js',import.meta.url),'utf8');
 const shellHtml=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8');
@@ -124,7 +125,7 @@ test('actual discovery GET filters canonical eligible rooms and never grants gue
  let caller={id},calls=0;
  const live={id,title:'Heart biology',mode:'open',status:'active',own:false,canJoin:true,teacherName:'Teacher',waitingStatus:'pending'};
  const rows=[live,{...live,id:'00000000-0000-4000-8000-000000000002',title:'Private biology',mode:'school'},{...live,id:'00000000-0000-4000-8000-000000000003',title:'Ended biology',status:'ended'},{...live,id:'00000000-0000-4000-8000-000000000004',title:'Mathematics'}];
- const h=vm.createContext({KINDS,publicationMarker,searchText,NextResponse:{json:(body,opts)=>({body,...opts})},identityClient:async()=>({auth:{getUser:async()=>({data:{user:caller}})},rpc:async(name,payload)=>{if(name==='v3_public_live_rooms'){calls++;return {data:rows.filter(row=>row.mode==='open'&&row.status==='active'&&row.title.toLowerCase().includes(payload.p_query)).map(row=>({id:row.id,title:row.title,teacherName:row.teacherName,notes:'never return'}))}}assert.ok(caller,'guests must never call classroom command');assert.equal(name,'vibe_live_command');assert.equal(payload.p_action,'list');assert.equal(payload.p_payload.host,false);return {data:rows}}})});
+ const h=vm.createContext({KINDS,publicationMarker,searchText,classroomJoinHref,NextResponse:{json:(body,opts)=>({body,...opts})},identityClient:async()=>({auth:{getUser:async()=>({data:{user:caller}})},rpc:async(name,payload)=>{if(name==='v3_public_live_rooms'){calls++;return {data:rows.filter(row=>row.mode==='open'&&row.status==='active'&&row.title.toLowerCase().includes(payload.p_query)).map(row=>({id:row.id,title:row.title,teacherName:row.teacherName,notes:'never return'}))}}assert.ok(caller,'guests must never call classroom command');assert.equal(name,'vibe_live_command');assert.equal(payload.p_action,'list');assert.equal(payload.p_payload.host,false);return {data:rows}}})});
  const executable=source=>stripTypeScriptTypes(source.replace(/^import .*$/gm,'').replace(/\bexport\s+(?=(?:async\s+)?(?:const|function|type)\b)/g,''));
  vm.runInContext(executable(projection)+'\n'+executable(api),h);
  const get=q=>h.GET({nextUrl:new URL('https://vibeschool.co.ke/api/onlineteacherv3/discovery?view=live&q='+encodeURIComponent(q))});

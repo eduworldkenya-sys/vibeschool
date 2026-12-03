@@ -71,6 +71,20 @@ grant execute on function public.v3_public_live_rooms(text,integer) to anon,auth
 -- The only anonymous classroom RPC is this narrow read projection.
 -- No changes to command execution grants, waiting room or RLS.
 
+-- A scheduled public/free announcement is already an explicit public
+-- selection by its authorized host. Preserve that canonical start flow.
+-- Private bookings and unspecified standalone starts remain unlisted.
+do $schedule_visibility$
+declare src text := pg_get_functiondef('public.vibetutor_online_schedule(text,uuid,jsonb)'::regprocedure);
+ old_text text := $a$jsonb_build_object('host',true,'mode','open','title',e.title)$a$;
+ new_text text := $a$jsonb_build_object('host',true,'mode','open','title',e.title,'discoveryVisibility','public')$a$;
+begin
+ if (length(src)-length(replace(src,old_text,'')))/length(old_text)<>1 then
+  raise exception 'V3 discovery visibility: unexpected public schedule predecessor';
+ end if;
+ execute replace(src,old_text,new_text);
+end $schedule_visibility$;
+
 -- Reuse the existing public upcoming view. A scheduled event is public before
 -- a room exists; once it has a room, never reveal an unlisted live classroom.
 create or replace view public.vibetutor_online_upcoming_classes

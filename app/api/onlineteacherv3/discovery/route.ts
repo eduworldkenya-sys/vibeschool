@@ -2,7 +2,8 @@ import {NextRequest,NextResponse} from 'next/server'
 import {identityClient} from '@/lib/identity/server'
 import {publicClient,minisPublicEnabled} from '@/lib/minis/public-server'
 import {KINDS,isId,publicationKind,publicationMarker,publicPublication,readerPath,searchText,type ProKind} from '@/lib/pro-publishing/contract.mjs'
-import {matchesOnlineLiveRoom,onlineLiveRoomHref,onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
+import {onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
+import {classroomJoinHref} from '@/lib/live/v3-join-route.mjs'
 
 export const dynamic='force-dynamic'
 const limit=24
@@ -61,7 +62,7 @@ async function liveItems(db:any,q:string,offset:number,signedIn:boolean){
   if(!result.error&&Array.isArray(result.data))waiting=new Map(onlineLiveRooms(result.data).map(room=>[room.id,room.waitingStatus]))
  }
  const items=data.filter(row=>row&&typeof row.id==='string'&&uuid.test(row.id)&&typeof row.title==='string'&&row.title.trim())
- .map(row=>({id:row.id,title:row.title,teacherName:typeof row.teacherName==='string'?row.teacherName:null,waitingStatus:waiting.get(row.id)??null,href:onlineLiveRoomHref(row.id)}))
+ .map(row=>({id:row.id,title:row.title,teacherName:typeof row.teacherName==='string'?row.teacherName:null,waitingStatus:waiting.get(row.id)??null,href:classroomJoinHref(row.id)}))
  return {items:items.slice(0,limit),nextOffset:items.length>limit?offset+limit:null}
 }
 async function upcomingItems(db:any){

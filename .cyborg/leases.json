@@ -806,7 +806,6 @@
       "lib/onlineteacherv3/publishing-shell-binding.js",
       "lib/vibe-intelligence/creatorAnalytics.ts",
       "scripts/test-v3-creator-analytics.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-publishing-shell.mjs",
       "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ],
@@ -833,7 +832,53 @@
           "supabase/migrations/20261202202000_v3_creator_analytics.sql"
         ],
         "previousRevision": "23c4cad0879694af29c6edfaf29f8d2ad87873dd77c195a8bf67ad253fa6583b"
+      },
+      {
+        "at": "2026-12-03T13:31:52.022Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-analytics.yml",
+          "app/api/onlineteacherv3/creator-metrics/route.ts",
+          "docs/engineering/V3_CREATOR_ANALYTICS.md",
+          "lib/onlineteacherv3/publishing-shell-binding.js",
+          "lib/vibe-intelligence/creatorAnalytics.ts",
+          "scripts/test-v3-creator-analytics.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-publishing-shell.mjs",
+          "supabase/migrations/20261202202000_v3_creator_analytics.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-creator-analytics.yml",
+          "app/api/onlineteacherv3/creator-metrics/route.ts",
+          "docs/engineering/V3_CREATOR_ANALYTICS.md",
+          "lib/onlineteacherv3/publishing-shell-binding.js",
+          "lib/vibe-intelligence/creatorAnalytics.ts",
+          "scripts/test-v3-creator-analytics.mjs",
+          "scripts/test-v3-publishing-shell.mjs",
+          "supabase/migrations/20261202202000_v3_creator_analytics.sql"
+        ],
+        "previousRevision": "f9de77b11991050d2929e02ade21514690a7899d94b2bc0dc634705b456bff00"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261203133112-ba8a5a",
+    "runId": "23aa237d-6cfa-4892-b835-9730d1b29688",
+    "paths": [
+      ".github/workflows/v3-discovery.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/join/join.module.css",
+      "app/onlineteacherv3/join/live-feed.mjs",
+      "app/onlineteacherv3/join/page.tsx",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-join-route.mjs",
+      "scripts/test-v3-public-live-visibility.mjs",
+      "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+    ],
+    "acquiredAt": "2026-12-03T13:31:52.151Z",
+    "releasedAt": null
   }
 ]
