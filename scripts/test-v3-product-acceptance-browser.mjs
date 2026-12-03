@@ -94,13 +94,13 @@ try {
       })
       await check('guest.create-pods-disabled', async () => {
         await action('hub-create').click({ timeout: 5000 })
-        for (const id of ['hub-start-pod', 'hub-new-pod']) {
-          const control = action(id)
-          await control.waitFor({ state: 'visible', timeout: 5000 })
-          assert.equal(await control.isDisabled(), true, id)
-          assert.equal(await control.getAttribute('aria-disabled'), 'true', id)
+        for (const id of ['hub-start-pod', 'hub-new-pod', 'hub-new-mini', 'ad-manage']) {
+          assert.equal(await action(id).count(), 0, id)
         }
-        assert.equal(await action('hub-new-mini').isEnabled(), true)
+        assert.equal(await page.locator('.pro-creategrid [data-do^="hub-publishing:create:"]:visible').count(), 0)
+        for (const id of ['start', 'universal:tools', 'schedule-new', 'hub-new-request', 'hub-new-community']) {
+          assert.ok(await page.locator('.pro-creategrid [data-do="' + id + '"]:visible').count(), id)
+        }
         await page.keyboard.press('Escape')
       })
       await check('guest.no-horizontal-overflow', async () => {

@@ -922,5 +922,18 @@
     ],
     "acquiredAt": "2026-12-03T14:07:27.524Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203154629-6536a7",
+    "runId": "1c7565a3-e582-48a1-8261-0c1e790120dd",
+    "paths": [
+      "components/live-classroom/LiveClassroom.module.css",
+      "components/live-classroom/LiveSlideCanvas.tsx",
+      "lib/onlineteacherv3/publishing-shell-binding.js",
+      "scripts/test-v3-product-acceptance-browser.mjs",
+      "scripts/test-v3-publishing-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-03T15:47:01.235Z",
+    "releasedAt": null
   }
 ]
