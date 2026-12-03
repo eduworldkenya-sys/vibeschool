@@ -508,6 +508,7 @@
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-metadata.mjs",

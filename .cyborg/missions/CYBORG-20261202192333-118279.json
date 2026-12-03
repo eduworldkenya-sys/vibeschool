@@ -45,7 +45,8 @@
       "components/live-classroom/PrivateResourceWorkspace.tsx",
       "lib/live/private-resource-publishing.d.mts",
       "lib/live/private-resource-publishing.mjs",
-      "lib/onlineteacherv3/personal-shell-binding.js"
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -68,6 +69,7 @@
       "lib/onlineteacherv3/personal-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-metadata.mjs",
@@ -432,7 +434,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-03T09:50:58.431Z",
+  "updatedAt": "2026-12-03T09:52:22.877Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -441,5 +443,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "2924e22955d5f8bc6e438bc08b89b6212808a5b83f0d31d72532c356b2fffdf0"
+  "lastJournalHash": "62705295bee6fa90215e5289d65ee58f57456dc645cf9f5ee8d51a2a10bcb550"
 }
