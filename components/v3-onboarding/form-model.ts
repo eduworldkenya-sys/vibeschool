@@ -36,3 +36,8 @@ export function buildSubmission(missing: MissingFields, values: FormValues, poli
   }
   return { ok: true, submission }
 }
+
+// Navigation only; the server remains the eligibility and admission authority.
+export function requiresClassroomOnboarding(state: {enabled:false}|{enabled:true;blocked:true}|{enabled:true;blocked:false;newAccount:boolean;initialComplete:boolean;missing:{birthDate:boolean}}): boolean {
+  return state.enabled && (state.blocked || state.missing.birthDate || (state.newAccount && !state.initialComplete))
+}

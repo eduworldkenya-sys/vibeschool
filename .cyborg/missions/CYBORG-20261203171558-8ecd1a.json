@@ -33,7 +33,8 @@
       "supabase/migrations/20261203173028_v3_canonical_onboarding.sql",
       ".github/workflows/v3-onboarding.yml",
       "app/onlineteacherv3/account.ts",
-      "scripts/test-v3-onboarding-browser.mjs"
+      "scripts/test-v3-onboarding-browser.mjs",
+      "app/onlineteacherv3/join/page.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -43,6 +44,7 @@
       "app/api/onlineteacherv3/onboarding",
       "app/auth/callback/route.ts",
       "app/onlineteacherv3/account.ts",
+      "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding",
       "components/v3-onboarding",
       "docs/legal/v3-onboarding-policy-review.md",
@@ -433,11 +435,19 @@
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
-  "attempts": {},
+  "attempts": {
+    "canonical-classroom-onboarding-legacy-confirmation-bypass": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
   "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-03T17:40:00.761Z",
+  "updatedAt": "2026-12-03T18:37:36.567Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -446,7 +456,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e01b18a1c366aca5b8176a556422467f1c6c295b45f12b0bb147f8eb7fa171a1",
+  "lastJournalHash": "4b2a787832c0eb2c6a1e62c244cfaf7b476d15beabe4d27704228a8375ce675d",
   "blocker": {
     "type": "BLOCKED_OWNER",
     "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",

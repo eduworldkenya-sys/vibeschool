@@ -41,7 +41,6 @@
       ".github/workflows/v3-liveclass-invite.yml",
       "app/api/onlineteacherv3/discovery/route.ts",
       "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
-      "app/onlineteacherv3/join/page.tsx",
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
       "scripts/live-classroom-test-fixture.mjs",
@@ -379,7 +378,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T16:34:19.259Z",
-  "updatedAt": "2026-12-03T17:11:04.998Z",
+  "updatedAt": "2026-12-03T18:36:40.260Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203163419-a50e8f.ndjson",
   "activation": {
     "runtime": false,
@@ -388,5 +387,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "1054dff822b9f033b73683455b1bf65142c9f737b9763686062294d714d25d77"
+  "lastJournalHash": "6c328ce961245db577260f50f4c009c9d6c6cb132469b60f7173061c56017061"
 }

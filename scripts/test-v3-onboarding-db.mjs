@@ -29,7 +29,9 @@ try {
   assert.deepEqual((await state(old)).missing,{displayName:false,username:false,birthDate:false,policies:true});checks++
   assert.deepEqual((await state(adult)).missing,{displayName:true,username:true,birthDate:true,policies:true});checks++
   assert.equal((await db.query("select vibe_live.host_allowed($1,'open',null,null,null) as allowed",[adult])).rows[0].allowed,false);assert.equal((await db.query("select vibe_live.host_allowed($1,'open',null,null,null) as allowed",[old])).rows[0].allowed,true);checks++
-  assert.equal(await as(adult,'select public.vibe_live_learning_age(true) as result'),'eligible');assert.equal((await state(adult)).missing.birthDate,true);assert.equal((await db.query('select vibe_live.eligible_person($1) as allowed',[id(211)])).rows[0].allowed,false);checks++
+  assert.equal(await as(adult,'select public.vibe_live_learning_age(true) as result'),'confirm');assert.equal((await state(adult)).missing.birthDate,true);assert.equal((await db.query('select vibe_live.eligible_person($1) as allowed',[id(211)])).rows[0].allowed,false);checks++
+  await assert.rejects(as(adult,'select private.v3_record_learning_age_confirmation(auth.uid()) as result'));checks++
+  await db.query("update auth.users set created_at=now()-interval '2 days' where id=$1",[duplicate]);assert.equal(await as(duplicate,'select public.vibe_live_learning_age(true) as result'),'confirm');assert.equal((await state(duplicate)).missing.birthDate,true);await db.query("update auth.users set created_at=now() where id=$1",[duplicate]);checks++
   assert.equal(await availability(adult,'admin'),false);assert.equal(await availability(adult,'EXISTING_USER'),false);assert.equal(await availability(adult,'new_adult'),true);checks++
   await assert.rejects(complete(adult,'New adult','new_adult','1990-01-01',{...versions,terms:'stale'}));assert.equal((await state(adult)).missing.username,true);checks++
   assert.deepEqual(await complete(adult,'New adult','new_adult','1990-01-01'),{ok:true});assert.equal((await state(adult)).complete,true);checks++

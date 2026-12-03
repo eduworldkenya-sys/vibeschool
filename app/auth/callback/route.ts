@@ -6,6 +6,7 @@ import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath, publicV3Destination, V
 import { unifiedIdentityEnabled } from '@/lib/identity/features'
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 import { onboardingPath, readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { requiresClassroomOnboarding } from '@/components/v3-onboarding/form-model'
 
 const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])
 
@@ -155,7 +156,7 @@ export async function GET(req: NextRequest) {
     if (v3OnboardingEnabled()) {
       try {
         const onboarding = await readV3Onboarding(supabase)
-        if (onboarding.enabled && (onboarding.blocked || !onboarding.complete)) return redirectWithCookies(req, onboardingPath(onlineDestination), pendingCookies)
+        if (normalizeJoinDestination(onlineDestination)?.includes('?room=') ? requiresClassroomOnboarding(onboarding) : onboarding.enabled && (onboarding.blocked || !onboarding.complete)) return redirectWithCookies(req, onboardingPath(onlineDestination), pendingCookies)
       } catch {
         // Preserve the invitation, fail closed while onboarding is enabled.
         return redirectWithCookies(req, onboardingPath(onlineDestination), pendingCookies)

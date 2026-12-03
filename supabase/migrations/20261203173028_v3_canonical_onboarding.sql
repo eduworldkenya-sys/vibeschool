@@ -37,6 +37,35 @@ begin
 end;
 $repair$;
 
+-- Preserve the canonical age authority while preventing the legacy confirmation
+-- endpoint from bypassing DOB validation after account onboarding activation.
+create function private.v3_record_learning_age_confirmation(p_user uuid)
+returns text language plpgsql set search_path='' as $$
+declare state text;
+begin
+ if p_user is null or p_user is distinct from auth.uid() then raise exception 'live_not_authorized' using errcode='42501'; end if;
+ state:=vibe_live.adult_learning_status(p_user);
+ if state='confirm' then
+  update public.vs_identities set live_adult_confirmed_at=coalesce(live_adult_confirmed_at,now()) where auth_user_id=p_user and kind='person';
+ end if;
+ return vibe_live.adult_learning_status(p_user);
+end;
+$$;
+revoke all on function private.v3_record_learning_age_confirmation(uuid) from public,anon,authenticated;
+
+create or replace function public.vibe_live_learning_age(p_confirm boolean default false)
+returns text language plpgsql security definer set search_path='' as $$
+declare caller uuid:=auth.uid(); state text;
+begin
+ if caller is null then raise exception 'live_not_authorized' using errcode='42501'; end if;
+ state:=vibe_live.adult_learning_status(caller);
+ if p_confirm is true and state='confirm' and not exists(select 1 from private.v3_onboarding_release where singleton and activated_at is not null) then
+  return private.v3_record_learning_age_confirmation(caller);
+ end if;
+ return state;
+end;
+$$;
+
 create function private.v3_onboarding_caller() returns uuid language plpgsql security definer set search_path='' as $$
 declare caller uuid:=auth.uid(); access jsonb;
 begin
@@ -114,7 +143,7 @@ begin
   insert into private.v3_onboarding_receipts(user_id,profile_completed_at) values(caller,now()) on conflict(user_id) do update set profile_completed_at=coalesce(private.v3_onboarding_receipts.profile_completed_at,excluded.profile_completed_at);
  end if;
  if state#>>'{missing,birthDate}'='true' then
-  if public.vibe_live_learning_age(true)<>'eligible' then raise exception 'Age eligibility unavailable' using errcode='42501'; end if;
+  if private.v3_record_learning_age_confirmation(caller)<>'eligible' then raise exception 'Age eligibility unavailable' using errcode='42501'; end if;
   insert into private.v3_onboarding_receipts(user_id,birth_date_checked_at) values(caller,now()) on conflict(user_id) do update set birth_date_checked_at=coalesce(private.v3_onboarding_receipts.birth_date_checked_at,excluded.birth_date_checked_at);
  end if;
  if state#>>'{missing,policies}'='true' then
