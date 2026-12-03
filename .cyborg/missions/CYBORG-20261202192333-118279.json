@@ -402,11 +402,19 @@
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
-  "attempts": {},
+  "attempts": {
+    "resource-quota-fixture-docker-bridge-address": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:23:33.318Z",
-  "updatedAt": "2026-12-02T20:26:13.640Z",
+  "updatedAt": "2026-12-03T00:42:54.844Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202192333-118279.ndjson",
   "activation": {
     "runtime": false,
@@ -415,5 +423,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "28fc35dcdcf399e07b0ba96666ab1c34442e8bf2ff4034bec5140e2c8dd0bf1b"
+  "lastJournalHash": "aed2fc035ccb1881c86892725794a73d5bb5597f22df7b41a9c4255c484415ef"
 }

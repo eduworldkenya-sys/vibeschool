@@ -50,6 +50,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node scripts/test-v3-private-resource-quota-concurrency.mjs
+      - name: Exercise concurrent quotas against the exact disposable PostgreSQL service
         env:
           PGPASSWORD: quota-test-only
+          QUOTA_TEST_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QUOTA_TEST_CONTAINER_ID"
+          export QUOTA_TEST_SERVER_IP="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$QUOTA_TEST_CONTAINER_ID")"
+          test -n "$QUOTA_TEST_SERVER_IP"
+          node scripts/test-v3-private-resource-quota-concurrency.mjs

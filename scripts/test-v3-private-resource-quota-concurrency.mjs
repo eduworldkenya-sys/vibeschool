@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {spawn} from 'node:child_process'
+import {isIP} from 'node:net'
 const host='127.0.0.1',port='55432',database='viberesource_quota_test'
 const actor='12345678-1234-1234-1234-123456789abc'
 const bucket='vibe-live-studio-private',mime='image/png'
@@ -16,8 +17,14 @@ function sql(body){
 function as(body){return "set role authenticated; select set_config('request.jwt.claim.sub','"+actor+"',false); "+body}
 function reserve(c,n){return "select public.viberesource_quota_command('reserve', '"+JSON.stringify({expectedOwner:actor,hash:hash(c),mime,byteSize:n})+"'::jsonb);"}
 function insert(c,n){return "insert into storage.objects(bucket_id,name,metadata,version) values('"+bucket+"','"+name(c)+"','"+JSON.stringify({size:n,mimetype:mime})+"','1');"}
-const result=await sql("select current_database()||':'||inet_server_addr();")
-assert.match(result,/^viberesource_quota_test:127\.0\.0\.1/)
+// The client still connects only to the fixed loopback port. On GitHub
+// Actions the server sees its own Docker bridge address, not the host IP.
+// Require the exact address of the CI-created service, never an arbitrary subnet.
+const expectedServerIP=process.env.QUOTA_TEST_SERVER_IP||'127.0.0.1'
+assert.ok(process.env.GITHUB_ACTIONS!=='true'||process.env.QUOTA_TEST_SERVER_IP,'CI must supply the exact disposable service address')
+assert.equal(isIP(expectedServerIP),4,'disposable server address must be IPv4')
+const result=await sql("select current_database()||':'||host(inet_server_addr());")
+assert.equal(result,database+':'+expectedServerIP,'connected server must be the exact disposable fixture')
 assert.equal(await sql("select count(*) from pg_namespace where nspname in ('vibe_live','storage','auth');"),'0','test database must be fresh')
 await sql(`
 CREATE ROLE authenticated; CREATE ROLE anon;
