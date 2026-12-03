@@ -449,7 +449,7 @@
   "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-03T18:53:36.005Z",
+  "updatedAt": "2026-12-03T20:35:14.712Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -458,7 +458,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "81e6968d29cafbeb656dc0839e35def18f8ab7107f8b160e2b8888ea656aabbc",
+  "lastJournalHash": "349bba92d21508ab47c6472c5a4b6a7a5b88b0d2bc091c79d8e62f60bd645505",
   "blocker": {
     "type": "BLOCKED_OWNER",
     "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",
