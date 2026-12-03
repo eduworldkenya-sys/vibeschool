@@ -30,31 +30,42 @@ const guardStart=binding.indexOf('const v3PriorAction=doAction')
 const guardEnd=binding.indexOf('finishSession=async function(){',guardStart)
 assert.ok(guardStart>=0&&guardEnd>guardStart,'V3 must install the production action guard')
 const assignments=[],toasts=[],delegated=[]
-let input='VIBE-DEMO'
-const document={getElementById:id=>id==='joinCode'?{value:input}:null}
+let input='VIBE-DEMO', panelOpens=0
+const frame={src:'',addEventListener(){}}
 const location={origin:'https://vibeschool.co.ke',assign:value=>assignments.push(value)}
-const guardedAction=new Function('doAction','document','location','toast','URL','classroomJoinHref','parseClassroomInvitation',
-  `${binding.slice(guardStart,guardEnd)}\nreturn doAction`)(
-  action=>delegated.push(action),document,location,value=>toasts.push(value),URL,classroomJoinHref,parseClassroomInvitation)
+const window={__v3Account:{id:'account'}}
+const openStart=binding.indexOf('function v3OpenJoinPanel(')
+const openEnd=binding.indexOf('const v3PopupStyle',openStart)
+assert.ok(openStart>=0&&openEnd>openStart)
+const guardedAction=new Function('doAction','document','location','toast','classroomJoinHref','parseClassroomInvitation','window','modal','$','v3HideNavigationForModal',
+  `${binding.slice(openStart,openEnd)}
+${binding.slice(guardStart,guardEnd)}
+return doAction`)(
+  action=>delegated.push(action),{getElementById:()=>({value:input})},location,value=>toasts.push(value),
+  classroomJoinHref,parseClassroomInvitation,window,()=>{panelOpens++},()=>frame,()=>{})
 
 const id='00000000-0000-4000-8000-000000000001'
 guardedAction('join-code')
-assert.equal(assignments.at(-1),classroomJoinHref())
+assert.equal(frame.src,'/onlineteacherv3/classroom-panel')
 guardedAction('join-submit')
-assert.equal(assignments.length,1,'invalid room must not navigate')
+assert.equal(panelOpens,1,'invalid room must not open a panel')
 for(const value of [id,'https://vibeschool.co.ke/student/live?resumeRoom='+id,'https://www.vibeschool.co.ke/onlineteacherv1/join?room='+id,'/onlineteacherv3/join?room='+id]){
   input=value
   guardedAction('join-submit')
-  assert.equal(assignments.at(-1),classroomJoinHref(id))
+  assert.equal(frame.src,classroomJoinHref(id))
 }
 guardedAction('join:'+id)
-assert.equal(assignments.at(-1),classroomJoinHref(id))
-const priorCount=assignments.length
+assert.equal(frame.src,classroomJoinHref(id))
+window.__v3Account=null
+guardedAction('join:'+id)
+assert.equal(frame.src,'/onlineteacherv3/classroom-panel?room='+id)
+const priorCount=panelOpens
 for(const value of ['https://evil.invalid/onlineteacherv3/join?room='+id,'/onlineteacherv3/join?room='+id+'&room='+id,'VIBE-DEMO']){
   input=value
   guardedAction('join-submit')
-  assert.equal(assignments.length,priorCount)
+  assert.equal(panelOpens,priorCount)
 }
+assert.deepEqual(assignments,[],'The studio remains in the current tab')
 const priorToasts=toasts.length
 guardedAction('remote-admit')
 guardedAction('raise-hand')

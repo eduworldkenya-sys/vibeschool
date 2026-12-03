@@ -26,7 +26,8 @@
       "app/onlineteacherv3/studio/audio",
       "lib/onlineteacherv3/creator-shell-binding.js",
       "scripts/test-v3-creator-tools.mjs",
-      "scripts/test-v3-creator-browser.mjs"
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-live-invite.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -35,7 +36,8 @@
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/audio",
       "lib/onlineteacherv3/creator-shell-binding.js",
-      "scripts/test-v3-creator-browser.mjs"
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-live-invite.mjs"
     ]
   },
   "requirements": [
@@ -373,7 +375,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T21:00:57.482Z",
-  "updatedAt": "2026-12-03T21:10:25.878Z",
+  "updatedAt": "2026-12-03T21:11:44.543Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203210057-167b81.ndjson",
   "activation": {
     "runtime": false,
@@ -382,5 +384,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "7dc7a094c170a1fc66d533fc6fbb6392a8835a0e648bc1b359b8efe12860f792"
+  "lastJournalHash": "8b46b8715774f6f9a80390bf8c82acc89865e4a2c2793172e4d236a44d00cd97"
 }

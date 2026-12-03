@@ -1184,7 +1184,8 @@
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/audio",
       "lib/onlineteacherv3/creator-shell-binding.js",
-      "scripts/test-v3-creator-browser.mjs"
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-live-invite.mjs"
     ],
     "acquiredAt": "2026-12-03T21:00:57.634Z",
     "releasedAt": null,
@@ -1207,6 +1208,24 @@
           "scripts/test-v3-creator-browser.mjs"
         ],
         "previousRevision": "f615baf9647b35303080bc30f4945d6ba4d78d604e13fe16cd119fd18070c990"
+      },
+      {
+        "at": "2026-12-03T21:11:44.371Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "scripts/test-v3-creator-browser.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "scripts/test-v3-creator-browser.mjs"
+        ],
+        "previousRevision": "3ebba306030867a745915b167cabf1d9ac85f3a99f1370ff86b4919f6236495c"
       }
     ]
   }
