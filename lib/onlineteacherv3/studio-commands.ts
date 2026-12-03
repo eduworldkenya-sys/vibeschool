@@ -70,6 +70,16 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:St
     if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom response.',503)
     return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.own===true)
   }
+  if(action==='continuity'){
+    const owned=await call('list')
+    if(!Array.isArray(owned))throw new StudioCommandError('Invalid classroom response.',503)
+    let joined:unknown=[]
+    try{joined=await invoke('list',null,null,{host:false,continuityOnly:true})}
+    catch(error){if(!(error instanceof StudioCommandError)||error.status!==403)throw error}
+    if(!Array.isArray(joined))throw new StudioCommandError('Invalid classroom response.',503)
+    const active=(row:RecordValue)=>row&&typeof row==='object'&&typeof row.id==='string'&&uuidPattern.test(row.id)&&row.mode==='open'&&['active','paused'].includes(String(row.status))
+    return {rooms:[...owned.filter(row=>active(row)&&row.own===true),...joined.filter(row=>active(row)&&row.own!==true&&['admitted','pending'].includes(row.waitingStatus))]}
+  }
   if(action==='archive_list'){
     const payload:RecordValue={archiveMode:'open'}
     if(b.query!==undefined){

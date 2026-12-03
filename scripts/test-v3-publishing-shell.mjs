@@ -12,7 +12,8 @@ import {bindV3SchedulingShell} from '../lib/onlineteacherv3/scheduling-shell-sou
 const code=readFileSync(new URL('../lib/onlineteacherv3/publishing-shell-binding.js',import.meta.url),'utf8');
 const ID='00000000-0000-4000-8000-000000000001';
 function shell(fetcher=async()=>({ok:true,status:200,json:async()=>({ok:true,items:[]})})){
- const h={user:{id:ID},route:'me',hubState:{minis:[],pods:[]},own:()=>true,miniCard:x=>x.title,podCard:x=>x.title,
+ const styles=[];
+ const h={document:{createElement:()=>({}),head:{append:style=>styles.push(style.textContent)}},styles,user:{id:ID},route:'me',hubState:{minis:[],pods:[]},own:()=>true,miniCard:x=>x.title,podCard:x=>x.title,
   hubGrid:xs=>xs.join(''),empty:(a,b,c='')=>a+b+c,section:(a,b,c,d='')=>a+c+d,B:(a,b,c)=>a+':'+c,
   E:x=>String(x).replaceAll('<','&lt;'),I:()=>'',D:{open:false,close(){},querySelector:()=>null},
   location:{assign:href=>h.urls.push(href)},urls:[],errors:[],toast:x=>h.errors.push(x),fetch:fetcher,renderProduct:()=>{},
@@ -20,13 +21,15 @@ function shell(fetcher=async()=>({ok:true,status:200,json:async()=>({ok:true,ite
   openHubItem:()=>{},hubAction:()=>false,findItem:()=>null,go:next=>{h.route=next},actor:()=>h.user?.id||'@guest',title:a=>a,URLSearchParams};
  vm.createContext(h);vm.runInContext(code,h);return h;
 }
-test('create controls route to canonical free editors and reject unknown types',()=>{
+test('pilot hides deferred creation and guards direct dispatch without removing readers',()=>{
  const h=shell();
- for(const [k,p] of Object.entries({mini:'/minis?view=create',ebook:'?create=ebook',guide:'?create=guide',article:'?create=article',video:'?create=video'})){
-  assert.equal(h.hubAction('hub-publishing','create:'+k),true);assert.equal(h.urls.at(-1),'/onlineteacherv3/publishing'+p);
+ for(const [cmd,val] of [['hub-new-mini',''],['hub-start-pod',''],['hub-new-pod',''],['hub-publish','minis'],['hub-publish','pods'],['hub-publishing','create:ebook'],['hub-publishing','create:guide'],['hub-publishing','create:article'],['hub-publishing','create:video']]){
+  assert.equal(h.hubAction(cmd,val),true);
+  assert.match(h.errors.at(-1),/temporarily unavailable/);
  }
- h.hubAction('hub-publishing','create:paid');assert.equal(h.errors.at(-1),'Publication unavailable.');
- h.hubAction('hub-publish','minis');assert.equal(h.urls.at(-1),'/onlineteacherv3/publishing/minis?view=create');
+ assert.deepEqual(h.urls,[]);
+ assert.match(h.styles[0],/hub-publishing:create:/);
+ assert.match(h.styles[0],/ad-manage/);
 });
 test('readers reject fabricated IDs and ownership is not inferred from UI',()=>{
  const h=shell();h.openHubItem('minis','demo');assert.equal(h.urls.length,0);
