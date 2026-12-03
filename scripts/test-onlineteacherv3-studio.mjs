@@ -191,3 +191,33 @@ test('approved Studio attaches an immutable resource without changing private no
  assert.equal(stored.text,'Private teacher note');assert.equal(stored.minutes,3);assert.deepEqual(stored.file,ref)
  assert.throws(()=>v3SetSlideResource(slide,{hash:'../bad',mime:'text/html'}),/Invalid private resource/)
 })
+
+test('Studio resource requests pin the account and duplicate retries reuse the same operation',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/studio-materials-shell.js',import.meta.url),'utf8')
+ const api=readFileSync(new URL('../app/api/onlineteacherv3/resources/route.ts',import.meta.url),'utf8')
+ assert.ok(api.includes("query.get('expectedOwner')!==account.id"))
+ assert.ok(api.includes("input.expectedOwner!==account.id"))
+ const code=source.slice(source.indexOf('function v3ResourceURL('),source.indexOf('const v3ResourcesOpen='))
+ assert.ok(code.includes('async function v3DuplicateResource'))
+ let owner='owner-a',attempt=0
+ const calls=[],file={id:'file-a',hash:'a'.repeat(64),mime:'image/png'}
+ const result={ok:true,id:'copy-a',hash:file.hash,mime:file.mime,filename:'Copy.png',archivedAt:null}
+ const fetch=async(url,options)=>{
+   calls.push({url,body:options.body?JSON.parse(options.body):null})
+   if(++attempt===1)throw Error('Lost response')
+   if(attempt===4)owner='owner-b'
+   return {ok:true,json:async()=>result}
+ }
+ const make=new Function('v3ResourceOwner','fetch','crypto','v3ResourceCopies',code+';return {v3ResourceRequest,v3DuplicateResource,v3ResourceURL}')
+ const client=make(()=>owner,fetch,{randomUUID:()=>String(attempt+1)},new Map())
+ await assert.rejects(client.v3DuplicateResource(owner,file,'Copy.png'),/Lost response/)
+ await client.v3DuplicateResource(owner,file,'Copy.png')
+ assert.equal(calls[0].body.operationId,calls[1].body.operationId)
+ assert.equal(calls[0].body.expectedOwner,'owner-a')
+ assert.equal(new URL(calls[0].url,'https://example.invalid').searchParams.get('expectedOwner'),'owner-a')
+ await client.v3DuplicateResource(owner,file,'Copy.png')
+ assert.notEqual(calls[2].body.operationId,calls[1].body.operationId)
+ await assert.rejects(client.v3ResourceRequest('?quota=true',null,'owner-a'),/Account changed/)
+ await assert.rejects(client.v3ResourceRequest('',{action:'archive',id:file.id},'owner-a'),/Account changed/)
+ assert.equal(calls.length,4)
+})

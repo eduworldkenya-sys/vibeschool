@@ -16,6 +16,8 @@ export async function GET(request: NextRequest) {
     const account = await readV3Account(client)
     if (!account) return fail('Sign in again to continue.',401)
     const query = request.nextUrl.searchParams
+    // A stale panel must never receive the new account's private resources.
+    if(query.get('expectedOwner')!==account.id)return fail('Account changed. Reopen your resources.',409)
     if (query.has('hash')) {
       const ref = {hash:query.get('hash'),mime:query.get('mime')}
       if (!validPrivateFile(ref)) return fail('Invalid resource reference.',400)
@@ -50,6 +52,7 @@ export async function POST(request:NextRequest){
     if(raw.length>8192)return fail('Resource request is too large.',413)
     let input:Record<string,unknown>
     try{const value=JSON.parse(raw);if(!value||typeof value!=='object'||Array.isArray(value))return fail('Invalid resource request.',400);input=value}catch{return fail('Invalid JSON.',400)}
+    if(input.expectedOwner!==account.id)return fail('Account changed. Reopen your resources.',409)
     const action=input.action as PrivateResourceAction
     if(!allowedActions.has(action))return fail('Unsupported resource action.',400)
     const payload={id:input.id,hash:input.hash,mime:input.mime,name:input.name,folder:input.folder,operationId:input.operationId,expectedOwner:account.id}
