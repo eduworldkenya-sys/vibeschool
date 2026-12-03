@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {supabase} from '@/lib/supabase'
+import {mutatePrivateResource,privateResourceQuota} from '@/lib/live/private-resource-library.mjs'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
 import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,privateFileSignature as signature,readPrivateFile} from '@/lib/live/private-file.mjs'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
@@ -17,8 +18,17 @@ export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<
  if(!(await signature(file,mime)))throw Error('Choose a valid file smaller than 8 MB.')
  const ownerId=await owner(),ref={hash:await digest(file),mime}
  if(expectedOwner&&ownerId!==expectedOwner)throw Error('Account changed. File not uploaded.')
- const saved=await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
- if(saved.error)await read(ref,ownerId) // only identical authorized bytes count as an existing upload
+ const quota=await privateResourceQuota((action,payload)=>supabase.rpc.call(supabase,'viberesource_quota_command',{p_action:action,p_payload:payload}),'reserve',{...ref,byteSize:file.size,expectedOwner:ownerId})
+ const saved=quota.alreadyStored?null:await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
+ // A lost acknowledgement may still have committed immutable bytes. A successful
+ // response is also not sufficient: verify the actual stored digest and format.
+ try{await read(ref,ownerId)}catch{
+  if(saved?.error)throw Error('Upload interrupted. Retry the same file to recover its reservation.')
+  throw Error('Stored file could not be verified. Retry the same file.')
+ }
+ if(await owner()!==ownerId)throw Error('Account changed. Reopen the original account to recover the upload.')
+ const entry=await mutatePrivateResource((action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload}),'register',{...ref,name:file.name,expectedOwner:ownerId})
+ if(entry.hash!==ref.hash||entry.mime!==ref.mime||entry.archivedAt!==null)throw Error('File metadata could not be confirmed. Retry the same file.')
  return ref
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){

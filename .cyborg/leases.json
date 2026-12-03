@@ -761,5 +761,39 @@
     ],
     "acquiredAt": "2026-12-03T09:18:13.955Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202192333-118279",
+    "runId": "54f70d0f-64ad-45ce-a28b-45a86c2cffe0",
+    "paths": [
+      ".github/workflows/v3-private-resource-library.yml",
+      "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/page.tsx",
+      "app/onlineteacherv3/resources/upload/page.tsx",
+      "components/global/publish/ContentBlockEditor.tsx",
+      "components/global/publish/PublicationEditor.tsx",
+      "components/live-classroom/LiveContentDrawer.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "components/live-classroom/PrivateResourceFiles.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx",
+      "components/live-classroom/PrivateResourceWorkspace.tsx",
+      "lib/live/private-resource-library.d.mts",
+      "lib/live/private-resource-library.mjs",
+      "lib/live/private-resource-publishing.d.mts",
+      "lib/live/private-resource-publishing.mjs",
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "lib/onlineteacherv3/studio-materials-model.mjs",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-private-resource-library.mjs",
+      "scripts/test-v3-private-resource-metadata.mjs",
+      "scripts/test-v3-private-resource-quota-concurrency.mjs",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
+      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
+    ],
+    "acquiredAt": "2026-12-02T19:24:17.384Z",
+    "releasedAt": null
   }
 ]
