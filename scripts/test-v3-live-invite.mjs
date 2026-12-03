@@ -6,7 +6,7 @@ import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts
 const binding=readFileSync('lib/onlineteacherv3/creator-shell-binding.js','utf8')
 const classroom=readFileSync('components/live-classroom/LiveClassroom.tsx','utf8')
 const studentPage=readFileSync('app/student/live/page.tsx','utf8')
-const invite=binding.slice(binding.indexOf('inviteModal='),binding.indexOf('const v3FinishLocal'))
+const invite=binding.slice(binding.indexOf('inviteModal='),binding.indexOf('finishSession=async function(){'))
 
 const joinPage=readFileSync('app/onlineteacherv3/join/page.tsx','utf8')
 assert.match(invite,/new URL\(classroomJoinHref\(v3RoomId\(\)\),location\.origin\)/,
@@ -27,7 +27,7 @@ const scripts=[...composed.matchAll(/<script(?: [^>]*)?>([\s\S]*?)<\/script>/g)]
 for(const [,body] of scripts) new Function(body)
 
 const guardStart=binding.indexOf('const v3PriorAction=doAction')
-const guardEnd=binding.indexOf('const v3FinishLocal=finishSession',guardStart)
+const guardEnd=binding.indexOf('finishSession=async function(){',guardStart)
 assert.ok(guardStart>=0&&guardEnd>guardStart,'V3 must install the production action guard')
 const assignments=[],toasts=[],delegated=[]
 let input='VIBE-DEMO'
@@ -62,6 +62,7 @@ guardedAction('toggle-offline')
 guardedAction('answer')
 assert.deepEqual(delegated,[],'simulated admission, hand and network actions must be blocked')
 assert.equal(toasts.length-priorToasts,4,'simulated answers must direct teachers to a real authorized Viber account')
+assert.ok(!binding.includes('v3FinishLocal'),'No production end-class fallback to the demo engine')
 assert.match(binding,/activity_start/,'V3 live activity launch must use the canonical room command')
 assert.match(binding,/activity_get/,'V3 live activity results must read the canonical room state')
 assert.match(binding,/activity_end/,'V3 live activity lifecycle must close through the canonical room command')
