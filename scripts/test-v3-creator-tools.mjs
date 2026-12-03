@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 import {audienceFrame,youtubeVideoId,recordingExtension,CreatorTools,CREATOR_PROTOCOL} from '../lib/onlineteacherv3/creator-tools.mjs'
 import {normalizeCreatorFrame} from '../lib/onlineteacherv3/creator-output.ts'
@@ -125,4 +126,61 @@ test('pending or navigated popups stay tracked without sending data; close dispo
  assert.ok(popups.every(p=>p.closed))
  assert.equal(t.heartbeat,null)
  assert.equal(t.windows.size,0)
+})
+
+
+test('Studio cues move locally while a room cue request is in flight', async () => {
+  const source = readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const v3ShowProgramLocal=showProgram')
+  const end = source.indexOf('const v3RenderToolsLocal=renderTools')
+  assert.ok(start >= 0 && end > start)
+  const styles = new Map()
+  const cue = { style: { setProperty: (name, value) => styles.set(name, value) } }
+  const page = { getBoundingClientRect: () => ({ left: 50, top: 25, width: 400, height: 200 }) }
+  const host = { querySelector: () => page }
+  const requests = []
+  let completeRequest, failRequest
+  const failures = []
+  const context = {
+    showProgram() {}, studioMode: 'live', view: 'program', programCue: 'pointer',
+    v3RoomId: () => 'room', v3CuePrompt: 'prompt', v3CueBusy: false, v3CueAt: 0,
+    $: id => id === 'programStage' ? host : cue,
+    uStatus: message => failures.push(message),
+    v3LiveCall(action, payload) {
+      requests.push({ action, ...payload })
+      return new Promise((resolve, reject) => { completeRequest = resolve; failRequest = reject })
+    },
+  }
+  runInNewContext(source.slice(start, end), context)
+  context.showProgram()
+  const first = host.onpointermove({ clientX: 150, clientY: 75 })
+  assert.equal(styles.get('--px'), '25%')
+  assert.equal(styles.get('--py'), '25%')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].x, 250)
+  assert.equal(requests[0].y, 250)
+  await host.onpointermove({ clientX: 350, clientY: 175 })
+  assert.equal(styles.get('--px'), '75%')
+  assert.equal(styles.get('--py'), '75%')
+  assert.equal(requests.length, 1)
+  completeRequest()
+  await first
+  assert.equal(styles.get('--px'), '75%', 'A late acknowledgement cannot move the local cue backward')
+
+  context.programCue = 'spotlight'
+  context.v3CuePrompt = null
+  await host.onpointermove({ clientX: 650, clientY: -25 })
+  assert.equal(styles.get('--px'), '100%')
+  assert.equal(styles.get('--py'), '0%')
+  assert.equal(requests.length, 1, 'A missing prompt suppresses the remote update')
+
+  context.v3CuePrompt = 'prompt'
+  context.v3CueAt = 0
+  const failed = host.onpointermove({ clientX: 250, clientY: 125 })
+  failRequest(new Error('Cue sync refused'))
+  await failed
+  assert.deepEqual(failures, ['Cue sync refused'])
+  assert.equal(context.programCue, 'spotlight')
+  assert.equal(styles.get('--px'), '50%')
+  assert.equal(styles.get('--py'), '50%')
 })
