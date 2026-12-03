@@ -968,8 +968,6 @@
     "missionId": "CYBORG-20261203133331-b5141d",
     "runId": "edcd3933-dbe4-42b1-a40b-fb057346da2a",
     "paths": [
-      "app/api/onlineteacherv3/account/route.ts",
-      "app/auth/callback/route.ts",
       "app/page.tsx",
       "lib/auth-routing.ts",
       "lib/live/v3-join-route.d.mts",
@@ -980,7 +978,6 @@
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
-      "scripts/test-signup-role-integrity.mjs",
       "scripts/test-v3-exclusive-routing.mjs"
     ],
     "acquiredAt": "2026-12-03T14:07:27.524Z",
@@ -1068,6 +1065,39 @@
           "scripts/test-v3-exclusive-routing.mjs"
         ],
         "previousRevision": "61d4eb5b60d0c261bd4a47a4e60a5a4fd82ebf731837d066560ccb80273d3148"
+      },
+      {
+        "at": "2026-12-03T20:59:47.691Z",
+        "previousPaths": [
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/auth/callback/route.ts",
+          "app/page.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "paths": [
+          "app/page.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "previousRevision": "5f49b447a54a179e40c99b490b9df87775ef4500d52f4b33551eba53bccfeddc"
       }
     ]
   },
@@ -1098,7 +1128,6 @@
       ".github/workflows/v3-liveclass-invite.yml",
       "app/api/onlineteacherv3/discovery/route.ts",
       "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
-      "app/onlineteacherv3/join/page.tsx",
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
       "scripts/live-classroom-test-fixture.mjs",
@@ -1108,7 +1137,40 @@
       "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
     ],
     "acquiredAt": "2026-12-03T17:11:04.995Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T20:59:47.844Z",
+        "previousPaths": [
+          ".github/workflows/live-classroom-pilot.yml",
+          ".github/workflows/v3-liveclass-invite.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/live/admission-error.d.mts",
+          "lib/live/admission-error.mjs",
+          "scripts/live-classroom-test-fixture.mjs",
+          "scripts/test-live-admission-error.mjs",
+          "scripts/test-live-universal-viber.mjs",
+          "scripts/test-v3-universal-viber-db.mjs",
+          "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
+        ],
+        "paths": [
+          ".github/workflows/live-classroom-pilot.yml",
+          ".github/workflows/v3-liveclass-invite.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
+          "lib/live/admission-error.d.mts",
+          "lib/live/admission-error.mjs",
+          "scripts/live-classroom-test-fixture.mjs",
+          "scripts/test-live-admission-error.mjs",
+          "scripts/test-live-universal-viber.mjs",
+          "scripts/test-v3-universal-viber-db.mjs",
+          "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
+        ],
+        "previousRevision": "d757323323d068d0cc4fff5b677f0d2c18a195cb3986fd76ae23077e311ea75a"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261203143802-5b8666",
@@ -1170,6 +1232,29 @@
       "scripts/test-v3-creator-tools.mjs"
     ],
     "acquiredAt": "2026-12-03T20:47:41.886Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203171558-8ecd1a",
+    "runId": "99b277fa-a69d-49cf-b6ce-b9dc5ee5dd67",
+    "paths": [
+      ".github/workflows/v3-onboarding.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/onboarding",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/account.ts",
+      "app/onlineteacherv3/join/page.tsx",
+      "app/v3-onboarding",
+      "components/v3-onboarding",
+      "docs/legal/v3-onboarding-policy-review.md",
+      "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-onboarding-browser.mjs",
+      "scripts/test-v3-onboarding-db.mjs",
+      "scripts/test-v3-onboarding-form.mjs",
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
+    ],
+    "acquiredAt": "2026-12-03T20:59:48.006Z",
     "releasedAt": null
   }
 ]
