@@ -33,7 +33,8 @@
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
-      "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+      "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql",
+      "lib/onlineteacherv3/studio-materials-shell.js"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -46,6 +47,7 @@
       "app/onlineteacherv3/join/page.tsx",
       "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/studio-commands.ts",
+      "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-join-route.mjs",
@@ -392,7 +394,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:31:12.831Z",
-  "updatedAt": "2026-12-03T13:37:06.132Z",
+  "updatedAt": "2026-12-03T13:41:54.974Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133112-ba8a5a.ndjson",
   "activation": {
     "runtime": false,
@@ -401,5 +403,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c6a0919245a38658b8fcb0ef4bfd404dec0d244eeb0a8d8e6fd9a94ae1de7a4d"
+  "lastJournalHash": "19cfbaccd3b97058ae93bf92e033cdfa2fff0e484aae6044d6206299852124da"
 }
