@@ -201,3 +201,47 @@ test('private preview is transient, duration excludes paused time, and close dis
  const r2=t.recording;r2.ondataavailable({data:new Blob(['private'])});t.stopRecording();r2.onstop()
  assert.ok(t.getRecordingPreview());t.close();assert.equal(t.getRecordingPreview(),null)
 })
+
+test('discarding a private preview before deferred export prevents delivery',async()=>{
+ const {host}=fakeHost(),exports=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args)})
+ await t.startRecording('mic',true)
+ const r=t.recording;r.ondataavailable({data:new Blob(['private'])});t.stopRecording();r.onstop()
+ assert.ok(t.getRecordingPreview());t.discardRecordingPreview()
+ await Promise.resolve()
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ t.close()
+})
+test('a final recorder flush that exceeds the hard byte cap never exports a partial file',async()=>{
+ const {host,callbacks}=fakeHost(),exports=[],statuses=[],media=stream()
+ host.navigator.mediaDevices.getUserMedia=async()=>media
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args),onStatus:x=>statuses.push(x)})
+ await t.startRecording('mic',true)
+ const r=t.recording,timer=t.recordTimer
+ const oneMiB=new Blob([new Uint8Array(1024*1024)],{type:'audio/webm'})
+ const exactlyLimit=new Blob(Array(100).fill(oneMiB),{type:'audio/webm'})
+ assert.equal(exactlyLimit.size,100*1024*1024)
+ r.ondataavailable({data:exactlyLimit})
+ assert.equal(r.state,'inactive')
+ // The browser can emit a final non-empty chunk after stop was requested.
+ r.ondataavailable({data:new Blob(['overflow'],{type:'audio/webm'})});r.onstop()
+ await Promise.resolve()
+ assert.equal(t.recording,null);assert.equal(t.recordTimer,null)
+ assert.equal(callbacks.has(timer),false);assert.equal(media.stopped(),1)
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ assert.match(statuses.at(-1),/No oversized or partial file was exported/)
+ t.close()
+})
