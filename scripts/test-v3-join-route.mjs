@@ -44,7 +44,7 @@ test('actual entry and callback reuse canonical account and classroom paths',()=
   assert.match(file('app/onlineteacherv3/join/page.tsx'),/<LiveClassroom classId=\{null\} teacher=\{false\} back="\/onlineteacherv3" launchOnly/)
   assert.match(file('app/onlineteacherv3/join/JoinPanel.tsx'),/action:'login',next:classroomJoinHref\(room\)/)
   assert.match(file('app/api/onlineteacherv3/account/route.ts'),/normalizeJoinDestination\(body.next\)/)
-  assert.match(file('app/auth/callback/route.ts'),/normalizeJoinDestination\(next\)/)
+  assert.match(file('app/auth/callback/route.ts'),/publicV3Destination\(next, normalizeJoinDestination\)/)
   assert.match(file('app/student/live/page.tsx'),/useStudent\(\)/)
   assert.doesNotMatch(file('lib/onlineteacherv3/discovery-shell-binding.js'),/onlineteacherv1\/join/)
   assert.doesNotMatch(file('lib/onlineteacherv3/scheduling-shell-binding.js'),/onlineteacherv1\/join/)

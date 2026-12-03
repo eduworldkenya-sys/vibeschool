@@ -15,7 +15,13 @@ assert.match(callback, /signup_role_conflict[\s\S]*?supabase\.auth\.signOut\(\)[
 const code = ts.transpileModule(callback, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const dashboards = { teacher: '/teacher/pulse', student: '/student', parent: '/parent', admin: '/admin' }
 
-async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false }) {
+const compiledRouting = ts.transpileModule(readFileSync('lib/auth-routing.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText
+const routing = {}
+runInNewContext(compiledRouting, { exports: routing })
+
+async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false, status = 'active', anonymized = false }) {
   let role = actualRole
   let signedOut = 0
   let claims = 0
@@ -27,7 +33,7 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', n
       signOut: async () => { signedOut++; return { error: null } },
     },
     rpc: async (name, args) => {
-      if (name === 'get_my_auth_access_state') return { data: { role, account_status: 'active', is_anonymized: false, reason_code: role ? 'OK' : reasonCode }, error: null }
+      if (name === 'get_my_auth_access_state') return { data: { role, account_status: status, is_anonymized: anonymized, reason_code: role ? 'OK' : reasonCode }, error: null }
       if (name === 'claim_my_initial_role') { claims++; role = args.p_role; return { data: role, error: null } }
       if (name === 'get_my_onboarding_state') { onboardingCalls++; return { data: { state: 'ready', destination: dashboards[role] }, error: null } }
       throw Error('Unexpected RPC: ' + name)
@@ -49,7 +55,7 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', n
       '@supabase/supabase-js': { createClient: () => { throw Error('Not needed by this test') } },
       'next/server': { NextResponse: { redirect: mockRedirect } },
       'next/headers': { cookies: () => ({ getAll: () => [], set: () => {} }) },
-      '@/lib/auth-routing': { AUTH_DASHBOARDS: dashboards, safeInternalPath: path => path?.startsWith('/') && !path.startsWith('//') ? path : null, roleCanVisit: (r, path) => !['/student', '/teacher', '/parent', '/admin'].some(prefix => path.startsWith(prefix)) || path.startsWith('/' + r) },
+      '@/lib/auth-routing': routing,
       '@/lib/identity/features': { unifiedIdentityEnabled: false },
       '@/lib/live/v3-join-route.mjs': joinRouting,
     })[name] ?? (() => { throw Error('Unexpected import: ' + name) })(),
@@ -102,27 +108,33 @@ for(const next of [joinPath,'/onlineteacherv1/join?room='+room]){
   assert.equal(online.onboardingCalls,0)
 }
 for(const actualRole of ['student','teacher','parent',null]){
-  const online=await journey({intent:'signin',actualRole,reasonCode:'ROLE_UNCLAIMED',next:joinPath,verifiedEmail:true})
+  const online=await journey({intent:'signin',actualRole,reasonCode:'ROLE_UNCLAIMED',next:joinPath,verifiedGoogle:true})
   assert.equal(online.path,joinPath)
   assert.equal(online.signedOut,0)
   assert.equal(online.claims,0)
   assert.equal(online.onboardingCalls,0)
+}
+const emailOnly=await journey({intent:'signin',actualRole:'teacher',next:joinPath,verifiedEmail:true})
+assert.equal(emailOnly.signedOut,1)
+assert.equal(emailOnly.claims,0)
+assert.equal(emailOnly.onboardingCalls,0)
+for(const fixture of [{status:'restricted'},{anonymized:true}]){
+  const denied=await journey({intent:'signin',actualRole:'teacher',next:joinPath,verifiedGoogle:true,...fixture})
+  assert.equal(denied.path,'/auth/error?reason=account_unavailable')
+  assert.equal(denied.signedOut,1)
+  assert.equal(denied.claims,0)
+  assert.equal(denied.onboardingCalls,0)
 }
 const unverified=await journey({intent:'signin',actualRole:'teacher',next:joinPath})
 assert.equal(unverified.path,joinPath)
 assert.equal(unverified.signedOut,1)
 assert.equal(unverified.claims,0)
 const foreign=await journey({intent:'signin',actualRole:'teacher',next:'https://example.invalid'+joinPath,verifiedGoogle:true})
-assert.equal(foreign.path,'/teacher/pulse')
+assert.equal(foreign.path,'/onlineteacherv3')
 assert.equal(foreign.claims,0)
 
 // The generic sign-in entry must preserve the learner/parent role for protected
 // deep links, rather than silently sending every visitor to the teacher form.
-const compiledRouting = ts.transpileModule(readFileSync('lib/auth-routing.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-}).outputText
-const routing = {}
-runInNewContext(compiledRouting, { exports: routing })
 const compiledLogin = ts.transpileModule(readFileSync('app/login/page.tsx', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText
