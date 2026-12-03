@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
-import {runStudioCommand} from '../lib/onlineteacherv3/studio-commands.ts'
+import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 const {chromium}=createRequire(import.meta.url)('/tmp/archive-browser/node_modules/playwright')
 const {db,rpc,teacher,solo,id}=await createLiveFixture({learning:true,publicStudio:true})
@@ -21,6 +21,7 @@ try{
  const visibilityBoundary=visibilitySql.indexOf('-- Only explicitly published open, active, non-expired rooms.')
  assert.ok(visibilityBoundary>0&&visibilitySql.slice(0,visibilityBoundary).includes('end $patch$;'))
  await db.exec(visibilitySql.slice(0,visibilityBoundary)+'\ncommit;')
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261203172500_v3_classroom_continuity.sql',import.meta.url),'utf8'))
  const legacy=await rpc(teacher,'start',null,null,{mode:'open',title:'Legacy archive'},null)
  assert.equal(legacy.discoveryVisibility,'unlisted','Canonical command must acknowledge unlisted visibility')
  await rpc(teacher,'end',legacy.id,legacy.version,{host:true},null)
@@ -31,7 +32,17 @@ try{
  const bound=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))
  const html=bound.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
  const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
- const invoke=(action,room,version,payload)=>rpc(teacher,action,room,version,payload,null)
+ // Match the production API's typed authorization boundary; continuity may
+ // ignore a denied learner-side list, but must propagate every other failure.
+ const invoke=async(action,room,version,payload)=>{
+   try{return await rpc(teacher,action,room,version,payload,null)}
+   catch(error){
+     if(error.code==='42501')throw new StudioCommandError('Classroom access denied.',403)
+     throw error
+   }
+ }
+ const continuity=await runStudioCommand({action:'continuity'},invoke)
+ assert.deepEqual(continuity.rooms,[],'No active owned or joined classroom before Go Live')
  async function study(who,action,assignment,payload={}){
    await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+who+"',false)")
    try{return (await db.query('select public.vibe_live_study_command($1,null,$2,$3::jsonb) as out',[action,assignment,JSON.stringify(payload)])).rows[0].out}
