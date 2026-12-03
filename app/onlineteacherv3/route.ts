@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createHash } from 'node:crypto'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from './account'
+import { bindV3PublicShare } from '@/lib/auth-routing'
 import { bindV3CommunitiesShell } from '@/lib/onlineteacherv3/communities-shell-source'
 import { bindV3CreatorShell } from '@/lib/onlineteacherv3/creator-shell-source'
 import { bindV3SchedulingShell } from '@/lib/onlineteacherv3/scheduling-shell-source'
@@ -24,7 +25,7 @@ export async function GET() {
   }
   try {
     const account = await readV3Account(await identityClient())
-    const source = readFileSync(join(process.cwd(), 'app', 'onlineteacherv3', 'VibeSchool-Pro-Universal.html'), 'utf8')
+    const source = bindV3PublicShare(readFileSync(join(process.cwd(), 'app', 'onlineteacherv3', 'VibeSchool-Pro-Universal.html'), 'utf8'))
     // Escape HTML delimiters before embedding; hash the trusted scripts.
     const json = JSON.stringify(account).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
     const bootstrap = '<script>window.__v3Account=' + json + ';window.__v3Scope="vibe-v3:"+(window.__v3Account?.id||"guest")+":";</script>'

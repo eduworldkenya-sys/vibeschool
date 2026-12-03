@@ -45,6 +45,20 @@
     "releaseReason": "explicit-release"
   },
   {
+    "missionId": "CYBORG-20261201165731-8c1f47",
+    "runId": "55798f86-42d9-4b63-a622-22877f70002a",
+    "paths": [
+      "app/api/onlineteacherv3/opportunities/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "lib/supabase.ts",
+      "scripts/test-vibezone-opportunities.mjs",
+      "supabase/migrations/20261201170000_vibezone_opportunities.sql"
+    ],
+    "acquiredAt": "2026-12-01T16:57:49.424Z",
+    "releasedAt": "2026-12-01T16:58:21.086Z",
+    "releaseReason": "explicit-release"
+  },
+  {
     "missionId": "CYBORG-20261201165821-c10ab3",
     "runId": "8eed78fc-136c-49e4-b513-51fba05e4adc",
     "paths": [
@@ -487,54 +501,6 @@
     "releaseReason": "explicit-release"
   },
   {
-    "missionId": "CYBORG-20261202192333-118279",
-    "runId": "54f70d0f-64ad-45ce-a28b-45a86c2cffe0",
-    "paths": [
-      ".github/workflows/v3-private-resource-library.yml",
-      "app/api/onlineteacherv3/resources/route.ts",
-      "app/onlineteacherv3/resources/page.tsx",
-      "app/onlineteacherv3/resources/upload/page.tsx",
-      "components/global/publish/ContentBlockEditor.tsx",
-      "components/global/publish/PublicationEditor.tsx",
-      "components/live-classroom/LiveContentDrawer.tsx",
-      "components/live-classroom/LiveStudioFiles.tsx",
-      "components/live-classroom/PrivateResourceFiles.tsx",
-      "components/live-classroom/PrivateResourceUpload.tsx",
-      "components/live-classroom/PrivateResourceWorkspace.tsx",
-      "lib/live/private-resource-library.d.mts",
-      "lib/live/private-resource-library.mjs",
-      "lib/live/private-resource-publishing.d.mts",
-      "lib/live/private-resource-publishing.mjs",
-      "lib/onlineteacherv3/personal-shell-binding.js",
-      "lib/onlineteacherv3/studio-materials-model.mjs",
-      "lib/onlineteacherv3/studio-materials-shell.js",
-      "scripts/test-onlineteacherv3-personal-workspace.mjs",
-      "scripts/test-onlineteacherv3-studio.mjs",
-      "scripts/test-v3-private-resource-library.mjs",
-      "scripts/test-v3-private-resource-metadata.mjs",
-      "scripts/test-v3-private-resource-quota-concurrency.mjs",
-      "scripts/test-v3-private-resource-quota.mjs",
-      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
-      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
-    ],
-    "acquiredAt": "2026-12-02T19:24:17.384Z",
-    "releasedAt": null
-  },
-  {
-    "missionId": "CYBORG-20261201165731-8c1f47",
-    "runId": "55798f86-42d9-4b63-a622-22877f70002a",
-    "paths": [
-      "app/api/onlineteacherv3/opportunities/route.ts",
-      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
-      "lib/supabase.ts",
-      "scripts/test-vibezone-opportunities.mjs",
-      "supabase/migrations/20261201170000_vibezone_opportunities.sql"
-    ],
-    "acquiredAt": "2026-12-01T16:57:49.424Z",
-    "releasedAt": "2026-12-01T16:58:21.086Z",
-    "releaseReason": "explicit-release"
-  },
-  {
     "missionId": "CYBORG-20261202205920-a3cfc0",
     "runId": "26acc3de-4a9c-440b-9ae6-0f7717da3b8c",
     "paths": [
@@ -688,14 +654,21 @@
     "missionId": "CYBORG-20261202213003-845d5d",
     "runId": "2948f9c7-b929-4b46-afcd-10e1c52069b2",
     "paths": [
+      ".github/workflows/v3-exclusive-routing.yml",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/route.ts",
       "app/page.tsx",
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
-      "scripts/test-public-trust-contract.py"
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
     "releasedAt": null
@@ -761,6 +734,40 @@
       "supabase/tests/notification_recipient_integrity_test.sql"
     ],
     "acquiredAt": "2026-12-02T19:44:18.374Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202192333-118279",
+    "runId": "54f70d0f-64ad-45ce-a28b-45a86c2cffe0",
+    "paths": [
+      ".github/workflows/v3-private-resource-library.yml",
+      "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/page.tsx",
+      "app/onlineteacherv3/resources/upload/page.tsx",
+      "components/global/publish/ContentBlockEditor.tsx",
+      "components/global/publish/PublicationEditor.tsx",
+      "components/live-classroom/LiveContentDrawer.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "components/live-classroom/PrivateResourceFiles.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx",
+      "components/live-classroom/PrivateResourceWorkspace.tsx",
+      "lib/live/private-resource-library.d.mts",
+      "lib/live/private-resource-library.mjs",
+      "lib/live/private-resource-publishing.d.mts",
+      "lib/live/private-resource-publishing.mjs",
+      "lib/onlineteacherv3/personal-shell-binding.js",
+      "lib/onlineteacherv3/studio-materials-model.mjs",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-personal-workspace.mjs",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-private-resource-library.mjs",
+      "scripts/test-v3-private-resource-metadata.mjs",
+      "scripts/test-v3-private-resource-quota-concurrency.mjs",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261202195056_v3_private_resource_metadata.sql",
+      "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
+    ],
+    "acquiredAt": "2026-12-02T19:24:17.384Z",
     "releasedAt": null
   }
 ]
