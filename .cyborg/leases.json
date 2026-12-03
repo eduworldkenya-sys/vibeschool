@@ -919,7 +919,7 @@
         "previousRevision": "b6469439c450b3b9cd18047ec37b783ae3f04dd327fa8d8f5b093733691b2e8a"
       },
       {
-        "at": "2026-12-03T16:36:15.545Z",
+        "at": "2026-12-03T17:11:04.819Z",
         "previousPaths": [
           ".github/workflows/v3-discovery.yml",
           "app/api/onlineteacherv3/discovery/route.ts",
@@ -940,7 +940,7 @@
           "scripts/test-v3-public-live-visibility.mjs",
           "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
         ],
-        "previousRevision": "f5b6e053e1d7292022cb5b749dbb4fe5db052936b9cdc8b930addcf13efcbaf6"
+        "previousRevision": "4b7f475422338015981b7e66305970edece7e61eb9674bf5216140151ef28834"
       }
     ]
   },
@@ -1031,7 +1031,8 @@
       "scripts/test-v3-publishing-shell.mjs"
     ],
     "acquiredAt": "2026-12-03T15:47:01.235Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T16:17:27.351Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261203163419-a50e8f",
@@ -1050,7 +1051,7 @@
       "scripts/test-v3-universal-viber-db.mjs",
       "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
     ],
-    "acquiredAt": "2026-12-03T16:36:15.709Z",
+    "acquiredAt": "2026-12-03T17:11:04.995Z",
     "releasedAt": null
   },
   {
@@ -1061,7 +1062,7 @@
       "scripts/test-v3-communication-browser.mjs",
       "scripts/test-v3-communication-db.mjs"
     ],
-    "acquiredAt": "2026-12-03T17:03:02.033Z",
+    "acquiredAt": "2026-12-03T17:11:05.181Z",
     "releasedAt": null
   }
 ]

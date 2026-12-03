@@ -34,18 +34,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "app/onlineteacherv3/join/JoinPanel.tsx",
-      "components/live-classroom/LiveClassroom.module.css",
-      "components/live-classroom/LiveSlideCanvas.tsx",
-      "lib/onlineteacherv3/creator-shell-binding.js",
-      "lib/onlineteacherv3/publishing-shell-binding.js",
-      "lib/onlineteacherv3/studio-materials-shell.js",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-join-route.mjs",
-      "scripts/test-v3-product-acceptance-browser.mjs",
-      "scripts/test-v3-publishing-shell.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -439,7 +428,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T15:46:29.719Z",
-  "updatedAt": "2026-12-03T15:51:26.155Z",
+  "updatedAt": "2026-12-03T16:17:27.420Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203154629-6536a7.ndjson",
   "activation": {
     "runtime": false,
@@ -448,5 +437,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "85dd042231d9927a14a4a1f35a6b2df21daa2b964c7f12d65168f59723e8eb28"
+  "lastJournalHash": "07dc5495a6064d05112e628e75b046bfb3458cc4096e5d146717a39b7729b2b9"
 }
