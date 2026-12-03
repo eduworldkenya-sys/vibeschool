@@ -45,7 +45,6 @@
     "excluded": [],
     "activeMutationPaths": [
       "app/page.tsx",
-      "lib/auth-routing.ts",
       "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
       "middleware.ts",
@@ -385,7 +384,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:33:31.207Z",
-  "updatedAt": "2026-12-03T20:59:47.696Z",
+  "updatedAt": "2026-12-03T22:20:47.491Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133331-b5141d.ndjson",
   "activation": {
     "runtime": false,
@@ -394,5 +393,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "8cb29dd4d87ca5b4b270a62b81d30e2af2060d76fdb7a4b909471abf48c93d74"
+  "lastJournalHash": "87101ad5090b5624bec38d86705d260167a61cf74abd09e5d04e398890b25f57"
 }
