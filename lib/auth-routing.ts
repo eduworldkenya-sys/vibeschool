@@ -65,6 +65,7 @@ export const V3_PUBLIC_HOME = '/'
 const INTERNAL_HOME = '/onlineteacherv3'
 const PUBLIC_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['/join', '/vibeclass/join'],
+  ['/classroom-panel', '/vibeclass/classroom-panel'],
   ['/studio', '/vibestudio'],
   ['/output', '/vibeclass/output'],
   ['/resources', '/vibeschool/resources'],

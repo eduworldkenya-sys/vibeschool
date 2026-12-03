@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto'
 import {runProChatCommand} from '../lib/vibechat/pro-bridge.mjs'
 import {privateFileDigest,privateFileSignature} from '../lib/live/private-file.mjs'
 
-export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,room,storageBytes}){
+export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,room,storageBytes,storeUpload}){
  const require=createRequire(import.meta.url),modules=process.env.LIVE_TEST_MODULES||'/tmp/live-test/node_modules'
  const {build}=require(modules+'/esbuild'),{chromium}=require(modules+'/playwright')
  const bundle=await build({stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';import Bridge from './app/vibechat/pro-bridge/page';createRoot(document.getElementById('root')).render(<Bridge/>);`,loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',nodePaths:[modules],define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBECHAT_VAPID_PUBLIC_KEY':'""'},plugins:[{name:'pro-fixture-transport',setup(b){
@@ -67,7 +67,8 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
     if(bucket!=='vibe-live-studio-private'||!filePath.startsWith(owner+'/')||!await privateFileSignature(bytes,mime)||!filePath.includes(await privateFileDigest(bytes)))return json(res,{data:null,error:{code:'42501'}},403)
     const existing=(await asUser(owner,'select id from storage.objects where bucket_id=$1 and name=$2',[bucket,filePath])).rows[0]
     if(existing)return json(res,{data:null,error:{message:'Already exists'}},409)
-    await asUser(owner,'insert into storage.objects(id,bucket_id,name,metadata) values($1,$2,$3,$4::jsonb)',[crypto.randomUUID(),bucket,filePath,JSON.stringify({size:bytes.size,mimetype:mime})]);storageBytes.set(filePath,bytes)
+    await storeUpload(owner,bucket,filePath,{size:bytes.size,mimetype:mime})
+    storageBytes.set(filePath,bytes)
     return json(res,{data:{path:filePath},error:null})
    }
    if(path==='/fixture/download'){
@@ -104,6 +105,9 @@ export async function exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,r
   const chooser=a.waitForEvent('filechooser');await a.locator('[data-do="chat-upload"]').click();await (await chooser).setFiles({name:'Browser-photo.png',mimeType:'image/png',buffer:fileBytes})
   await b.getByRole('button',{name:'Browser-photo.png'}).waitFor({timeout:30000})
   const downloading=b.waitForEvent('download');await b.getByRole('button',{name:'Browser-photo.png'}).click();const downloaded=await downloading;assert.deepEqual(readFileSync(await downloaded.path()),fileBytes)
+  const resources=await actor(teacher).rpc('viberesource_library_command',{p_action:'list',p_payload:{}})
+  assert.equal(resources.error,null)
+  assert.ok(resources.data.items.some(item=>item.filename==='Browser-photo.png'&&item.byteSize===fileBytes.length))
   await a.reload();await a.locator('[data-do="go:chat"]').first().click();await a.locator('[data-do="thread:'+room+'"]').click();await waitEnabled(a);await a.locator('.p-messages').getByText(offline,{exact:false}).waitFor()
   await b.locator('[data-do="chat-preferences"]').click();await b.locator('[data-do="chat-notifications"]').click()
   await b.waitForFunction(()=>document.querySelector('[data-do="chat-notifications"]')?.textContent.includes('Turn off alerts'))

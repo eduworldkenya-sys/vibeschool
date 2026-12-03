@@ -11,15 +11,15 @@ const preparedPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/
 const preparedHash=createHash('sha256').update(Buffer.from(preparedPng,'base64')).digest('hex')
 const bundle=await build({
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:
-    "import React from 'react';import {createRoot} from 'react-dom/client';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
-    "if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
+    "import React from 'react';import {createRoot} from 'react-dom/client';import JoinPanel from './app/onlineteacherv3/join/JoinPanel';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
+    "if(location.pathname==='/onlineteacherv3/classroom-panel'){createRoot(document.getElementById('root')).render(<JoinPanel signedIn embedded/>)}else if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
     // The isolated browser authority models the existing immutable PNG and the
     // same owner-bound quota/register handshake as the resource API. It cannot
     // acknowledge a wrong account, unknown digest, or registration before readback.
-    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>} ":`
+    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',resolveDir:process.cwd(),contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>} ":`
       const owner='00000000-0000-4000-8000-000000000003';
       const hash=${JSON.stringify(preparedHash)}, png=${JSON.stringify(preparedPng)};
       const size=atob(png).length, cap=67108864, objectPath=owner+'/'+hash+'.png';
@@ -64,6 +64,20 @@ const savedMaterials=new Map()
 const realRoomId='00000000-0000-4000-8000-000000000009',realViberId='00000000-0000-4000-8000-000000000010',promptId='00000000-0000-4000-8000-000000000011'
 let liveFixture=null,startResult='fail',endResult='fail',roomStarts=0,roomCommands=[]
 const server=createServer((req,res)=>{
+  const url=new URL(req.url,'http://localhost')
+  if(url.pathname==='/api/onlineteacherv3/discovery'){
+    const isUpcoming=url.searchParams.get('view')==='upcoming'
+    const item=isUpcoming
+      ?{id:realViberId,title:'Upcoming fixture class',teacherName:'Fixture teacher',startsAt:'2026-12-05T10:00:00Z'}
+      :{id:realRoomId,title:'Live fixture class',teacherName:'Fixture teacher',waitingStatus:'pending'}
+    res.setHeader('Content-Type','application/json')
+    return res.end(JSON.stringify({ok:true,items:[item],nextOffset:null}))
+  }
+  if(url.pathname==='/vibeclass/join'){
+    res.setHeader('Content-Type','text/html')
+    return res.end('<h1>Waiting for teacher fixture</h1>')
+  }
+
   if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
     let input=''
     req.on('data',chunk=>input+=chunk)
@@ -73,6 +87,7 @@ const server=createServer((req,res)=>{
       try{
         const body=JSON.parse(input)
         if(body.expectedId!==account.id)return reply(403,'Wrong owner')
+        if(body.action==='continuity')return reply(200,{rooms:liveFixture&&liveFixture.status!=='ended'?[{...liveFixture,own:true}]:[]})
         if(body.action==='materials_list')return reply(200,{materials:[...savedMaterials.values()].map(m=>({id:m.id,title:m.title,revision:m.revision,slideCount:m.slides.length,boardCount:m.boardPages.length})).reverse()})
         if(body.action==='materials_get'){const material=savedMaterials.get(body.materialId);return material?reply(200,material):reply(404,'Lesson missing')}
         if(body.action==='materials_save'){
@@ -109,7 +124,7 @@ const server=createServer((req,res)=>{
   if(req.url==='/app.js'){res.setHeader('Content-Type','application/javascript');return res.end(js)}
   if(req.url==='/app.css'){res.setHeader('Content-Type','text/css');return res.end(css)}
   res.setHeader('Content-Type','text/html; charset=utf-8')
-  res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div>'+ (req.url.startsWith('/onlineteacherv3/output')?'':'<p>PRIVATE EDITOR</p><button id="open">Open output</button><button id="companion">Companion</button><button id="camera">Camera</button><button id="record">Record microphone</button>')+'<script src="/app.js"></script></body></html>')
+  res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div>'+ ((req.url.startsWith('/onlineteacherv3/output')||url.pathname==='/onlineteacherv3/classroom-panel')?'':'<p>PRIVATE EDITOR</p><button id="open">Open output</button><button id="companion">Companion</button><button id="camera">Camera</button><button id="record">Record microphone</button>')+'<script src="/app.js"></script></body></html>')
 })
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
 const origin='http://127.0.0.1:'+server.address().port
@@ -349,6 +364,37 @@ try{
  await ctx.close()
  }
  {
+  const ctx=await browser.newContext({viewport:{width:1366,height:900}})
+  const shell=await ctx.newPage()
+  let newPages=0
+  ctx.on('page',()=>{newPages++})
+  await shell.goto(origin+'/onlineteacherv3')
+  for(const width of [1366,390,320]){
+    await shell.setViewportSize({width,height:780})
+    await shell.evaluate(()=>document.querySelector('[data-do="join-code"]')?.click())
+    const panel=shell.frameLocator('#v3JoinPanel')
+    await panel.getByRole('heading',{name:'Join Class'}).waitFor()
+    await panel.getByRole('heading',{name:'Live fixture class'}).waitFor()
+    await panel.getByRole('heading',{name:'Upcoming fixture class'}).waitFor()
+    if(process.env.V3_POPUP_SCREENSHOTS)await shell.locator('#dialog').screenshot({path:`${process.env.V3_POPUP_SCREENSHOTS}/join-${width}.png`})
+    await panel.getByRole('button',{name:'Search classes'}).click()
+    await panel.getByRole('textbox',{name:'Search teacher or class'}).fill('Fixture')
+    await panel.getByRole('button',{name:'Close secondary panel'}).click()
+    await panel.getByRole('button',{name:'Enter invitation link'}).click()
+    await panel.getByRole('textbox',{name:'Class link or room ID'}).fill('invalid')
+    await panel.getByRole('button',{name:'Join Class',exact:true}).click()
+    await panel.getByRole('alert').filter({hasText:'Enter a valid VibeSchool classroom link'}).waitFor()
+    await panel.getByRole('button',{name:'Check admission'}).click()
+    await panel.getByRole('heading',{name:'Waiting for teacher fixture'}).waitFor()
+    assert.equal(new URL(shell.url()).pathname,'/onlineteacherv3')
+    assert.equal(await shell.locator('#dialog').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),true)
+    await shell.locator('#closeModal').click()
+    await shell.locator('#v3JoinPanel').waitFor({state:'detached'})
+  }
+  assert.equal(newPages,0)
+  await ctx.close()
+ }
+ {
   savedMaterials.clear();liveFixture=null;roomStarts=0;roomCommands=[];startResult='fail';endResult='fail'
   const ctx=await browser.newContext({viewport:{width:1400,height:900}}),shell=await ctx.newPage(),errors=[]
   shell.on('pageerror',e=>errors.push(e.message))
@@ -360,6 +406,14 @@ try{
   await shell.locator('#prepare').click()
   const start=shell.locator('#startDemo')
   assert.match(await start.innerText(),/Go Live/)
+  assert.equal(await shell.locator('#modalTitle').textContent(),'Go Live')
+  assert.equal(await shell.getByRole('switch',{name:'Microphone'}).isChecked(),false)
+  for(const width of [320,390,1400]){
+    await shell.setViewportSize({width,height:900})
+    assert.equal(await shell.locator('#dialog').evaluate(el=>el.getBoundingClientRect().width<=innerWidth),true)
+  }
+  await shell.getByRole('switch',{name:'Microphone'}).check()
+  if(process.env.V3_POPUP_SCREENSHOTS)await shell.locator('#dialog').screenshot({path:`${process.env.V3_POPUP_SCREENSHOTS}/go-live.png`})
   assert.equal(await shell.locator('#roomVisibility').inputValue(),'')
   assert.equal(await shell.locator('#roleSwitch').isVisible(),false)
   await start.click()
@@ -372,9 +426,26 @@ try{
   startResult='invalid';await start.click()
   await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not acknowledged'))
   assert.equal(await shell.locator('#modeChip').innerText(),'Preparation')
+  await shell.getByRole('alert').filter({hasText:'VibeClass start was not acknowledged'}).waitFor()
+  let releaseHandoff
+  const pendingHandoff=new Promise(resolve=>{releaseHandoff=resolve})
+  await shell.route('**/api/onlineteacherv3/studio',async route=>{
+    const request=route.request()
+    if(request.method()==='POST'&&request.postDataJSON()?.action==='workspace_get')await pendingHandoff
+    await route.continue()
+  })
   startResult='ok';await start.click()
   await shell.waitForFunction(()=>document.getElementById('modeChip').textContent.trim()==='Live')
   await start.waitFor({state:'hidden'})
+  const audio = shell.locator('#v3InlineAudio iframe')
+  assert.equal(await audio.getAttribute('src'),'/onlineteacherv3/studio/audio?room='+realRoomId)
+  await shell.getByRole('button',{name:'Hide microphone controls'}).click()
+  assert.equal(await shell.locator('#v3InlineAudio').isVisible(),false)
+  await shell.locator('#liveMic').click()
+  assert.equal(await audio.count(),1)
+  assert.equal(ctx.pages().length,1)
+  await shell.getByRole('button',{name:'Hide microphone controls'}).click()
+  releaseHandoff()
   assert.equal(roomStarts,3)
   assert.equal(liveFixture.discoveryVisibility,'public')
   assert.match(await shell.locator('#roleSwitch').innerText(),/Invite Vibers/)
@@ -392,6 +463,23 @@ try{
   await shell.locator('[data-session-tool="Pointer"]').click()
   await shell.waitForFunction(()=>document.querySelector('[data-session-tool="Pointer"]')?.getAttribute('aria-pressed')==='true')
   assert.ok(roomCommands.includes('presentation_cue'))
+  await shell.locator('#v3BrowseLive').click()
+  const currentRoomLink=shell.locator('[data-v3-continuity] button')
+  await currentRoomLink.filter({hasText:'LIVE · Return to class'}).waitFor()
+  liveFixture.status='paused'
+  await currentRoomLink.filter({hasText:'Paused · Return to class'}).waitFor()
+  assert.equal(await currentRoomLink.filter({hasText:'LIVE · Return to class'}).count(),0)
+  assert.equal(roomStarts,3,'paused status must not create another room')
+  liveFixture.status='active'
+  await currentRoomLink.filter({hasText:'LIVE · Return to class'}).click()
+  assert.equal(roomStarts,3,'return must not create a second room')
+  assert.equal(await shell.locator('#modeChip').innerText(),'Live')
+  assert.equal(await shell.locator('#programStage .programMark').isVisible(),true)
+  for(const width of [320,360,390,412]){
+    await shell.setViewportSize({width,height:844})
+    assert.ok(await shell.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'portrait document must not overflow at '+width)
+  }
+  await shell.setViewportSize({width:1400,height:900})
   await shell.locator('#endClass').click()
   await shell.locator('#confirmEnd').click()
   await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not ended on the server'))

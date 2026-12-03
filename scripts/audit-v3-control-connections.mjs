@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 
-import { bindV3PublicShare } from '../lib/auth-routing.ts'
+import { bindV3OfficialPublicPaths, bindV3PublicShare } from '../lib/auth-routing.ts'
 import { bindV3CreatorShell } from '../lib/onlineteacherv3/creator-shell-source.ts'
 import { bindV3CommunitiesShell } from '../lib/onlineteacherv3/communities-shell-source.ts'
 import { bindV3SchedulingShell } from '../lib/onlineteacherv3/scheduling-shell-source.ts'
@@ -15,7 +15,7 @@ import { bindV3AdultVerificationShell } from '../lib/onlineteacherv3/adult-verif
 const registry = JSON.parse(readFileSync(new URL('../docs/engineering/v3-control-connections.json', import.meta.url)))
 const modules = process.env.V3_ACCEPTANCE_MODULES || '/tmp/v3-qa/node_modules'
 const { chromium } = createRequire(import.meta.url)(modules + '/playwright')
-const url = 'https://vibeschool.co.ke/onlineteacherv3'
+const url = 'https://vibeschool.co.ke/'
 const executablePath = process.env.V3_CHROMIUM_PATH
 const output = process.env.V3_CONTROL_REPORT || 'artifacts/v3-control-observations.json'
 const sha = value => createHash('sha256').update(value).digest('hex')
@@ -23,6 +23,7 @@ const approved = readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html
 const composed = [
   bindV3CreatorShell, bindV3CommunitiesShell, bindV3SchedulingShell,
   bindV3DiscoveryShell, bindV3PersonalShell, bindV3AdultVerificationShell,
+  bindV3OfficialPublicPaths,
 ].reduce((html, bind) => bind(html), bindV3PublicShare(approved)).replace('</head>', () =>
   '<script>window.__v3Account=null;window.__v3Scope="vibe-v3:"+(window.__v3Account?.id||"guest")+":";</script></head>')
 const report = {
@@ -100,7 +101,8 @@ try {
         const policy = response.headers()['content-security-policy']
         assert.ok(scripts.length > 0)
         assert.ok(scripts.every(script => policy?.includes("'sha256-" + createHash('sha256').update(script).digest('base64') + "'")))
-        run.document = { digest: sha(html), scripts: scripts.map(sha) }
+        run.document = { url: response.url(), digest: sha(html), scripts: scripts.map(sha) }
+        assert.equal(run.document.url, url, 'Production root redirected away from the official entry')
         assert.equal(run.document.digest, report.expectedShellDigest, 'Production shell differs from the checked-out composition')
         await main('home')
       }
