@@ -1,5 +1,5 @@
 import fs from 'node:fs'
-import {spawnSync} from 'node:child_process'
+import {execFileSync,spawnSync} from 'node:child_process'
 
 const policy=JSON.parse(fs.readFileSync('docs/ai-governance/CYBORG_PROMPT_ENTRY.json','utf8'))
 const prompt=process.argv.slice(2).join(' ').trim()||process.env.CYBORG_USER_PROMPT||''
@@ -34,9 +34,26 @@ if(!decision.repositoryTask){
   process.exit(0)
 }
 
-const mission=run('scripts/cyborg-supervisor.mjs',['compile',prompt])
+const shadow=process.env.CYBORG_SWIFT_SHADOW==='1'
+const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim()
+const revisions=shadow?git('rev-parse','HEAD','origin/main').split('\n'):[]
+const env=shadow?{
+  ...process.env,
+  CYBORG_ROOT:process.env.CYBORG_ROOT||git('rev-parse','--path-format=absolute','--git-path','cyborg-shadow'),
+  CYBORG_ALLOW_MERGE:'false',
+  CYBORG_HEAD_SHA:revisions[0],
+  CYBORG_BASE_SHA:revisions[1],
+}:process.env
+const entry=shadow?run('scripts/cyborg-supervisor.mjs',['discover-shadow',prompt],env):
+  {mission:run('scripts/cyborg-supervisor.mjs',['compile',prompt],env)}
+const {mission,resumed}=entry
 const result={action:'CYBORG_MISSION_STARTED',prompt,mode,reason:decision.reason,missionId:mission.missionId,missionType:mission.missionType,state:mission.state,loopStarted:false}
-if(runLoop){
+if(shadow){
+  result.action='CYBORG_SHADOW_MISSION'
+  result.resumed=resumed
+  result.shadowRoot=env.CYBORG_ROOT
+  result.next=entry.next
+}else if(runLoop){
   if(!process.env.CYBORG_AGENT_ADAPTER){
     result.action='CYBORG_MISSION_READY'
     result.next=run('scripts/cyborg-supervisor.mjs',['next',mission.missionId]).next

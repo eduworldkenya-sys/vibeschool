@@ -210,22 +210,99 @@ function routineMergeSupported(risk) {
   }
 }
 
-export function runPullRequestRelease(args) {
+const lane = { DOCUMENTATION: 'FAST', STANDARD: 'STANDARD', PROTECTED: 'PROTECTED' };
+
+function verifyIntegration(mergeSha, candidate, expectedBase) {
+  const integrated = api(`${endpoint}/git/commits/${mergeSha}`);
+  const target = api(`${endpoint}/git/commits/${candidate}`);
+  const main = branchHead();
+  const lineage = api(`${endpoint}/compare/${mergeSha}...${main}`);
+  const parents = integrated.parents.map(parent => parent.sha);
+  const verified = parents.length === 2 && shaPattern.test(parents[0]) &&
+    (!expectedBase || parents[0] === expectedBase) && parents[1] === candidate &&
+    integrated.tree.sha === target.tree.sha && ['identical', 'ahead'].includes(lineage.status);
+  return { verified, main };
+}
+
+// Re-read the provider on every invocation. The caller supplies ordering, never
+// proof of a merge or a substitute for the canonical release decision.
+export async function sequenceReleases(numbers, { observe, integrate, approvals = [] }) {
+  if (!numbers.length || numbers.some(number => !/^[1-9][0-9]*$/.test(String(number))) ||
+      new Set(numbers.map(String)).size !== numbers.length) throw new Error('Supply unique ordered pull request numbers');
+  const results = [];
+  for (const number of numbers) {
+    const observed = await observe(number);
+    if (observed.decision === 'POST_MERGE_VERIFIED') {
+      results.push({ ...observed, pullRequest: Number(number), phase: 'Confirm' });
+      continue;
+    }
+    const approved = approvals.some(grant => grant.pullRequest === Number(number) &&
+      grant.candidate === observed.candidate && grant.base === observed.base);
+    if (observed.decision === 'CERTIFIED' && observed.risk !== 'PROTECTED' && integrate && approved) {
+      const integrated = await integrate(number, { candidate: observed.candidate, base: observed.base });
+      results.push({ ...integrated, pullRequest: Number(number), phase: 'Confirm' });
+      if (integrated.decision === 'POST_MERGE_VERIFIED') continue;
+    } else {
+      results.push({ ...observed, pullRequest: Number(number), phase: observed.phase || 'Release',
+        requiresAuthorization: observed.decision === 'CERTIFIED' && !approved });
+    }
+    return { state: 'WAITING', results, pending: numbers.slice(results.length).map(Number) };
+  }
+  return { state: 'CONFIRMED', results, pending: [] };
+}
+
+export function selectProviderRuns(providerRuns, pull, base) {
+  const byWorkflow = new Map();
+  for (const run of [...providerRuns].sort((a, b) => b.id - a.id || b.run_attempt - a.run_attempt)) {
+    if (run.head_sha !== pull.head.sha || run.head_branch !== pull.head.ref ||
+        run.head_repository?.full_name !== pull.head.repo?.full_name || byWorkflow.has(run.path)) continue;
+    if (base && !run.pull_requests?.some(link => link.number === pull.number &&
+        link.base?.repo?.id === pull.base.repo.id && link.base.ref === pull.base.ref && link.base.sha === base)) continue;
+    byWorkflow.set(run.path, run);
+  }
+  return [...byWorkflow.values()];
+}
+
+export function runReleaseShadow(numbers) {
+  return sequenceReleases(numbers, { observe: number => runPullRequestRelease([String(number)], { shadow: true }) });
+}
+
+export function runPullRequestRelease(args, { shadow = false } = {}) {
   const [number, operation = '--assess', ...extra] = args;
   if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge'].includes(operation) || extra.length) {
     throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge]');
   }
+  if (shadow && operation !== '--assess') throw new Error('Shadow mode is read-only');
   const pull = api(`${endpoint}/pulls/${number}`);
+  if (shadow && pull.merged && pull.base.ref === 'main' && pull.base.repo.full_name === repository &&
+      shaPattern.test(pull.merge_commit_sha) && shaPattern.test(pull.head.sha)) {
+    const { verified, main } = verifyIntegration(pull.merge_commit_sha, pull.head.sha);
+    return { decision: verified ? 'POST_MERGE_VERIFIED' : 'POST_MERGE_BLOCKED', candidate: pull.head.sha,
+      mergeSha: pull.merge_commit_sha, main, phase: 'Confirm' };
+  }
+  if (shadow && (pull.state !== 'open' || pull.draft)) {
+    return { decision: 'WAITING_FOR_OPEN_READY_PR', candidate: pull.head.sha, phase: 'Execute' };
+  }
   if (pull.state !== 'open' || pull.draft || pull.base.ref !== 'main' || pull.base.repo.full_name !== repository
     || !shaPattern.test(pull.head.sha)) throw new Error('The candidate must be an open, ready pull request into VibeSchool main');
   const candidate = pull.head.sha;
   const base = branchHead();
-  if (!shaPattern.test(base) || git('rev-parse', 'HEAD') !== base || git('status', '--porcelain')) {
+  if (!shaPattern.test(base) || (!shadow && (git('rev-parse', 'HEAD') !== base || git('status', '--porcelain')))) {
     throw new Error('Run the release gate from a clean checkout of current protected main');
   }
-  git('fetch', '--no-tags', `https://github.com/${repository}.git`, `refs/pull/${number}/head`);
-  if (git('rev-parse', 'FETCH_HEAD') !== candidate) throw new Error('Candidate head changed');
-  git('merge-base', '--is-ancestor', base, candidate);
+  if (shadow) {
+    git('fetch', '--no-tags', '--no-write-fetch-head', `https://github.com/${repository}.git`, base, candidate);
+    try {
+      git('merge-base', '--is-ancestor', base, candidate);
+    } catch (error) {
+      if (error.status !== 1) throw error;
+      return { decision: 'WAITING_FOR_CURRENT_BASE', candidate, base, phase: 'Execute' };
+    }
+  } else {
+    git('fetch', '--no-tags', `https://github.com/${repository}.git`, `refs/pull/${number}/head`);
+    if (git('rev-parse', 'FETCH_HEAD') !== candidate) throw new Error('Candidate head changed');
+    git('merge-base', '--is-ancestor', base, candidate);
+  }
   const paths = git('diff', '--name-only', '--no-renames', '-z', base, candidate).split('\0').filter(Boolean);
   const diffSummary = git('diff', '--summary', '--no-renames', base, candidate);
   const specialMode = /(?:mode change|create mode (?!100644)|delete mode (?!100644))/.test(diffSummary);
@@ -235,41 +312,45 @@ export function runPullRequestRelease(args) {
   const sensitiveContent = patch.split('\n').some(line =>
     /^[+-](?![+-])/.test(line) && authorityTerms.test(line));
   const policyPath = '.github/control-plane/policy.json';
-  const rawPolicy = readFileSync(policyPath);
+  const rawPolicy = shadow ? Buffer.from(git('show', `${base}:${policyPath}`) + '\n') : readFileSync(policyPath);
   const policy = JSON.parse(rawPolicy);
   const { total_count: count, workflow_runs: providerRuns } = api(
     `${endpoint}/actions/runs?head_sha=${candidate}&event=pull_request&per_page=100`,
   );
   if (count > providerRuns.length) throw new Error('Actions inventory exceeds the verified page');
-  const byWorkflow = new Map();
-  for (const run of providerRuns.sort((a, b) => b.id - a.id)) {
-    if (run.head_sha === candidate && run.head_branch === pull.head.ref
-      && run.head_repository?.full_name === pull.head.repo?.full_name && !byWorkflow.has(run.path)) {
-      byWorkflow.set(run.path, run);
-    }
-  }
-  const runs = [...byWorkflow.values()];
+  const runs = selectProviderRuns(providerRuns, pull, shadow ? base : undefined);
   const bookkeeping = validateBookkeeping(paths,
-    (revision, path) => execFileSync('git', ['show', `${revision === 'base' ? base : candidate}:${path}`], { encoding: 'utf8' }),
+    (revision, path) => execFileSync('git', ['show', `${revision === 'base' ? base : candidate}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
     evidence => {
       const id = /^https:\/\/github\.com\/eduworldkenya-sys\/vibeschool\/actions\/runs\/([1-9]\d*)$/.exec(evidence.source)?.[1];
       if (!id || evidence.producer !== 'GitHub Actions') return false;
       const run = api(`${endpoint}/actions/runs/${id}`);
       return String(run.id) === id && commonWorkflows.some(file => run.path === `.github/workflows/${file}`)
         && run.head_repository?.full_name === repository && validRun(run, evidence.headSha, Date.now());
-    }, JSON.parse(readFileSync('docs/ai-governance/CYBORG_AGENT_KERNEL.json')).stagnation);
+    }, JSON.parse(shadow ? git('show', `${base}:docs/ai-governance/CYBORG_AGENT_KERNEL.json`) :
+      readFileSync('docs/ai-governance/CYBORG_AGENT_KERNEL.json')).stagnation);
   const result = assessRelease({ candidate, base, paths, policy, runs, mergeable: pull.mergeable, sensitiveContent, bookkeeping });
   if (specialMode) {
     result.decision = 'BLOCKED';
     result.reasons.push('Executable, symbolic link, submodule or other non-regular file change requires protected review');
   }
   const record = {
-    ...result, repository, pullRequest: Number(number), paths, bookkeeping,
+    ...result, lane: lane[result.risk], repository, pullRequest: Number(number), paths, bookkeeping,
     policyDigest: createHash('sha256').update(rawPolicy).digest('hex'),
     observedAt: new Date().toISOString(),
     evidence: runs.map(({ id, run_attempt, path, head_sha, conclusion, updated_at }) =>
       ({ id, run_attempt, path, head_sha, conclusion, updated_at, producer: 'GitHub Actions' })),
   };
+  if (shadow) {
+    const fresh = api(`${endpoint}/pulls/${number}`);
+    if (fresh.head.sha !== candidate || fresh.state !== 'open' || fresh.draft || branchHead() !== base) {
+      return { decision: 'WAITING_FOR_RECONCILIATION', candidate, base, phase: 'Understand' };
+    }
+    const failedRuns = runs.filter(run => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(run.conclusion));
+    const phase = failedRuns.length ? 'Repair'
+      : result.risk === 'PROTECTED' || result.decision === 'CERTIFIED' ? 'Release' : 'Verify';
+    return { ...record, phase };
+  }
   printDecision(record);
   if (result.decision !== 'CERTIFIED') return false;
   if (operation !== '--merge') return true;
@@ -280,12 +361,7 @@ export function runPullRequestRelease(args) {
   }
   const merged = api(`${endpoint}/pulls/${number}/merge`, '--method', 'PUT', '-f', `sha=${candidate}`, '-f', 'merge_method=merge');
   if (!merged.merged || !shaPattern.test(merged.sha)) throw new Error('GitHub did not confirm merge');
-  const integrated = api(`${endpoint}/git/commits/${merged.sha}`);
-  const target = api(`${endpoint}/git/commits/${candidate}`);
-  const main = branchHead();
-  const lineage = api(`${endpoint}/compare/${merged.sha}...${main}`);
-  const verified = integrated.parents.map(parent => parent.sha).join(' ') === `${base} ${candidate}`
-    && integrated.tree.sha === target.tree.sha && ['identical', 'ahead'].includes(lineage.status);
+  const { main, verified } = verifyIntegration(merged.sha, candidate, base);
   let deployment = { status: 'UNVERIFIED' };
   if (verified) {
     const deployments = api(`${endpoint}/deployments?sha=${merged.sha}&environment=Production&per_page=100`);

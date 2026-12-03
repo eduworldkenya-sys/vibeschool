@@ -1,8 +1,12 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import {runPullRequestRelease} from './cyborg-release.mjs'
+import {runPullRequestRelease, runReleaseShadow} from './cyborg-release.mjs'
 if(process.argv[2]==='--pull-request') {
   process.exitCode=runPullRequestRelease(process.argv.slice(3))?0:2
+} else if (process.argv[2]==='--shadow-sequence') {
+  const result=await runReleaseShadow(process.argv.slice(3))
+  console.log(JSON.stringify(result,null,2))
+  process.exitCode=result.state==='CONFIRMED'?0:2
 } else {
   const statePath=process.env.CYBORG_STATE_PATH||'.cyborg/engine-state.json'
   const outPath=process.env.CYBORG_CERT_PATH||'.cyborg/certification.json'

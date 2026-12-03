@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assessRelease, releaseRisk, validateBookkeeping } from './cyborg-release.mjs';
+import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases } from './cyborg-release.mjs';
 
 const policy = JSON.parse(readFileSync('.github/control-plane/policy.json'));
 const candidate = 'a'.repeat(40);
@@ -133,4 +133,95 @@ test('an existing verified completion authorizes its exact lease release, never 
   assert.deepEqual(validateBookkeeping(paths, withRegistry('COMPLETE', 'MISSION_COMPILED').read, () => false), []);
   authorized.trees.head[registryPath] = released.replace('docs/usage.md', 'docs/sibling.md');
   assert.deepEqual(validateBookkeeping(paths, authorized.read, () => false), []);
+});
+
+test('shadow Actions evidence is scoped to the PR, provider repository, attempt, head and base', () => {
+  const repo = { id: 41, full_name: 'eduworldkenya-sys/vibeschool' };
+  const pull = { number: 2328, head: { sha: candidate, ref: 'v3-candidate', repo }, base: { ref: 'main', repo } };
+  const original = {
+    ...passed[0], id: 1, run_attempt: 1, head_branch: pull.head.ref, head_repository: repo,
+    pull_requests: [{ number: pull.number, base: { sha: base, ref: 'main', repo } }],
+  };
+  const retry = { ...original, run_attempt: 2, conclusion: 'failure' };
+  for (const run of [
+    { ...original, head_sha: base },
+    { ...original, head_repository: { full_name: 'fork/vibeschool' } },
+    { ...original, pull_requests: [] },
+    { ...original, pull_requests: [{ ...original.pull_requests[0], number: 2329 }] },
+    { ...original, pull_requests: [{ number: pull.number, base: { sha: candidate, ref: 'main', repo } }] },
+  ]) assert.deepEqual(selectProviderRuns([run], pull, base), []);
+  assert.deepEqual(selectProviderRuns([original, retry], pull, base), [retry]);
+});
+
+test('V3 release shadow waits on CI, rejects stale grants, and resumes after an interrupted integration', async () => {
+  const first = 2311, followup = 2313;
+  const replacement = 'c'.repeat(40);
+  const secondHead = 'd'.repeat(40);
+  const integratedFirst = 'e'.repeat(40);
+  const merged = new Map();
+  const attempts = [];
+  let current = base;
+  let head = candidate;
+  let failed = true;
+  let interrupt = true;
+  const grant = (pullRequest, candidate, base) => ({ pullRequest, candidate, base });
+  const observe = number => {
+    if (merged.has(number)) return merged.get(number);
+    if (number === followup && current !== integratedFirst) return { decision: 'WAITING_FOR_CURRENT_BASE', phase: 'Execute' };
+    const exactHead = number === first ? head : secondHead;
+    const runs = passed.slice(0, 3).map(run => ({ ...run, head_sha: exactHead }));
+    if (failed) runs[0].conclusion = 'failure';
+    return { ...evaluate({ candidate: exactHead, base: current, runs }), phase: failed ? 'Repair' : 'Release' };
+  };
+  const integrate = async (number, request) => {
+    const observed = observe(number);
+    assert.equal(observed.decision, 'CERTIFIED');
+    assert.equal(request.candidate, observed.candidate);
+    assert.equal(request.base, current);
+    attempts.push(number);
+    const record = { decision: 'POST_MERGE_VERIFIED', candidate: request.candidate };
+    merged.set(number, record);
+    if (number === first) current = integratedFirst;
+    if (interrupt) {
+      interrupt = false;
+      throw new Error('Interrupted after provider accepted merge');
+    }
+    return record;
+  };
+  const sequence = approvals => sequenceReleases([first, followup], { observe, integrate, approvals });
+  const oldApproval = grant(first, candidate, base);
+  const failedCI = await sequence([oldApproval]);
+  assert.equal(failedCI.results[0].phase, 'Repair');
+  assert.deepEqual(failedCI.pending, [followup]);
+
+  failed = false;
+  head = replacement;
+  const stale = await sequence([oldApproval]);
+  assert.ok(stale.results[0].requiresAuthorization);
+  assert.deepEqual(attempts, []);
+  const approvals = [grant(first, replacement, base), grant(followup, secondHead, integratedFirst)];
+  await assert.rejects(sequence(approvals), /Interrupted after provider/);
+  const resumed = await sequence(approvals);
+  assert.equal(resumed.state, 'CONFIRMED');
+  assert.deepEqual(resumed.results.map(result => result.phase), ['Confirm', 'Confirm']);
+  assert.deepEqual(attempts, [first, followup]);
+});
+
+test('protected scope, missing grants and receipt failures cannot advance a dependency', async () => {
+  for (const risk of ['DOCUMENTATION', 'PROTECTED']) {
+    let calls = 0;
+    const result = await sequenceReleases([2311, 2313], {
+      observe: async () => ({ decision: 'CERTIFIED', candidate, base, risk }),
+      approvals: risk === 'PROTECTED' ? [{ candidate, base, pullRequest: 2311 }] : [],
+      integrate: () => { calls++; },
+    });
+    assert.equal(result.state, 'WAITING');
+    assert.deepEqual(result.pending, [2313]);
+    assert.equal(calls, 0);
+  }
+  const result = await sequenceReleases([2311, 2313], {
+    observe: async () => ({ decision: 'POST_MERGE_BLOCKED', candidate, base, phase: 'Confirm' }),
+  });
+  assert.equal(result.state, 'WAITING');
+  assert.deepEqual(result.pending, [2313]);
 });
