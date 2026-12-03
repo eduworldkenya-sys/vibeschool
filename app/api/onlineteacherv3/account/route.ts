@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     if (body.action === 'login') {
       const redirect = new URL('/auth/callback', req.nextUrl.origin)
       redirect.searchParams.set('intent', 'signin')
-      const next = body.next === undefined ? '/onlineteacherv3' : normalizeJoinDestination(body.next)
+      const next = body.next === undefined || body.next === '/' || body.next === '/onlineteacherv3' ? '/' : normalizeJoinDestination(body.next)
       if (!next) return failure('Invalid classroom destination.', 400)
       redirect.searchParams.set('next', next)
       const { data, error } = await client.auth.signInWithOAuth({ provider: 'google',

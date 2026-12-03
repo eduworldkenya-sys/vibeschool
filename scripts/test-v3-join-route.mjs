@@ -3,18 +3,19 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {classroomJoinHref,normalizeJoinDestination,parseClassroomInvitation,resolveRoomQuery} from '../lib/live/v3-join-route.mjs'
 const origin='https://vibeschool.co.ke',id='00000000-0000-4000-8000-000000000001'
-const path='/onlineteacherv3/join',target=path+'?room='+id
-test('canonical path preserves exact room and existing V1 invitations',()=>{
+const path='/vibeclass/join',target=path+'?room='+id
+test('canonical path preserves exact room and existing V1/V2/V3 invitations',()=>{
   assert.equal(classroomJoinHref(),path)
   assert.equal(classroomJoinHref(id),target)
-  assert.equal(normalizeJoinDestination('/onlineteacherv1/join?room='+id),target)
+  for(const version of [1,2,3])assert.equal(normalizeJoinDestination('/onlineteacherv'+version+'/join?room='+id),target)
   assert.equal(normalizeJoinDestination(target),target)
-  assert.equal(normalizeJoinDestination('/onlineteacherv1/join'),path)
+  for(const version of [1,2,3])assert.equal(normalizeJoinDestination('/onlineteacherv'+version+'/join'),path)
   assert.throws(()=>classroomJoinHref('bad'))
 })
 test('pasted legacy student and public links resolve without changing school routes',()=>{
   for(const input of [id,target,origin+target,'https://www.vibeschool.co.ke'+target,
-    origin+'/onlineteacherv1/join?room='+id,origin+'/student/live?resumeRoom='+id,
+    origin+'/onlineteacherv1/join?room='+id,origin+'/onlineteacherv2/join?room='+id,
+    origin+'/onlineteacherv3/join?room='+id,origin+'/student/live?resumeRoom='+id,
     origin+'/student/live?room='+id])assert.equal(parseClassroomInvitation(input,origin),id)
 })
 test('foreign, malformed, ambiguous, and smuggled destinations fail closed',()=>{
@@ -23,7 +24,7 @@ test('foreign, malformed, ambiguous, and smuggled destinations fail closed',()=>
     origin+target+'#fragment',origin+target+'&next=/admin',
     origin+'/student/live?resumeRoom='+id+'&room='+id,origin+'/student/other?room='+id,
     'https://evil@vibeschool.co.ke'+target,origin+'/onlineteacherv3/join?room=bad',
-    origin+'/onlineteacherv3/join?resumeRoom='+id])
+    origin+'/onlineteacherv3/join?resumeRoom='+id,origin+path+'?resumeRoom='+id])
     assert.equal(parseClassroomInvitation(input,origin),null,input)
   for(const input of ['https://evil.invalid'+target,'//evil.invalid'+target,
     target+'&next=/admin','/student/live?resumeRoom='+id,path+'?room=bad',target+'#hash',

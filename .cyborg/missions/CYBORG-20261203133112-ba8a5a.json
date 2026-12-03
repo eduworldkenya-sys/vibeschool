@@ -48,9 +48,7 @@
       "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/studio-commands.ts",
       "lib/onlineteacherv3/studio-materials-shell.js",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-discovery-shell.mjs",
-      "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
       "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
     ]
@@ -394,7 +392,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:31:12.831Z",
-  "updatedAt": "2026-12-03T13:50:40.224Z",
+  "updatedAt": "2026-12-03T14:11:50.997Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133112-ba8a5a.ndjson",
   "activation": {
     "runtime": false,
@@ -403,5 +401,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "8d4e0d395abd88b433220563719bcad1842d0f9e0d70bc9824a1d3f6d6c012a6"
+  "lastJournalHash": "d1fa18122ba4e54afbf3d9879fcd2162e7c35f91693af908944c6d678dce00ae"
 }
