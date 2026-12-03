@@ -761,7 +761,8 @@
       "scripts/test-v3-control-connections.mjs"
     ],
     "acquiredAt": "2026-12-03T09:18:13.955Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T13:31:46.159Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202192333-118279",
