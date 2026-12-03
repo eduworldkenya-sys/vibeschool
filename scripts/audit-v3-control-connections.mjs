@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname } from 'node:path'
 
+import { bindV3PublicShare } from '../lib/auth-routing.ts'
 import { bindV3CreatorShell } from '../lib/onlineteacherv3/creator-shell-source.ts'
 import { bindV3CommunitiesShell } from '../lib/onlineteacherv3/communities-shell-source.ts'
 import { bindV3SchedulingShell } from '../lib/onlineteacherv3/scheduling-shell-source.ts'
@@ -22,7 +23,7 @@ const approved = readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html
 const composed = [
   bindV3CreatorShell, bindV3CommunitiesShell, bindV3SchedulingShell,
   bindV3DiscoveryShell, bindV3PersonalShell, bindV3AdultVerificationShell,
-].reduce((html, bind) => bind(html), approved).replace('</head>', () =>
+].reduce((html, bind) => bind(html), bindV3PublicShare(approved)).replace('</head>', () =>
   '<script>window.__v3Account=null;window.__v3Scope="vibe-v3:"+(window.__v3Account?.id||"guest")+":";</script></head>')
 const report = {
   scope: 'PRODUCTION_GUEST_READ_ONLY',
