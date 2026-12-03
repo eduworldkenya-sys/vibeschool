@@ -60,9 +60,7 @@
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
       "scripts/test-signup-role-integrity.mjs",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-exclusive-routing.mjs",
-      "scripts/test-v3-join-route.mjs"
+      "scripts/test-v3-exclusive-routing.mjs"
     ]
   },
   "requirements": [
@@ -393,7 +391,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:33:31.207Z",
-  "updatedAt": "2026-12-03T14:07:27.540Z",
+  "updatedAt": "2026-12-03T15:50:35.669Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133331-b5141d.ndjson",
   "activation": {
     "runtime": false,
@@ -402,5 +400,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "bf259e7ad4187db091557af4a2a4d374817d14e6d49b021c3a0663b8f4309ff9"
+  "lastJournalHash": "649e870e0ca27bf966090b4ff80c30847de55b7948a2dad48bd69cad9812e4c6"
 }

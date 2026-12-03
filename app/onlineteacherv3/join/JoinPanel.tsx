@@ -59,7 +59,7 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
   }).catch(()=>{if(!controller.signal.aborted)setUpcomingError(true)})
   return()=>controller.abort()
  },[])
- async function join(room:string,validate=false){
+ async function join(room:string){
   if(busy)return
   setBusy(true);setError('')
   try{
@@ -69,11 +69,7 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
     if(!response.ok||!result.ok||typeof result.url!=='string')throw Error('Google sign-in could not be started. Try again.')
     window.location.assign(result.url);return
    }
-   if(validate){
-    const response=await fetch('/api/onlineteacherv3/discovery',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'validate-invitation',room})})
-    const result=await response.json()
-    if(!response.ok||result.ok!==true)throw Error(result.message||'This invitation is unavailable.')
-   }
+   // The destination provisions the account identity before checking waiting-room eligibility.
    window.location.assign(classroomJoinHref(room))
   }catch(e){setError(e instanceof Error?e.message:'Could not join. Try again.');setBusy(false)}
  }
@@ -81,7 +77,7 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
   event.preventDefault()
   const id=parseClassroomInvitation(input,window.location.origin)
   if(!id){setError('Enter a valid VibeSchool classroom link or room ID.');return}
-  void join(id,true)
+  void join(id)
  }
  function toggle(next:'search'|'invite'){setMode(mode===next?null:next);setError('')}
  function rows(feed:Feed,searching=false){
@@ -90,7 +86,7 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
   if(!feed.items.length)return <p role="status" className={styles.empty}>{searching?'No matching live classes.':'No classes are live right now. Check back soon.'}</p>
   return <><div className={styles.rooms}>{feed.items.map(item=><article className={styles.room} key={item.id}>
    <div><span className={styles.liveLabel}>● LIVE</span><h3>{item.title}</h3>{item.teacherName&&<p>{item.teacherName}</p>}</div>
-   <button className={styles.primary} type="button" disabled={busy} onClick={()=>void join(item.id,true)}>{item.waitingStatus==='pending'?'Check admission':item.waitingStatus==='denied'?'View admission':'Join Class'}</button>
+   <button className={styles.primary} type="button" disabled={busy} onClick={()=>void join(item.id)}>{item.waitingStatus==='pending'?'Check admission':item.waitingStatus==='denied'?'View admission':'Join Class'}</button>
   </article>)}</div>{feed.more&&<p className={styles.hint}>Showing the most recent classes. Search for a specific teacher or class.</p>}</>
  }
  return <main className={styles.page}>
