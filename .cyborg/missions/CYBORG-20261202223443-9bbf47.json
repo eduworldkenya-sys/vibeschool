@@ -33,14 +33,12 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      ".github/workflows/v3-product-acceptance.yml",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
       "docs/engineering/VIBEASSURANCE.md",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
       "docs/engineering/v3-feature-registry.json",
       "scripts/test-v3-feature-registry.mjs",
-      "scripts/test-v3-product-acceptance-browser.mjs",
-      "scripts/test-v3-universal-viber-db.mjs"
+      "scripts/test-v3-product-acceptance-browser.mjs"
     ]
   },
   "requirements": [
@@ -426,7 +424,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:34:43.362Z",
-  "updatedAt": "2026-12-02T22:47:34.418Z",
+  "updatedAt": "2026-12-03T00:01:41.727Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202223443-9bbf47.ndjson",
   "activation": {
     "runtime": false,
@@ -435,5 +433,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "9829c8d89f96ea53da4727bd7fcb5afd7b1083c628abee72ce5fbe6106bd85a4"
+  "lastJournalHash": "1177ae7070f893c4bda9258ef55b765ca7b30b70e3900f7e7516078f7abcddd1"
 }

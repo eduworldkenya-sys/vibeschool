@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath } from '@/lib/auth-routing'
 import { unifiedIdentityEnabled } from '@/lib/identity/features'
+import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 
 const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])
 
@@ -70,10 +71,8 @@ export async function GET(req: NextRequest) {
   const next = safeInternalPath(searchParams.get('next'))
   const requestedRole = safeRequestedRole(searchParams.get('role'))
   // Standalone VibeClass reuses authentication without granting a school role.
-  const onlineDestination = next && (
-    next === '/onlineteacherv3' || next === '/onlineteacherv1' || next === '/onlineteacherv1/join' ||
-    /^\/onlineteacherv1\/join\?room=[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(next)
-  ) ? next : null
+  const onlineDestination = next === '/onlineteacherv3' || next === '/onlineteacherv1'
+    ? next : normalizeJoinDestination(next)
   const intent = safeIntent(searchParams.get('intent'))
   const flowId = safeFlowId(searchParams.get('flow'))
   const pendingCookies: PendingCookie[] = []
@@ -133,6 +132,20 @@ export async function GET(req: NextRequest) {
   if (!access) {
     logStage('profile_resolution_failed', flowId)
     return authError(req, 'profile_resolution_failed', pendingCookies)
+  }
+
+  // V3 public participation is independent of school onboarding and roles.
+  // Keep institutional error handling below for existing institutional journeys.
+  if (onlineDestination && !requestedRole && onlineDestination !== '/onlineteacherv1') {
+    if (!user.email?.trim() || !user.email_confirmed_at) {
+      await supabase.auth.signOut()
+      return redirectWithCookies(req, onlineDestination, pendingCookies)
+    }
+    if (access.status !== 'active' || access.anonymized) {
+      await supabase.auth.signOut()
+      return authError(req, 'account_unavailable', pendingCookies)
+    }
+    return redirectWithCookies(req, onlineDestination, pendingCookies)
   }
 
   const initialFailure = accessFailureReason(access)

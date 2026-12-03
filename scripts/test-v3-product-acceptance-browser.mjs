@@ -92,6 +92,17 @@ try {
         await action('go:home').click({ timeout: 5000 })
         await route('home')
       })
+      await check('guest.create-pods-disabled', async () => {
+        await action('hub-create').click({ timeout: 5000 })
+        for (const id of ['hub-start-pod', 'hub-new-pod']) {
+          const control = action(id)
+          await control.waitFor({ state: 'visible', timeout: 5000 })
+          assert.equal(await control.isDisabled(), true, id)
+          assert.equal(await control.getAttribute('aria-disabled'), 'true', id)
+        }
+        assert.equal(await action('hub-new-mini').isEnabled(), true)
+        await page.keyboard.press('Escape')
+      })
       await check('guest.no-horizontal-overflow', async () => {
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true)
       })

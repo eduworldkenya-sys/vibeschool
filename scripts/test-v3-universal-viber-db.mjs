@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict'
 import { mkdirSync,writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
-import { createLiveFixture } from './live-classroom-test-fixture.mjs'
+import { createLiveFixture,installUniversalViberFixture } from './live-classroom-test-fixture.mjs'
 
 // Actual canonical SQL in an isolated in-memory database, not production.
-// The diagnostic mode records known failing acceptance without claiming a pass.
+// Every scenario is required; no expected-failure exemption.
 const results=[]
 const out=process.env.V3_UNIVERSAL_REPORT||'artifacts/v3-universal-viber-db.json'
 let fixture
@@ -19,6 +19,7 @@ try{
  await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '2018-01-01')",[adult,minor])
  await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
  await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
+ await installUniversalViberFixture(db,[{account:adult,identity:id(199)},{account:otherTeacher,identity:id(197)},{account:minor,identity:id(198),verified:false}],parent)
  const room=await rpc(parent,'start',null,null,{mode:'open',title:'Isolated assurance probe'},null)
  const command=(who,action,payload={})=>rpc(who,action,room.id,null,payload,null)
  const count=async who=>(await db.query('select count(*)::int as n from students where profile_id=$1',[who])).rows[0].n
@@ -60,8 +61,4 @@ finally{
  console.log(JSON.stringify(report,null,2))
 }
 const failed=results.filter(x=>x.status!=='PASS')
-// Diagnostic CI allows only the two precisely reproduced P0 failures tracked
-// under #2319. Any new failure (including safeguards or positive control) fails CI.
-const known=new Set(['universal.profile-only.admission','universal.teacher-as-viber.admission'])
-const unexpected=failed.filter(x=>x.status!=='FAIL'||!known.has(x.id)||x.error!=='live_not_authorized')
-if(failed.length && (!process.argv.includes('--report-only')||unexpected.length)) process.exitCode=1
+if(failed.length) process.exitCode=1
