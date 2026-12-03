@@ -671,7 +671,8 @@
       "scripts/test-v3-join-route.mjs"
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T10:32:30.954Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202220530-c60c24",
