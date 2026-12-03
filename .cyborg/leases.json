@@ -671,6 +671,7 @@
     "runId": "7413ac34-08ea-47ea-b4f3-f3eb5d097fee",
     "paths": [
       ".github/workflows/live-classroom-pilot.yml",
+      ".github/workflows/public-browser-gate.yml",
       ".github/workflows/v3-liveclass-invite.yml",
       ".github/workflows/v3-person-identity.yml",
       ".github/workflows/v3-product-acceptance.yml",
@@ -693,6 +694,7 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "next.config.js",
       "scripts/live-classroom-test-fixture.mjs",
       "scripts/sql/pro_vibecommunities_authorization.sql",
       "scripts/sql/pro_vibepods_authorization.sql",
@@ -704,6 +706,7 @@
       "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-live-invite.mjs",
       "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-runtime-packaging.mjs",
       "scripts/test-v3-universal-viber-db.mjs",
       "scripts/test-vibechat-classroom-authority.mjs",
       "scripts/test-vibeclass-universal-account-contract.mjs",
