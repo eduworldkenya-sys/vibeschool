@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Hand, Headphones, Mic, MicOff } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { MicController } from '@/lib/live/mesh-mic.mjs'
+import { createMeshIceLifecycle } from '@/lib/live/mesh-ice-lifecycle.mjs'
 import { audioSdp, gatherIce, validateMeshState, meshRequestSignal, meshFailureMessage, type MeshPeer, type MeshState } from '@/lib/live/mesh-protocol'
 import styles from './LiveVoice.module.css'
 
@@ -163,8 +164,6 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     let networkInterrupted = !navigator.onLine
     let lease: ReturnType<typeof setTimeout> | undefined
     let learnerSender: RTCRtpSender | undefined
-    let iceConfigured=false
-    let iceServers:RTCIceServer[]=[{urls:'stun:stun.cloudflare.com:3478'}]
 
     const request = async (action: Action, edge?: Peer, sdp?: string, detached = false) => {
       const bounded=meshRequestSignal(detached?[]:[lifetime.signal,...(edge?[edge.controller.signal]:[])],SIGNAL_TIMEOUT_MS)
@@ -222,24 +221,18 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
       })
     }
 
-    const loadIceServers = async () => {
+    const loadIceServers = async (signal:AbortSignal) => {
       const {data:{session}}=await supabase.auth.getSession()
       if(!session?.access_token)throw new Error('Audio session is not authenticated')
       const response=await fetch('/api/live/mesh-ice',{
         method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'content-type':'application/json',authorization:`Bearer ${session.access_token}`},
-        body:JSON.stringify({roomId,classId,clientId:client}),signal:lifetime.signal,
+        body:JSON.stringify({roomId,classId,clientId:client}),signal,
       })
       if(!response.ok)throw new Error('Could not load relay configuration')
-      const value=await response.json() as {iceServers?:unknown;turnAvailable?:unknown}
-      if(!Array.isArray(value.iceServers)||!value.iceServers.length||value.iceServers.length>4||
-         !value.iceServers.every(server=>server&&typeof server==='object'&&
-           (typeof (server as RTCIceServer).urls==='string'||Array.isArray((server as RTCIceServer).urls))))
-        throw new Error('Invalid relay configuration')
-      iceServers=value.iceServers as RTCIceServer[]
-      iceConfigured=true
-      setRelayAvailable(value.turnAvailable===true)
+      return response.json()
     }
+    const ice=createMeshIceLifecycle({load:loadIceServers,signal:lifetime.signal,onRelay:setRelayAvailable})
     const unavailable = () => {
       stop('VibeMesh audio is unavailable for this classroom.',true)
     }
@@ -395,7 +388,7 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
     }
 
     const openPeer = (state: MeshPeer) => {
-      const call = new RTCPeerConnection({ iceServers })
+      const call = new RTCPeerConnection({ iceServers:ice.getServers() })
       const edge: Peer = {
         studentId: state.studentId, epoch: state.epoch, call,
         controller: new AbortController(), negotiating: false, restarting:false,
@@ -500,9 +493,10 @@ export function MeshLiveVoice({ roomId, classId, teacher, enabled, status, learn
         if (lifetime.signal.aborted) return
         if (!state) return unavailable()
         if(state.fallback)return unavailable()
-        if(!iceConfigured){
-          try{await loadIceServers()}catch{if(lifetime.signal.aborted)return;iceConfigured=true;setRelayAvailable(false)}
-        }
+        // First negotiation gets a bounded chance to obtain relay credentials.
+        // Subsequent renewal never delays the signaling lease or restarts healthy peers.
+        if(!admitted)await ice.refresh()
+        else void ice.refresh()
         if(lifetime.signal.aborted)return
         leaseRetryCount.current=0
         admitted = true

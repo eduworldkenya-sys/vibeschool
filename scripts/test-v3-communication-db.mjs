@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {runProChatCommand} from '../lib/vibechat/pro-bridge.mjs'
 import {readFileSync} from 'node:fs'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
-const {db,rpc,id,teacher,a,b,outsider,otherTeacher,solo,school}=await createLiveFixture({learning:true})
+const {db,rpc,id,teacher,a,b,outsider,otherTeacher,solo,school}=await createLiveFixture({learning:true,publicStudio:true})
 try {
  // Use the committed canonical table definitions in the disposable fixture.
  const baseline=readFileSync(new URL('../supabase/migrations/20260520000000_timetable_foundation_baseline.sql',import.meta.url),'utf8')
@@ -26,7 +26,7 @@ try {
  const groups=migration('20261124235600_vibechat_groups.sql')
  const receipts=migration('20261124235100_vibechat_realtime_receipts.sql')
  const discovery=migration('20261123071500_vibechat_contact_discovery_typing.sql')
- await db.exec("alter table public.profiles add column date_of_birth date, add column full_name text; update public.profiles set date_of_birth='1980-01-01' where role<>'student'; alter table public.students add column class_id uuid; alter table public.parent_student_links add column school_id uuid; create table public.vibechat_blocks(blocker_id uuid,blocked_id uuid);")
+ await db.exec("alter table public.profiles add column full_name text; update public.profiles set date_of_birth='1980-01-01' where role<>'student'; alter table public.students add column class_id uuid; alter table public.parent_student_links add column school_id uuid; create table public.vibechat_blocks(blocker_id uuid,blocked_id uuid);")
  await db.exec(section(migration('20261124235200_vibechat_idempotent_send.sql'),'create table if not exists private.vibechat_send_operations(','create or replace function public.vibechat_send_once('))
  await db.exec(section(migration('20261124235400_vibechat_conversation_tools.sql'),'create table private.vibechat_conversation_preferences(','create or replace function public.vibechat_my_conversation_preferences('))
  await db.exec(section(groups,'create table private.vibechat_group_invites(','create or replace function private.vibechat_is_group('))
@@ -86,27 +86,48 @@ try {
  await db.exec(fn(migration('20261124235400_vibechat_conversation_tools.sql'),'public.vibechat_message_page'))
  await db.exec('alter table public.vc_threads enable row level security; grant select on public.vc_threads to authenticated; grant execute on function private.vc_user_is_thread_participant(uuid) to authenticated; create policy "members can view their threads" on public.vc_threads for select to authenticated using ((select private.vc_user_is_thread_participant(id)));')
  await db.exec(migration('20261201170813_vibechat_pro_global_contact.sql'))
- await db.exec("create schema storage; grant usage on schema storage to authenticated; create table storage.objects(id uuid primary key,bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security; grant select,insert,delete,update on storage.objects to authenticated; create policy fixture_owner_insert on storage.objects for insert to authenticated with check(bucket_id='vibe-live-studio-private' and split_part(name,'/',1)=auth.uid()::text); create policy fixture_owner_read on storage.objects for select to authenticated using(bucket_id='vibe-live-studio-private' and split_part(name,'/',1)=auth.uid()::text); create policy fixture_owner_delete on storage.objects for delete to authenticated using(bucket_id='vibe-live-studio-private' and split_part(name,'/',1)=auth.uid()::text); create policy fixture_owner_update on storage.objects for update to authenticated using(bucket_id='vibe-live-studio-private' and split_part(name,'/',1)=auth.uid()::text);")
+ await db.exec(`alter table storage.objects add column id uuid primary key, add column metadata jsonb,
+  add column created_at timestamptz default now(), add column updated_at timestamptz default now();
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to authenticated;
+  grant select,insert,delete,update on storage.objects to authenticated;`)
  await db.exec(migration('20261201170815_vibechat_pro_attachments.sql'))
  await db.query("update public.profiles set full_name='Alpha',vc_id='@alpha.legacy' where id=$1",[teacher])
  await db.query("update public.profiles set full_name='Bravo',vc_id='@bravo.legacy' where id=$1",[otherTeacher])
  await db.query("insert into public.vs_identities values ($1,'person','alpha'),($2,'person','bravo')",[teacher,otherTeacher])
  let serial=Promise.resolve()
- const asUser=(owner,sql,args=[])=>{
-   const task=serial.then(async()=>{
-     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
-     await db.exec('set role authenticated')
-     try{return await db.query(sql,args)}finally{await db.exec('reset role')}
-   })
+ const serialize=(execute)=>{
+   const task=serial.then(execute)
    serial=task.catch(()=>{})
    return task
  }
+ const asUser=(owner,sql,args=[])=>serialize(async()=>{
+   await db.query("select set_config('request.jwt.claim.sub',$1,false)",[owner])
+   await db.exec('set role authenticated')
+   try{return await db.query(sql,args)}finally{await db.exec('reset role')}
+ })
+ // Model Storage's rollback-only permission probe and the privileged byte commit.
+ const storeUpload=(owner,bucket,path,metadata)=>serialize(async()=>{
+   const objectId=crypto.randomUUID()
+   await db.exec('begin')
+   try{
+     await db.query("select set_config('request.jwt.claim.sub',$1,true)",[owner])
+     await db.exec('set local role authenticated')
+     await db.query('insert into storage.objects(id,bucket_id,name) values($1,$2,$3)',[objectId,bucket,path])
+   }finally{await db.exec('rollback')}
+   await db.query('insert into storage.objects(id,bucket_id,name,metadata) values($1,$2,$3,$4::jsonb)',[objectId,bucket,path,JSON.stringify(metadata)])
+ })
  const bytes=new Blob([new Uint8Array([137,80,78,71,13,10,26,10,0,1,2])],{type:'image/png'})
  const {privateFileDigest}=await import('../lib/live/private-file.mjs')
  const hash=await privateFileDigest(bytes)
  const objectId=id(810),path=teacher+'/'+hash+'.png'
  const storageBytes=new Map([[path,bytes]])
  await db.query("insert into storage.objects(id,bucket_id,name,metadata) values($1,'vibe-live-studio-private',$2,$3::jsonb)",[objectId,path,JSON.stringify({size:bytes.size,mimetype:'image/png'})])
+ // Seed the legacy object before installing the current reservation guard.
+ for(const name of ['20261202195056_v3_private_resource_metadata.sql','20261202201341_v3_private_resource_quota.sql'])
+   await db.exec(migration(name))
+ await assert.rejects(storeUpload(teacher,'vibe-live-studio-private',teacher+'/'+'a'.repeat(64)+'.png',
+   {size:bytes.size,mimetype:'image/png'}), /reservation required/i)
  const actor=owner=>({
    storage:{from(bucket){return {async download(name){
      const rows=(await asUser(owner,'select id from storage.objects where bucket_id=$1 and name=$2',[bucket,name])).rows
@@ -127,7 +148,7 @@ try {
      return q
    },
    async rpc(name,args={}){
-     assert.match(name,/^vibechat_[a-z_]+$/)
+     assert.ok(/^vibechat_[a-z_]+$/.test(name) || ['viberesource_quota_command','viberesource_library_command'].includes(name))
      const parameters=Object.keys(args).map((k,i)=>{assert.match(k,/^p_[a-z_]+$/);return k+' => $'+(i+1)}).join(',')
      try{
        const search=name==='vibechat_search_handles'
@@ -180,7 +201,7 @@ try {
   await db.exec(section(tools,'create table private.vibechat_notification_preferences(','-- History and literal substring search'))
   await db.exec('grant execute on function public.vibechat_my_conversation_preferences() to authenticated')
   const {exerciseProBrowser}=await import('./test-v3-communication-browser.mjs')
-  await exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,room:opened.id,storageBytes})
+  await exerciseProBrowser({db,asUser,actor,teacher,otherTeacher,room:opened.id,storageBytes,storeUpload})
  }
  await db.query("insert into public.vibechat_blocks(blocker_id,blocked_id) values($1,$2)",[otherTeacher,teacher])
  assert.equal((await asUser(otherTeacher,'select id from storage.objects where id=$1',[objectId])).rows.length,0)

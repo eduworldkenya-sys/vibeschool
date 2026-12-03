@@ -69,3 +69,12 @@ test('Join live feed and independent search use canonical discovery keys',async(
  assert.match(migration,/grant execute on function public.v3_public_live_rooms\(text,integer\) to anon,authenticated/)
  assert.doesNotMatch(migration,/grant execute on function public.vibe_live_command/)
 })
+
+
+test('signed-in discovery opens the route that provisions identity before checking admission',()=>{
+ const panel=readFileSync('app/onlineteacherv3/join/JoinPanel.tsx','utf8')
+ const page=readFileSync('app/onlineteacherv3/join/page.tsx','utf8')
+ assert.doesNotMatch(panel,/validate-invitation/)
+ assert.match(panel,/window\.location\.assign\(classroomJoinHref\(room\)\)/)
+ assert.match(page,/vs_ensure_my_person_identity[\s\S]+p_action:'wait_status'/)
+})

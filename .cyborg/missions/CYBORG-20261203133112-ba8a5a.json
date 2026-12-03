@@ -40,13 +40,8 @@
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-discovery.yml",
-      "app/api/onlineteacherv3/discovery/route.ts",
-      "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/join/join.module.css",
       "app/onlineteacherv3/join/live-feed.mjs",
-      "app/onlineteacherv3/join/page.tsx",
-      "lib/onlineteacherv3/studio-commands.ts",
-      "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
       "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
@@ -391,7 +386,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:31:12.831Z",
-  "updatedAt": "2026-12-03T14:31:35.473Z",
+  "updatedAt": "2026-12-03T17:48:34.550Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133112-ba8a5a.ndjson",
   "activation": {
     "runtime": false,
@@ -400,5 +395,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "603ebaa0016809119dc787997cf413767930eca66744c3b10a8c41dced88b0fd"
+  "lastJournalHash": "65724e164e4ec9127a5426cdfaa872da30997fea301fd5af369e5e58c44a2850"
 }

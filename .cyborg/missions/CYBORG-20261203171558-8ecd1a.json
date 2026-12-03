@@ -1,0 +1,467 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261203171558-8ecd1a",
+  "runId": "99b277fa-a69d-49cf-b6ce-b9dc5ee5dd67",
+  "missionType": "IMPLEMENTATION",
+  "intent": "Implement issue #2348 canonical V3 signup and onboarding, coordinate with #2346 and #2347, protect returning accounts and age eligibility",
+  "baseSha": "UNRESOLVED",
+  "headSha": "UNRESOLVED",
+  "riskLevel": "R2",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      "components/v3-onboarding",
+      "scripts/test-v3-onboarding-form.mjs",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/onboarding",
+      "app/auth/callback/route.ts",
+      "app/v3-onboarding",
+      "docs/legal/v3-onboarding-policy-review.md",
+      "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-v3-onboarding-db.mjs",
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql",
+      ".github/workflows/v3-onboarding.yml",
+      "app/onlineteacherv3/account.ts",
+      "scripts/test-v3-onboarding-browser.mjs",
+      "app/onlineteacherv3/join/page.tsx",
+      "scripts/test-signup-role-integrity.mjs"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": [
+      ".github/workflows/v3-onboarding.yml",
+      "app/api/onlineteacherv3/account/route.ts",
+      "app/api/onlineteacherv3/onboarding",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/account.ts",
+      "app/onlineteacherv3/join/page.tsx",
+      "app/v3-onboarding",
+      "components/v3-onboarding",
+      "docs/legal/v3-onboarding-policy-review.md",
+      "lib/onlineteacherv3/onboarding.ts",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-onboarding-browser.mjs",
+      "scripts/test-v3-onboarding-db.mjs",
+      "scripts/test-v3-onboarding-form.mjs",
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "7f547db9-2dfd-4baf-81e7-04fec6bbd239"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-dependency_map",
+      "description": "dependency map",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-contract_integrity",
+      "description": "contract integrity",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-implementation",
+      "description": "implementation",
+      "mandatory": true,
+      "state": "BLOCKED",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "2cfc85e5-fb53-4b78-be35-60da7070e3df",
+        "6b12dce5-0156-4945-90df-f2acaba7ef29"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-preflight",
+      "description": "preflight",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-test_integrity",
+      "description": "test integrity",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-security_and_data",
+      "description": "security and data",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-escape_hatch_audit",
+      "description": "escape hatch audit",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-exact_head_ci",
+      "description": "exact head ci",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E5",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-independent_assurance_when_required",
+      "description": "independent assurance when required",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E6",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-merge_gate",
+      "description": "merge gate",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R13-post_merge_verification_when_required",
+      "description": "post merge verification when required",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R14-learning_closure",
+      "description": "learning closure",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "journey-integrity",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "7f547db9-2dfd-4baf-81e7-04fec6bbd239",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-03T17:21:15.294Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "base": "4bd79eabdd2432bd604589dcfadf918760337c80"
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "checkout",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "isolated Vercel sandbox git checkout and GitHub connector"
+    },
+    {
+      "id": "2cfc85e5-fb53-4b78-be35-60da7070e3df",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-03T17:21:15.496Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "base": "4bd79eabdd2432bd604589dcfadf918760337c80",
+        "codeTree": "95114132891881701212efe19b0d85ff1dbcfc75"
+      },
+      "requirementId": "R04-implementation",
+      "kind": "partial-component",
+      "result": "BLOCKED",
+      "grade": "E2",
+      "source": "signup form and model; 9/9 focused tests, consent mutation failed as expected, targeted strict TypeScript and ESLint passed; integration not implemented"
+    },
+    {
+      "id": "6b12dce5-0156-4945-90df-f2acaba7ef29",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-03T17:40:00.728Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "base": "a2e161c8c22c6ee075dc0503c54b0a3b99fbdb53",
+        "codeTree": "4ea381f25b7e7a99fb78ceac4c78f040170e7567"
+      },
+      "requirementId": "R04-implementation",
+      "kind": "integration-checkpoint",
+      "result": "BLOCKED",
+      "grade": "E3",
+      "source": "local integrated onboarding RPC/API/OAuth and signup implementation; DB 19/19, form 9/9, portrait browser fixture passed at 320/360/375/390/430px; focused TypeScript and routing fixture passed; complete direct raw-RPC audit, owner-approved policies, CI and real accounts outstanding"
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {
+    "canonical-classroom-onboarding-legacy-confirmation-bypass": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
+  "state": "BLOCKED_OWNER",
+  "learningClosure": false,
+  "createdAt": "2026-12-03T17:15:58.646Z",
+  "updatedAt": "2026-12-03T20:59:48.011Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "e8b009848c86cf42ea1d0dd2f9d917f68b2222db96168ad80869f93f27433898",
+  "blocker": {
+    "type": "BLOCKED_OWNER",
+    "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",
+    "createdAt": "2026-12-03T17:40:00.761Z"
+  }
+}
