@@ -72,7 +72,7 @@ const bundled = await build({
       builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: `
         export const supabase = {
           auth: {
-            getSession: async () => ({data:{session:{user:{id:location.pathname}}}}),
+            getSession: async () => ({data:{session:{user:{id:location.pathname},access_token:'fixture-only'}}}),
             onAuthStateChange: () => ({data:{subscription:{unsubscribe(){}}}}),
           },
           rpc(name, payload) {
@@ -158,10 +158,12 @@ try {
       // Deterministic local ICE. The browser still performs real SDP, DTLS and audio transport.
       const NativePeer = window.RTCPeerConnection
       window.peerConnections = []
+      window.requestedIceConfigs = []
       window.micTracks = []
       window.RTCPeerConnection = class extends NativePeer {
-        constructor() {
+        constructor(config) {
           super({ iceServers: [] })
+          window.requestedIceConfigs.push(config)
           window.peerConnections.push(this)
         }
       }
@@ -174,7 +176,19 @@ try {
         return stream
       }
     })
+    // The ICE endpoint alone is mocked; no actual relay is used by this fixture.
+    // Teacher gets a transient failure and then short-lived synthetic credentials.
+    let iceRequests=0
+    await context.route('**/api/live/mesh-ice',async route=>{
+      const attempt=++iceRequests
+      if(role==='teacher'&&attempt===1)return route.fulfill({status:503,body:'unavailable'})
+      await route.fulfill({json:role==='teacher'?{
+        turnAvailable:true,expiresAt:new Date(Date.now()+8000).toISOString(),
+        iceServers:[{urls:'stun:stun.example.test'},{urls:'turn:relay.example.test',username:'fixture',credential:'fixture-'+attempt}]
+      }:{turnAvailable:false,expiresAt:null,iceServers:[{urls:'stun:stun.example.test'}]}})
+    })
     const page = await context.newPage()
+    page.iceRequests=()=>iceRequests
     await page.goto(`http://127.0.0.1:${server.address().port}/${role}`)
     return page
   }
@@ -196,6 +210,15 @@ try {
   await Promise.all(group.map(page => page.getByRole('status').getByText('Connected').waitFor()))
   const connectElapsedMs=Date.now()-connectStarted
   await host.getByText('Learners on audio: ' + learnerCount).waitFor()
+  // A successful credential renewal must not restart a healthy peer.
+  const beforeRenewal=await host.evaluate(()=>window.peerConnections.length)
+  const firstRenewal=host.iceRequests()
+  const renewalDeadline=Date.now()+18000
+  while(host.iceRequests()<Math.max(3,firstRenewal+1)&&Date.now()<renewalDeadline)
+    await new Promise(resolve=>setTimeout(resolve,200))
+  assert.ok(host.iceRequests()>=Math.max(3,firstRenewal+1),'ICE must retry after 503 and renew before expiry')
+  assert.equal(await host.evaluate(()=>window.peerConnections.length),beforeRenewal)
+  assert.equal(await host.evaluate(()=>window.peerConnections.every(p=>p.connectionState==='connected')),true)
   for (const page of learnerPages) {
     assert.equal(await page.getByRole('button', { name: 'Unmute' }).isDisabled(), true)
     assert.equal(await page.evaluate(() => window.micTracks.length), 0)

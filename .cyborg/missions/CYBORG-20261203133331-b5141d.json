@@ -44,13 +44,7 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "app/api/onlineteacherv3/account/route.ts",
-      "app/auth/callback/route.ts",
-      "app/onlineteacherv3/route.ts",
       "app/page.tsx",
-      "components/public/PublicBottomNav.tsx",
-      "components/public/PublicHeader.tsx",
-      "lib/auth-routing.ts",
       "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
       "middleware.ts",
@@ -59,10 +53,7 @@
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
-      "scripts/test-signup-role-integrity.mjs",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-exclusive-routing.mjs",
-      "scripts/test-v3-join-route.mjs"
+      "scripts/test-v3-exclusive-routing.mjs"
     ]
   },
   "requirements": [
@@ -393,7 +384,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T13:33:31.207Z",
-  "updatedAt": "2026-12-03T14:07:27.540Z",
+  "updatedAt": "2026-12-03T22:20:47.491Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203133331-b5141d.ndjson",
   "activation": {
     "runtime": false,
@@ -402,5 +393,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "bf259e7ad4187db091557af4a2a4d374817d14e6d49b021c3a0663b8f4309ff9"
+  "lastJournalHash": "87101ad5090b5624bec38d86705d260167a61cf74abd09e5d04e398890b25f57"
 }
