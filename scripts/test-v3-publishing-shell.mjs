@@ -61,7 +61,7 @@ test('production loader composes all approved adapters in order and preserves in
  const route=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.meta.url),'utf8');
  const loader=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-source.ts',import.meta.url),'utf8');
  assert.match(loader,/publishing-shell-binding\.js/);
- assert.match(loader,/const body=\[mic,inline,binding,materialModel,materialShell,publishing\]/);
+ assert.match(loader,/const body=\[mic,inline,binding,archive,materialModel,materialShell,publishing\]/);
  assert.match(route,/if\s*\(hashes\.length\s*!==\s*5\)/);
  const anchor="if(location.hash==='#companion')uOpen('companion');";
  assert.equal(source.split(anchor).length,2);
@@ -76,7 +76,7 @@ test('production loader composes all approved adapters in order and preserves in
  const composedIndex=composedScripts.findIndex(script=>script.includes(anchor));
  assert.notEqual(composedIndex,-1,'the approved creator-tools shell script remains after composition');
  const composed=composedScripts[composedIndex];
- const adapterMarkers=['class MicController','const CREATOR_PROTOCOL=','let creatorController=null','const v3VisualPrefix=','let v3MaterialId=null','const v3PublicationKinds='];
+ const adapterMarkers=['class MicController','const CREATOR_PROTOCOL=','let creatorController=null','let v3Archive=null','const v3VisualPrefix=','let v3MaterialId=null','const v3PublicationKinds='];
  const adapterPositions=adapterMarkers.map(marker=>composed.indexOf(marker));
  assert.ok(adapterPositions.every(position=>position>=0),'every canonical adapter is present in the composed script');
  assert.deepEqual(adapterPositions,[...adapterPositions].sort((a,b)=>a-b),'canonical adapters retain their required composition order');
