@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
+import {stripTypeScriptTypes} from 'node:module';
+import {KINDS,publicationMarker,searchText} from '../lib/pro-publishing/contract.mjs';
 
 const binding=readFileSync(new URL('../lib/onlineteacherv3/discovery-shell-binding.js',import.meta.url),'utf8');
 const shellHtml=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8');
@@ -10,7 +12,7 @@ const routeSource=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.
 const id='00000000-0000-4000-8000-000000000001';
 function response(status,body){return {status,ok:status>=200&&status<300,json:async()=>body}}
 function harness(fetcher=async()=>response(200,{ok:true,items:[]})){
- const h={user:{id},route:'market',zoneTab:'For you',query:'',urls:[],renders:0,alerts:[],fetch:fetcher,
+ const h={timer:null,document:{visibilityState:'visible',addEventListener(){}},setInterval(fn,ms){assert.equal(ms,15000);h.timer=fn},user:{id},route:'market',zoneTab:'For you',query:'',urls:[],renders:0,alerts:[],fetch:fetcher,
   location:{assign(href){h.urls.push(href)}},renderProduct(){h.renders++},toast(x){h.alerts.push(x)},
   E(x){return String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')},
   B(label,icon,action,variant=''){return '<button data-do="'+action+'" class="'+variant+'">'+label+'</button>'},I(){return ''},
@@ -76,4 +78,57 @@ test('route follows only canonical active follows and eligible free publications
  assert.match(api,/vibe_live_command/);
  assert.doesNotMatch(api,new RegExp('\\bas\\s+'+'any\\b'));
  assert.doesNotMatch(api,/service[_-]?role|personaliz|adFeed/i);
+});
+
+test('Live search forwards the query and displays real admission states',async()=>{
+ const statuses=[null,'pending','admitted','denied'];
+ const items=statuses.map((waitingStatus,i)=>({id:'00000000-0000-4000-8000-00000000000'+(i+1),title:'Maths '+i,waitingStatus}));
+ const h=harness(async url=>{assert.match(url,/view=live&q=algebra%20teacher/);return response(200,{ok:true,items})});
+ h.zoneTab='Live';h.query='algebra teacher';h.hubZone();await new Promise(setImmediate);
+ const html=h.hubZone();
+ for(const label of ['Request to join','Check admission','Join class','Admission declined'])assert.ok(html.includes(label),label);
+ assert.doesNotMatch(html,/Join live/);
+});
+test('visible refresh removes ended rooms, avoids overlapping requests and stops when hidden',async()=>{
+ let calls=0,release;
+ const h=harness(async()=>{calls++;if(calls===1)return response(200,{ok:true,items:[{id,title:'Live lesson'}]});if(calls===2)return new Promise(r=>{release=r});return response(503,{ok:false})});
+ h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);assert.match(h.hubZone(),/Live lesson/);
+ h.document.visibilityState='hidden';h.timer();assert.equal(calls,1);
+ h.document.visibilityState='visible';h.zoneTab='Minis';h.timer();assert.equal(calls,1);
+ h.zoneTab='Live';h.timer();h.timer();assert.equal(calls,2);
+ release(response(200,{ok:true,items:[]}));await new Promise(setImmediate);
+ assert.match(h.hubZone(),/No live sessions right now/);assert.doesNotMatch(h.hubZone(),/Live lesson/);
+ h.timer();await new Promise(setImmediate);assert.match(h.hubZone(),/unavailable/);
+});
+test('an account switch while parsing a discovery response never shows the old account data',async()=>{
+ let finish;
+ const h=harness(async()=>({status:200,ok:true,json:()=>new Promise(r=>{finish=r})}));
+ h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);
+ h.user=null;finish({ok:true,items:[{id,title:'Old account lesson'}]});await new Promise(setImmediate);
+ assert.doesNotMatch(h.hubZone(),/Old account lesson/);
+});
+test('sharing is limited to a current listing and uses the canonical V3 join link',async()=>{
+ const h=harness(async()=>response(200,{ok:true,items:[{id,title:'Shareable class'}]}));
+ const shares=[];h.navigator={share:async payload=>shares.push(payload.url)};
+ h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);
+ h.hubAction('hub-discovery','share:00000000-0000-4000-8000-000000000099');await new Promise(setImmediate);
+ assert.equal(shares.length,0);
+ h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);
+ assert.deepEqual(shares,['https://vibeschool.co.ke/onlineteacherv3/join?room='+id]);
+ h.hubAction('hub-discovery','profile:teacher_1');assert.equal(h.urls.at(-1),'/global/u/teacher_1');
+ h.user=null;h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);assert.equal(shares.length,1);
+});
+test('actual discovery GET filters canonical eligible rooms and never grants guest classroom access',async()=>{
+ const api=readFileSync(new URL('../app/api/onlineteacherv3/discovery/route.ts',import.meta.url),'utf8');
+ const projection=readFileSync(new URL('../components/vibetutor/OnlineLiveDiscovery.ts',import.meta.url),'utf8');
+ let caller={id},calls=0;
+ const live={id,title:'Heart biology',mode:'open',status:'active',own:false,canJoin:true,teacherName:'Teacher',waitingStatus:'pending'};
+ const rows=[live,{...live,id:'00000000-0000-4000-8000-000000000002',title:'Private biology',mode:'school'},{...live,id:'00000000-0000-4000-8000-000000000003',title:'Ended biology',status:'ended'},{...live,id:'00000000-0000-4000-8000-000000000004',title:'Mathematics'}];
+ const h=vm.createContext({KINDS,publicationMarker,searchText,NextResponse:{json:(body,opts)=>({body,...opts})},identityClient:async()=>({auth:{getUser:async()=>({data:{user:caller}})},rpc:async(name,payload)=>{assert.equal(name,'vibe_live_command');assert.equal(payload.p_action,'list');assert.equal(payload.p_payload.host,false);calls++;return {data:rows}}})});
+ const executable=source=>stripTypeScriptTypes(source.replace(/^import .*$/gm,'').replace(/\bexport\s+(?=(?:async\s+)?(?:const|function|type)\b)/g,''));
+ vm.runInContext(executable(projection)+'\n'+executable(api),h);
+ const get=q=>h.GET({nextUrl:new URL('https://vibeschool.co.ke/api/onlineteacherv3/discovery?view=live&q='+encodeURIComponent(q))});
+ const result=await get('biology');assert.equal(result.status,200);assert.equal(result.body.items.length,1);assert.equal(result.body.items[0].id,id);assert.equal(result.body.items[0].waitingStatus,'pending');assert.equal(result.headers['Cache-Control'],'private, no-store, max-age=0');
+ const invalid=await get('x'.repeat(121));assert.equal(invalid.status,400);assert.equal(calls,1);
+ caller=null;const guest=await get('biology');assert.equal(guest.status,401);assert.equal(calls,1);
 });

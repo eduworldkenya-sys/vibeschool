@@ -2,7 +2,7 @@ import {NextRequest,NextResponse} from 'next/server'
 import {identityClient} from '@/lib/identity/server'
 import {publicClient,minisPublicEnabled} from '@/lib/minis/public-server'
 import {KINDS,isId,publicationKind,publicationMarker,publicPublication,readerPath,searchText,type ProKind} from '@/lib/pro-publishing/contract.mjs'
-import {onlineLiveRoomHref,onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
+import {matchesOnlineLiveRoom,onlineLiveRoomHref,onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
 
 export const dynamic='force-dynamic'
 const limit=24
@@ -52,12 +52,12 @@ async function readFollowedIds(db:any,profileId:string){
  }
  throw new Error('following_limit')
 }
-async function liveItems(db:any){
+async function liveItems(db:any,q:string){
  const {data,error}=await db.rpc('vibe_live_command',{
   p_action:'list',p_class_id:null,p_session_id:null,p_version:null,p_payload:{host:false}
  })
  if(error)throw new Error('live_unavailable')
- return onlineLiveRooms(data).map(room=>({...room,href:onlineLiveRoomHref(room.id)}))
+ return onlineLiveRooms(data).filter(room=>matchesOnlineLiveRoom(room,q)).map(room=>({...room,href:onlineLiveRoomHref(room.id)}))
 }
 async function followingItems(db:any,profileId:string,offset:number,q:string){
  const followed=await readFollowedIds(db,profileId)
@@ -95,9 +95,9 @@ export async function GET(req:NextRequest){
   const {data:{user},error:authError}=await db.auth.getUser()
   if(authError&&authError.name!=='AuthSessionMissingError')throw new Error('identity_unavailable')
   if(!user)return fail(401,'Sign in to view this discovery feed.')
-  if(view==='live')return reply({ok:true,items:await liveItems(db)})
-  const offset=offsetValue(req.nextUrl.searchParams.get('offset'))
   const q=queryValue(req.nextUrl.searchParams.get('q'))
+  if(view==='live')return reply({ok:true,items:await liveItems(db,q)})
+  const offset=offsetValue(req.nextUrl.searchParams.get('offset'))
   return reply({ok:true,...await followingItems(db,user.id,offset,q)})
  }catch(error){
   if(error instanceof Error&&error.message==='invalid_offset')return fail(400,'Invalid page.')
