@@ -746,6 +746,7 @@
       "scripts/test-v3-discovery-shell.mjs"
     ],
     "acquiredAt": "2026-12-03T10:39:30.694Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T11:04:19.738Z",
+    "releaseReason": "explicit-release"
   }
 ]
