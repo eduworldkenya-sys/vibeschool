@@ -77,6 +77,7 @@ try{
  await page.goto(origin+'/onlineteacherv3')
  await page.locator('[data-do="start"]:visible').first().click()
  await page.locator('#readyName').fill('Real archive fixture')
+ await page.locator('#roomVisibility').selectOption('unlisted')
  await page.locator('#startDemo').click()
  try{await page.waitForFunction(()=>document.getElementById('app').dataset.mode==='live')}
  catch(error){throw new Error('Archive start did not reach live mode; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
