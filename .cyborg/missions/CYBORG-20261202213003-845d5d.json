@@ -28,19 +28,31 @@
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
       "scripts/test-public-trust-contract.py",
-      "components/public/PublicBottomNav.tsx"
+      "components/public/PublicBottomNav.tsx",
+      ".github/workflows/v3-exclusive-routing.yml",
+      "app/auth/callback/route.ts",
+      "lib/auth-routing.ts",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      ".github/workflows/v3-exclusive-routing.yml",
+      "app/auth/callback/route.ts",
       "app/page.tsx",
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
-      "scripts/test-public-trust-contract.py"
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ]
   },
   "requirements": [
@@ -358,7 +370,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T21:30:03.926Z",
-  "updatedAt": "2026-12-02T21:31:53.977Z",
+  "updatedAt": "2026-12-03T09:24:45.669Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202213003-845d5d.ndjson",
   "activation": {
     "runtime": false,
@@ -367,7 +379,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "685c38a0e1fa05bbc4334a8856822be17c6ae70aa8c0e5cdcc4b0f2f63646676",
+  "lastJournalHash": "12153c45f3b4444884981e31c4970a3f484255103baa37090e49dd5a4b5d548f",
   "templateVersion": 1,
   "templateId": "SECURITY",
   "blocker": {

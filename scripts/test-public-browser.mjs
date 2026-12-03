@@ -119,7 +119,7 @@ try {
   await page.goto(base+'/home',{waitUntil:'domcontentloaded'})
   const publicBar = page.getByRole('navigation', { name: 'Public bottom navigation' })
   const launchLinks = await publicBar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
-  if (launchLinks.join(',') !== '/onlineteacherv3,/login') fail('public navigation must show V3 and sign-in')
+  if (launchLinks.join(',') !== '/onlineteacherv3,/onlineteacherv3') fail('public navigation must show V3 and sign-in')
   if (await page.locator('header').getByRole('link', {name:'VibeSchool home'}).getAttribute('href') !== '/') fail('canonical homepage link missing')
   for (const path of ['/learn','/teacher/marketplace']) {
     const response = await context.request.get(base + path)

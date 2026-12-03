@@ -654,14 +654,20 @@
     "missionId": "CYBORG-20261202213003-845d5d",
     "runId": "2948f9c7-b929-4b46-afcd-10e1c52069b2",
     "paths": [
+      ".github/workflows/v3-exclusive-routing.yml",
+      "app/auth/callback/route.ts",
       "app/page.tsx",
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
-      "scripts/test-public-trust-contract.py"
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
     "releasedAt": null

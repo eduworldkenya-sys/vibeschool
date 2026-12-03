@@ -1,0 +1,36 @@
+name: V3 Exclusive Public Routing
+on:
+  pull_request:
+    paths:
+      - 'middleware.ts'
+      - 'lib/auth-routing.ts'
+      - 'app/auth/callback/route.ts'
+      - 'components/public/**'
+      - 'scripts/test-v3-exclusive-routing.mjs'
+      - 'scripts/test-signup-role-integrity.mjs'
+      - '.github/workflows/v3-exclusive-routing.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'middleware.ts'
+      - 'lib/auth-routing.ts'
+      - 'app/auth/callback/route.ts'
+      - 'components/public/**'
+      - 'scripts/test-v3-exclusive-routing.mjs'
+      - 'scripts/test-signup-role-integrity.mjs'
+      - '.github/workflows/v3-exclusive-routing.yml'
+permissions:
+  contents: read
+jobs:
+  routing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: node scripts/test-v3-exclusive-routing.mjs
+      - run: node scripts/test-signup-role-integrity.mjs
+      - run: node scripts/test-entry-contract.mjs
+      - run: node --test scripts/test-v3-join-route.mjs
