@@ -28,12 +28,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "docs/engineering/v3-control-connections.json",
-      "docs/engineering/v3-control-evidence",
-      "scripts/audit-v3-control-connections.mjs",
-      "scripts/test-v3-control-connections.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -398,7 +393,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-03T09:17:41.094Z",
-  "updatedAt": "2026-12-03T09:24:12.746Z",
+  "updatedAt": "2026-12-03T13:31:46.202Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203091741-3b2965.ndjson",
   "activation": {
     "runtime": false,
@@ -407,7 +402,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a5dba7d6fc78c3000d158b81ac7cd2e9b3230617465150f495451e48d47688e9",
+  "lastJournalHash": "5872489433de44cce5eb91e3832513ab4f6d8501a9c845e151907589bf4cd627",
   "blocker": {
     "type": "BLOCKED_AUTHORITY",
     "reason": "Approved shared HTML lease held by CYBORG-20261202223443-9bbf47 (#2326); controlled authenticated production verification and independent assurance unavailable in this candidate. Partial registry and reproducible evidence prepared for owner coordination and normal ChatGPT integration; no activation authorized.",
