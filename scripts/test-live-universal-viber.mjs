@@ -1,39 +1,16 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {readFileSync} from 'node:fs'
-import {createLiveFixture,installClassroomChatFixture} from './live-classroom-test-fixture.mjs'
+import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 
 // Synthetic profiles only; load the actual canonical person table definition
 // rather than creating a school learner as an admission workaround.
-async function fixture({downstream=false,chat=false,mesh=false}={}) {
-  const f=await createLiveFixture({publicStudio:true,learning:downstream})
+async function fixture() {
+  const f=await createLiveFixture({publicStudio:true,learning:true})
   const {db,id,parent,rpc}=f
   try {
-    await db.exec('create table auth.users(id uuid primary key); insert into auth.users select id from public.profiles')
-    const identitySql=readFileSync(new URL('../supabase/migrations/20261123090000_unified_identity_foundation.sql',import.meta.url),'utf8')
-    const start=identitySql.indexOf('create table public.vs_identities (')
-    const end=identitySql.indexOf('-- authorization-test: public.vs_managed_learners',start)
-    assert.ok(start>=0&&end>start)
-    await db.exec(identitySql.slice(start,end))
     const people=[{account:id(900),identity:id(910),role:null},{account:id(901),identity:id(911),role:'teacher'},{account:id(902),identity:id(912),role:'parent'}]
-    for(const p of people){
-      await db.query('insert into auth.users values($1)',[p.account])
-      await db.query("insert into profiles(id,account_status,role,is_anonymized,date_of_birth) values($1,'active',$2,false,'1990-01-01')",[p.account,p.role])
-      await db.query("insert into public.vs_identities(id,auth_user_id,kind) values($1,$2,'person')",[p.identity,p.account])
-    }
-    const clearanceSql=readFileSync(new URL('../supabase/migrations/20261124044155_mini_lessons_verified_creator_clearance.sql',import.meta.url),'utf8')
-    const clearanceEnd=clearanceSql.indexOf('create or replace function public.mini_creator_can_submit')
-    assert.ok(clearanceEnd>0)
-    await db.exec(clearanceSql.slice(0,clearanceEnd))
-    for(const p of people)await db.query("insert into public.mini_creator_clearances(profile_id,verified_birthdate,verified_by,evidence_reference) values($1,'1990-01-01',$2,'fixture-evidence')",[p.account,parent])
-    if(chat) await installClassroomChatFixture(db)
-    else if(downstream){
-      for(const name of ['20261129194203_live_classroom_viber_evidence.sql','20261129200004_live_classroom_viber_presence.sql'])await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
-    }
-    if(mesh){
-      for(const name of ['20261124192341_live_classroom_mesh_pilot.sql','20261124222141_live_classroom_mesh_classroom_admission.sql','20261202104422_live_mesh_peer_restart.sql'])await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
-    }
-    await db.exec(readFileSync(new URL('../supabase/migrations/20261202224147_live_universal_viber_admission.sql',import.meta.url),'utf8'))
+    for(const p of people)await db.query("insert into profiles(id,account_status,role,is_anonymized,date_of_birth) values($1,'active',$2,false,'1990-01-01')",[p.account,p.role])
+    await installUniversalViberFixture(db,people,parent)
     const cmd=(actor,action,room=null,version=null,payload={})=>rpc(actor,action,room,version,payload,null)
     const room=await cmd(parent,'start',null,null,{mode:'open',title:'Universal V3 test class'})
     async function noStudents(){
@@ -109,7 +86,7 @@ async function admit(f,p){
  await f.cmd(p.account,'join',f.room.id)
 }
 test('standalone attendance: durable canonical membership, observation, and isolated evidence',async()=>{
- const f=await fixture({downstream:true})
+ const f=await fixture()
  try{
   const p=f.people[0],other=f.people[1]
   await admit(f,p)
@@ -127,7 +104,7 @@ test('standalone attendance: durable canonical membership, observation, and isol
  }finally{await f.db.close()}
 })
 test('standalone history: attended ended room remains available; unadmitted account cannot read it',async()=>{
- const f=await fixture({downstream:true})
+ const f=await fixture()
  try{
   const p=f.people[0],other=f.people[1]
   await admit(f,p)
@@ -145,7 +122,7 @@ test('standalone history: attended ended room remains available; unadmitted acco
  }finally{await f.db.close()}
 })
 test('standalone communication: admitted canonical Vibers exchange moderated classroom messages',async()=>{
- const f=await fixture({downstream:true,chat:true})
+ const f=await fixture()
  try{
   const [p,q,other]=f.people
   await admit(f,p);await admit(f,q)
@@ -156,11 +133,23 @@ test('standalone communication: admitted canonical Vibers exchange moderated cla
   assert.deepEqual(await f.cmd(p.account,'chat_send',f.room.id,null,op),{sent:true})
   const visible=(await f.cmd(q.account,'chat_list',f.room.id)).messages
   assert.equal(visible.filter(m=>m.body===op.body).length,1)
+  const message=visible.find(m=>m.body===op.body)
+  await f.cmd(q.account,'chat_report',f.room.id,null,{messageId:message.id,reason:'Fixture safety report'})
+  await f.cmd(f.parent,'chat_hide',f.room.id,null,{messageId:message.id})
+  assert.ok(!(await f.cmd(q.account,'chat_list',f.room.id)).messages.some(m=>m.id===message.id))
+  await f.cmd(p.account,'dm_send',f.room.id,null,{body:'Private fixture question',requestId:f.id(971)})
+  const dm=await f.cmd(f.parent,'dm_list',f.room.id,null,{studentId:p.identity})
+  assert.ok(dm.messages.some(m=>m.body==='Private fixture question'))
+  assert.ok(!(await f.cmd(q.account,'dm_list',f.room.id)).messages.some(m=>m.body==='Private fixture question'))
+  await assert.rejects(f.cmd(q.account,'dm_list',f.room.id,null,{studentId:p.identity}),/live_not_authorized/)
+  await f.db.query("update public.mini_creator_clearances set revoked_at=now() where profile_id=$1",[p.account])
+  await assert.rejects(f.cmd(p.account,'chat_list',f.room.id),/live_not_authorized|live_join_required|live_waiting_approval_required/)
+
   await f.noStudents()
  }finally{await f.db.close()}
 })
 test('standalone media: admitted canonical Viber joins actual VibeMesh authority; unadmitted account denied',async()=>{
- const f=await fixture({downstream:true,mesh:true})
+ const f=await fixture()
  try{
   const [p,other]=f.people
   await admit(f,p)
@@ -174,6 +163,15 @@ test('standalone media: admitted canonical Viber joins actual VibeMesh authority
   await assert.rejects(call(other.account,f.id(981)),/mesh_denied|live_join_required|live_waiting_approval_required/)
   const result=await call(p.account,f.id(982))
   assert.ok(result&&typeof result==='object')
+  assert.equal(result.role,'learner')
+  assert.equal(result.peers[0].studentId,p.identity)
+  assert.equal((await f.db.query('select person_identity_id from vibe_live.mesh_pilot_seats where room_id=$1 and student_id=$2',[f.room.id,p.identity])).rows[0].person_identity_id,p.identity)
+  await assert.rejects(call(p.account,f.id(983)),/mesh_device_busy/)
+  await f.db.query("update public.mini_creator_clearances set revoked_at=now() where profile_id=$1",[p.account])
+  await assert.rejects(call(p.account,f.id(982)),/mesh_denied|live_not_authorized|live_join_required|live_waiting_approval_required/)
+  const host=await call(f.parent,f.id(980))
+  assert.ok(!host.peers.some(peer=>peer.studentId===p.identity))
+
   await f.noStudents()
  }finally{await f.db.close()}
 })

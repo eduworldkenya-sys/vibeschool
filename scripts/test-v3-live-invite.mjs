@@ -16,6 +16,8 @@ assert.match(joinPage,/vs_ensure_my_person_identity/,'V3 entry provisions canoni
 assert.match(joinPage,/<LiveClassroom classId=\{null\} teacher=\{false\} back="\/onlineteacherv3" launchOnly \/>/,
   'V3 invitation must open the canonical classroom UI')
 assert.match(classroom,/searchParams\.get\('resumeRoom'\)/,'canonical classroom retains recovery support')
+assert.ok(!classroom.includes('/onlineteacherv1/join'),'Shared classroom must not generate V1 invitations')
+assert.equal(classroom.split("room.mode==='open'?classroomJoinHref(room.id)").length-1,3,'All three open-room invite generators use canonical V3');
 assert.match(studentPage,/useStudent\(\)/,'institutional student entry remains separately authenticated')
 assert.match(studentPage,/identity\)return <section>/,'school entry must still fail closed')
 const composed=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))

@@ -160,3 +160,26 @@ export async function installClassroomChatFixture(db){
  await db.exec(migration('20261129201115_vibechat_classroom_scope_authority.sql'))
  return {migration,section,fn,groups,receipts,discovery,tuitionBase,rich}
 }
+
+
+// Shared synthetic identity setup for strict V3 participation and assurance.
+// This uses the actual person table and clearance schema; no student records.
+export async function installUniversalViberFixture(db,people,verifiedBy){
+  await db.exec('create table auth.users(id uuid primary key); insert into auth.users select id from public.profiles')
+  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
+  const identitySql=migration('20261123090000_unified_identity_foundation.sql')
+  const start=identitySql.indexOf('create table public.vs_identities (')
+  const end=identitySql.indexOf('-- authorization-test: public.vs_managed_learners',start)
+  assert.ok(start>=0&&end>start)
+  await db.exec(identitySql.slice(start,end))
+  const clearanceSql=migration('20261124044155_mini_lessons_verified_creator_clearance.sql')
+  const clearanceEnd=clearanceSql.indexOf('create or replace function public.mini_creator_can_submit')
+  assert.ok(clearanceEnd>0)
+  await db.exec(clearanceSql.slice(0,clearanceEnd))
+  for(const p of people){
+    await db.query("insert into public.vs_identities(id,auth_user_id,kind) values($1,$2,'person')",[p.identity,p.account])
+    if(p.verified!==false)await db.query("insert into public.mini_creator_clearances(profile_id,verified_birthdate,verified_by,evidence_reference) values($1,'1990-01-01',$2,'fixture-evidence')",[p.account,verifiedBy])
+  }
+  await installClassroomChatFixture(db)
+  for(const name of ['20261124192341_live_classroom_mesh_pilot.sql','20261124222141_live_classroom_mesh_classroom_admission.sql','20261202104422_live_mesh_peer_restart.sql','20261202224147_live_universal_viber_admission.sql'])await db.exec(migration(name))
+}

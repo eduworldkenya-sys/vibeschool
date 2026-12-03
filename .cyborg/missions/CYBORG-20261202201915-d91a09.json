@@ -26,10 +26,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "components/live-classroom/LiveClassroom.tsx",
-      "lib/live/mesh-turn.test.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -468,7 +465,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:19:15.504Z",
-  "updatedAt": "2026-12-02T20:21:53.952Z",
+  "updatedAt": "2026-12-03T00:01:41.622Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202201915-d91a09.ndjson",
   "activation": {
     "runtime": false,
@@ -477,5 +474,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "8d9bbdb3058812b1b3779793c7e1bd9fbfc436bc111c507364227fff3fded1a6"
+  "lastJournalHash": "7376a7128f43662928cb66a7ff269c4d362d1bc058d45777e9a000dad6cab771"
 }
