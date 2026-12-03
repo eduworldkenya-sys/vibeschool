@@ -41,6 +41,8 @@ on:
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-universal-viber.mjs'
+      - 'supabase/migrations/*live_universal_viber*'
       - 'scripts/test-live-vibestudio-persistence.mjs'
       - 'scripts/test-live-studio-autosave-regression.mjs'
       - 'supabase/migrations/*live_vibestudio_board_materials*'
@@ -90,6 +92,8 @@ on:
       - 'scripts/test-live-mesh.mjs'
       - 'scripts/test-live-mesh-browser.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-universal-viber.mjs'
+      - 'supabase/migrations/*live_universal_viber*'
       - 'scripts/test-live-vibestudio-persistence.mjs'
       - 'scripts/test-live-studio-autosave-regression.mjs'
       - 'supabase/migrations/*live_vibestudio_board_materials*'
@@ -138,6 +142,8 @@ jobs:
         run: node --test scripts/test-vibeclass-teaching-studio.mjs
       - name: Verify public hosting and adult learner admission
         run: node --test scripts/test-live-public-studio.mjs
+      - name: Verify universal V3 account participation without school student records
+        run: node --test scripts/test-live-universal-viber.mjs
       - name: Verify V3 canonical studio transport and private presentation authority
         run: node --experimental-strip-types --test scripts/test-onlineteacherv3-studio.mjs
       - name: Verify durable VibeStudio board persistence and autosave recovery

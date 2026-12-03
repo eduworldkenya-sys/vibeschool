@@ -16,7 +16,40 @@ const bundle=await build({
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
-    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={auth:{getUser:async()=>({data:{user:{id:'00000000-0000-4000-8000-000000000003'}}})},storage:{from:bucket=>({upload:async()=>({error:{message:'Already exists'}}),download:async path=>{if(bucket!=='vibe-live-studio-private'||path!=='00000000-0000-4000-8000-000000000003/"+preparedHash+".png')return {error:{message:'Unauthorized'}};return {data:new Blob([Uint8Array.from(atob('"+preparedPng+"'),c=>c.charCodeAt(0))],{type:'image/png'})}}})}};"}))
+    // The isolated browser authority models the existing immutable PNG and the
+    // same owner-bound quota/register handshake as the resource API. It cannot
+    // acknowledge a wrong account, unknown digest, or registration before readback.
+    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>} ":`
+      const owner='00000000-0000-4000-8000-000000000003';
+      const hash=${JSON.stringify(preparedHash)}, png=${JSON.stringify(preparedPng)};
+      const size=atob(png).length, cap=67108864, objectPath=owner+'/'+hash+'.png';
+      const denied=()=>({error:{message:'Unauthorized fixture resource operation'}});
+      let reserved=false, verified=false, registered=false;
+      window.__v3ResourceFixtureEvents=[];
+      export const supabase={
+        auth:{getUser:async()=>({data:{user:{id:owner}}})},
+        rpc:async(name,{p_action,p_payload:p}={})=>{
+          if(!p||p.expectedOwner!==owner||p.hash!==hash||p.mime!=='image/png')return denied();
+          if(name==='viberesource_quota_command'&&p_action==='reserve'&&p.byteSize===size){
+            reserved=true;verified=false;registered=false;
+            window.__v3ResourceFixtureEvents.push('reserve');
+            return {data:{ok:true,alreadyStored:true,quotaBytes:cap,usedBytes:size,reservedBytes:0,availableBytes:cap-size}};
+          }
+          if(name==='viberesource_library_command'&&p_action==='register'&&reserved&&verified&&p.name==='prepared.png'){
+            registered=true;window.__v3ResourceFixtureEvents.push('register');
+            return {data:{ok:true,id:'00000000-0000-4000-8000-000000000004',hash,mime:'image/png',filename:p.name,originalFilename:p.name,folder:'',archivedAt:null}};
+          }
+          return denied();
+        },
+        storage:{from:bucket=>({
+          upload:async()=>({error:{message:'Existing immutable object must not be uploaded again'}}),
+          download:async path=>{
+            if(bucket!=='vibe-live-studio-private'||path!==objectPath)return denied();
+            if(reserved&&!registered&&!verified){verified=true;window.__v3ResourceFixtureEvents.push('read')}
+            return {data:new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})};
+          }
+        })}
+      };`}))
   }}]
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
@@ -27,6 +60,9 @@ const account={id:'00000000-0000-4000-8000-000000000003',name:'Creator Fixture',
 const html=bound.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
 const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].map(m=>"'sha256-"+createHash('sha256').update(m[1]).digest('base64')+"'")
 const savedMaterials=new Map()
+// Disposable HTTP fixture: verifies the actual runtime adapter's UI/command boundary, not production acceptance.
+const realRoomId='00000000-0000-4000-8000-000000000009',realViberId='00000000-0000-4000-8000-000000000010',promptId='00000000-0000-4000-8000-000000000011'
+let liveFixture=null,startResult='fail',endResult='fail',roomStarts=0,roomCommands=[]
 const server=createServer((req,res)=>{
   if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
     let input=''
@@ -44,6 +80,21 @@ const server=createServer((req,res)=>{
           if(body.revision!==(previous?.revision||0))return reply(409,'Revision conflict')
           const material={id:body.materialId,revision:body.revision+1,title:body.title,slides:body.slides,boardPages:body.boardPages}
           savedMaterials.set(material.id,material);return reply(200,material)
+        }
+        if(body.action==='start'){
+          roomStarts++;if(startResult==='fail')return reply(503,'Fixture start refused')
+          if(startResult==='invalid')return reply(200,{id:'local-demo',version:1})
+          liveFixture={id:realRoomId,mode:'open',teacher:true,title:body.title,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber'}]};return reply(200,liveFixture)
+        }
+        if(body.roomId===realRoomId&&liveFixture){roomCommands.push(body.action)
+          if(body.action==='get')return reply(200,liveFixture)
+          if(body.action==='wait_list')return reply(200,{requests:liveFixture.waiting})
+          if(body.action==='workspace_get')return reply(200,{revision:0})
+          if(body.action==='workspace_save')return reply(200,{revision:1})
+          if(body.action==='wait_decide'){liveFixture.waiting=[];if(body.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true}];return reply(200,{ok:true})}
+          if(body.action==='publish_slide'||body.action==='publish_board'){liveFixture.presentedPromptId=promptId;liveFixture.version++;return reply(200,{version:liveFixture.version})}
+          if(body.action==='presentation_cue')return reply(200,{mode:body.mode})
+          if(body.action==='end'){if(endResult==='fail')return reply(503,'Fixture end refused');liveFixture.status='ended';liveFixture.version++;return reply(200,{version:liveFixture.version})}
         }
         return reply(400,'Unsupported fixture action')
       }catch{return reply(400,'Invalid request')}
@@ -276,6 +327,7 @@ try{
  await frame.getByRole('button',{name:'Media',exact:true}).click()
  await frame.locator('input[type=file]').setInputFiles({name:'prepared.png',mimeType:'image/png',buffer:Buffer.from(preparedPng,'base64')})
  await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.ownerBoard?.includes('preparedImage'))
+ assert.deepEqual(await frame.locator('body').evaluate(()=>window.__v3ResourceFixtureEvents),['reserve','read','register'],'Prepared image requires quota acknowledgement, owner-bound readback and metadata registration')
  await frame.getByLabel('Slide title',{exact:true}).fill('Canonical audience slide')
  await shell.locator('#roleSwitch').click()
  await shell.locator('[data-do="universal:tools"]:visible').first().click()
@@ -311,5 +363,52 @@ try{
  assert.deepEqual(errors,[])
  console.log('PASS: approved UI -> canonical editor -> rich slide, instruments, prepared image, draft isolation, whiteboard and hide -> actual audience.')
  await ctx.close()
+ }
+ {
+  savedMaterials.clear();liveFixture=null;roomStarts=0;roomCommands=[];startResult='fail';endResult='fail'
+  const ctx=await browser.newContext({viewport:{width:1400,height:900}}),shell=await ctx.newPage(),errors=[]
+  shell.on('pageerror',e=>errors.push(e.message))
+  await shell.goto(origin+'/onlineteacherv3')
+  await shell.locator('[data-do="universal:tools"]:visible').first().click()
+  await shell.locator('[data-u="slides"]').click()
+  await shell.waitForFunction(()=>!document.getElementById('app').inert)
+  await shell.locator('#slideTitle').fill('A real classroom fixture')
+  await shell.locator('#prepare').click()
+  const start=shell.locator('#startDemo')
+  assert.match(await start.innerText(),/Go Live/)
+  await start.click()
+  await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('Fixture start refused'))
+  assert.equal(await shell.locator('#modeChip').innerText(),'Preparation')
+  startResult='invalid';await start.click()
+  await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not acknowledged'))
+  assert.equal(await shell.locator('#modeChip').innerText(),'Preparation')
+  startResult='ok';await start.click()
+  await shell.waitForFunction(()=>document.getElementById('modeChip').textContent.trim()==='Live')
+  await start.waitFor({state:'hidden'})
+  assert.equal(roomStarts,3)
+  assert.match(await shell.locator('#roleSwitch').innerText(),/Invite Vibers/)
+  await shell.locator('#roleSwitch').click()
+  assert.equal(await shell.locator('#v3InviteUrl').inputValue(),origin+'/onlineteacherv3/join?room='+realRoomId)
+  await shell.locator('#modalDone').click()
+  await shell.locator('#livePeople').click()
+  await shell.locator('[data-v3-admit="true"]').click()
+  await shell.getByText('Hand raised',{exact:true}).waitFor()
+  assert.ok(roomCommands.includes('wait_decide'))
+  await shell.locator('#modalDone').click()
+  await shell.locator('#livePresent').click()
+  await shell.waitForFunction(()=>document.querySelector('#programStage .programMark')?.textContent.includes('Viber program'))
+  assert.ok(roomCommands.includes('publish_slide'))
+  await shell.locator('[data-session-tool="Pointer"]').click()
+  await shell.waitForFunction(()=>document.querySelector('[data-session-tool="Pointer"]')?.getAttribute('aria-pressed')==='true')
+  assert.ok(roomCommands.includes('presentation_cue'))
+  await shell.locator('#endClass').click()
+  await shell.locator('#confirmEnd').click()
+  await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not ended on the server'))
+  assert.equal(await shell.locator('#modeChip').innerText(),'Live')
+  endResult='ok';await shell.locator('#confirmEnd').click()
+  await shell.waitForFunction(()=>document.querySelector('#summaryScreen .modechip')?.textContent==='VibeClass ended')
+  assert.equal(liveFixture.status,'ended');assert.deepEqual(errors,[])
+  await ctx.close()
+  console.log('PASS: composed V3 shell Go Live, failed/invalid start, real room invite and admission, canonical presentation and pointer, failed end and acknowledged end (disposable HTTP fixture).')
  }
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}

@@ -37,19 +37,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/adult-verification.yml",
-      "app/api/hq/adult-verification/route.ts",
-      "app/api/onlineteacherv3/adult-verification/route.ts",
-      "app/hq/adult-verification/page.tsx",
-      "app/hq/security/page.tsx",
-      "app/onlineteacherv3/adult-verification/page.tsx",
-      "app/onlineteacherv3/route.ts",
-      "config/service-role-boundaries.json",
-      "docs/engineering/CANONICAL_ADULT_VERIFICATION.md",
-      "lib/onlineteacherv3/adult-verification-shell-source.ts",
-      "supabase/migrations/20261202085237_canonical_adult_verification_requests.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -369,10 +357,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T08:53:14.355Z",
-  "updatedAt": "2026-12-02T17:51:58.061Z",
+  "updatedAt": "2026-12-02T21:28:56.572Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202085314-c5eb9d.ndjson",
   "activation": {
     "runtime": false,
@@ -381,5 +369,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "4a27390612a779414ae1bcdc7da5155286c777fa2dc7cdaca88f949e766ef105"
+  "lastJournalHash": "dc357a7b6ec73d57f2f9012c5bfabce6307bcf5e98a89f864dc7ae1407a91d22",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "Adult Verification implementation merged in #2285. Authorized requester and independent HQ reviewer acceptance remain pending. Preserve the narrowing recorded on main and close the implementation mutation lease.",
+    "createdAt": "2026-12-02T21:28:56.491Z"
+  }
 }

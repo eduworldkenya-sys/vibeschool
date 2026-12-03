@@ -8,6 +8,11 @@ const nextConfig = {
   experimental: {
     forceSwcTransforms: false,
   },
+  // The V3 renderer reads the canonical invitation module as browser source.
+  // Preserve that raw file in the deployed serverless function, not just its bundled exports.
+  outputFileTracingIncludes: {
+    '/onlineteacherv3': ['./lib/live/v3-join-route.mjs'],
+  },
   // Restrict only the public VibePro preview to an opaque-origin browser sandbox.
   // The business demo is not a trusted app or an authenticated finance workspace.
   async headers() {

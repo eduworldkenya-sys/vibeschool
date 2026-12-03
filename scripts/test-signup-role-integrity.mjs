@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import * as joinRouting from '../lib/live/v3-join-route.mjs'
 
 const callback = readFileSync('app/auth/callback/route.ts', 'utf8')
 const migration = readFileSync('supabase/migrations/20261112091500_auth_new_user_role_integrity.sql', 'utf8')
@@ -14,7 +15,13 @@ assert.match(callback, /signup_role_conflict[\s\S]*?supabase\.auth\.signOut\(\)[
 const code = ts.transpileModule(callback, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText
 const dashboards = { teacher: '/teacher/pulse', student: '/student', parent: '/parent', admin: '/admin' }
 
-async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' }) {
+const compiledRouting = ts.transpileModule(readFileSync('lib/auth-routing.ts', 'utf8'), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS },
+}).outputText
+const routing = {}
+runInNewContext(compiledRouting, { exports: routing })
+
+async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false, status = 'active', anonymized = false }) {
   let role = actualRole
   let signedOut = 0
   let claims = 0
@@ -22,11 +29,11 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' })
   const client = {
     auth: {
       exchangeCodeForSession: async () => ({ error: null }),
-      getUser: async () => ({ data: { user: { id: 'fixture-user', email: 'learner@example.test' } }, error: null }),
+      getUser: async () => ({ data: { user: { id: 'fixture-user', email: 'learner@example.test', ...(verifiedGoogle ? { email_confirmed_at: '2026-12-01T00:00:00Z', identities: [{ provider: 'google', identity_data: { email: 'learner@example.test', email_verified: true } }] } : verifiedEmail ? { email_confirmed_at: '2026-12-01T00:00:00Z', identities: [{ provider: 'email' }] } : {}) } }, error: null }),
       signOut: async () => { signedOut++; return { error: null } },
     },
     rpc: async (name, args) => {
-      if (name === 'get_my_auth_access_state') return { data: { role, account_status: 'active', is_anonymized: false, reason_code: role ? 'OK' : reasonCode }, error: null }
+      if (name === 'get_my_auth_access_state') return { data: { role, account_status: status, is_anonymized: anonymized, reason_code: role ? 'OK' : reasonCode }, error: null }
       if (name === 'claim_my_initial_role') { claims++; role = args.p_role; return { data: role, error: null } }
       if (name === 'get_my_onboarding_state') { onboardingCalls++; return { data: { state: 'ready', destination: dashboards[role] }, error: null } }
       throw Error('Unexpected RPC: ' + name)
@@ -48,14 +55,16 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK' })
       '@supabase/supabase-js': { createClient: () => { throw Error('Not needed by this test') } },
       'next/server': { NextResponse: { redirect: mockRedirect } },
       'next/headers': { cookies: () => ({ getAll: () => [], set: () => {} }) },
-      '@/lib/auth-routing': { AUTH_DASHBOARDS: dashboards, safeInternalPath: path => path?.startsWith('/') && !path.startsWith('//') ? path : null, roleCanVisit: (r, path) => !['/student', '/teacher', '/parent', '/admin'].some(prefix => path.startsWith(prefix)) || path.startsWith('/' + r) },
+      '@/lib/auth-routing': routing,
       '@/lib/identity/features': { unifiedIdentityEnabled: false },
+      '@/lib/live/v3-join-route.mjs': joinRouting,
     })[name] ?? (() => { throw Error('Unexpected import: ' + name) })(),
   })
   const url = new URL('https://vibeschool.co.ke/auth/callback')
   url.searchParams.set('code', 'fixture-code')
   url.searchParams.set('intent', intent)
   if (requestedRole) url.searchParams.set('role', requestedRole)
+  if (next) url.searchParams.set('next', next)
   url.searchParams.set('flow', 'test-flow')
   const response = await exports.GET({ nextUrl: url })
   return { path: new URL(response.url).pathname + new URL(response.url).search, signedOut, claims, onboardingCalls }
@@ -88,13 +97,44 @@ const newTeacher = await journey({ intent: 'signup', requestedRole: 'teacher', a
 assert.equal(newTeacher.path, '/teacher/pulse')
 assert.equal(newTeacher.claims, 1)
 
+// Standalone V3 joining continues through Google without granting a school role.
+const room='00000000-0000-4000-8000-000000000001'
+const joinPath='/onlineteacherv3/join?room='+room
+for(const next of [joinPath,'/onlineteacherv1/join?room='+room]){
+  const online=await journey({intent:'signin',actualRole:null,reasonCode:'ROLE_UNCLAIMED',next,verifiedGoogle:true})
+  assert.equal(online.path,joinPath)
+  assert.equal(online.signedOut,0)
+  assert.equal(online.claims,0)
+  assert.equal(online.onboardingCalls,0)
+}
+for(const actualRole of ['student','teacher','parent',null]){
+  const online=await journey({intent:'signin',actualRole,reasonCode:'ROLE_UNCLAIMED',next:joinPath,verifiedGoogle:true})
+  assert.equal(online.path,joinPath)
+  assert.equal(online.signedOut,0)
+  assert.equal(online.claims,0)
+  assert.equal(online.onboardingCalls,0)
+}
+const emailOnly=await journey({intent:'signin',actualRole:'teacher',next:joinPath,verifiedEmail:true})
+assert.equal(emailOnly.signedOut,1)
+assert.equal(emailOnly.claims,0)
+assert.equal(emailOnly.onboardingCalls,0)
+for(const fixture of [{status:'restricted'},{anonymized:true}]){
+  const denied=await journey({intent:'signin',actualRole:'teacher',next:joinPath,verifiedGoogle:true,...fixture})
+  assert.equal(denied.path,'/auth/error?reason=account_unavailable')
+  assert.equal(denied.signedOut,1)
+  assert.equal(denied.claims,0)
+  assert.equal(denied.onboardingCalls,0)
+}
+const unverified=await journey({intent:'signin',actualRole:'teacher',next:joinPath})
+assert.equal(unverified.path,joinPath)
+assert.equal(unverified.signedOut,1)
+assert.equal(unverified.claims,0)
+const foreign=await journey({intent:'signin',actualRole:'teacher',next:'https://example.invalid'+joinPath,verifiedGoogle:true})
+assert.equal(foreign.path,'/onlineteacherv3')
+assert.equal(foreign.claims,0)
+
 // The generic sign-in entry must preserve the learner/parent role for protected
 // deep links, rather than silently sending every visitor to the teacher form.
-const compiledRouting = ts.transpileModule(readFileSync('lib/auth-routing.ts', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS },
-}).outputText
-const routing = {}
-runInNewContext(compiledRouting, { exports: routing })
 const compiledLogin = ts.transpileModule(readFileSync('app/login/page.tsx', 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.CommonJS },
 }).outputText
@@ -119,3 +159,41 @@ for (const [target, expected] of [
 }
 
 console.log('Signup role-authority and redirect regression tests passed.')
+
+// Execute the actual V3 account resolver with isolated authenticated fixtures.
+const accountCode=ts.transpileModule(readFileSync('app/onlineteacherv3/account.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+const accountModule={}
+runInNewContext(accountCode,{exports:accountModule,require:name=>{
+  if(name==='server-only'||name==='@/lib/identity/server')return {}
+  throw new Error('Unexpected account resolver import '+name)
+}})
+async function resolveV3Fixture({role=null,provider='email',confirmed=true,status='active',anonymized=false,authenticated=true}={}){
+  const id='fixture-account'
+  let provisioned=0
+  const client={
+    auth:{getUser:async()=>({data:{user:{id,email:'fixture@example.test',email_confirmed_at:confirmed?'2026-12-01T00:00:00Z':null,identities:[{provider}]}},error:null})},
+    rpc:async name=>{
+      if(name==='get_my_auth_access_state')return {data:{authenticated,role,account_status:status,is_anonymized:anonymized,reason_code:role?'OK':'ROLE_UNCLAIMED'},error:null}
+      if(name==='vs_ensure_my_person_identity'){provisioned++;return {data:{identity_id:'canonical-person'},error:null}}
+      throw new Error('Unexpected RPC '+name)
+    },
+    from:table=>({select:()=>({eq:(column,value)=>{
+      assert.equal(value,id)
+      assert.equal(column,table==='profiles'?'id':table==='vs_identities'?'auth_user_id':'profile_id')
+      return {maybeSingle:async()=>({data:table==='profiles'?{full_name:'Fixture'}:table==='vs_identities'?{username:'fixture'}:null,error:null})}
+    }})})
+  }
+  return {account:await accountModule.readV3Account(client),provisioned}
+}
+for(const role of [null,'student','teacher','parent'])for(const provider of ['email','google']){
+  const {account,provisioned}=await resolveV3Fixture({role,provider})
+  assert.equal(account?.id,'fixture-account')
+  assert.equal(account?.handle,'@fixture')
+  assert.equal(provisioned,1)
+}
+for(const fixture of [{confirmed:false},{status:'suspended'},{anonymized:true},{authenticated:false}]){
+  const {account,provisioned}=await resolveV3Fixture(fixture)
+  assert.equal(account,null)
+  assert.equal(provisioned,0)
+}
+console.log('Universal V3 resolver positive and negative account fixtures passed.')

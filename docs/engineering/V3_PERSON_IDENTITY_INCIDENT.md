@@ -8,6 +8,10 @@
 **Mission:** `CYBORG-20261202083610-6d82cf`
 **Base:** `5e89e9dde22a1a307fec05a2b2fc37366bea659a`
 
+## Forward identity contract — 3 December 2026
+
+The Google-only predicate described below is historical incident evidence, not the target V3 eligibility contract. Follow [VIBER.md](../product/VIBER.md) for universal account eligibility. Existing active eligible accounts must enter V3 regardless of institutional role or supported authentication method; a new verified Google account requires no school enrolment. Reuse the canonical person identity and profile. Separate entry eligibility from age, teaching, publishing, messaging, admission and institutional authorization. Do not globally weaken RLS or reuse an entry check as a privilege grant. Preserve the original incident evidence below.
+
 ## Impact and reproduction
 
 The V3 page accepts a confirmed Google identity and an active, non-anonymized VibeSchool profile. Opportunity discovery succeeds, but creating an opportunity returns HTTP 403 with PostgreSQL's `Active VibeSchool Google account required` error. The database predicate also requires a `kind='person'` row in `public.vs_identities`.

@@ -3,22 +3,16 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ChevronRight, Lock, LogOut, Shield, UserRound, Video, X,CalendarDays,Globe,Bookmark,History,Settings,Bell,MessageCircle } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { classroomJoinHref, parseClassroomInvitation } from '@/lib/live/v3-join-route.mjs'
 import styles from './VibeClassAccountMenu.module.css'
 
 const HOME='/onlineteacherv1'
 type Mode='login'|'join'|'account'|'edit'
 export type AccountRequest={mode:Mode;destination?:string}
 type Account={id:string;name:string;email:string}
-const roomPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 function joinDestination(input:string):string|null{
-  const code=input.trim()
-  if(roomPattern.test(code))return HOME+'/join?room='+encodeURIComponent(code)
-  try {
-    const url=new URL(code,window.location.origin)
-    const room=url.searchParams.get('room')||''
-    if(url.origin!==window.location.origin||url.pathname!==HOME+'/join'||!roomPattern.test(room))return null
-    return HOME+'/join?room='+encodeURIComponent(room)
-  }catch{return null}
+  const room=parseClassroomInvitation(input,window.location.origin)
+  return room?classroomJoinHref(room):null
 }
 function callback(destination:string){
   const url=new URL('/auth/callback',window.location.origin)
