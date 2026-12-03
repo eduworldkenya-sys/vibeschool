@@ -716,7 +716,8 @@
       "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
     ],
     "acquiredAt": "2026-12-02T22:05:30.536Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T06:31:51.442Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202194321-afc435",
