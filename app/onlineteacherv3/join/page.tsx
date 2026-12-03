@@ -24,6 +24,31 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   const {data:person,error:identityError}=await client.rpc('vs_ensure_my_person_identity')
   if(identityError||!person||typeof person.identity_id!=='string')
     return <main><h1>VibeClass</h1><p role="alert">Your account identity could not be verified. Refresh to try again.</p><Link href="/onlineteacherv3">Back to VibeSchool</Link></main>
+  const age=await client.rpc('vibe_live_learning_age',{p_confirm:false})
+  if(age.error)return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
+  if(age.data==='blocked')return <JoinPanel room={room} signedIn initialError="This classroom pilot is for adults aged 18 and over. Your current account is not eligible to join."/>
+  if(age.data==='confirm'){
+    const selectedRoom=room
+    async function confirmAge(formData:FormData){
+      'use server'
+      if(formData.get('adult')==='yes'){
+        const db=await identityClient()
+        const {data:{user:currentUser}}=await db.auth.getUser()
+        if(currentUser)await db.rpc('vibe_live_learning_age',{p_confirm:true})
+      }
+      redirect(classroomJoinHref(selectedRoom))
+    }
+    return <main style={{maxWidth:480,margin:'3rem auto',padding:24}}>
+      <h1>Join VibeClass</h1>
+      <p>VibeSchool's live classroom pilot is for adults aged 18 and over. Confirm your age once to continue with your existing Google account.</p>
+      <form action={confirmAge}>
+        <label><input type="checkbox" name="adult" value="yes" required/> I am 18 years old or older.</label>
+        <p><button type="submit">Confirm and continue</button></p>
+      </form>
+      <Link href="/vibeclass/join">Back to classrooms</Link>
+    </main>
+  }
+  if(age.data!=='eligible')return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
   const invitation=await client.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:room,p_version:null,p_payload:{host:false}})
   if(invitation.error||!invitation.data)return <JoinPanel room={room} signedIn initialError={classroomAdmissionError(invitation.error).message}/>
   // The canonical classroom RPC, not a URL or a browser role, controls admission.

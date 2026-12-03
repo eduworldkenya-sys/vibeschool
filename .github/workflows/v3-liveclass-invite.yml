@@ -41,4 +41,4 @@ jobs:
         run: node scripts/test-v3-live-invite.mjs
 
       - name: Verify canonical V3 join navigation and fail-closed parsing
-        run: node --test scripts/test-v3-join-route.mjs
+        run: node --test scripts/test-v3-join-route.mjs scripts/test-live-admission-error.mjs

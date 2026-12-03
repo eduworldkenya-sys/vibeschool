@@ -27,3 +27,14 @@ test('both existing entry surfaces share classification; join retains the exact 
  assert.doesNotMatch(page,/unavailable, expired/)
  assert.doesNotMatch(api,/unavailable, expired/)
 })
+
+test('age confirmation is an explicit self-scoped step, not automatic or a second account',()=>{
+ const page=readFileSync(new URL('../app/onlineteacherv3/join/page.tsx',import.meta.url),'utf8')
+ const api=readFileSync(new URL('../app/api/onlineteacherv3/discovery/route.ts',import.meta.url),'utf8')
+ assert.match(page,/vibe_live_learning_age[\s\S]+p_confirm:false/)
+ assert.match(page,/formData.get\('adult'\)==='yes'/)
+ assert.match(page,/name="adult" value="yes" required/)
+ assert.match(page,/redirect\(classroomJoinHref\(selectedRoom\)\)/)
+ assert.match(api,/vibe_live_learning_age[\s\S]+p_confirm:false/)
+ assert.doesNotMatch(api,/p_confirm:true/)
+})
