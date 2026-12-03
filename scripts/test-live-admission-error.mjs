@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
-import {classroomAdmissionError as classify} from '../lib/live/admission-error.mjs'
+import {classroomAdmissionError as classify,confirmClassroomAdultAge} from '../lib/live/admission-error.mjs'
 test('only a canonical closed session error reports expiry',()=>{
  assert.equal(classify({message:'live_session_closed'}).status,410)
  for(const message of ['live_not_authorized','live_learner_required','live_waiting_denied','live_waiting_closed','live_guardian_required','network error']){
@@ -32,9 +32,36 @@ test('age confirmation is an explicit self-scoped step, not automatic or a secon
  const page=readFileSync(new URL('../app/onlineteacherv3/join/page.tsx',import.meta.url),'utf8')
  const api=readFileSync(new URL('../app/api/onlineteacherv3/discovery/route.ts',import.meta.url),'utf8')
  assert.match(page,/vibe_live_learning_age[\s\S]+p_confirm:false/)
- assert.match(page,/formData.get\('adult'\)==='yes'/)
- assert.match(page,/name="adult" value="yes" required/)
+ assert.match(page,/const confirmAge=async/ )
+ assert.match(page,/confirmClassroomAdultAge\(formData,expectedUserId,identityClient\)/)
+ assert.match(page,/if\(failure!==null\)return failure/)
+ const form=readFileSync(new URL('../app/onlineteacherv3/join/AgeConfirmationForm.tsx',import.meta.url),'utf8')
+ assert.match(form,/name="adult" value="yes" required/)
  assert.match(page,/redirect\(classroomJoinHref\(selectedRoom\)\)/)
  assert.match(api,/vibe_live_learning_age[\s\S]+p_confirm:false/)
  assert.doesNotMatch(api,/p_confirm:true/)
+})
+
+
+test('age action checks explicit attestation, current account, and successful RPC',async()=>{
+ const valid=new FormData();valid.set('adult','yes')
+ const missing=new FormData()
+ const duplicate=new FormData();duplicate.append('adult','yes');duplicate.append('adult','no')
+ let calls=0
+ const client=(userId='account-a',data='eligible',error=null)=>async()=>({
+  auth:{getUser:async()=>({data:{user:userId?{id:userId}:null},error:null})},
+  rpc:async(name,args)=>{calls++;assert.equal(name,'vibe_live_learning_age');assert.deepEqual(args,{p_confirm:true});return {data,error}}
+ })
+ for(const invalid of [missing,duplicate])assert.match(await confirmClassroomAdultAge(invalid,'account-a',client()),/Confirm that/)
+ assert.equal(calls,0)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',client('account-b')),/sign-in has changed/)
+ assert.equal(calls,0)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',client(null)),/sign-in has changed/)
+ assert.equal(calls,0)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',client('account-a','blocked')),/not eligible/)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',client('account-a','confirm')),/try again/i)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',client('account-a',null,{message:'secret'})),/try again/i)
+ assert.equal(await confirmClassroomAdultAge(valid,'account-a',client()),null)
+ assert.equal(calls,4)
+ assert.match(await confirmClassroomAdultAge(valid,'account-a',async()=>{throw Error('secret')}),/try again/i)
 })

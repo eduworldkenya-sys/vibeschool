@@ -3,7 +3,8 @@ import LiveClassroom from '@/components/live-classroom/LiveClassroom'
 import { identityClient } from '@/lib/identity/server'
 import { resolveRoomQuery } from '@/lib/live/v3-join-route.mjs'
 import JoinPanel from './JoinPanel'
-import { classroomAdmissionError } from '@/lib/live/admission-error.mjs'
+import AgeConfirmationForm from './AgeConfirmationForm'
+import { classroomAdmissionError, confirmClassroomAdultAge } from '@/lib/live/admission-error.mjs'
 import { redirect } from 'next/navigation'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 
@@ -29,22 +30,17 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   if(age.data==='blocked')return <JoinPanel room={room} signedIn initialError="This classroom pilot is for adults aged 18 and over. Your current account is not eligible to join."/>
   if(age.data==='confirm'){
     const selectedRoom=room
-    async function confirmAge(formData:FormData){
+    const expectedUserId=user.id
+    const confirmAge=async(formData:FormData):Promise<string|null>=>{
       'use server'
-      if(formData.get('adult')==='yes'){
-        const db=await identityClient()
-        const {data:{user:currentUser}}=await db.auth.getUser()
-        if(currentUser)await db.rpc('vibe_live_learning_age',{p_confirm:true})
-      }
+      const failure=await confirmClassroomAdultAge(formData,expectedUserId,identityClient)
+      if(failure!==null)return failure
       redirect(classroomJoinHref(selectedRoom))
     }
     return <main style={{maxWidth:480,margin:'3rem auto',padding:24}}>
       <h1>Join VibeClass</h1>
       <p>VibeSchool's live classroom pilot is for adults aged 18 and over. Confirm your age once to continue with your existing Google account.</p>
-      <form action={confirmAge}>
-        <label><input type="checkbox" name="adult" value="yes" required/> I am 18 years old or older.</label>
-        <p><button type="submit">Confirm and continue</button></p>
-      </form>
+      <AgeConfirmationForm confirmAge={confirmAge}/>
       <Link href="/vibeclass/join">Back to classrooms</Link>
     </main>
   }

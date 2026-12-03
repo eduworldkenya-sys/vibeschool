@@ -31,7 +31,8 @@
       "scripts/live-classroom-test-fixture.mjs",
       "scripts/test-live-universal-viber.mjs",
       "supabase/migrations/20261203164701_v3_adult_learning_admission.sql",
-      "scripts/test-v3-universal-viber-db.mjs"
+      "scripts/test-v3-universal-viber-db.mjs",
+      "app/onlineteacherv3/join/AgeConfirmationForm.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -39,6 +40,7 @@
       ".github/workflows/live-classroom-pilot.yml",
       ".github/workflows/v3-liveclass-invite.yml",
       "app/api/onlineteacherv3/discovery/route.ts",
+      "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
       "app/onlineteacherv3/join/page.tsx",
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
@@ -377,7 +379,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T16:34:19.259Z",
-  "updatedAt": "2026-12-03T16:49:26.496Z",
+  "updatedAt": "2026-12-03T17:03:01.870Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203163419-a50e8f.ndjson",
   "activation": {
     "runtime": false,
@@ -386,5 +388,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0e3ee14827f8ca6c3f032ae905ee5e942492349432b924707338c2403239f0a1"
+  "lastJournalHash": "5148de61268e6c35c6f3910b7236626ab262245b3f9962a484a02b9218276138"
 }
