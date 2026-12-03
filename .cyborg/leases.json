@@ -789,5 +789,16 @@
         "previousRevision": "712a0bc130fb19b15d6667d0c0540d3c5f8249eb707ab5703ae685e83c0defa7"
       }
     ]
+  },
+  {
+    "missionId": "CYBORG-20261203103930-489e4b",
+    "runId": "c7ec5c94-8c85-4f32-8738-58b4bac3e10d",
+    "paths": [
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-03T10:39:30.694Z",
+    "releasedAt": null
   }
 ]
