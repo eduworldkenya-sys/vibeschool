@@ -71,8 +71,8 @@ export async function GET(req: NextRequest) {
   const next = safeInternalPath(searchParams.get('next'))
   const requestedRole = safeRequestedRole(searchParams.get('role'))
   // Standalone VibeClass reuses authentication without granting a school role.
-  const onlineDestination = publicV3Destination(next, normalizeJoinDestination) ??
-    (!requestedRole && !next ? V3_PUBLIC_HOME : null)
+  const onlineDestination = next === '/onlineteacherv3' ? next :
+    (publicV3Destination(next, normalizeJoinDestination) ?? (!requestedRole && !next ? V3_PUBLIC_HOME : null))
   const intent = safeIntent(searchParams.get('intent'))
   const flowId = safeFlowId(searchParams.get('flow'))
   const pendingCookies: PendingCookie[] = []
