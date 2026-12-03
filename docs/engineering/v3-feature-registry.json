@@ -560,16 +560,6 @@
   ],
   "knownDefects": [
     {
-      "id": "V3-UNIVERSAL-ADMISSION",
-      "priority": "P0",
-      "feature": "v3.identity.universal",
-      "issue": 2319,
-      "status": "FAIL",
-      "scope": "DISPOSABLE_CANONICAL_SQL_FIXTURE",
-      "evidence": "Adult profile-only and Teacher-as-Viber wait_request rejected: live_not_authorized. Legacy adult positive control succeeds.",
-      "test": "scripts/test-v3-universal-viber-db.mjs"
-    },
-    {
       "id": "V3-GUEST-DESKTOP-NAV",
       "priority": "P1",
       "feature": "v3.guest.entry",
@@ -577,6 +567,26 @@
       "status": "FAIL",
       "scope": "LOCAL_BOUND_SHELL_READ_ONLY_FIXTURE",
       "evidence": "GitHub run 46987223949: desktop guest.zone click intercepted by pro-hero; 27/28 cases passed.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
+    },
+    {
+      "id": "V3-LIVE-POD-LOCAL-ONLY",
+      "priority": "P1",
+      "feature": "v3.community.pods",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "SOURCE_INSPECTION_AND_CONTAINMENT",
+      "evidence": "Live Pod creation only rehearses locally. Creation disabled pending canonical backend persistence; existing drafts retained.",
+      "test": "scripts/test-v3-product-acceptance-browser.mjs"
+    },
+    {
+      "id": "V3-EPISODE-LOCAL-ONLY",
+      "priority": "P1",
+      "feature": "v3.community.pods",
+      "issue": 2322,
+      "status": "FAIL",
+      "scope": "SOURCE_INSPECTION_AND_CONTAINMENT",
+      "evidence": "Episode publication uses local storage only. Creation disabled pending canonical backend persistence; existing drafts retained.",
       "test": "scripts/test-v3-product-acceptance-browser.mjs"
     }
   ]
