@@ -616,6 +616,7 @@
     "missionId": "CYBORG-20261202223443-9bbf47",
     "runId": "3fda8c9d-ad6b-491d-a229-8eae1e92b431",
     "paths": [
+      ".github/workflows/v3-communication-acceptance.yml",
       "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
       "docs/engineering/VIBEASSURANCE.md",
       "docs/engineering/onlineteacherv3-p0-completion-register.md",
@@ -671,7 +672,8 @@
       "scripts/test-v3-join-route.mjs"
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T10:32:30.954Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202220530-c60c24",
@@ -737,6 +739,30 @@
     "releasedAt": null
   },
   {
+    "missionId": "CYBORG-20261203103930-489e4b",
+    "runId": "c7ec5c94-8c85-4f32-8738-58b4bac3e10d",
+    "paths": [
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-03T10:39:30.694Z",
+    "releasedAt": "2026-12-03T11:04:19.738Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203091741-3b2965",
+    "runId": "5c359e43-8af7-418a-8966-150fbdd09e36",
+    "paths": [
+      "docs/engineering/v3-control-connections.json",
+      "docs/engineering/v3-control-evidence",
+      "scripts/audit-v3-control-connections.mjs",
+      "scripts/test-v3-control-connections.mjs"
+    ],
+    "acquiredAt": "2026-12-03T09:18:13.955Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261202192333-118279",
     "runId": "54f70d0f-64ad-45ce-a28b-45a86c2cffe0",
     "paths": [
@@ -768,17 +794,6 @@
       "supabase/migrations/20261202201341_v3_private_resource_quota.sql"
     ],
     "acquiredAt": "2026-12-02T19:24:17.384Z",
-    "releasedAt": null
-  },
-  {
-    "missionId": "CYBORG-20261203103930-489e4b",
-    "runId": "c7ec5c94-8c85-4f32-8738-58b4bac3e10d",
-    "paths": [
-      "app/api/onlineteacherv3/discovery/route.ts",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
-      "scripts/test-v3-discovery-shell.mjs"
-    ],
-    "acquiredAt": "2026-12-03T10:39:30.694Z",
     "releasedAt": null
   }
 ]
