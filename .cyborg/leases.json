@@ -626,5 +626,15 @@
     ],
     "acquiredAt": "2026-12-02T22:35:05.986Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261202194321-afc435",
+    "runId": "5f578f05-66ca-4042-8c17-9113ea14eaf1",
+    "paths": [
+      "supabase/migrations/20261202194407_notification_recipient_integrity.sql",
+      "supabase/tests/notification_recipient_integrity_test.sql"
+    ],
+    "acquiredAt": "2026-12-02T19:44:18.374Z",
+    "releasedAt": null
   }
 ]
