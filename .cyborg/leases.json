@@ -806,6 +806,7 @@
       "lib/onlineteacherv3/publishing-shell-binding.js",
       "lib/vibe-intelligence/creatorAnalytics.ts",
       "scripts/test-v3-creator-analytics.mjs",
+      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-publishing-shell.mjs",
       "supabase/migrations/20261202202000_v3_creator_analytics.sql"
     ],
