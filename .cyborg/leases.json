@@ -1139,13 +1139,27 @@
     "releasedAt": null
   },
   {
+    "missionId": "CYBORG-20261203190142-906cc7",
+    "runId": "bb48f912-bf3d-49a7-a2c5-9a9f9068bc9c",
+    "paths": [
+      ".github/workflows/vibemesh-reliability.yml",
+      "components/live-classroom/MeshLiveVoice.tsx",
+      "lib/live/mesh-ice-lifecycle.d.mts",
+      "lib/live/mesh-ice-lifecycle.mjs",
+      "lib/live/mesh-ice-lifecycle.test.mjs",
+      "scripts/test-live-mesh-browser.mjs"
+    ],
+    "acquiredAt": "2026-12-03T20:33:34.981Z",
+    "releasedAt": null
+  },
+  {
     "missionId": "CYBORG-20261203203836-0dc9fd",
     "runId": "17951ad7-70c6-46a7-b218-7552e94c5b5b",
     "paths": [
       "lib/onlineteacherv3/creator-shell-binding.js",
       "scripts/test-v3-creator-tools.mjs"
     ],
-    "acquiredAt": "2026-12-03T20:38:36.906Z",
+    "acquiredAt": "2026-12-03T20:47:41.886Z",
     "releasedAt": null
   }
 ]
