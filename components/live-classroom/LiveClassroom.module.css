@@ -1011,3 +1011,18 @@
     margin:0 auto;
   }
 }
+
+/* Portrait continuity: keep the canonical stage and tool controls usable without rotation. */
+@media(max-width:600px) and (orientation:portrait){
+ .immersive,.live,.studioPage,.teachingLibrary,.studioSection,.studioCanvasArea,.presentationCanvas,.presentedBoard,.presentedBoardViewer{min-width:0;max-width:100%;box-sizing:border-box}
+ .liveTop,.studioHeader,.studioFooter,.dock{flex-wrap:wrap;gap:6px;height:auto}
+ .liveTop h1,.studioHeader h1{min-width:0;overflow-wrap:anywhere}
+ .presentationCanvas,.presentationCanvas[data-learner-view=true]{width:100%;max-width:100%;min-height:0;aspect-ratio:16/9}
+ .presentationCanvas[data-layout=portrait]{aspect-ratio:3/4}
+ .presentedBoard,.presentedBoardViewer{min-height:220px;overflow:auto}
+ .learnerTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .learnerTools button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .studioTabs,.studioHomeNav{max-width:100%;overflow-x:auto}
+ .studioPage textarea,.live textarea,.immersive textarea,.studioPage input,.live input{min-width:0;max-width:100%;box-sizing:border-box}
+ .viberActivityHistory li{overflow-wrap:anywhere}
+}
