@@ -61,53 +61,14 @@
       "scripts/test-v3-live-invite.mjs",
       ".github/workflows/v3-product-acceptance.yml",
       "components/live-classroom/LiveClassroom.tsx",
-      "scripts/test-v3-universal-viber-db.mjs"
+      "scripts/test-v3-universal-viber-db.mjs",
+      ".github/workflows/public-browser-gate.yml",
+      "next.config.js",
+      "scripts/test-v3-runtime-packaging.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/live-classroom-pilot.yml",
-      ".github/workflows/v3-liveclass-invite.yml",
-      ".github/workflows/v3-person-identity.yml",
-      ".github/workflows/v3-product-acceptance.yml",
-      "app/api/onlineteacherv3/account/route.ts",
-      "app/api/onlineteacherv3/opportunities/route.ts",
-      "app/auth/callback/route.ts",
-      "app/onlineteacherv1/join/page.tsx",
-      "app/onlineteacherv3/account.ts",
-      "app/onlineteacherv3/join",
-      "components/live-classroom/LiveClassroom.tsx",
-      "components/live-classroom/VibeClassAccountMenu.tsx",
-      "components/vibetutor/OnlineLiveDiscovery.ts",
-      "components/vibetutor/OnlineMarketplace.tsx",
-      "components/vibetutor/OnlineUpcomingClasses.tsx",
-      "docs/engineering/V3_PERSON_IDENTITY_INCIDENT.md",
-      "docs/product/VIBER.md",
-      "lib/live/v3-join-route.d.mts",
-      "lib/live/v3-join-route.mjs",
-      "lib/onlineteacherv3/creator-shell-binding.js",
-      "lib/onlineteacherv3/creator-shell-source.ts",
-      "lib/onlineteacherv3/discovery-shell-binding.js",
-      "lib/onlineteacherv3/scheduling-shell-binding.js",
-      "scripts/live-classroom-test-fixture.mjs",
-      "scripts/sql/pro_vibecommunities_authorization.sql",
-      "scripts/sql/pro_vibepods_authorization.sql",
-      "scripts/test-live-universal-viber.mjs",
-      "scripts/test-onlineteacherv3-account.mjs",
-      "scripts/test-signup-role-integrity.mjs",
-      "scripts/test-v3-canonical-identity-db.mjs",
-      "scripts/test-v3-discovery-shell.mjs",
-      "scripts/test-v3-join-route.mjs",
-      "scripts/test-v3-live-invite.mjs",
-      "scripts/test-v3-opportunity-identity-recovery.mjs",
-      "scripts/test-v3-universal-viber-db.mjs",
-      "scripts/test-vibechat-classroom-authority.mjs",
-      "scripts/test-vibeclass-universal-account-contract.mjs",
-      "scripts/test-vibetutor-online-live-discovery.mjs",
-      "scripts/test-vibezone-opportunities.mjs",
-      "supabase/migrations/20261202224147_live_universal_viber_admission.sql",
-      "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -423,15 +384,33 @@
     }
   ],
   "evidence": [],
-  "contradictions": [],
+  "contradictions": [
+    {
+      "id": "78899d2e-d8f1-4397-8d5f-78162f821a68",
+      "createdAt": "2026-12-03T00:45:06.157Z",
+      "resolvedAt": null,
+      "claimA": "PR #2321 passed 49/49 CI checks",
+      "claimB": "Actual deployed V3 route returns HTTP 503; built function trace omits canonical invitation module required by readFileSync",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/issues/2319#issuecomment-7363456161",
+      "headSha": "fbb6a6f7c7960301237b62820cba95be66836b90"
+    }
+  ],
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
-  "attempts": {},
-  "state": "MISSION",
+  "attempts": {
+    "production-v3-503-untraced-canonical-invitation-source": {
+      "count": 1,
+      "strategies": [
+        "narrow_repair"
+      ],
+      "strategy": "narrow_repair"
+    }
+  },
+  "state": "INVESTIGATE",
   "learningClosure": false,
   "createdAt": "2026-12-02T22:05:30.219Z",
-  "updatedAt": "2026-12-03T00:01:41.849Z",
+  "updatedAt": "2026-12-03T06:31:51.445Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202220530-c60c24.ndjson",
   "activation": {
     "runtime": false,
@@ -440,5 +419,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "9d45a0012d176a5a29029d5eac2ba591febfaffaa139461f384ce1ce199deec6"
+  "lastJournalHash": "ead5c14c373301271d18b179e4efdc907ae9541a8eb66e237e96918387409bac"
 }

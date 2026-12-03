@@ -654,14 +654,21 @@
     "missionId": "CYBORG-20261202213003-845d5d",
     "runId": "2948f9c7-b929-4b46-afcd-10e1c52069b2",
     "paths": [
+      ".github/workflows/v3-exclusive-routing.yml",
+      "app/auth/callback/route.ts",
+      "app/onlineteacherv3/route.ts",
       "app/page.tsx",
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
+      "lib/auth-routing.ts",
       "middleware.ts",
       "scripts/test-entry-contract.mjs",
       "scripts/test-public-browser.mjs",
       "scripts/test-public-sandbox.mjs",
-      "scripts/test-public-trust-contract.py"
+      "scripts/test-public-trust-contract.py",
+      "scripts/test-signup-role-integrity.mjs",
+      "scripts/test-v3-exclusive-routing.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "acquiredAt": "2026-12-02T21:30:47.469Z",
     "releasedAt": null
@@ -671,6 +678,7 @@
     "runId": "7413ac34-08ea-47ea-b4f3-f3eb5d097fee",
     "paths": [
       ".github/workflows/live-classroom-pilot.yml",
+      ".github/workflows/public-browser-gate.yml",
       ".github/workflows/v3-liveclass-invite.yml",
       ".github/workflows/v3-person-identity.yml",
       ".github/workflows/v3-product-acceptance.yml",
@@ -693,6 +701,7 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/discovery-shell-binding.js",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "next.config.js",
       "scripts/live-classroom-test-fixture.mjs",
       "scripts/sql/pro_vibecommunities_authorization.sql",
       "scripts/sql/pro_vibepods_authorization.sql",
@@ -704,6 +713,7 @@
       "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-live-invite.mjs",
       "scripts/test-v3-opportunity-identity-recovery.mjs",
+      "scripts/test-v3-runtime-packaging.mjs",
       "scripts/test-v3-universal-viber-db.mjs",
       "scripts/test-vibechat-classroom-authority.mjs",
       "scripts/test-vibeclass-universal-account-contract.mjs",
@@ -713,7 +723,8 @@
       "supabase/migrations/20261202225140_v3_provider_independent_opportunity_identity.sql"
     ],
     "acquiredAt": "2026-12-02T22:05:30.536Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-03T06:31:51.442Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261202194321-afc435",

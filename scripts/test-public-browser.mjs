@@ -106,6 +106,13 @@ try {
   const rootRedirect = await context.request.get(base+'/',{maxRedirects:0})
   const location = rootRedirect.headers().location
   if (rootRedirect.status() !== 307 || !location || new URL(location,base).pathname !== '/onlineteacherv3') fail('root: expected temporary redirect to V3')
+  for (const path of ['/login/global','/onlineteacherv1','/onlineteacherv2']) {
+    const retired = await context.request.get(base+path,{maxRedirects:0})
+    if (retired.status() !== 307 || new URL(retired.headers().location || '/',base).pathname !== '/onlineteacherv3') fail('legacy public entry did not redirect to V3: '+path)
+  }
+  const v3Response = await context.request.get(base+'/onlineteacherv3')
+  const v3Html = await v3Response.text()
+  if (!v3Response.ok() || !v3Html.includes("case'share':{let data={title:'VibeSchool',url:'https://vibeschool.co.ke/onlineteacherv3'}") || v3Html.includes("url:'https://vibeschool.co.ke/onlineteacherv2'")) fail('served Studio Share handler is not canonical V3')
   await page.goto(base+'/',{waitUntil:'domcontentloaded'})
   if (new URL(page.url()).pathname !== '/onlineteacherv3' || !/^VibeSchool Pro/.test(await page.title())) fail('root: approved V3 experience missing')
   const perf = await page.evaluate(() => ({
@@ -119,7 +126,7 @@ try {
   await page.goto(base+'/home',{waitUntil:'domcontentloaded'})
   const publicBar = page.getByRole('navigation', { name: 'Public bottom navigation' })
   const launchLinks = await publicBar.getByRole('link').evaluateAll(links => links.map(link => link.getAttribute('href')))
-  if (launchLinks.join(',') !== '/onlineteacherv3,/login') fail('public navigation must show V3 and sign-in')
+  if (launchLinks.join(',') !== '/onlineteacherv3,/onlineteacherv3') fail('public navigation must show V3 and sign-in')
   if (await page.locator('header').getByRole('link', {name:'VibeSchool home'}).getAttribute('href') !== '/') fail('canonical homepage link missing')
   for (const path of ['/learn','/teacher/marketplace']) {
     const response = await context.request.get(base + path)
