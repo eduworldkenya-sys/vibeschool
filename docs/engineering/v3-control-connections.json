@@ -1,0 +1,790 @@
+{
+  "schemaVersion": 1,
+  "parentRegistry": "docs/engineering/v3-feature-registry.json",
+  "ownerIssue": 2322,
+  "coverage": "PARTIAL",
+  "sourceRevision": "470eb1d3dc87d2df7615e0afc30ebfe34e947e30",
+  "productionAcceptance": "UNTESTED",
+  "productionEvidence": "docs/engineering/v3-control-evidence/guest.json",
+  "zoneTabs": [
+    "For you",
+    "Live",
+    "Upcoming",
+    "Minis",
+    "VibePods",
+    "People",
+    "Requests",
+    "Communities",
+    "Following"
+  ],
+  "createMenu": [
+    {
+      "action": "start",
+      "disabled": false
+    },
+    {
+      "action": "universal:tools",
+      "disabled": false
+    },
+    {
+      "action": "hub-new-mini",
+      "disabled": false
+    },
+    {
+      "action": "hub-start-pod",
+      "disabled": true
+    },
+    {
+      "action": "hub-new-pod",
+      "disabled": true
+    },
+    {
+      "action": "schedule-new",
+      "disabled": false
+    },
+    {
+      "action": "hub-new-request",
+      "disabled": false
+    },
+    {
+      "action": "universal:opp-new",
+      "disabled": false
+    },
+    {
+      "action": "hub-new-community",
+      "disabled": false
+    },
+    {
+      "action": "ad-manage",
+      "disabled": false
+    },
+    {
+      "action": "hub-publishing:create:ebook",
+      "disabled": false
+    },
+    {
+      "action": "hub-publishing:create:guide",
+      "disabled": false
+    },
+    {
+      "action": "hub-publishing:create:article",
+      "disabled": false
+    },
+    {
+      "action": "hub-publishing:create:video",
+      "disabled": false
+    }
+  ],
+  "coordinatedPullRequests": {
+    "2311": "Private saved-file discovery and reuse",
+    "2313": "Permanent classroom archive",
+    "2314": "Recording lifecycle and private export",
+    "2317": "Canonical creator analytics",
+    "2326": "VibeAssurance communication fixtures"
+  },
+  "controls": [
+    {
+      "action": "ad-manage",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "Ads shell / management dialog",
+      "endpoint": "/api/onlineteacherv3/ads",
+      "authority": "VibeAds",
+      "persistence": null,
+      "renderedResult": "Promotion management",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "close",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Close product dialog",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "data-u:mic",
+      "status": "LOCAL_ONLY",
+      "handler": "uAction / toggleMic / creatorGet",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "ephemeral browser capture",
+      "renderedResult": "Studio microphone and meter; no verified receiver path",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "data-u:record-toggle",
+      "status": "LOCAL_ONLY",
+      "handler": "uAction / toggleRecord",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "local download",
+      "renderedResult": "Local recording exported via browser download",
+      "ownerPr": 2314,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "data-u:share",
+      "status": "BROKEN",
+      "handler": "uAction → navigator.share or clipboard",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Shares a hard-coded V2 URL instead of the V3 entrypoint",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "data-v3-hide:*",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "chat_hide",
+      "endpoint": "/api/onlineteacherv3/studio",
+      "authority": "vibe_live_command",
+      "persistence": "Canonical classroom message moderation state",
+      "renderedResult": "Reread classroom chat and render hidden status",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "data-v3-wait:*",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "wait_decide",
+      "endpoint": "/api/onlineteacherv3/studio",
+      "authority": "vibe_live_command",
+      "persistence": "Canonical waiting request decision",
+      "renderedResult": "Refresh the waiting list after admit or decline",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "follow:*",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction legacy follow branch",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Update browser-local following state",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:auth",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction / go",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open sign-in screen",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:chat",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "go / proBridge",
+      "endpoint": "/api/vibechat/pro",
+      "authority": "VibeChat",
+      "persistence": null,
+      "renderedResult": "Open chat surface with guest gate or deployed bridge",
+      "ownerPr": 2326,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:history",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "historyPage",
+      "endpoint": "/api/onlineteacherv3/personal",
+      "authority": "vibe_live_command: past_list",
+      "persistence": "Canonical ended sessions",
+      "renderedResult": "Ended sessions the account hosted or attended",
+      "ownerPr": 2313,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:home",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction / go",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Navigate to home",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:market",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction / go",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Navigate to VibeZone",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:me",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "hubMe / publishing shell",
+      "endpoint": "/api/pro-publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Creator profile and owned publications",
+      "ownerPr": 2317,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:notifications",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "notifications / v3PersonalLoad",
+      "endpoint": "/api/onlineteacherv3/personal",
+      "authority": "notifications",
+      "persistence": "notifications",
+      "renderedResult": "Account notifications",
+      "ownerPr": 2326,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:resources",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3PersonalResourcesPage",
+      "endpoint": "/api/onlineteacherv3/personal",
+      "authority": "learning_resources",
+      "persistence": "learning_resources",
+      "renderedResult": "Account resources",
+      "ownerPr": 2311,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:saved",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "hubSaved / v3PersonalLoad",
+      "endpoint": "/api/onlineteacherv3/personal",
+      "authority": "get_saved_publications / Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Render account saved content",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "go:schedule",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "go / v3SchedRefresh",
+      "endpoint": "/api/onlineteacherv1/marketplace/schedule",
+      "authority": "vibetutor_online_schedule",
+      "persistence": "vibetutor_online_upcoming_classes",
+      "renderedResult": "Render canonical scheduled sessions",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-block:*",
+      "status": "LOCAL_ONLY",
+      "handler": "hubAction (legacy fallback)",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "browser-local",
+      "renderedResult": "Re-render after adding creator to browser-local blocked list",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-create",
+      "status": "LOCAL_ONLY",
+      "handler": "hubAction / hubCreate and publication adapter",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open Create dialog with publishing extensions",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-learn:pod-demo-*",
+      "status": "LOCAL_ONLY",
+      "handler": "proAction / toggleHub / learnTopic",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Update browser-local learned state and interest ranking",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-listen:pod-demo-*",
+      "status": "SIMULATED",
+      "handler": "proAction / podRoom",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open a simulated listener room",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-more:pods:*",
+      "status": "LOCAL_ONLY",
+      "handler": "proAction / findItem",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open the prototype Pod menu",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-new-community",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "Communities shell / create form",
+      "endpoint": "/api/onlineteacherv3/communities",
+      "authority": "pro_vibecommunities",
+      "persistence": null,
+      "renderedResult": "Community form",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-new-mini",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "v3PublicationNavigate",
+      "endpoint": "/onlineteacherv3/publishing/minis",
+      "authority": "Pro Publishing (destination)",
+      "persistence": null,
+      "renderedResult": "Canonical Mini creation page",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-new-pod",
+      "status": "DISABLED",
+      "handler": "unavailablePodAction",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Disabled Episode action",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-new-request",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "vrAction / vrForm",
+      "endpoint": "/api/onlineteacherv3/requests",
+      "authority": "VibeRequest moderation and request authority",
+      "persistence": null,
+      "renderedResult": "Request form",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-open:pods:*",
+      "status": "LOCAL_ONLY",
+      "handler": "openHubItem",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open sample or browser-local Pod detail",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-person:*",
+      "status": "LOCAL_ONLY",
+      "handler": "proAction / allItems",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Render the matching prototype creator and content",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-pod-admit",
+      "status": "SIMULATED",
+      "handler": "proAction sets guest to Demo listener",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Changes the local Pod rehearsal roster",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-pref-save",
+      "status": "LOCAL_ONLY",
+      "handler": "hubAction / ranked",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "browser-local",
+      "renderedResult": "Browser-local preferences and ranking",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-publish:pods",
+      "status": "DISABLED",
+      "handler": "unavailablePodAction",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Episode publishing is refused even if invoked directly",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-publishing:create:article",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "v3PublicationNavigate / v3PublicationCreateHref",
+      "endpoint": "/onlineteacherv3/publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical publishing destination for article",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-publishing:create:ebook",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "v3PublicationNavigate / v3PublicationCreateHref",
+      "endpoint": "/onlineteacherv3/publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical publishing destination for ebook",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-publishing:create:guide",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "v3PublicationNavigate / v3PublicationCreateHref",
+      "endpoint": "/onlineteacherv3/publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical publishing destination for guide",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-publishing:create:video",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "v3PublicationNavigate / v3PublicationCreateHref",
+      "endpoint": "/onlineteacherv3/publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical publishing destination for video",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-report-save:*",
+      "status": "LOCAL_ONLY",
+      "handler": "hubAction (legacy fallback)",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "browser-local",
+      "renderedResult": "Local report toast with no moderation notification",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-save:pod-demo-*",
+      "status": "LOCAL_ONLY",
+      "handler": "hubAction / toggleHub",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Toggle a browser-local Pod bookmark",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-start-pod",
+      "status": "DISABLED",
+      "handler": "unavailablePodAction",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Disabled Live Pod action",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Communities",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "vcListView",
+      "endpoint": "/api/onlineteacherv3/communities",
+      "authority": "pro_vibecommunities",
+      "persistence": null,
+      "renderedResult": "Visible communities",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Following",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3DiscoveryMarkup",
+      "endpoint": "/api/onlineteacherv3/discovery",
+      "authority": "follow graph and public publications",
+      "persistence": null,
+      "renderedResult": "Followed creators’ content",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:For you",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3DiscoveryMarkup",
+      "endpoint": "/api/pro-publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical feed items",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Live",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3DiscoveryMarkup",
+      "endpoint": "/api/onlineteacherv3/discovery",
+      "authority": "vibe_live_command: discover",
+      "persistence": null,
+      "renderedResult": "Live session rows",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Minis",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3DiscoveryMarkup",
+      "endpoint": "/api/pro-publishing",
+      "authority": "Pro Publishing",
+      "persistence": null,
+      "renderedResult": "Canonical Minis",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:People",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "peopleGrid",
+      "endpoint": "/api/onlineteacherv3/people",
+      "authority": "professional people directory",
+      "persistence": null,
+      "renderedResult": "Professional profiles",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Requests",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "vrLoad",
+      "endpoint": "/api/onlineteacherv3/requests",
+      "authority": "pro_list_viberequests",
+      "persistence": null,
+      "renderedResult": "Approved requests",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:Upcoming",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3SchedPriorZone wrapper",
+      "endpoint": "/api/onlineteacherv1/marketplace/schedule",
+      "authority": "vibetutor_online_schedule / vibetutor_online_upcoming_classes",
+      "persistence": "vibetutor_online_upcoming_classes",
+      "renderedResult": "Scheduled session rows",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "hub-zone:VibePods",
+      "status": "LOCAL_ONLY",
+      "handler": "hubZone / allItems; does not load the podcasts route",
+      "endpoint": null,
+      "authority": null,
+      "persistence": "browser-local",
+      "renderedResult": "Local and sample Pods",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "id:finishActivity",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "activity_end",
+      "endpoint": "/api/onlineteacherv3/studio",
+      "authority": "vibe_live_command",
+      "persistence": "Canonical live activity state",
+      "renderedResult": "Refresh final activity results",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "id:globalSearch",
+      "status": "LOCAL_ONLY",
+      "handler": "Search input / proSearch",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Edit search query",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "id:proSearch",
+      "status": "LOCAL_ONLY",
+      "handler": "Submit listener / hub search",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Navigate to VibeZone and apply the query",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "id:productDialog",
+      "status": "LOCAL_ONLY",
+      "handler": "Native dialog / delegated handlers",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Modal surface with focus and close behavior",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "join-code",
+      "status": "LOCAL_ONLY",
+      "handler": "doAction",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Open join-by-code form",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "open-studio",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "materials_list / materials_get / materials_save",
+      "endpoint": "/api/onlineteacherv3/studio",
+      "authority": "teacher materials commands",
+      "persistence": "Canonical teacher materials",
+      "renderedResult": "Load the teacher lesson editor; saving is a distinct action",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "personal-save-settings",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "v3PersonalPost",
+      "endpoint": "/api/onlineteacherv3/personal",
+      "authority": "profiles.account_preferences",
+      "persistence": "profiles.account_preferences",
+      "renderedResult": "Updated theme and language preferences",
+      "ownerPr": 2326,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "schedule-new",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "Scheduling shell / dialog",
+      "endpoint": "/api/onlineteacherv1/marketplace/schedule",
+      "authority": "vibetutor_online_schedule / vibetutor_online_upcoming_classes",
+      "persistence": "vibetutor_online_upcoming_classes",
+      "renderedResult": "Schedule form",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "start",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "doAction opens form; beginLive submits v3LiveCall(start)",
+      "endpoint": "/api/onlineteacherv3/studio",
+      "authority": "vibe_live_command",
+      "persistence": "Canonical live session row",
+      "renderedResult": "Classroom start flow",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "universal:opp-new",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "universalAction / Opportunity form",
+      "endpoint": "/api/onlineteacherv3/opportunities",
+      "authority": "VibeZone Opportunities",
+      "persistence": null,
+      "renderedResult": "Opportunity form",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "universal:opportunities",
+      "status": "CONNECTED_UNVERIFIED",
+      "handler": "doAction / refreshOpportunities",
+      "endpoint": "/api/onlineteacherv3/opportunities",
+      "authority": "vibezone_list_opportunities",
+      "persistence": null,
+      "renderedResult": "Render available opportunities",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    },
+    {
+      "action": "universal:tools",
+      "status": "PARTIALLY_CONNECTED",
+      "handler": "uOpen",
+      "endpoint": null,
+      "authority": null,
+      "persistence": null,
+      "renderedResult": "Studio toolbar and browser-local tools",
+      "ownerPr": null,
+      "evidenceLevel": "SOURCE_INSPECTION"
+    }
+  ],
+  "gaps": [
+    "Authenticate with disposable canonical test identities and traverse the role, error, mobile, dialog, conditional and gated states.",
+    "Map every observed control and event handler, including descendant forms, to a verified stable key.",
+    "Bind Playwright writes to the real API and disposable database, assert canonical rows, reload and read in a second authenticated context.",
+    "Verify actual VibeMesh audio delivery, durable recording storage, and classroom lifecycle controls.",
+    "Confirm creator analytics render from the owned candidate; main has an API but its existence supplies no UI credit.",
+    "Verify the legacy moderation, hide creator and feed preference surfaces with fixture content and canonical authority."
+  ],
+  "inventoryCommand": "node --experimental-strip-types scripts/audit-v3-control-connections.mjs",
+  "validationCommand": "node scripts/test-v3-control-connections.mjs",
+  "adapterSources": [
+    "app/onlineteacherv3/route.ts",
+    "lib/onlineteacherv3/creator-shell-source.ts",
+    "lib/onlineteacherv3/communities-shell-source.ts",
+    "lib/onlineteacherv3/scheduling-shell-source.ts",
+    "lib/onlineteacherv3/discovery-shell-source.ts",
+    "lib/onlineteacherv3/personal-shell-source.ts",
+    "lib/onlineteacherv3/adult-verification-shell-source.ts"
+  ],
+  "productionDeployment": {
+    "githubDeploymentId": 8248422544,
+    "reportedRevision": "470eb1d3dc87d2df7615e0afc30ebfe34e947e30",
+    "guestComposition": "byte-for-byte comparison against the local production composition"
+  },
+  "fixtureEvidence": [
+    {
+      "artifact": "docs/engineering/v3-control-evidence/universal-admission.json",
+      "command": "node scripts/test-v3-universal-viber-db.mjs",
+      "scope": "Disposable canonical SQL admission cases only"
+    },
+    {
+      "artifact": "docs/engineering/v3-control-evidence/communication.txt",
+      "command": "TEST_V3_BROWSER=1 node scripts/test-v3-communication-db.mjs",
+      "scope": "Two Chromium contexts and canonical SQL through fixture auth/realtime; no production or whole-shell authentication proof"
+    }
+  ],
+  "coordinatedPullRequestHeads": {
+    "2311": "23efda51079962cb0d459ace9ded3001e39767a4",
+    "2313": "664c31213da775b3af9609c56ec266065e5d8c50",
+    "2314": "80b1736b00201cb6827cbff764087367aa8af5fb",
+    "2317": "3bba6b9f1ab6f87af9a7c7ceb4f74273d18ffcfe",
+    "2326": "da2dd321b031d05c62374a8fb2bdfa8984764791"
+  }
+}
