@@ -141,9 +141,18 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   const requests = []
   let completeRequest, failRequest
   const failures = []
+  let now = 1000
+  let timerId = 0
+  const timers = new Map()
   const context = {
     showProgram() {}, studioMode: 'live', view: 'program', programCue: 'pointer',
     v3RoomId: () => 'room', v3CuePrompt: 'prompt', v3CueBusy: false, v3CueAt: 0,
+    session: { paused: false }, programBlank: false,
+    Date: { now: () => now },
+    setTimeout(callback, delay) {
+      timers.set(++timerId, { callback, delay })
+      return timerId
+    },
     $: id => id === 'programStage' ? host : cue,
     uStatus: message => failures.push(message),
     v3LiveCall(action, payload) {
@@ -166,13 +175,26 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   completeRequest()
   await first
   assert.equal(styles.get('--px'), '75%', 'A late acknowledgement cannot move the local cue backward')
+  assert.equal(timers.size, 1)
+  await host.onpointermove({ clientX: 370, clientY: 185 })
+  assert.equal(timers.size, 1)
+  const [id, next] = timers.entries().next().value
+  assert.equal(next.delay, 250)
+  timers.delete(id)
+  now += next.delay
+  const dispatch = next.callback()
+  assert.equal(requests.length, 2)
+  assert.equal(requests[1].x, 800)
+  assert.equal(requests[1].y, 800)
+  completeRequest()
+  await dispatch
 
   context.programCue = 'spotlight'
   context.v3CuePrompt = null
   await host.onpointermove({ clientX: 650, clientY: -25 })
   assert.equal(styles.get('--px'), '100%')
   assert.equal(styles.get('--py'), '0%')
-  assert.equal(requests.length, 1, 'A missing prompt suppresses the remote update')
+  assert.equal(requests.length, 2, 'A missing prompt suppresses the remote update')
 
   context.v3CuePrompt = 'prompt'
   context.v3CueAt = 0
@@ -183,4 +205,12 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.equal(context.programCue, 'spotlight')
   assert.equal(styles.get('--px'), '50%')
   assert.equal(styles.get('--py'), '50%')
+
+  await host.onpointermove({ clientX: 330, clientY: 165 })
+  const [expiredId, expired] = timers.entries().next().value
+  timers.delete(expiredId)
+  now += expired.delay
+  context.session.paused = true
+  await expired.callback()
+  assert.equal(requests.length, 3, 'Pausing discards a queued position')
 })
