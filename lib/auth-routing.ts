@@ -81,3 +81,13 @@ export function publicV3Destination(
   }
   return legacy ? V3_PUBLIC_HOME : null
 }
+
+// Normalize the approved Studio Share handler during trusted shell composition.
+// Leave the approved HTML, all other actions, and classroom invitation IDs intact.
+export function bindV3PublicShare(source: string): string {
+  const legacy = "case'share':{let data={title:'VibeSchool',url:'https://vibeschool.co.ke/onlineteacherv2'}"
+  const canonical = "case'share':{let data={title:'VibeSchool',url:'https://vibeschool.co.ke/onlineteacherv3'}"
+  if (source.includes(canonical) && !source.includes(legacy)) return source
+  if (source.split(legacy).length !== 2) throw Error('Unexpected V3 Studio share anchor')
+  return source.replace(legacy, canonical)
+}

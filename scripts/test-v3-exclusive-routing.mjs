@@ -62,3 +62,24 @@ for(const role of [null,'teacher','student','parent','unaffiliated']) {
   assert.equal(authCalls,0)
 }
 console.log('V3 exclusive public routing and role-isolation fixtures passed.')
+
+const approved = readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
+const composed = routing.bindV3PublicShare(approved)
+const legacyShare = "url:'https://vibeschool.co.ke/onlineteacherv2'"
+const canonicalShare = "url:'https://vibeschool.co.ke/onlineteacherv3'"
+assert.ok(approved.includes(legacyShare))
+assert.equal(composed,approved.replace(legacyShare,canonicalShare))
+assert.equal(routing.bindV3PublicShare(composed),composed)
+assert.ok(readFileSync('app/onlineteacherv3/route.ts','utf8').includes('bindV3CreatorShell(bindV3PublicShare(source))'))
+assert.throws(()=>routing.bindV3PublicShare('missing share handler'),/Unexpected V3 Studio share anchor/)
+// Execute the actual transformed share case with native and clipboard fixtures.
+const shareCase = composed.match(/case'share':\{let data=\{title:'VibeSchool',url:'[^']+'\};try\{if\(navigator.share\).*?break\}/)?.[0]
+assert.ok(shareCase)
+for (const mode of ['native','clipboard','fallback']) {
+  let actual
+  const navigator = mode==='native'?{share:async data=>{actual=data.url}}:
+    {clipboard:{writeText:async url=>{if(mode==='fallback')throw Error('blocked');actual=url}}}
+  await runInNewContext('(async()=>{switch("share"){'+shareCase+'}})()',{navigator,uStatus:value=>{if(mode==='fallback')actual=value}})
+  assert.equal(actual,'https://vibeschool.co.ke/onlineteacherv3')
+}
+console.log('Studio native share, clipboard and failure fallback emit canonical V3 URL; approved HTML unchanged.')

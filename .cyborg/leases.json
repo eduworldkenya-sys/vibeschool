@@ -656,6 +656,7 @@
     "paths": [
       ".github/workflows/v3-exclusive-routing.yml",
       "app/auth/callback/route.ts",
+      "app/onlineteacherv3/route.ts",
       "app/page.tsx",
       "components/public/PublicBottomNav.tsx",
       "components/public/PublicHeader.tsx",
