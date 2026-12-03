@@ -922,5 +922,30 @@
     ],
     "acquiredAt": "2026-12-03T14:07:27.524Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261203143802-5b8666",
+    "runId": "fb76bb66-1f77-43ee-a8bd-beac1e68a5e9",
+    "paths": [
+      ".github/workflows/v3-communication-acceptance.yml",
+      "scripts/test-v3-communication-browser.mjs",
+      "scripts/test-v3-communication-db.mjs"
+    ],
+    "acquiredAt": "2026-12-03T14:38:24.122Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-03T14:38:45.761Z",
+        "previousPaths": [
+          "scripts/test-v3-communication-browser.mjs",
+          "scripts/test-v3-communication-db.mjs"
+        ],
+        "paths": [
+          "scripts/test-v3-communication-browser.mjs",
+          "scripts/test-v3-communication-db.mjs"
+        ],
+        "previousRevision": "b97e815bf32552e107f095d5971127782944f3e06911385434bd4ab561c862ce"
+      }
+    ]
   }
 ]
