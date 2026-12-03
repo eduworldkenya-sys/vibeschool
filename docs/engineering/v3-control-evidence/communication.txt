@@ -1,0 +1,2 @@
+PASS: two Chromium contexts, original HTML/CSP, canonical database send/receive/unread/history, private typing, offline queue/reconnect, actual browser file upload/download and notification preference. Fixture auth/realtime transport; no production Google or Web Push claim.
+PASS: canonical database global search, new conversation, separate authenticated subjects, idempotent send, unread, history, receipt, school isolation, child and blocked access; immutable attachments, private file RLS, replay and blocked access

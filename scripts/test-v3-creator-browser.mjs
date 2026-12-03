@@ -16,7 +16,40 @@ const bundle=await build({
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
-    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={auth:{getUser:async()=>({data:{user:{id:'00000000-0000-4000-8000-000000000003'}}})},storage:{from:bucket=>({upload:async()=>({error:{message:'Already exists'}}),download:async path=>{if(bucket!=='vibe-live-studio-private'||path!=='00000000-0000-4000-8000-000000000003/"+preparedHash+".png')return {error:{message:'Unauthorized'}};return {data:new Blob([Uint8Array.from(atob('"+preparedPng+"'),c=>c.charCodeAt(0))],{type:'image/png'})}}})}};"}))
+    // The isolated browser authority models the existing immutable PNG and the
+    // same owner-bound quota/register handshake as the resource API. It cannot
+    // acknowledge a wrong account, unknown digest, or registration before readback.
+    b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>} ":`
+      const owner='00000000-0000-4000-8000-000000000003';
+      const hash=${JSON.stringify(preparedHash)}, png=${JSON.stringify(preparedPng)};
+      const size=atob(png).length, cap=67108864, objectPath=owner+'/'+hash+'.png';
+      const denied=()=>({error:{message:'Unauthorized fixture resource operation'}});
+      let reserved=false, verified=false, registered=false;
+      window.__v3ResourceFixtureEvents=[];
+      export const supabase={
+        auth:{getUser:async()=>({data:{user:{id:owner}}})},
+        rpc:async(name,{p_action,p_payload:p}={})=>{
+          if(!p||p.expectedOwner!==owner||p.hash!==hash||p.mime!=='image/png')return denied();
+          if(name==='viberesource_quota_command'&&p_action==='reserve'&&p.byteSize===size){
+            reserved=true;verified=false;registered=false;
+            window.__v3ResourceFixtureEvents.push('reserve');
+            return {data:{ok:true,alreadyStored:true,quotaBytes:cap,usedBytes:size,reservedBytes:0,availableBytes:cap-size}};
+          }
+          if(name==='viberesource_library_command'&&p_action==='register'&&reserved&&verified&&p.name==='prepared.png'){
+            registered=true;window.__v3ResourceFixtureEvents.push('register');
+            return {data:{ok:true,id:'00000000-0000-4000-8000-000000000004',hash,mime:'image/png',filename:p.name,originalFilename:p.name,folder:'',archivedAt:null}};
+          }
+          return denied();
+        },
+        storage:{from:bucket=>({
+          upload:async()=>({error:{message:'Existing immutable object must not be uploaded again'}}),
+          download:async path=>{
+            if(bucket!=='vibe-live-studio-private'||path!==objectPath)return denied();
+            if(reserved&&!registered&&!verified){verified=true;window.__v3ResourceFixtureEvents.push('read')}
+            return {data:new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})};
+          }
+        })}
+      };`}))
   }}]
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
@@ -278,6 +311,7 @@ try{
  await frame.getByRole('button',{name:'Media',exact:true}).click()
  await frame.locator('input[type=file]').setInputFiles({name:'prepared.png',mimeType:'image/png',buffer:Buffer.from(preparedPng,'base64')})
  await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.ownerBoard?.includes('preparedImage'))
+ assert.deepEqual(await frame.locator('body').evaluate(()=>window.__v3ResourceFixtureEvents),['reserve','read','register'],'Prepared image requires quota acknowledgement, owner-bound readback and metadata registration')
  await frame.getByLabel('Slide title',{exact:true}).fill('Canonical audience slide')
  await shell.locator('#roleSwitch').click()
  await shell.locator('[data-do="universal:tools"]:visible').first().click()

@@ -39,23 +39,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/v3-exclusive-routing.yml",
-      "app/auth/callback/route.ts",
-      "app/onlineteacherv3/route.ts",
-      "app/page.tsx",
-      "components/public/PublicBottomNav.tsx",
-      "components/public/PublicHeader.tsx",
-      "lib/auth-routing.ts",
-      "middleware.ts",
-      "scripts/test-entry-contract.mjs",
-      "scripts/test-public-browser.mjs",
-      "scripts/test-public-sandbox.mjs",
-      "scripts/test-public-trust-contract.py",
-      "scripts/test-signup-role-integrity.mjs",
-      "scripts/test-v3-exclusive-routing.mjs",
-      "scripts/test-v3-join-route.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -380,7 +364,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T21:30:03.926Z",
-  "updatedAt": "2026-12-03T09:44:08.284Z",
+  "updatedAt": "2026-12-03T13:31:46.043Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202213003-845d5d.ndjson",
   "activation": {
     "runtime": false,
@@ -389,7 +373,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "b1028d81bc36fd4028fa79bc63f51ef9089dff8bed9477e2e27aa0c695918555",
+  "lastJournalHash": "f92c997ce8e28eb4ae1b36c308a6b1329892e1bffa80e3095bebb119f27c26c9",
   "templateVersion": 1,
   "templateId": "SECURITY",
   "blocker": {
