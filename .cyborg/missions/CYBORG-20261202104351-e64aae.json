@@ -416,10 +416,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_ACCESS",
   "learningClosure": false,
   "createdAt": "2026-12-02T10:43:51.336Z",
-  "updatedAt": "2026-12-02T10:44:56.835Z",
+  "updatedAt": "2026-12-02T17:27:18.774Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202104351-e64aae.ndjson",
   "activation": {
     "runtime": false,
@@ -428,5 +428,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "096d2ef58fbbff9761dba83d4bc5a04036f447980a8b34f7b2a074f2bbe37108"
+  "lastJournalHash": "0896724d376e067530bc5fee2d739332d161aa4cb368e786ee825dad00582ce9",
+  "blocker": {
+    "type": "BLOCKED_ACCESS",
+    "reason": "#2284 is merged at 7614667578a0fe925c5e82ef8d80956739cca566 with 33/33 CI and identity migration 20261202113344 applied. Public opportunity listing returns 200 empty and unauthorized create returns 401. Eligible-account provisioning, username preservation and genuine publishing require authorized production accounts; no sign-in was performed.",
+    "createdAt": "2026-12-02T17:27:18.773Z"
+  }
 }

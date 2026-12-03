@@ -54,3 +54,5 @@ If evidence is missing, stale, contradictory, scoped more narrowly than the clai
 ## Enforcement
 
 These guardrails are subordinate to `vibeschool-cyborg-executor` and must be represented in `SKILL_REGISTRY.json`, `MANDATORY_SKILLS.md`, `AGENTS.md`, and `scripts/validate-agent-governance.mjs`. Governance CI must fail if any mandatory guardrail is removed from those canonical sources.
+
+The risk-based pull request entry point is `scripts/cyborg-certify.mjs --pull-request`. Evaluate against current main policy. Changes to governance, enforcement, branch authority or evidence producers retain protected assurance. A green candidate cannot adopt its own policy to certify itself.

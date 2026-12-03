@@ -5,12 +5,24 @@ on:
     paths:
       - 'lib/onlineteacherv3/creator-shell-binding.js'
       - 'scripts/test-v3-live-invite.mjs'
+      - 'scripts/test-v3-join-route.mjs'
+      - 'lib/live/v3-join-route*'
+      - 'app/onlineteacherv3/join/**'
+      - 'app/onlineteacherv1/join/page.tsx'
+      - 'app/api/onlineteacherv3/account/route.ts'
+      - 'app/auth/callback/route.ts'
       - '.github/workflows/v3-liveclass-invite.yml'
   push:
     branches: [main]
     paths:
       - 'lib/onlineteacherv3/creator-shell-binding.js'
       - 'scripts/test-v3-live-invite.mjs'
+      - 'scripts/test-v3-join-route.mjs'
+      - 'lib/live/v3-join-route*'
+      - 'app/onlineteacherv3/join/**'
+      - 'app/onlineteacherv1/join/page.tsx'
+      - 'app/api/onlineteacherv3/account/route.ts'
+      - 'app/auth/callback/route.ts'
       - '.github/workflows/v3-liveclass-invite.yml'
   workflow_dispatch:
 
@@ -27,3 +39,6 @@ jobs:
           node-version: '22'
       - name: Verify V3 invitation and simulator guard
         run: node scripts/test-v3-live-invite.mjs
+
+      - name: Verify canonical V3 join navigation and fail-closed parsing
+        run: node --test scripts/test-v3-join-route.mjs

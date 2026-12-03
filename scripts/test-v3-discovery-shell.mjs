@@ -47,7 +47,7 @@ test('Following shows signed-out, empty, loading, error and retry states without
 test('live discovery uses the isolated VibeClass endpoint and joins with the canonical session id',async()=>{
  const h=harness(async url=>{assert.match(url,/view=live/);return response(200,{ok:true,items:[{id,title:'Actual lesson',teacherName:'Teacher'}]})});
  h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);assert.match(h.hubZone(),/Actual lesson/);
- h.hubAction('hub-discovery','join:'+id);assert.equal(h.urls.at(-1),'/onlineteacherv1/join?room='+id);
+ h.hubAction('hub-discovery','join:'+id);assert.equal(h.urls.at(-1),'/onlineteacherv3/join?room='+id);
 });
 test('people cards and follows use the canonical professional API',async()=>{
  const h=harness(async(url,opts)=>opts?.method==='POST'?response(200,{ok:true}):response(200,{ok:true,people:[{username:'teacher_1',display_name:'Real Teacher',headline:'Maths',is_following:false}] }));

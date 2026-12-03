@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {classroomJoinHref,normalizeJoinDestination,parseClassroomInvitation,resolveRoomQuery} from '../lib/live/v3-join-route.mjs'
+const origin='https://vibeschool.co.ke',id='00000000-0000-4000-8000-000000000001'
+const path='/onlineteacherv3/join',target=path+'?room='+id
+test('canonical path preserves exact room and existing V1 invitations',()=>{
+  assert.equal(classroomJoinHref(),path)
+  assert.equal(classroomJoinHref(id),target)
+  assert.equal(normalizeJoinDestination('/onlineteacherv1/join?room='+id),target)
+  assert.equal(normalizeJoinDestination(target),target)
+  assert.equal(normalizeJoinDestination('/onlineteacherv1/join'),path)
+  assert.throws(()=>classroomJoinHref('bad'))
+})
+test('pasted legacy student and public links resolve without changing school routes',()=>{
+  for(const input of [id,target,origin+target,'https://www.vibeschool.co.ke'+target,
+    origin+'/onlineteacherv1/join?room='+id,origin+'/student/live?resumeRoom='+id,
+    origin+'/student/live?room='+id])assert.equal(parseClassroomInvitation(input,origin),id)
+})
+test('foreign, malformed, ambiguous, and smuggled destinations fail closed',()=>{
+  for(const input of ['bad','https://example.invalid'+target,'//evil.invalid'+target,
+    'https://vibeschool.co.ke.evil.invalid'+target,origin+target+'&room='+id,
+    origin+target+'#fragment',origin+target+'&next=/admin',
+    origin+'/student/live?resumeRoom='+id+'&room='+id,origin+'/student/other?room='+id,
+    'https://evil@vibeschool.co.ke'+target,origin+'/onlineteacherv3/join?room=bad',
+    origin+'/onlineteacherv3/join?resumeRoom='+id])
+    assert.equal(parseClassroomInvitation(input,origin),null,input)
+  for(const input of ['https://evil.invalid'+target,'//evil.invalid'+target,
+    target+'&next=/admin','/student/live?resumeRoom='+id,path+'?room=bad',target+'#hash',
+    path+'?room='+id+'&room='+id])assert.equal(normalizeJoinDestination(input),null,input)
+})
+test('reconnect preserves the invited room and rejects conflicting query values',()=>{
+  const other='00000000-0000-4000-8000-000000000002'
+  assert.deepEqual(resolveRoomQuery({room:id,resumeRoom:id}),{room:id,invalid:false})
+  assert.deepEqual(resolveRoomQuery({resumeRoom:id}),{room:id,invalid:false})
+  assert.deepEqual(resolveRoomQuery({}),{room:null,invalid:false})
+  for(const query of [{room:[id,id]},{room:id,resumeRoom:other},{room:id,next:'/admin'},{resumeRoom:'invalid'}])
+    assert.deepEqual(resolveRoomQuery(query),{room:null,invalid:true})
+})
+test('actual entry and callback reuse canonical account and classroom paths',()=>{
+  const file=p=>readFileSync(p,'utf8')
+  assert.match(file('app/onlineteacherv3/join/page.tsx'),/client\.rpc\('vs_ensure_my_person_identity'\)/)
+  assert.match(file('app/onlineteacherv3/join/page.tsx'),/if\(identityError\|\|!person/)
+  assert.match(file('app/onlineteacherv3/join/page.tsx'),/<LiveClassroom classId=\{null\} teacher=\{false\} back="\/onlineteacherv3" launchOnly/)
+  assert.match(file('app/onlineteacherv3/join/JoinPanel.tsx'),/action:'login',next:classroomJoinHref\(room\)/)
+  assert.match(file('app/api/onlineteacherv3/account/route.ts'),/normalizeJoinDestination\(body.next\)/)
+  assert.match(file('app/auth/callback/route.ts'),/normalizeJoinDestination\(next\)/)
+  assert.match(file('app/student/live/page.tsx'),/useStudent\(\)/)
+  assert.doesNotMatch(file('lib/onlineteacherv3/discovery-shell-binding.js'),/onlineteacherv1\/join/)
+  assert.doesNotMatch(file('lib/onlineteacherv3/scheduling-shell-binding.js'),/onlineteacherv1\/join/)
+})

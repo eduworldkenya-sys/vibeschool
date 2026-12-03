@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import Link from 'next/link'
+import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 import { createPortal } from 'react-dom'
 import { Search, ChevronDown, Settings, Link2, Pause, Play, Maximize, Minimize, Users, PanelTop, Pencil, HelpCircle, ClipboardList, BarChart3, MoreHorizontal, X, Video, Move, GripHorizontal, Hand, MessageSquare, NotebookPen, History, Wifi, WifiOff, BookOpen } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
@@ -718,20 +719,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
-  function closeRoomVoice(next:Room){
-    if(process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true' && next.teacher){
-      // End-class media ejection is a separate, strictly authorized server
-      // operation. The classroom and saved teaching history remain intact.
-      void supabase.auth.getSession().then(async({data:{session}})=>{
-        if(!session)return
-        const res=await fetch('/api/live/voice/'+encodeURIComponent(next.id),{
-          method:'DELETE',headers:{Authorization:'Bearer '+session.access_token},
-          cache:'no-store',
-        })
-        if(!res.ok && mounted.current)setError('Class ended, but the audio service may still be closing.')
-      }).catch(()=>{if(mounted.current)setError('Class ended; audio closure needs verification.')})
-    }
-  }
   async function act(action:string,id:string|null=null,payload:Record<string,unknown>={},replaceRoomId?:string):Promise<Room|undefined> {
     if(mutating.current) return
     const stamp=++generation.current // discard any earlier poll; never discard the user's click
@@ -755,7 +742,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           if(previous.status!=='ended'){
             const ended=await call('end',previous.id,previous.version) as Room
             if(ended.status!=='ended')throw Error('Could not end the existing class.')
-            closeRoomVoice(ended)
           }
           setRooms(items=>items.filter(item=>item.id!==existing.id))
         }
@@ -830,7 +816,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(action==='reply'&&typeof payload.questionId==='string'){const questionId=payload.questionId;setReplyDrafts(items=>({...items,[questionId]:''}))}
       if(action==='end'){
         removeDraft(draftKey.current);draftKey.current=null;setDraftBinding(null)
-        closeRoomVoice(next)
       }
       return next
     } catch(e) {
@@ -1363,7 +1348,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(!next)throw Error('Content could not be shown. Retry when connected.')
     }finally{photoLock.current=false;setPhotoPreparing(false)}
   }
-  function openExecutiveInvite(){if(!room)return;setEndConfirm(false);setInviteFeedback('');setShareLink(new URL(scheduledId?'/tuition/lessons/'+encodeURIComponent(scheduledId):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href);setExecutiveInvite(true)}
+  function openExecutiveInvite(){if(!room)return;setEndConfirm(false);setInviteFeedback('');setShareLink(new URL(room.mode==='open'?classroomJoinHref(room.id):scheduledId?'/tuition/lessons/'+encodeURIComponent(scheduledId):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href);setExecutiveInvite(true)}
   function openSlides(){setDockHidden(true);setToolPickerOpen(false);setReviewId(null);setEditingBoard(false);setEndConfirm(false);setPanel('slides')}
   const returnToContentAfterEdit=useRef<typeof contentTab>(null)
   function openCurrentSlide(){
@@ -1463,7 +1448,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       onFullscreen={toggleFocus} onRetry={()=>void refresh()}
       onEnd={async()=>{const next=await act('end');return next?.status==='ended'}}
       onResume={()=>void act('resume')}
-      getInviteLink={()=>new URL((room.mode==='open'?'/onlineteacherv1/join':'/student/live')+'?room='+encodeURIComponent(room.id),window.location.origin).href}
+      getInviteLink={()=>new URL(room.mode==='open'?classroomJoinHref(room.id):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
       resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
@@ -1697,7 +1682,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           if(encoded)void act('publish',null,{kind:'teach',body:encoded,answerKey:null})
         }}/>}
         {panel==='invite'&&<><p>Share this lesson link with eligible learners. Existing classroom access permissions still apply.</p><label>Lesson link<input readOnly value={shareLink} onFocus={e=>e.target.select()}/></label><button type="button" onClick={()=>{void navigator.clipboard.writeText(shareLink).then(()=>setInviteFeedback('Link copied')).catch(()=>setInviteFeedback('Copy the link from the field above.'))}}>Copy link</button><a href={'https://wa.me/?text='+encodeURIComponent(shareLink)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a><small role="status">{inviteFeedback}</small><button type="button" onClick={()=>setPanel('learners')}>Manage learners</button></>}
-        {panel==='more'&&<><div className={styles.controls}><button onClick={()=>chooseMode('clock')}>Clock</button><button onClick={()=>chooseMode('teach')}>Teach text</button><button onClick={()=>{setEditingBoard(false);setPanel('library')}}>My presentations</button><button onClick={()=>{setReviewId(null);setEditingBoard(false);setPanel('resources')}}>Resources</button>{linkedPlan&&<button type="button" onClick={()=>{setEditingBoard(false);setPanel('plan')}}>Lesson Plan</button>}<button onClick={()=>setShowSticker(v=>!v)}>{showSticker?'Hide preview':'Show preview'}</button><button disabled={busy||!prompt||!['quiz','exercise','poll'].includes(prompt.kind)||prompt.revealed} onClick={()=>void act('reveal')}>Reveal / close answers</button><button type="button" onClick={()=>setShareLink(new URL(scheduledId?'/tuition/lessons/'+encodeURIComponent(scheduledId):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href)}>Share lesson</button></div>{shareLink&&<><label>Lesson link<input readOnly value={shareLink} onFocus={e=>e.target.select()}/></label><a href={'https://wa.me/?text='+encodeURIComponent(shareLink)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></>}{endConfirm&&!instantEntry?<div className={styles.controls}><strong>End this session?</strong><button disabled={busy} onClick={()=>void act('end')}>Confirm end</button><button onClick={()=>setEndConfirm(false)}>Cancel</button></div>:null}</>}
+        {panel==='more'&&<><div className={styles.controls}><button onClick={()=>chooseMode('clock')}>Clock</button><button onClick={()=>chooseMode('teach')}>Teach text</button><button onClick={()=>{setEditingBoard(false);setPanel('library')}}>My presentations</button><button onClick={()=>{setReviewId(null);setEditingBoard(false);setPanel('resources')}}>Resources</button>{linkedPlan&&<button type="button" onClick={()=>{setEditingBoard(false);setPanel('plan')}}>Lesson Plan</button>}<button onClick={()=>setShowSticker(v=>!v)}>{showSticker?'Hide preview':'Show preview'}</button><button disabled={busy||!prompt||!['quiz','exercise','poll'].includes(prompt.kind)||prompt.revealed} onClick={()=>void act('reveal')}>Reveal / close answers</button><button type="button" onClick={()=>setShareLink(new URL(room.mode==='open'?classroomJoinHref(room.id):scheduledId?'/tuition/lessons/'+encodeURIComponent(scheduledId):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href)}>Share lesson</button></div>{shareLink&&<><label>Lesson link<input readOnly value={shareLink} onFocus={e=>e.target.select()}/></label><a href={'https://wa.me/?text='+encodeURIComponent(shareLink)} target="_blank" rel="noopener noreferrer">Share on WhatsApp</a></>}{endConfirm&&!instantEntry?<div className={styles.controls}><strong>End this session?</strong><button disabled={busy} onClick={()=>void act('end')}>Confirm end</button><button onClick={()=>setEndConfirm(false)}>Cancel</button></div>:null}</>}
       </section>}
     </div>
     {teacher&&panel===null&&!editingBoard&&viewedPrompt&&['quiz','exercise','poll'].includes(viewedPrompt.kind)&&(!focusMode||focusDock)&&<div className={styles.presentControls} aria-label="Question controls">

@@ -1,19 +1,20 @@
 \set ON_ERROR_STOP on
 -- Disposable database ONLY; fixtures are rolled back.
+-- Set auth.users.email_confirmed_at for verified sign-in fixtures; provider metadata alone is not proof.
 begin;
-insert into auth.users(id,aud,role,email,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000001','authenticated','authenticated','pro-module-1@example.test','{"full_name":"Module fixture 1"}');
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000001','authenticated','authenticated','pro-module-1@example.test',now(),'{"full_name":"Module fixture 1"}');
 insert into public.profiles(id,full_name,account_status,role,date_of_birth) values('a8c00000-0000-4000-8000-000000000001','Module fixture 1','active',null,'1990-01-01') on conflict(id) do update set account_status='active',role=null,date_of_birth=excluded.date_of_birth;
 insert into public.vs_identities(auth_user_id,username,kind) values('a8c00000-0000-4000-8000-000000000001','promodulefixture1','person') on conflict(auth_user_id) do update set kind='person';
 insert into auth.identities(user_id,provider_id,provider,identity_data) values('a8c00000-0000-4000-8000-000000000001','fixture-1','google','{"email_verified":true,"sub":"fixture-1"}');
-insert into auth.users(id,aud,role,email,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000002','authenticated','authenticated','pro-module-2@example.test','{"full_name":"Module fixture 2"}');
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000002','authenticated','authenticated','pro-module-2@example.test',now(),'{"full_name":"Module fixture 2"}');
 insert into public.profiles(id,full_name,account_status,role,date_of_birth) values('a8c00000-0000-4000-8000-000000000002','Module fixture 2','active',null,'1990-01-01') on conflict(id) do update set account_status='active',role=null,date_of_birth=excluded.date_of_birth;
 insert into public.vs_identities(auth_user_id,username,kind) values('a8c00000-0000-4000-8000-000000000002','promodulefixture2','person') on conflict(auth_user_id) do update set kind='person';
 insert into auth.identities(user_id,provider_id,provider,identity_data) values('a8c00000-0000-4000-8000-000000000002','fixture-2','google','{"email_verified":true,"sub":"fixture-2"}');
-insert into auth.users(id,aud,role,email,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000003','authenticated','authenticated','pro-module-3@example.test','{"full_name":"Module fixture 3"}');
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000003','authenticated','authenticated','pro-module-3@example.test',now(),'{"full_name":"Module fixture 3"}');
 insert into public.profiles(id,full_name,account_status,role,date_of_birth) values('a8c00000-0000-4000-8000-000000000003','Module fixture 3','active',null,'1990-01-01') on conflict(id) do update set account_status='active',role=null,date_of_birth=excluded.date_of_birth;
 insert into public.vs_identities(auth_user_id,username,kind) values('a8c00000-0000-4000-8000-000000000003','promodulefixture3','person') on conflict(auth_user_id) do update set kind='person';
 insert into auth.identities(user_id,provider_id,provider,identity_data) values('a8c00000-0000-4000-8000-000000000003','fixture-3','google','{"email_verified":true,"sub":"fixture-3"}');
-insert into auth.users(id,aud,role,email,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000004','authenticated','authenticated','pro-module-4@example.test','{"full_name":"Module fixture 4"}');
+insert into auth.users(id,aud,role,email,email_confirmed_at,raw_user_meta_data) values('a8c00000-0000-4000-8000-000000000004','authenticated','authenticated','pro-module-4@example.test',now(),'{"full_name":"Module fixture 4"}');
 insert into public.profiles(id,full_name,account_status,role,date_of_birth) values('a8c00000-0000-4000-8000-000000000004','Module fixture 4','active',null,'2015-01-01') on conflict(id) do update set account_status='active',role=null,date_of_birth=excluded.date_of_birth;
 insert into public.vs_identities(auth_user_id,username,kind) values('a8c00000-0000-4000-8000-000000000004','promodulefixture4','person') on conflict(auth_user_id) do update set kind='person';
 insert into auth.identities(user_id,provider_id,provider,identity_data) values('a8c00000-0000-4000-8000-000000000004','fixture-4','google','{"email_verified":true,"sub":"fixture-4"}');
@@ -51,6 +52,15 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','a8c00000-0000-4000-8000-000000000004',true);
 do $$begin begin perform public.pro_vibepods('list','{}'::jsonb); raise exception 'FAIL: minor denied'; exception when sqlstate '42501' then null; end; end$$;
 select 'PASS minor denied';
+reset role;
+update auth.users set email_confirmed_at=null where id='a8c00000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','a8c00000-0000-4000-8000-000000000001',true);
+do $$begin begin perform public.pro_vibepods('list','{}'::jsonb); raise exception 'FAIL: unconfirmed adult denied'; exception when sqlstate '42501' then null; end; end$$;
+select 'PASS unconfirmed adult denied';
+reset role;
+update auth.users set email_confirmed_at=now() where id='a8c00000-0000-4000-8000-000000000001';
+set local role authenticated;
 select set_config('request.jwt.claim.sub','a8c00000-0000-4000-8000-000000000001',true);
 select public.pro_vibepods('create','{"podcastId":"a8c00000-0000-4000-8000-000000000201","title":"Science pod"}'::jsonb);
 do $$begin if (public.pro_vibepods('get','{"podcastId":"a8c00000-0000-4000-8000-000000000201"}'::jsonb)->>'title'='Science pod') is distinct from true then raise exception 'FAIL: persistent podcast'; end if; end$$;
