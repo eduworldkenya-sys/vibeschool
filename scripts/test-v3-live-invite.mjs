@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {classroomJoinHref,parseClassroomInvitation,isRoomId} from '../lib/live/v3-join-route.mjs'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {publicV3Destination,publicImplementationPath,bindV3OfficialPublicPaths,bindV3PublicShare} from '../lib/auth-routing.ts'
+import {normalizeJoinDestination} from '../lib/live/v3-join-route.mjs'
 
 const binding=readFileSync('lib/onlineteacherv3/creator-shell-binding.js','utf8')
 const classroom=readFileSync('components/live-classroom/LiveClassroom.tsx','utf8')
@@ -45,6 +47,12 @@ return doAction`)(
   classroomJoinHref,parseClassroomInvitation,window,()=>{panelOpens++},()=>frame,()=>{})
 
 const id='00000000-0000-4000-8000-000000000001'
+assert.equal(publicImplementationPath('/vibeclass/classroom-panel'),'/onlineteacherv3/classroom-panel')
+assert.equal(publicV3Destination('/onlineteacherv3/classroom-panel?room='+id,normalizeJoinDestination),'/vibeclass/classroom-panel?room='+id)
+assert.equal(publicV3Destination('/vibeclass/classroom-panel?room='+id,normalizeJoinDestination),'/vibeclass/classroom-panel?room='+id)
+const official=bindV3OfficialPublicPaths(bindV3PublicShare(composed))
+assert.ok(official.includes("'/vibeclass/classroom-panel'"),'Official shell retains embedded discovery rather than redirecting home')
+assert.ok(official.includes("'/vibestudio/audio?room='"),'Official microphone uses the Studio child route')
 guardedAction('join-code')
 assert.equal(frame.src,'/onlineteacherv3/classroom-panel')
 guardedAction('join-submit')
