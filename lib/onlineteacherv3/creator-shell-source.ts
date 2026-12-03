@@ -18,7 +18,8 @@ export function bindV3CreatorShell(source:string):string{
   const publishing=readFileSync(join(process.cwd(),'lib/onlineteacherv3/publishing-shell-binding.js'),'utf8')
   const materialModel=readFileSync(join(process.cwd(),'lib/onlineteacherv3/studio-materials-model.mjs'),'utf8').replace(/^export \{[^\n]*\}\s*$/m,'')
   const materialShell=readFileSync(join(process.cwd(),'lib/onlineteacherv3/studio-materials-shell.js'),'utf8')
-  const body=[mic,inline,binding,materialModel,materialShell,publishing].join('\n;\n')
+  const continuity=readFileSync(join(process.cwd(),'lib/onlineteacherv3/continuity-shell-binding.js'),'utf8')
+  const body=[mic,inline,binding,materialModel,materialShell,publishing,continuity].join('\n;\n')
   if(/<\/script/i.test(body)||/^\s*(?:import|export)\s/m.test(body))throw Error('Invalid inline creator binding')
   // Insert after Discovery/Scheduling's earlier anchor, before initial rendering.
   const lateAnchor="applyTheme();if(restoreSignInReturn())return;go('home');"

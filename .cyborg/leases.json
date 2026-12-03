@@ -849,7 +849,6 @@
       "app/onlineteacherv3/join/join.module.css",
       "app/onlineteacherv3/join/live-feed.mjs",
       "app/onlineteacherv3/join/page.tsx",
-      "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
       "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
@@ -919,6 +918,31 @@
           "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
         ],
         "previousRevision": "b6469439c450b3b9cd18047ec37b783ae3f04dd327fa8d8f5b093733691b2e8a"
+      },
+      {
+        "at": "2026-12-03T17:16:18.975Z",
+        "previousPaths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "app/onlineteacherv3/join/page.tsx",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "previousRevision": "4b7f475422338015981b7e66305970edece7e61eb9674bf5216140151ef28834"
       }
     ]
   },
@@ -928,10 +952,7 @@
     "paths": [
       "app/api/onlineteacherv3/account/route.ts",
       "app/auth/callback/route.ts",
-      "app/onlineteacherv3/route.ts",
       "app/page.tsx",
-      "components/public/PublicBottomNav.tsx",
-      "components/public/PublicHeader.tsx",
       "lib/auth-routing.ts",
       "lib/live/v3-join-route.d.mts",
       "lib/live/v3-join-route.mjs",
@@ -990,6 +1011,45 @@
           "scripts/test-v3-exclusive-routing.mjs"
         ],
         "previousRevision": "caf4af9cbbdfa91795d5d3b4698f994ba5243e71774affb684b550cc4cf13ca9"
+      },
+      {
+        "at": "2026-12-03T17:16:19.107Z",
+        "previousPaths": [
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/auth/callback/route.ts",
+          "app/onlineteacherv3/route.ts",
+          "app/page.tsx",
+          "components/public/PublicBottomNav.tsx",
+          "components/public/PublicHeader.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "paths": [
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/auth/callback/route.ts",
+          "app/page.tsx",
+          "lib/auth-routing.ts",
+          "lib/live/v3-join-route.d.mts",
+          "lib/live/v3-join-route.mjs",
+          "middleware.ts",
+          "scripts/test-entry-contract.mjs",
+          "scripts/test-onlineteacherv3-account.mjs",
+          "scripts/test-public-browser.mjs",
+          "scripts/test-public-sandbox.mjs",
+          "scripts/test-public-trust-contract.py",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-exclusive-routing.mjs"
+        ],
+        "previousRevision": "bc56c3119784b086465bb394edb0875ce8489c6e90c8d5bfd32ce8bd4f137392"
       }
     ]
   },
@@ -1011,5 +1071,21 @@
     "acquiredAt": "2026-12-03T15:47:01.235Z",
     "releasedAt": "2026-12-03T16:17:27.351Z",
     "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261203171619-3d93c8",
+    "runId": "461ce558-f83d-44a3-9867-4dfd88980b1c",
+    "paths": [
+      ".github/workflows/v3-creator-tools.yml",
+      "components/live-classroom/LiveClassroom.module.css",
+      "lib/onlineteacherv3/continuity-shell-binding.js",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/test-v3-classroom-continuity.mjs",
+      "scripts/test-v3-creator-browser.mjs",
+      "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+    ],
+    "acquiredAt": "2026-12-03T17:16:19.231Z",
+    "releasedAt": null
   }
 ]

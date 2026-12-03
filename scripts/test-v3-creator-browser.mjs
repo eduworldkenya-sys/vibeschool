@@ -73,6 +73,7 @@ const server=createServer((req,res)=>{
       try{
         const body=JSON.parse(input)
         if(body.expectedId!==account.id)return reply(403,'Wrong owner')
+        if(body.action==='continuity')return reply(200,{rooms:liveFixture&&liveFixture.status!=='ended'?[{...liveFixture,own:true}]:[]})
         if(body.action==='materials_list')return reply(200,{materials:[...savedMaterials.values()].map(m=>({id:m.id,title:m.title,revision:m.revision,slideCount:m.slides.length,boardCount:m.boardPages.length})).reverse()})
         if(body.action==='materials_get'){const material=savedMaterials.get(body.materialId);return material?reply(200,material):reply(404,'Lesson missing')}
         if(body.action==='materials_save'){
@@ -401,6 +402,16 @@ try{
   await shell.locator('[data-session-tool="Pointer"]').click()
   await shell.waitForFunction(()=>document.querySelector('[data-session-tool="Pointer"]')?.getAttribute('aria-pressed')==='true')
   assert.ok(roomCommands.includes('presentation_cue'))
+  await shell.locator('#v3BrowseLive').click()
+  await shell.locator('[data-v3-continuity] button').filter({hasText:'LIVE · Return to class'}).click()
+  assert.equal(roomStarts,3,'return must not create a second room')
+  assert.equal(await shell.locator('#modeChip').innerText(),'Live')
+  assert.equal(await shell.locator('#programStage .programMark').isVisible(),true)
+  for(const width of [320,360,390,412]){
+    await shell.setViewportSize({width,height:844})
+    assert.ok(await shell.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'portrait document must not overflow at '+width)
+  }
+  await shell.setViewportSize({width:1400,height:900})
   await shell.locator('#endClass').click()
   await shell.locator('#confirmEnd').click()
   await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('not ended on the server'))
