@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases, createGitHubApi, reviewDecisions, processReleaseQueue } from './cyborg-release.mjs';
+import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases, createGitHubApi, reviewDecisions, processReleaseQueue, verifyAutomatedAssurance } from './cyborg-release.mjs';
 
 const policy = JSON.parse(readFileSync('.github/control-plane/policy.json'));
 const candidate = 'a'.repeat(40);
@@ -328,4 +328,62 @@ test('dependent releases complete after CI and reauthorization while eligible ch
   console.log(JSON.stringify({ scope: 'isolated-release-fixture', elapsedMilliseconds: +(
     performance.now() - start).toFixed(2), providerCalls, ownerDecisions, completedReleases: confirmed.size,
   duplicateMerges: contacts.length - confirmed.size }));
+});
+
+test('automated assurance binds the external evaluator, protected policy, test suite, candidate and evidence', () => {
+  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const outsideKey = generateKeyPairSync('ed25519').privateKey;
+  const policyDigest = '1'.repeat(64), suiteDigest = '2'.repeat(64);
+  const trustedPolicy = { cyborg_release: { automatedAssuranceAssessors: {
+    evaluator: { publicKey: publicKey.export({ format: 'pem', type: 'spki' }), suiteDigest },
+  } } };
+  const receipt = { version: 1, assessor: 'evaluator', repository: 'eduworldkenya-sys/vibeschool',
+    pullRequest: 2332, candidate, base, policyDigest, suiteDigest, runId: 'adversarial-1',
+    evidenceDigest: '3'.repeat(64), result: 'PASS', issuedAt: new Date(now - 1000).toISOString(),
+    expiresAt: new Date(now + 1000).toISOString() };
+  const envelope = (statement, key = privateKey) => {
+    const bytes = JSON.stringify(statement);
+    return { statement: bytes, signature: sign(null, Buffer.from(bytes), key).toString('base64') };
+  };
+  const scope = { policy: trustedPolicy, policyDigest, pullRequest: 2332, candidate, base, now };
+  assert.deepEqual(verifyAutomatedAssurance(envelope(receipt), scope), receipt);
+  assert.equal(verifyAutomatedAssurance(envelope(receipt, outsideKey), scope), null);
+  assert.equal(verifyAutomatedAssurance(envelope(receipt), { ...scope, policy }), null);
+  assert.equal(verifyAutomatedAssurance(envelope(receipt), { ...scope, now: now + 1000 }), null);
+  for (const change of [
+    { candidate: base }, { base: candidate }, { pullRequest: 2331 }, { policyDigest: '4'.repeat(64) },
+    { suiteDigest: '5'.repeat(64) }, { evidenceDigest: 'garbage' }, { result: 'FAIL' },
+    { expiresAt: new Date(now + 25 * 60 * 60 * 1000).toISOString() },
+  ]) assert.equal(verifyAutomatedAssurance(envelope({ ...receipt, ...change }), scope), null);
+});
+
+test('a waiver must be explicit and stays separate from independent assurance', () => {
+  const pull = { user: { id: 1 }, head: { sha: candidate }, base: { repo: { owner: { id: 1, type: 'User' } } } };
+  const review = { id: 22, user: { id: 1 }, commit_id: candidate, state: 'COMMENTED',
+    submitted_at: new Date(now).toISOString() };
+  const scope = { pull, base, contributorIds: new Set(), reviewerCanAssure: () => false, now };
+  const approve = `CYBORG RELEASE APPROVE ${candidate} ${base}`;
+  const waiver = `CYBORG WAIVE INDEPENDENT ASSURANCE ${candidate} ${base}`;
+  const assess = body => reviewDecisions({ ...scope, reviews: [{ ...review, body }] });
+  assert.equal(assess(approve).waiver, null);
+  assert.equal(assess(approve + '\n' + waiver).waiver, null);
+  const result = assess([approve, waiver, 'Exact scope accepted by the owner.'].join('\n'));
+  assert.equal(result.waiver.reviewId, 22);
+  assert.equal(result.assurance, null);
+  assert.equal(assess([approve, waiver.replace(base, candidate), 'wrong base'].join('\n')).waiver, null);
+});
+
+test('an explicitly authorized routine batch advances exact routine heads without per-PR reviews', async () => {
+  const released = [];
+  const result = await processReleaseQueue([[2311, 2313], [2332]], {
+    routineBatch: true,
+    observe: number => ({ decision: 'CERTIFIED', candidate, base, risk: number === 2332 ? 'PROTECTED' : 'STANDARD' }),
+    integrate: async (number, expected) => {
+      assert.deepEqual(expected, { candidate, base });
+      released.push(number);
+      return { decision: 'POST_MERGE_VERIFIED' };
+    },
+  });
+  assert.deepEqual(released, [2311, 2313]);
+  assert.equal(result.chains[1].state, 'WAITING');
 });

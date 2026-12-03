@@ -4,8 +4,18 @@ import {runPullRequestRelease, runReleaseShadow, runReleaseQueue} from './cyborg
 if(process.argv[2]==='--pull-request') {
   process.exitCode=runPullRequestRelease(process.argv.slice(3))?0:2
 } else if (['--shadow-queue','--authorized-queue'].includes(process.argv[2])) {
-  const result=await runReleaseQueue(process.argv.slice(3).map(chain=>chain.split(':')),
-    {authorizeMerge:process.argv[2]==='--authorized-queue'})
+  const args=process.argv.slice(3)
+  const authorizeMerge=process.argv[2]==='--authorized-queue'
+  const routineBatch=authorizeMerge&&args[0]==='--routine-batch'
+  if(routineBatch)args.shift()
+  let assurance
+  if(!authorizeMerge&&args[0]==='--assurance-file'){
+    args.shift()
+    const file=args.shift()
+    if(!file)throw new Error('Supply an assessor envelope file')
+    assurance=JSON.parse(fs.readFileSync(file,'utf8'))
+  }
+  const result=await runReleaseQueue(args.map(chain=>chain.split(':')),{authorizeMerge,routineBatch,assurance})
   console.log(JSON.stringify(result,null,2))
   process.exitCode=result.state==='CONFIRMED'?0:2
 } else if (process.argv[2]==='--shadow-sequence') {

@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, createPublicKey, verify } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { isDeepStrictEqual as equal } from 'node:util';
 
@@ -251,7 +251,7 @@ function verifyIntegration(mergeSha, candidate, expectedBase) {
 
 // Re-read the provider on every invocation. The caller supplies ordering, never
 // proof of a merge or a substitute for the canonical release decision.
-export async function sequenceReleases(numbers, { observe, integrate, approvals = [], allowProviderDecision = false }) {
+export async function sequenceReleases(numbers, { observe, integrate, approvals = [], allowProviderDecision = false, routineBatch = false }) {
   if (!numbers.length || numbers.some(number => !/^[1-9][0-9]*$/.test(String(number))) ||
       new Set(numbers.map(String)).size !== numbers.length) throw new Error('Supply unique ordered pull request numbers');
   const results = [];
@@ -262,7 +262,8 @@ export async function sequenceReleases(numbers, { observe, integrate, approvals 
       continue;
     }
     const providerApproval = observed.reviews?.owner;
-    const approved = (allowProviderDecision && providerApproval?.candidate === observed.candidate &&
+    const approved = (routineBatch && ['STANDARD', 'DOCUMENTATION'].includes(observed.risk) &&
+      shaPattern.test(observed.candidate) && shaPattern.test(observed.base)) || (allowProviderDecision && providerApproval && providerApproval?.candidate === observed.candidate &&
       providerApproval?.base === observed.base) || approvals.some(grant => grant.pullRequest === Number(number) &&
       grant.candidate === observed.candidate && grant.base === observed.base);
     if (observed.decision === 'CERTIFIED' && observed.risk !== 'PROTECTED' && integrate && approved) {
@@ -293,7 +294,7 @@ export function selectProviderRuns(providerRuns, pull, base) {
 export function reviewDecisions({ pull, base, reviews, contributorIds, reviewerCanAssure, now = Date.now() }) {
   const owner = pull.base.repo.owner;
   const head = pull.head.sha;
-  const decisions = { owner: null, assurance: null };
+  const decisions = { owner: null, assurance: null, waiver: null };
   if (!shaPattern.test(head) || !shaPattern.test(base) || !Number.isSafeInteger(owner?.id)) return decisions;
   const contract = `${head} ${base}`;
   const latest = new Map();
@@ -305,8 +306,14 @@ export function reviewDecisions({ pull, base, reviews, contributorIds, reviewerC
     const age = now - Date.parse(review.submitted_at);
     if (review.commit_id !== head || !(age >= 0 && age <= 24 * 60 * 60 * 1000)) continue;
     const receipt = { reviewId: review.id, actorId: id, candidate: head, base };
-    if (id === owner.id && owner.type === 'User' && ['APPROVED', 'COMMENTED'].includes(review.state) &&
-        review.body?.trim() === 'CYBORG RELEASE APPROVE ' + contract) decisions.owner = receipt;
+    if (id === owner.id && owner.type === 'User' && ['APPROVED', 'COMMENTED'].includes(review.state)) {
+      const lines = review.body?.trim().split(/\r?\n/);
+      if (lines?.[0] === 'CYBORG RELEASE APPROVE ' + contract) decisions.owner = receipt;
+      if (lines?.[0] === 'CYBORG RELEASE APPROVE ' + contract &&
+          lines[1] === 'CYBORG WAIVE INDEPENDENT ASSURANCE ' + contract && lines.slice(2).join(' ').trim()) {
+        decisions.waiver = { ...receipt, reason: lines.slice(2).join(' ').trim() };
+      }
+    }
     if (id !== owner.id && id !== pull.user?.id && !contributorIds.has(id) &&
         review.state === 'APPROVED' && review.body?.trim() === 'CYBORG INDEPENDENT ASSURANCE PASS ' + contract &&
         reviewerCanAssure(review.user)) decisions.assurance ??= receipt;
@@ -314,10 +321,40 @@ export function reviewDecisions({ pull, base, reviews, contributorIds, reviewerC
   return decisions;
 }
 
+// The trust configuration is read from protected main, and can only name keys
+// held by a separately governed evaluator. Candidate-supplied keys have no authority.
+export function verifyAutomatedAssurance(envelope, { policy, policyDigest, pullRequest, candidate, base, now = Date.now() }) {
+  const digest = /^[0-9a-f]{64}$/;
+  try {
+    const { statement, signature } = envelope;
+    if (typeof statement !== 'string' || statement.length > 4096 || !/^[A-Za-z0-9+/]{86}==$/.test(signature)) return null;
+    const receipt = JSON.parse(statement);
+    if (receipt.version !== 1 || receipt.repository !== repository || receipt.pullRequest !== pullRequest ||
+        receipt.candidate !== candidate || receipt.base !== base || receipt.policyDigest !== policyDigest ||
+        !shaPattern.test(candidate) || !shaPattern.test(base) || !digest.test(policyDigest) ||
+        receipt.result !== 'PASS' || !digest.test(receipt.evidenceDigest) ||
+        typeof receipt.runId !== 'string' || !/^[a-z0-9_.:-]{1,120}$/i.test(receipt.runId)) return null;
+    const issued = Date.parse(receipt.issuedAt);
+    const expires = Date.parse(receipt.expiresAt);
+    if (!(issued <= now && now < expires && expires - issued <= 24 * 60 * 60 * 1000)) return null;
+    if (typeof receipt.assessor !== 'string' || !/^[a-z0-9_-]{1,80}$/i.test(receipt.assessor)) return null;
+    const assessors = policy.cyborg_release.automatedAssuranceAssessors || {};
+    if (!Object.hasOwn(assessors, receipt.assessor)) return null;
+    const trusted = assessors[receipt.assessor];
+    if (!digest.test(trusted.suiteDigest) || receipt.suiteDigest !== trusted.suiteDigest) return null;
+    const key = createPublicKey(trusted.publicKey);
+    if (key.asymmetricKeyType !== 'ed25519' ||
+        !verify(null, Buffer.from(statement), key, Buffer.from(signature, 'base64'))) return null;
+    return receipt;
+  } catch {
+    return null;
+  }
+}
+
 function readReviewDecisions(pull, base, risk) {
   const resource = `${endpoint}/pulls/${pull.number}`;
   const reviews = api(resource + '/reviews?per_page=100');
-  if (reviews.length === 100) return { owner: null, assurance: null };
+  if (reviews.length === 100) return { owner: null, assurance: null, waiver: null };
   const possibleAssessor = risk === 'PROTECTED' && reviews.some(review =>
     review.state === 'APPROVED' && review.commit_id === pull.head.sha &&
     review.body?.trim() === `CYBORG INDEPENDENT ASSURANCE PASS ${pull.head.sha} ${base}`);
@@ -351,16 +388,18 @@ export async function processReleaseQueue(chains, options) {
   return { state: results.every(item => item.state === 'CONFIRMED') ? 'CONFIRMED' : 'WAITING', chains: results };
 }
 
-export function runReleaseQueue(chains, { authorizeMerge = false } = {}) {
+export function runReleaseQueue(chains, { authorizeMerge = false, routineBatch = false, assurance } = {}) {
+  if (routineBatch && !authorizeMerge) throw new Error('Routine authorization requires an authorized queue');
   const trustedHead = authorizeMerge ? branchHead() : null;
   if (trustedHead && (git('rev-parse', 'HEAD') !== trustedHead || git('status', '--porcelain'))) {
     throw new Error('Start authorized execution from clean current protected main');
   }
   return processReleaseQueue(chains, {
-    observe: number => runPullRequestRelease([String(number)], { shadow: true, review: true }),
+    observe: number => runPullRequestRelease([String(number)], { shadow: true, review: true, assurance }),
     allowProviderDecision: authorizeMerge,
+    routineBatch,
     integrate: authorizeMerge ? (number, expected) => runPullRequestRelease([String(number), '--merge-authorized'],
-      { expected, trustedHead }) : undefined,
+      { expected, trustedHead, routineBatch }) : undefined,
   });
 }
 
@@ -368,11 +407,12 @@ export function runReleaseShadow(numbers) {
   return sequenceReleases(numbers, { observe: number => runPullRequestRelease([String(number)], { shadow: true }) });
 }
 
-export function runPullRequestRelease(args, { shadow = false, review = false, expected, trustedHead } = {}) {
+export function runPullRequestRelease(args, { shadow = false, review = false, expected, trustedHead, routineBatch = false, assurance } = {}) {
   const [number, operation = '--assess', ...extra] = args;
   if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge', '--merge-authorized'].includes(operation) || extra.length) {
     throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge|--merge-authorized]');
   }
+  if (routineBatch && (!expected || !trustedHead || operation !== '--merge-authorized')) throw new Error('Invalid routine batch context');
   if (shadow && operation !== '--assess') throw new Error('Shadow mode is read-only');
   const pull = api(`${endpoint}/pulls/${number}`);
   if (shadow && pull.merged && pull.base.ref === 'main' && pull.base.repo.full_name === repository &&
@@ -451,8 +491,13 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     evidence: runs.map(({ id, run_attempt, path, head_sha, conclusion, updated_at }) =>
       ({ id, run_attempt, path, head_sha, conclusion, updated_at, producer: 'GitHub Actions' })),
   };
-  if (review || operation === '--merge-authorized') {
+  if (review || operation === '--merge-authorized' && !routineBatch) {
     record.reviews = readReviewDecisions(pull, base, result.risk);
+  }
+  if (routineBatch && result.risk !== 'PROTECTED') record.authorization = 'OPERATOR_AUTHORIZED_ROUTINE_BATCH';
+  if (result.risk === 'PROTECTED' && assurance) {
+    record.automatedAssurance = verifyAutomatedAssurance(assurance, { policy, policyDigest: record.policyDigest,
+      pullRequest: Number(number), candidate, base });
   }
   if (shadow) {
     const fresh = api(`${endpoint}/pulls/${number}`);
@@ -465,10 +510,10 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     return { ...record, phase };
   }
   if (!expected) printDecision(record);
-  if (expected && (result.decision !== 'CERTIFIED' || !record.reviews?.owner)) return record;
+  if (expected && (result.decision !== 'CERTIFIED' || !routineBatch && !record.reviews?.owner)) return record;
   if (result.decision !== 'CERTIFIED') return false;
   if (operation === '--assess') return true;
-  if (operation === '--merge-authorized' && !record.reviews.owner) {
+  if (operation === '--merge-authorized' && !routineBatch && !record.reviews.owner) {
     throw new Error('An exact-candidate GitHub owner decision is required');
   }
   if (!routineMergeSupported(result.risk)) throw new Error('Automatic merge requires observable strict current-main protection with the freshness check');
@@ -476,7 +521,7 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
   if (fresh.head.sha !== candidate || fresh.state !== 'open' || fresh.draft || branchHead() !== base) {
     throw new Error('Release evidence became stale before merge');
   }
-  if (operation === '--merge-authorized' &&
+  if (operation === '--merge-authorized' && !routineBatch &&
       readReviewDecisions(fresh, base, result.risk).owner?.reviewId !== record.reviews.owner.reviewId) {
     throw new Error('The GitHub owner decision changed before merge');
   }
