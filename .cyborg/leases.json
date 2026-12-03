@@ -752,7 +752,8 @@
       "scripts/test-vibeclass-archive-transport.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
-      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+      "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
     ],
     "acquiredAt": "2026-12-02T20:31:08.264Z",
     "releasedAt": null,

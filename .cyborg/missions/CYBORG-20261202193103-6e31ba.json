@@ -35,7 +35,8 @@
       "lib/onlineteacherv3/archive-shell-binding.js",
       "lib/onlineteacherv3/creator-shell-source.ts",
       "app/api/onlineteacherv3/studio/route.ts",
-      "scripts/test-v3-publishing-shell.mjs"
+      "scripts/test-v3-publishing-shell.mjs",
+      "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -52,7 +53,8 @@
       "scripts/test-vibeclass-archive-transport.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
-      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql"
+      "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+      "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
     ]
   },
   "requirements": [
@@ -395,7 +397,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-02T20:49:43.494Z",
+  "updatedAt": "2026-12-03T13:42:08.875Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -404,5 +406,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e483d0c6fd8e236e04dc3cac386976557efedc39e7a419b2d49cdb8cd4840fbe"
+  "lastJournalHash": "e0b611c1c477d16e8d320a624aa89b3feebbf1c2e559d63761b98326e02a43e7"
 }
