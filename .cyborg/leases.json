@@ -1420,7 +1420,6 @@
       "app/api/onlineteacherv3/studio/route.ts",
       "docs/engineering/vibeclass-session-archive.md",
       "lib/onlineteacherv3/archive-shell-binding.js",
-      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-archive-shell.mjs",
       "scripts/test-vibeclass-archive-transport.mjs",
@@ -1496,6 +1495,37 @@
           "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
         ],
         "previousRevision": "a99b4d5eb2ad4dff1c80f06a603c7bfee883ce7d315bbb4da462e7a5738697c9"
+      },
+      {
+        "at": "2026-12-04T01:50:49.655Z",
+        "previousPaths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "app/api/onlineteacherv3/studio/route.ts",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+          "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
+        ],
+        "paths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "app/api/onlineteacherv3/studio/route.ts",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+          "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
+        ],
+        "previousRevision": "e8664abc0f9320618d675691c87d07f0965ab86e43281220398c8a3063c9ea82"
       }
     ]
   },
@@ -1530,7 +1560,9 @@
       "public/vibeschool-ai-preparation-kit/START_HERE.md",
       "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+      "scripts/fixtures/v3-portable-lessons",
       "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
       "scripts/test-v3-studio-portable.mjs"
     ],
