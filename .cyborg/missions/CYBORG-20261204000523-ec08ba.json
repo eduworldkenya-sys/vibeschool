@@ -38,7 +38,9 @@
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
-      "scripts/test-v3-studio-portable.mjs"
+      "scripts/test-v3-studio-portable.mjs",
+      "scripts/test-v3-publishing-shell.mjs",
+      "scripts/fixtures/v3-portable-lessons"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -58,7 +60,9 @@
       "public/vibeschool-ai-preparation-kit/START_HERE.md",
       "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+      "scripts/fixtures/v3-portable-lessons",
       "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
       "scripts/test-v3-studio-portable.mjs"
     ]
@@ -384,7 +388,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T00:05:23.062Z",
-  "updatedAt": "2026-12-04T00:11:23.942Z",
+  "updatedAt": "2026-12-04T01:51:29.406Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204000523-ec08ba.ndjson",
   "activation": {
     "runtime": false,
@@ -393,5 +397,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "595d890f1d8f70f22c7267a25ac28cc4b6eec7299fae21adbe00318fa8235fe1"
+  "lastJournalHash": "8ec11dbf47867960b32db1c33dff3327fdc3591d2fa62341773aaa1edecd9b9c"
 }

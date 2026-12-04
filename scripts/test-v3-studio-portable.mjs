@@ -53,3 +53,24 @@ test('public transport unwraps canonical snapshot once and keeps notes private',
  assert.equal(decodeSlide(calls.at(-1).body).body,source.body)
  assert.ok(!calls.at(-1).body.includes('private'))
 })
+
+test('five complete lesson fixtures survive the native edit, material projection and live export paths',async()=>{
+ const make=(title='',body='')=>({title,body,objects:[],ink:[],notes:'',minutes:0,theme:'paper',layout:'text',diagram:'none'})
+ for(const name of ['circulation','mathematics','physics','chemistry','storytelling']){
+  const json=JSON.parse(readFileSync(new URL(`./fixtures/v3-portable-lessons/${name}.json`,import.meta.url),'utf8'))
+  const lesson=await runStudioCommand({action:'portable_import',source:json},noRpc)
+  const opened=v3MaterialToDecks({...lesson,id:'test',revision:1,boardPages:['']},make,x=>x)
+  opened.presentation.slides[0].title+=' · revised'
+  const saved=v3MaterialProjection(opened.presentation,opened.boards,x=>x)
+  const reopened=v3MaterialToDecks({...saved,id:'test',revision:2},make,x=>x)
+  const projected=v3MaterialProjection(reopened.presentation,reopened.boards,x=>x)
+  assert.equal(projected.slides[0].title,lesson.slides[0].title+' · revised',name)
+  const exported=await runStudioCommand({action:'portable_export',title:lesson.title,slides:projected.slides,includeNotes:false},noRpc)
+  const publicDeck=importDeck(exported.json)
+  assert.equal(publicDeck.slides.length,lesson.slides.length,name)
+  for(const [index,slide] of publicDeck.slides.entries()){
+   assert.equal(slide.notes,undefined,name)
+   assert.ok(decodeSlide(encodeSlide(slide,index+1,publicDeck.slides.length)),name)
+  }
+ }
+})

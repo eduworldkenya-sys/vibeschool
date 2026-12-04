@@ -1,0 +1,22 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Follow a drop of blood",
+  "slides": [
+    {
+      "title": "Two loops",
+      "body": "Pulmonary circulation moves blood between heart and lungs. Systemic circulation moves blood between heart and the rest of the body.",
+      "notes": "Ask learners to predict where blood receives oxygen."
+    },
+    {
+      "title": "Take the route",
+      "body": "Body → right atrium → right ventricle → lungs → left atrium → left ventricle → body. Valves help keep blood moving in one direction.",
+      "notes": "Trace the route twice. Emphasise that arteries carry blood away from the heart."
+    },
+    {
+      "title": "Check understanding",
+      "body": "VSLIDEASK1:{\"kind\":\"quiz\",\"question\":\"Which chamber pumps blood toward the body?\",\"options\":[\"Right atrium\",\"Left ventricle\",\"Right ventricle\"]}",
+      "notes": "Answer: Left ventricle. The right ventricle pumps toward the lungs."
+    }
+  ]
+}
