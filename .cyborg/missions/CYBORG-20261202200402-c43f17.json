@@ -29,10 +29,8 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/creator-tools.mjs",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-creator-tools.mjs"
+      "scripts/test-v3-creator-browser.mjs"
     ]
   },
   "requirements": [
@@ -374,7 +372,7 @@
   "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-02T20:04:02.028Z",
-  "updatedAt": "2026-12-02T20:25:46.546Z",
+  "updatedAt": "2026-12-04T06:10:09.367Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202200402-c43f17.ndjson",
   "activation": {
     "runtime": false,
@@ -383,7 +381,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "62e57c5a9b693e2ccc392e22df9a6a9e57e47a434729e48c0629c569c92f533f",
+  "lastJournalHash": "fa320b35ff051eb1c1a6a00edf27e4f3d7968d2c628f9f5d802321cce4f495ee",
   "blocker": {
     "type": "BLOCKED_AUTHORITY",
     "reason": "Fresh exact application candidate ebcf7ee216787932f57b02bc1165f5f5ebaec840: #2316 merged and canonical shared recording lease expanded, actual approved shell start/pause/resume/stop/duration/private preview/download/discard connected; 9/9 focused tests, GitHub actual Chromium browser job 143755544989 succeeded. Save is explicitly disabled: active #2311 head 0d5dab6e0517c49d229c40cf217fb1712798c18b quota reservation and private-file validator restrict media to PDF/images and 8 MiB. No overlapping storage or preference mutations; coordinate #2311 and existing personal preference authority. Permanent upload/library/reuse and final certification remain pending; retain recording lease. No production or authenticated acceptance claimed.",
