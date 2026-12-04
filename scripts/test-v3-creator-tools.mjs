@@ -358,3 +358,29 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.equal(styles.get('--sx'),'75%')
   assert.equal(styles.get('--sy'),'25%')
 })
+
+
+test('all direct classroom joins use the existing compact modal; both discovery aliases keep compact geometry',()=>{
+  const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+  const panelCode=source.slice(source.indexOf('function v3OpenJoinPanel('),source.indexOf('const v3PopupStyle='))
+  const joinCode=source.slice(source.indexOf('join=function(id){'),source.indexOf('const v3InspectorLocal='))
+  const room='00000000-0000-4000-8000-000000000009'
+  const events=[]
+  const frame={dataset:{},contentWindow:{location:{pathname:'/vibeclass/classroom-panel'}},addEventListener(type,fn){assert.equal(type,'load');this.loaded=fn}}
+  const context={join:null,window:{__v3Account:{id:'account'}},location:{origin:'https://vibeschool.co.ke',assign(){assert.fail('Direct join must not navigate away from the shell')}},$:id=>id==='v3JoinPanel'?frame:null,
+    modal:(title,body)=>{assert.equal(title,'Join Class');assert.match(body,/id="v3JoinPanel"/);events.push('modal')},v3HideNavigationForModal(){},
+    classroomJoinHref:id=>'/vibeclass/join?room='+id,parseClassroomInvitation:raw=>raw===room?room:null,v3RoomId:()=>room,inviteModal:()=>events.push('invite'),toast:message=>events.push(message)}
+  runInNewContext(panelCode+';'+joinCode,context)
+  context.join(room)
+  assert.deepEqual(events,['modal'])
+  assert.equal(frame.src,'/vibeclass/join?room='+room)
+  for(const pathname of ['/onlineteacherv3/classroom-panel','/vibeclass/classroom-panel','/vibeclass/classroom-panel/']){
+    frame.contentWindow.location.pathname=pathname;frame.loaded();assert.equal(frame.dataset.roomView,'false')
+  }
+  frame.contentWindow.location.pathname='/vibeclass/join';frame.loaded();assert.equal(frame.dataset.roomView,'true')
+  context.join('invalid');assert.match(events.at(-1),/authorized/)
+  context.join('own-live');assert.equal(events.at(-1),'invite')
+  context.window.__v3Account=null;context.join(room)
+  assert.match(frame.src,/classroom-panel\?room=/)
+  assert.equal(events.at(-1),'modal')
+})
