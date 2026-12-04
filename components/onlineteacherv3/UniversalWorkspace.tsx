@@ -1,3 +1,6 @@
+'use client'
+
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import styles from './UniversalWorkspace.module.css'
 
@@ -18,11 +21,10 @@ export function UniversalWorkspace({ children, current }: {
     <header className={styles.header}>
       <div className={styles.headerInner}>
         {/* The public root is a middleware-rewritten HTML document, not a Next page. Full document navigation is required. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <a href="/" className={styles.brand} aria-label="VibeSchool home">
+        <Link href="/" prefetch={false} onNavigate={event => { event.preventDefault(); window.location.assign("/") }} className={styles.brand} aria-label="VibeSchool home">
           <span className={styles.mark} aria-hidden="true" />
           VibeSchool
-        </a>
+        </Link>
         <nav aria-label="VibeSchool workspace" className={styles.nav}>
           {destinations.map(item => <a key={item.href} href={item.href} aria-current={current === item.label ? 'page' : undefined}>{item.label}</a>)}
         </nav>
