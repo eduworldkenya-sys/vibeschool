@@ -40,9 +40,11 @@
       "id": "R01-repository_truth",
       "description": "repository truth",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "c66f8cee-8c9e-421c-9031-2d80534f0e2c"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -50,9 +52,11 @@
       "id": "R02-user_visible_entrypoint",
       "description": "user visible entrypoint",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "8d309115-8657-4cb3-8b2f-181bf1ac92a1"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -60,9 +64,11 @@
       "id": "R03-input_validation",
       "description": "input validation",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "f59b5f6e-b458-4188-b8bc-d680b722dc5b"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -70,9 +76,11 @@
       "id": "R04-canonical_data_contract",
       "description": "canonical data contract",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "ed975432-497b-45f4-9c1d-a9ade5f91b76"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -80,9 +88,11 @@
       "id": "R05-authorization_and_tenant_isolation",
       "description": "authorization and tenant isolation",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "a8ecb1c6-fbf2-4f32-9f6a-884711bb82fe"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -90,9 +100,11 @@
       "id": "R06-happy_path",
       "description": "happy path",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "698f70a7-3187-4bcc-a151-63f10fe7ee27"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -100,9 +112,11 @@
       "id": "R07-negative_paths",
       "description": "negative paths",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E4",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "b2999abd-f604-4116-aad2-2c249855dc03"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -110,9 +124,11 @@
       "id": "R08-retry_and_idempotency",
       "description": "retry and idempotency",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "b4a2dd5b-8885-4b1f-adda-95012878e30a"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -120,9 +136,11 @@
       "id": "R09-error_recovery",
       "description": "error recovery",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "cd9d7b7b-b868-4d5a-bd86-778e9070aef9"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -130,9 +148,11 @@
       "id": "R10-observability",
       "description": "observability",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "65730b93-354b-42e3-a14e-9685d58d5e52"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -140,9 +160,11 @@
       "id": "R11-mobile_or_runtime_when_applicable",
       "description": "mobile or runtime when applicable",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "PASS",
       "minimumEvidenceGrade": "E1",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "0d586ca0-6137-4751-bf7e-c93578a2528e"
+      ],
       "dependencies": [],
       "negativePaths": []
     },
@@ -150,9 +172,11 @@
       "id": "R12-production_configuration_when_claiming_production_ready",
       "description": "production configuration when claiming production ready",
       "mandatory": true,
-      "state": "UNKNOWN",
+      "state": "BLOCKED",
       "minimumEvidenceGrade": "E7",
-      "evidenceIds": [],
+      "evidenceIds": [
+        "50cb090b-18da-41c8-88e5-80db16e7a04d"
+      ],
       "dependencies": [],
       "negativePaths": []
     }
@@ -341,16 +365,241 @@
       "reason": "domain match"
     }
   ],
-  "evidence": [],
+  "evidence": [
+    {
+      "id": "c66f8cee-8c9e-421c-9031-2d80534f0e2c",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.249Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "repository-inspection",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Exact PR head and current main verified through GitHub and fresh sandbox checkout."
+    },
+    {
+      "id": "8d309115-8657-4cb3-8b2f-181bf1ac92a1",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.301Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R02-user_visible_entrypoint",
+      "kind": "browser-fixture",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Composed approved V3 shell browser tests verified teleprompter, presentation and responsive controls; not production acceptance."
+    },
+    {
+      "id": "f59b5f6e-b458-4188-b8bc-d680b722dc5b",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.353Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R03-input_validation",
+      "kind": "adversarial-tests",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Focused tests reject invalid slide/board data, stale version, changed prompt, unauthorized mutation."
+    },
+    {
+      "id": "ed975432-497b-45f4-9c1d-a9ade5f91b76",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.399Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R04-canonical_data_contract",
+      "kind": "contract-tests",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Canonical slide_update and board_update command tests and classroom pilot passed."
+    },
+    {
+      "id": "a8ecb1c6-fbf2-4f32-9f6a-884711bb82fe",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.439Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R05-authorization_and_tenant_isolation",
+      "kind": "adversarial-tests",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Live Classroom Pilot authorization, SQL adversarial access, private resource isolation; focused V3 command tests."
+    },
+    {
+      "id": "698f70a7-3187-4bcc-a151-63f10fe7ee27",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.475Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R06-happy_path",
+      "kind": "integration-tests",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "31 fresh focused tests pass; previously 32 with concurrent scheduling browser; composed browser fixture passed."
+    },
+    {
+      "id": "b2999abd-f604-4116-aad2-2c249855dc03",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.511Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R07-negative_paths",
+      "kind": "adversarial-tests",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Unauthorized, stale, paused, conflicting and invalid updates rejected; failed classroom end preserves capture."
+    },
+    {
+      "id": "b4a2dd5b-8885-4b1f-adda-95012878e30a",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.544Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R08-retry_and_idempotency",
+      "kind": "integration-tests",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Focused tests verify idempotent board mutation, bounded retry and in-flight changes."
+    },
+    {
+      "id": "cd9d7b7b-b868-4d5a-bd86-778e9070aef9",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.578Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R09-error_recovery",
+      "kind": "integration-tests",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Focused tests verify retained private edits, bounded retry and recovery after network failure."
+    },
+    {
+      "id": "65730b93-354b-42e3-a14e-9685d58d5e52",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.612Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R10-observability",
+      "kind": "static-and-fixture",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Visible live model/board pending/retry statuses and recording status tested in fixtures."
+    },
+    {
+      "id": "0d586ca0-6137-4751-bf7e-c93578a2528e",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.649Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+        "scope": "pre-release only"
+      },
+      "requirementId": "R11-mobile_or_runtime_when_applicable",
+      "kind": "browser-fixture",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963164",
+      "reason": "Eight viewport sizes passed composed shell test; Public Browser Gate passed. Physical-device acceptance outstanding."
+    },
+    {
+      "id": "50cb090b-18da-41c8-88e5-80db16e7a04d",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:34:34.755Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R12-production_configuration_when_claiming_production_ready",
+      "kind": "production-boundary",
+      "result": "BLOCKED",
+      "grade": "E1",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "No authenticated production acceptance for this not-yet-deployed candidate. Native screen/mixed classroom recording remains disabled; production audio not certified."
+    }
+  ],
   "contradictions": [],
   "findings": [],
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_AUTHORITY",
   "learningClosure": false,
   "createdAt": "2026-12-04T11:05:57.354Z",
-  "updatedAt": "2026-12-04T11:31:06.191Z",
+  "updatedAt": "2026-12-04T12:34:34.791Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204110557-2e8b7f.ndjson",
   "activation": {
     "runtime": false,
@@ -359,5 +608,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "294362279e56d34029afde72055af15cf7cdd1487c0670db9a8487aa480a3b92"
+  "lastJournalHash": "18473a44dec8b2c3f73907384339bb334716c54c68a22564852e810a8356e0bb",
+  "blocker": {
+    "type": "BLOCKED_AUTHORITY",
+    "reason": "Original mission head/base UNRESOLVED; required skills not fully evidenced and release capability absent. Owner waiver is recorded, not a substitute for completion. No merge permitted by current ledger.",
+    "createdAt": "2026-12-04T12:34:34.791Z"
+  }
 }
