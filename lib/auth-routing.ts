@@ -70,6 +70,7 @@ const PUBLIC_ROUTES: ReadonlyArray<readonly [string, string]> = [
   ['/output', '/vibeclass/output'],
   ['/resources', '/vibeschool/resources'],
   ['/publishing', '/vibeschool/publishing'],
+  ['/profile', '/vibeschool/profile'],
   ['/requests', '/vibeschool/requests'],
   ['/adult-verification', '/vibeschool/adult-verification'],
 ]

@@ -847,7 +847,6 @@
       ".github/workflows/v3-discovery.yml",
       "app/onlineteacherv3/join/join.module.css",
       "app/onlineteacherv3/join/live-feed.mjs",
-      "scripts/test-v3-discovery-shell.mjs",
       "scripts/test-v3-public-live-visibility.mjs",
       "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
     ],
@@ -961,6 +960,25 @@
           "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
         ],
         "previousRevision": "e395995cb92add549bf72a66c47d4d77a69c92370c7e5028a60348f827cf98e5"
+      },
+      {
+        "at": "2026-12-04T06:49:45.271Z",
+        "previousPaths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "scripts/test-v3-discovery-shell.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-discovery.yml",
+          "app/onlineteacherv3/join/join.module.css",
+          "app/onlineteacherv3/join/live-feed.mjs",
+          "scripts/test-v3-public-live-visibility.mjs",
+          "supabase/migrations/20261203130814_v3_classroom_discovery_visibility.sql"
+        ],
+        "previousRevision": "d126c7ebb01971eb96cc9c9c48153e0b2f791ff134b8036235a03ad8af1e6e6c"
       }
     ]
   },
@@ -1335,7 +1353,6 @@
       "app/onlineteacherv3/classroom-panel",
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/audio",
-      "lib/auth-routing.ts",
       "lib/live/mesh-turn.test.mjs",
       "scripts/test-v3-live-invite.mjs"
     ],
@@ -1400,6 +1417,25 @@
           "scripts/test-v3-live-invite.mjs"
         ],
         "previousRevision": "ff3fec71a08bb6b667c466a4c0ba9e90a84e06b6de98960a017858a72b8965c3"
+      },
+      {
+        "at": "2026-12-04T06:49:45.348Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/auth-routing.ts",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "previousRevision": "862e11686006fe5aaa09efe7655d9b276b036b23caef4990de3d215836b02ae2"
       }
     ]
   },
@@ -1613,6 +1649,20 @@
       "scripts/test-adult-verification.mjs"
     ],
     "acquiredAt": "2026-12-04T00:47:41.899Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204064945-f0cd70",
+    "runId": "8276461c-8198-4252-a108-bce0ae0dbe2b",
+    "paths": [
+      "app/global/u/[username]/page.tsx",
+      "app/onlineteacherv3/profile",
+      "lib/auth-routing.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-professional-profile-page.mjs"
+    ],
+    "acquiredAt": "2026-12-04T06:49:45.428Z",
     "releasedAt": null
   }
 ]

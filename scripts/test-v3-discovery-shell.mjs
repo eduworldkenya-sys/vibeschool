@@ -117,7 +117,7 @@ test('sharing is limited to a current listing and uses the canonical V3 join lin
  assert.equal(shares.length,0);
  h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);
  assert.deepEqual(shares,['https://vibeschool.co.ke/onlineteacherv3/join?room='+id]);
- h.hubAction('hub-discovery','profile:teacher_1');assert.equal(h.urls.at(-1),'/global/u/teacher_1');
+ h.hubAction('hub-discovery','profile:teacher_1');assert.equal(h.urls.at(-1),'/vibeschool/profile/teacher_1');
  h.user=null;h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);assert.equal(shares.length,1);
 });
 test('actual discovery GET filters canonical eligible rooms and never grants guest classroom access',async()=>{

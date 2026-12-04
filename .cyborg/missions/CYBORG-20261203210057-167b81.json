@@ -37,7 +37,6 @@
       "app/onlineteacherv3/classroom-panel",
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/audio",
-      "lib/auth-routing.ts",
       "lib/live/mesh-turn.test.mjs",
       "scripts/test-v3-live-invite.mjs"
     ]
@@ -377,7 +376,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T21:00:57.482Z",
-  "updatedAt": "2026-12-03T23:53:24.507Z",
+  "updatedAt": "2026-12-04T06:49:45.353Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203210057-167b81.ndjson",
   "activation": {
     "runtime": false,
@@ -386,5 +385,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0b64adff947f72abe85ccf6484e5a29549401a9b2a661aced5c966482d6c0d84"
+  "lastJournalHash": "d0fbe3a2e8cc0fa4b2237c246b3cbf0d32b8eda0d5c5aa160ae7dd1d9f222804"
 }
