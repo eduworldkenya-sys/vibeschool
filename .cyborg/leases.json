@@ -2060,14 +2060,28 @@
     "missionId": "CYBORG-20261204110402-ae5df1",
     "runId": "d9c4a34c-3817-4637-ae76-85b575fddd1d",
     "paths": [
-      "app/global/read/publication/[id]/page.tsx",
       "lib/onlineteacherv3/scheduling-shell-binding.js",
-      "lib/read/publication-navigation.mjs",
-      "scripts/test-v3-publishing.mjs",
       "scripts/test-v3-scheduling-shell.mjs"
     ],
     "acquiredAt": "2026-12-04T11:04:02.300Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T13:04:19.321Z",
+        "previousPaths": [
+          "app/global/read/publication/[id]/page.tsx",
+          "lib/onlineteacherv3/scheduling-shell-binding.js",
+          "lib/read/publication-navigation.mjs",
+          "scripts/test-v3-publishing.mjs",
+          "scripts/test-v3-scheduling-shell.mjs"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/scheduling-shell-binding.js",
+          "scripts/test-v3-scheduling-shell.mjs"
+        ],
+        "previousRevision": "e962b76361c35e5483025e703482547ba5eb56defb70f911b46f7b3be1edaaee"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204113306-086c0c",
@@ -2079,6 +2093,18 @@
       "scripts/test-onlineteacherv3-personal-workspace.mjs"
     ],
     "acquiredAt": "2026-12-04T11:33:06.527Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204130419-bc8767",
+    "runId": "b5c289ff-ee9e-4087-98b5-54d4032f3483",
+    "paths": [
+      "app/global/read/publication/[id]/PublicationReader.module.css",
+      "app/global/read/publication/[id]/page.tsx",
+      "lib/read/publication-navigation.mjs",
+      "scripts/test-v3-publishing.mjs"
+    ],
+    "acquiredAt": "2026-12-04T13:04:33.641Z",
     "releasedAt": null
   }
 ]
