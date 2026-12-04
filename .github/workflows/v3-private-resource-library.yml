@@ -20,6 +20,7 @@ on:
       - 'components/live-classroom/LiveStudioFiles.tsx'
       - 'supabase/migrations/*v3_private_resource_metadata.sql'
       - 'supabase/migrations/*v3_private_resource_quota.sql'
+      - 'supabase/migrations/*v3_private_recording_resources.sql'
       - 'scripts/test-v3-private-resource-quota.mjs'
       - 'scripts/test-v3-private-resource-quota-concurrency.mjs'
       - 'scripts/test-v3-private-resource-metadata.mjs'

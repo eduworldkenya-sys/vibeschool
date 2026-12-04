@@ -11,8 +11,8 @@ const preparedPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/
 const preparedHash=createHash('sha256').update(Buffer.from(preparedPng,'base64')).digest('hex')
 const bundle=await build({
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:
-    "import React from 'react';import {createRoot} from 'react-dom/client';import JoinPanel from './app/onlineteacherv3/join/JoinPanel';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
-    "if(location.pathname==='/onlineteacherv3/classroom-panel'){createRoot(document.getElementById('root')).render(<JoinPanel signedIn embedded/>)}else if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
+    "import React from 'react';import {createRoot} from 'react-dom/client';import JoinPanel from './app/onlineteacherv3/join/JoinPanel';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {PrivateResourceUpload} from './components/live-classroom/PrivateResourceUpload';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
+    "if(location.pathname==='/onlineteacherv3/resources/upload'){createRoot(document.getElementById('root')).render(<PrivateResourceUpload ownerId='00000000-0000-4000-8000-000000000003' recording/>)}else if(location.pathname==='/onlineteacherv3/classroom-panel'){createRoot(document.getElementById('root')).render(<JoinPanel signedIn embedded/>)}else if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
@@ -25,11 +25,28 @@ const bundle=await build({
       const size=atob(png).length, cap=67108864, objectPath=owner+'/'+hash+'.png';
       const denied=()=>({error:{message:'Unauthorized fixture resource operation'}});
       let reserved=false, verified=false, registered=false;
+      let recordingReservation=null, recordingBlob=null, recordingVerified=false;
+      const digest=async blob=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+      const recordingExt={'audio/webm':'weba','audio/mp4':'m4a','audio/ogg':'ogg','video/webm':'webm','video/mp4':'mp4'};
       window.__v3ResourceFixtureEvents=[];
       export const supabase={
-        auth:{getUser:async()=>({data:{user:{id:owner}}})},
+        auth:{getUser:async()=>({data:{user:{id:owner}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
         rpc:async(name,{p_action,p_payload:p}={})=>{
-          if(!p||p.expectedOwner!==owner||p.hash!==hash||p.mime!=='image/png')return denied();
+          if(!p||p.expectedOwner!==owner)return denied();
+          if(Object.hasOwn(recordingExt,p.mime)&&/^[0-9a-f]{64}$/.test(p.hash)){
+            if(name==='viberesource_quota_command'&&p_action==='reserve'&&Number.isSafeInteger(p.byteSize)&&p.byteSize>0&&p.byteSize<=33554432){
+              recordingReservation={hash:p.hash,mime:p.mime,size:p.byteSize,path:owner+'/'+p.hash+'.'+recordingExt[p.mime]};
+              recordingBlob=null;recordingVerified=false;
+              window.parent.__v3RecordingFixtureEvents.push({action:'reserve',mime:p.mime,size:p.byteSize});
+              return {data:{ok:true,alreadyStored:false,quotaBytes:cap,usedBytes:0,reservedBytes:p.byteSize,availableBytes:cap-p.byteSize,expiresAt:'2026-12-05T00:00:00Z'}};
+            }
+            if(name==='viberesource_library_command'&&p_action==='register'&&recordingReservation?.hash===p.hash&&recordingReservation.mime===p.mime&&recordingVerified&&recordingBlob&&typeof p.name==='string'){
+              window.parent.__v3RecordingFixtureEvents.push({action:'register',mime:p.mime,size:recordingBlob.size});
+              return {data:{ok:true,id:'00000000-0000-4000-8000-000000000005',hash:p.hash,mime:p.mime,filename:p.name,originalFilename:p.name,folder:'',archivedAt:null}};
+            }
+            return denied();
+          }
+          if(p.hash!==hash||p.mime!=='image/png')return denied();
           if(name==='viberesource_quota_command'&&p_action==='reserve'&&p.byteSize===size){
             reserved=true;verified=false;registered=false;
             window.__v3ResourceFixtureEvents.push('reserve');
@@ -42,9 +59,22 @@ const bundle=await build({
           return denied();
         },
         storage:{from:bucket=>({
-          upload:async()=>({error:{message:'Existing immutable object must not be uploaded again'}}),
+          upload:async(path,data,options)=>{
+            const r=recordingReservation;
+            if(bucket!=='vibe-live-studio-private'||!r||path!==r.path||data.size!==r.size||options.contentType!==r.mime||options.upsert!==false||await digest(data)!==r.hash)return denied();
+            recordingBlob=data;recordingVerified=false;
+            window.parent.__v3RecordingFixtureEvents.push({action:'upload',mime:r.mime,size:data.size});
+            return {error:null};
+          },
           download:async path=>{
-            if(bucket!=='vibe-live-studio-private'||path!==objectPath)return denied();
+            if(bucket!=='vibe-live-studio-private')return denied();
+            if(recordingReservation&&path===recordingReservation.path&&recordingBlob){
+              if(await digest(recordingBlob)!==recordingReservation.hash)return denied();
+              recordingVerified=true;
+              window.parent.__v3RecordingFixtureEvents.push({action:'read',mime:recordingReservation.mime,size:recordingBlob.size});
+              return {data:recordingBlob,error:null};
+            }
+            if(path!==objectPath)return denied();
             if(reserved&&!registered&&!verified){verified=true;window.__v3ResourceFixtureEvents.push('read')}
             return {data:new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})};
           }
@@ -245,7 +275,21 @@ try{
    const preview=shell.locator('#uRecPreview '+(source==='mic'?'audio':'video'))
    await preview.waitFor()
    assert.match(await preview.getAttribute('src'),/^blob:/)
-   assert.equal(await shell.getByRole('button',{name:'Save recording',exact:true}).isDisabled(),true)
+   assert.equal(await shell.getByRole('button',{name:'Save recording',exact:true}).isEnabled(),true)
+   await shell.evaluate(()=>{window.__v3RecordingFixtureEvents=[]})
+   await shell.getByRole('button',{name:'Save recording',exact:true}).click()
+   assert.match(await shell.locator('#v3RecordingSaveFrame').getAttribute('src'),/resources\/upload\?expectedOwner=.*&recording=1$/)
+   assert.match(await preview.getAttribute('src'),/^blob:/,'Opening the private uploader preserves the original recording')
+   const save=shell.frameLocator('#v3RecordingSaveFrame').getByRole('button',{name:'Save to library',exact:true})
+   await save.waitFor()
+   await shell.waitForFunction(()=>{const frame=document.getElementById('v3RecordingSaveFrame');return frame?.contentDocument?.querySelector('button[type=submit]')?.disabled===false})
+   await save.click()
+   await shell.locator('#v3RecordingSaveFrame').waitFor({state:'detached'})
+   const events=await shell.evaluate(()=>window.__v3RecordingFixtureEvents)
+   assert.deepEqual(events.map(e=>e.action),['reserve','upload','read','register'])
+   assert.ok(events.every(e=>e.size>0&&e.size===events[0].size&&e.mime.startsWith(source==='mic'?'audio/':'video/')))
+   assert.match(await shell.locator('#uStatus').innerText(),/Recording saved to your private library/)
+   assert.match(await preview.getAttribute('src'),/^blob:/,'Confirmed save does not discard the local recording')
    const exportEvent=shell.waitForEvent('download',{timeout:12000})
    await shell.locator('[data-u="record-download"]').click()
    const download=await exportEvent
@@ -259,7 +303,7 @@ try{
    await preview.waitFor({state:'detached'})
  }
  assert.deepEqual(errors,[])
- console.log('PASS: actual approved-shell microphone and camera recording downloads (nonempty local files).')
+ console.log('PASS: actual approved-shell microphone and camera recording saves through the canonical upload UI and isolated owner-bound storage fixture, plus nonempty local downloads.')
  {
  savedMaterials.clear()
  const approvedContext=await browser.newContext({viewport:{width:1100,height:720}})
