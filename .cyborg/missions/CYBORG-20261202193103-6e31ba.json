@@ -45,8 +45,6 @@
       "app/api/onlineteacherv3/studio/route.ts",
       "docs/engineering/vibeclass-session-archive.md",
       "lib/onlineteacherv3/archive-shell-binding.js",
-      "lib/onlineteacherv3/creator-shell-source.ts",
-      "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-archive-shell.mjs",
@@ -397,7 +395,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-03T13:42:08.875Z",
+  "updatedAt": "2026-12-04T00:11:23.900Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -406,5 +404,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e0b611c1c477d16e8d320a624aa89b3feebbf1c2e559d63761b98326e02a43e7"
+  "lastJournalHash": "6bc19cb4e91e4ae766b1a6f74e8edb3da6618b59898b6227e1a0f3fdd0ccad72"
 }
