@@ -35,7 +35,8 @@
       "app/onlineteacherv3/account.ts",
       "scripts/test-v3-onboarding-browser.mjs",
       "app/onlineteacherv3/join/page.tsx",
-      "scripts/test-signup-role-integrity.mjs"
+      "scripts/test-signup-role-integrity.mjs",
+      "supabase/migrations/20261204124237_v3_private_interests.sql"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -54,7 +55,8 @@
       "scripts/test-v3-onboarding-browser.mjs",
       "scripts/test-v3-onboarding-db.mjs",
       "scripts/test-v3-onboarding-form.mjs",
-      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
+      "supabase/migrations/20261203173028_v3_canonical_onboarding.sql",
+      "supabase/migrations/20261204124237_v3_private_interests.sql"
     ]
   },
   "requirements": [
@@ -449,7 +451,7 @@
   "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-03T20:59:48.011Z",
+  "updatedAt": "2026-12-04T12:42:52.379Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -458,7 +460,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e8b009848c86cf42ea1d0dd2f9d917f68b2222db96168ad80869f93f27433898",
+  "lastJournalHash": "c7055f110fb0a5fffb1f57644ac7085939ed6d35f1b90d6496ddcacf799b5a44",
   "blocker": {
     "type": "BLOCKED_OWNER",
     "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",
