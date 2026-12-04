@@ -23,6 +23,17 @@ export async function POST(req: NextRequest) {
     if (body.expectedId !== user.id) return fail('Your account changed. Refresh before continuing.', 409)
     const state = await readV3Onboarding(client)
     if (!state.enabled) return fail('Onboarding unavailable.', 503)
+    if (body.action === 'request-review') {
+      if (!state.blocked) return fail('Your account no longer needs eligibility review. Refresh to continue.', 409)
+      if (Object.keys(body).some(key => !['action', 'expectedId'].includes(key))) return fail('Invalid review request.', 400)
+      const { data: caseId, error: reviewError } = await client.rpc('submit_contact_request', {
+        p_category: 'account',
+        p_subject: 'V3 account eligibility review',
+        p_message: 'I am requesting review of my current V3 account eligibility classification. Please use the existing verified account and safeguarding records to determine whether correction is appropriate.',
+      })
+      if (reviewError || typeof caseId !== 'string' || !caseId) return fail('Could not request review. Try again or contact support.', 503)
+      return reply({ ok: true, caseId })
+    }
     if (state.blocked) return fail('This account is not eligible for the adult-only service. Contact support if this is incorrect.', 403)
     if (body.action === 'availability') {
       const username = typeof body.username === 'string' ? validateUsername(body.username) : null

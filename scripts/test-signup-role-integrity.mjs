@@ -271,3 +271,39 @@ for(const v3State of [{enabled:true,blocked:true},{...completeOnboarding,newAcco
 const enrolled=await resolveV3Fixture({provider:'google',v3Enabled:true})
 assert.equal(enrolled.account?.id,'fixture-account')
 console.log('Universal V3 resolver positive and negative account fixtures passed.')
+
+// Exercise the actual review handler with a fake support transport. No authority
+// or age state changes are permitted on this path.
+async function reviewFixture({ blocked=true, sameOrigin=true, expectedId='review-user', extra={}, provider='google', supportError=false }={}){
+  const calls=[]
+  const account={id:'review-user',email:'review@example.test',email_confirmed_at:'2026-12-01T00:00:00Z',identities:[{provider,identity_data:{email:'review@example.test',email_verified:true}}]}
+  const client={auth:{getUser:async()=>({data:{user:account},error:null})},rpc:async(name,args)=>{
+    calls.push({name,args})
+    if(name==='v3_onboarding_state')return {data:blocked?{enabled:true,blocked:true}:completeOnboarding,error:null}
+    if(name==='submit_contact_request')return supportError?{data:null,error:{code:'unavailable'}}:{data:'review-reference',error:null}
+    throw new Error('Unexpected recovery RPC')
+  }}
+  const module=loadModule('app/api/onlineteacherv3/onboarding/route.ts',{
+    'next/server':{NextResponse:{json:(body,opts)=>({body,status:opts.status})}},
+    '@/lib/identity/server':{identityClient:async()=>client},
+    '@/lib/identity/origin':{validSameOriginMutation:()=>sameOrigin},
+    '@/components/v3-onboarding/form-model':formModel,
+    '@/lib/identity/username':username,
+    '@/lib/onlineteacherv3/onboarding':onboardingModule(true),
+  })
+  const response=await module.POST({headers:{get:()=> 'application/json'},text:async()=>JSON.stringify({action:'request-review',expectedId,...extra})})
+  return {response,calls}
+}
+const review=await reviewFixture()
+assert.equal(review.response.status,200)
+assert.equal(review.response.body.caseId,'review-reference')
+assert.equal(review.calls.length,2)
+assert.equal(review.calls[1].name,'submit_contact_request')
+assert.equal(review.calls[1].args.p_category,'account')
+for(const [fixture,status] of [[{sameOrigin:false},403],[{expectedId:'other'},409],[{blocked:false},409],[{extra:{birthDate:'1990-01-01'}},400],[{provider:'email'},401]]){
+  const result=await reviewFixture(fixture)
+  assert.equal(result.response.status,status)
+  assert.equal(result.calls.some(call=>call.name==='submit_contact_request'),false)
+}
+assert.equal((await reviewFixture({supportError:true})).response.status,503)
+console.log('Restricted-account recovery request and rejection fixtures passed.')

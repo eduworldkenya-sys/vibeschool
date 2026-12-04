@@ -50,6 +50,23 @@ try {
   assert.deepEqual(await complete(old,'Overwrite','hijack','2019-01-01'),{ok:true});assert.equal((await db.query('select username from vs_identities where auth_user_id=$1',[old])).rows[0].username,'existing_user');assert.equal((await db.query('select full_name from profiles where id=$1',[old])).rows[0].full_name,'Existing profile');checks++
   assert.deepEqual(await complete(minor,'Minor','minor_user','2020-01-01'),{ok:false,code:'age_blocked'});assert.equal((await state(minor)).blocked,true);assert.equal(await as(minor,'select public.vibe_live_learning_age(true) as result'),'blocked');assert.deepEqual(await complete(minor,'Minor','minor_user','1990-01-01'),{ok:false,code:'age_blocked'});checks++
   await assert.rejects(state(emailOnly));checks++
+  // Missing person identity is repaired by the existing self-scoped authority.
+  // Incomplete legacy learner setup remains restricted pending genuine review.
+  const recovery=id(196)
+  await db.query("insert into auth.users(id,email,email_confirmed_at,created_at) values($1,$1::uuid::text||'@example.test',now(),now())",[recovery])
+  await db.query("insert into profiles(id,account_status,role,full_name) values($1,'active',null,'Recovery account')",[recovery])
+  await db.query("insert into auth.identities(user_id,provider,identity_data) values($1,'google',jsonb_build_object('email_verified',true,'email',$1::uuid::text||'@example.test'))",[recovery])
+  assert.equal((await db.query("select count(*)::int as n from vs_identities where auth_user_id=$1",[recovery])).rows[0].n,0)
+  assert.equal((await state(recovery)).missing.birthDate,true)
+  assert.equal((await db.query("select count(*)::int as n from vs_identities where auth_user_id=$1 and kind='person'",[recovery])).rows[0].n,1)
+  await state(recovery)
+  assert.equal((await db.query("select count(*)::int as n from vs_identities where auth_user_id=$1",[recovery])).rows[0].n,1);checks++
+  await db.query("insert into independent_learner_identities(user_id,account_state,age_band,learner_email_verified_at) values($1,'restricted','unconfirmed',now())",[recovery])
+  assert.equal((await state(recovery)).blocked,true)
+  assert.equal(await as(recovery,'select public.vibe_live_learning_age(true) as result'),'blocked')
+  assert.deepEqual(await complete(recovery,'Recovery account','recovery_user','1990-01-01'),{ok:false,code:'age_blocked'})
+  assert.equal((await db.query("select age_band from independent_learner_identities where user_id=$1",[recovery])).rows[0].age_band,'unconfirmed');checks++
+
   // The migration declares owner-only access: verify RLS, every direct table grant,
   // and actual denied reads for both API roles, even after successful onboarding.
   for (const table of ['v3_onboarding_release','v3_onboarding_receipts','v3_onboarding_policy_events']) {

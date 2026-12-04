@@ -4,6 +4,7 @@ import { identityClient } from '@/lib/identity/server'
 import { resolveRoomQuery } from '@/lib/live/v3-join-route.mjs'
 import JoinPanel from './JoinPanel'
 import AgeConfirmationForm from './AgeConfirmationForm'
+import AccountRecovery from '@/components/v3-onboarding/AccountRecovery'
 import { classroomAdmissionError, confirmClassroomAdultAge } from '@/lib/live/admission-error.mjs'
 import { redirect } from 'next/navigation'
 import { onboardingPath, readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
@@ -35,7 +36,7 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   }
   const age=await client.rpc('vibe_live_learning_age',{p_confirm:false})
   if(age.error)return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
-  if(age.data==='blocked')return <JoinPanel room={room} signedIn initialError="Your current account is not eligible to join. Contact support if you believe this classification is incorrect."/>
+  if(age.data==='blocked')return <AccountRecovery expectedId={user.id} destination={classroomJoinHref(room)} retryPath={classroomJoinHref(room)} reviewEnabled={false}/>
   if(age.data==='confirm'){
     if(v3OnboardingEnabled())return <JoinPanel room={room} signedIn initialError="Your account eligibility could not be resolved. Refresh to try again."/>
     const selectedRoom=room
