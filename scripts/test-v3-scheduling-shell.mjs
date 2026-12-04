@@ -13,6 +13,9 @@ assert.equal(scripts(bound).length,scripts(source).length)
 scripts(bound).forEach(s=>new Script(s))
 assert.doesNotMatch(bound,/(?:read|write)\(['"](?:schedule|bookings)['"]/)
 assert.doesNotMatch(bound,/schedule\.push\(|bookings\.push\(/)
+assert.doesNotMatch(bound,/v3SchedPriorRooms|v3SchedPriorCard|v3SchedPriorOpen/)
+assert.match(bound,/rooms=function\(\)\{return \[\.\.\.v3SchedPublic\]\}/)
+
 assert.throws(()=>bindV3SchedulingShell(source.replace("schedule=read('schedule',[])","schedule=[]")),/anchor/)
 console.log('PASS: approved shell compiles, CSP script count preserved, simulated persistence removed')
 const require=createRequire(import.meta.url)
@@ -71,6 +74,12 @@ try{
  await page.getByText('Own upcoming session',{exact:true}).first().waitFor()
  await page.getByText('Real private appointment',{exact:true}).waitFor()
  await page.getByText('Real public session',{exact:true}).waitFor()
+ // A stale V2 action must not reopen the prototype room dialog.
+ await page.evaluate(()=>{const b=document.createElement('button');b.dataset.do='session:s1';document.body.append(b);b.click();b.remove()})
+ await page.getByText('Session unavailable. Refresh discovery.',{exact:true}).waitFor()
+ assert.equal(await page.locator('dialog[open]').count(),0)
+ assert.equal(await page.evaluate(()=>location.pathname),'/onlineteacherv3')
+
  await page.locator('[data-do="vsched:new"]:visible').first().click()
  await page.locator('#v3SchedTitle').fill('Created through backend')
  await page.locator('[data-do="vsched:save:"]').click()
