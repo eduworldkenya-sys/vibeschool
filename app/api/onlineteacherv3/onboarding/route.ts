@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { validSameOriginMutation } from '@/lib/identity/origin'
+import { validateInterests } from '@/components/v3-onboarding/form-model'
 import { validateUsername } from '@/lib/identity/username'
 import { readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
 
@@ -19,6 +20,7 @@ export async function POST(req: NextRequest) {
     const client = await identityClient()
     const { data: { user }, error } = await client.auth.getUser()
     if (error || !user) return fail('Sign in with Google to continue.', 401)
+    if (body.expectedId !== user.id) return fail('Your account changed. Refresh before continuing.', 409)
     const state = await readV3Onboarding(client)
     if (!state.enabled) return fail('Onboarding unavailable.', 503)
     if (state.blocked) return fail('This account is not eligible for the adult-only service. Contact support if this is incorrect.', 403)
@@ -30,12 +32,17 @@ export async function POST(req: NextRequest) {
       return reply({ ok: true, available: data })
     }
     if (body.action !== 'complete') return fail('Invalid action.', 400)
-    if (state.complete) return reply({ ok: true })
+    const interests = body.interests === undefined ? undefined : validateInterests(body.interests)
+    if (interests === null) return fail('Choose valid interests or skip this step.', 400)
+    if (state.complete && interests === undefined) return reply({ ok: true })
     const username = typeof body.username === 'string' ? validateUsername(body.username) : null
     if (state.missing.username && !username) return fail('Choose a valid username.', 400)
     if (state.missing.displayName && (typeof body.displayName !== 'string' || !body.displayName.trim() || body.displayName.trim().length > 100)) return fail('Enter a display name.', 400)
     if (state.missing.birthDate && (typeof body.birthDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.birthDate))) return fail('Choose a valid date of birth.', 400)
-    const { data, error: saveError } = await client.rpc('v3_complete_onboarding', { p_display_name: state.missing.displayName ? body.displayName : null, p_username: state.missing.username ? username : null, p_birth_date: state.missing.birthDate ? body.birthDate : null, p_versions: state.missing.policies ? body.acceptedPolicies ?? null : null })
+    const args = { p_display_name: state.missing.displayName ? body.displayName : null, p_username: state.missing.username ? username : null, p_birth_date: state.missing.birthDate ? body.birthDate : null, p_versions: state.missing.policies ? body.acceptedPolicies ?? null : null }
+    const { data, error: saveError } = interests === undefined
+      ? await client.rpc('v3_complete_onboarding', args)
+      : await client.rpc('v3_complete_onboarding_with_interests', { ...args, p_interests: interests })
     if (saveError?.code === '23505') return fail('Username unavailable. Choose another.', 409)
     if (saveError?.code === '22023' || saveError?.code === '22007' || saveError?.code === '22008') return fail('Please review your information and current policies, then try again.', 400)
     if (saveError) return fail('Could not save your information. Please try again.', 503)

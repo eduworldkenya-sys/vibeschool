@@ -19,6 +19,7 @@ try {
   const provision=migration('20261202110000_v3_person_identity_provisioning.sql');await db.exec(provision.slice(provision.indexOf('create or replace function public.vs_provision_person_identity'),provision.indexOf("-- Supabase's auth.users trigger")))
   await db.query("update auth.users set created_at=now()-interval '2 days' where id=$1",[old]);await db.query("update auth.identities set provider='email' where user_id=$1",[emailOnly]);await db.query("update vs_identities set username='existing_user' where auth_user_id=$1",[old]);
   await db.exec(migration('20261203173028_v3_canonical_onboarding.sql'))
+  await db.exec(migration('20261204124237_v3_private_interests.sql'))
   const as=async(who,query,params=[])=>{await db.exec('set role authenticated');try{await db.query("select set_config('request.jwt.claim.sub',$1,false)",[who]);return (await db.query(query,params)).rows[0]?.result}finally{await db.exec('reset role')}}
   const state=who=>as(who,'select public.v3_onboarding_state() as result')
   const availability=(who,name)=>as(who,'select public.v3_onboarding_username_available($1) as result',[name])
@@ -34,6 +35,13 @@ try {
   await db.query("update auth.users set created_at=now()-interval '2 days' where id=$1",[duplicate]);assert.equal(await as(duplicate,'select public.vibe_live_learning_age(true) as result'),'confirm');assert.equal((await state(duplicate)).missing.birthDate,true);await db.query("update auth.users set created_at=now() where id=$1",[duplicate]);checks++
   assert.equal(await availability(adult,'admin'),false);assert.equal(await availability(adult,'EXISTING_USER'),false);assert.equal(await availability(adult,'new_adult'),true);checks++
   await assert.rejects(complete(adult,'New adult','new_adult','1990-01-01',{...versions,terms:'stale'}));assert.equal((await state(adult)).missing.username,true);checks++
+  const withInterests=(who,name,handle,dob,topics)=>as(who,'select public.v3_complete_onboarding_with_interests($1,$2,$3,$4::jsonb,$5::text[]) as result',[name,handle,dob,JSON.stringify(versions),topics])
+  await assert.rejects(withInterests(adult,'New adult','new_adult','1990-01-01',['unknown']));assert.equal((await state(adult)).missing.username,true);checks++
+  assert.deepEqual(await withInterests(adult,'New adult','new_adult','1990-01-01',['education','science']),{ok:true});assert.deepEqual(await as(adult,'select public.v3_my_interests() as result'),['education','science']);checks++
+  await assert.rejects(as(duplicate,'select public.v3_my_interests() as result'));await assert.rejects(as(duplicate,"select public.v3_set_my_interests(array['music']) as result"));checks++
+  await assert.rejects(as(adult,"select public.v3_set_my_interests(array['science','science']) as result"));assert.deepEqual(await as(adult,'select public.v3_my_interests() as result'),['education','science']);checks++
+  assert.deepEqual(await as(adult,"select public.v3_set_my_interests(array['music']) as result"),{ok:true});assert.deepEqual(await as(adult,'select public.v3_my_interests() as result'),['music']);checks++
+  assert.deepEqual(await as(adult,"select public.v3_set_my_interests(array[]::text[]) as result"),{ok:true});assert.deepEqual(await as(adult,'select public.v3_my_interests() as result'),[]);checks++
   assert.deepEqual(await complete(adult,'New adult','new_adult','1990-01-01'),{ok:true});assert.equal((await state(adult)).complete,true);checks++
   assert.equal(await as(adult,'select public.vibe_live_learning_age(false) as result'),'eligible');checks++
   assert.equal((await db.query("select vibe_live.host_allowed($1,'open',null,null,null) as allowed",[adult])).rows[0].allowed,true);assert.equal((await db.query('select vibe_live.eligible_person($1) as allowed',[id(211)])).rows[0].allowed,true);checks++
@@ -58,7 +66,7 @@ try {
     checks++
   }
   assert.equal((await db.query('select date_of_birth from profiles where id=$1',[adult])).rows[0].date_of_birth,null);checks++
-  await db.exec('set role anon');try{await assert.rejects(db.query('select public.v3_onboarding_state()'))}finally{await db.exec('reset role')}checks++
+  await db.exec('set role anon');try{await assert.rejects(db.query('select public.v3_onboarding_state()'));await assert.rejects(db.query('select public.v3_my_interests()'));await assert.rejects(db.query("select public.v3_set_my_interests(array['music'])"))}finally{await db.exec('reset role')}checks++
   assert.equal((await db.query('select count(*)::int as n from private.v3_onboarding_policy_events where user_id=$1',[adult])).rows[0].n,1);checks++
   await db.exec("update private.v3_onboarding_release set terms_version='test-terms-2'");assert.deepEqual((await state(adult)).missing,{displayName:false,username:false,birthDate:false,policies:true});assert.equal((await state(adult)).initialComplete,true);assert.equal((await db.query("select vibe_live.host_allowed($1,'open',null,null,null) as allowed",[adult])).rows[0].allowed,true);checks++
   console.log(`${checks}/${checks} onboarding database assurance cases passed (disposable fixture)`)

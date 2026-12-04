@@ -16,5 +16,5 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   try { state = await readV3Onboarding(client) } catch { return <main><h1>Onboarding temporarily unavailable</h1><p>Refresh this page to try again.</p></main> }
   if (!state.enabled || (!state.blocked && state.complete)) redirect(destination)
   if (state.blocked) return <main><h1>Account not eligible</h1><p>Your account is not currently eligible. Contact support if this classification is incorrect.</p><Link href="/auth/logout">Sign out</Link></main>
-  return <OnboardingClient destination={destination} newAccount={state.newAccount} missing={state.missing} initialDisplayName={state.initialDisplayName} policies={onboardingPolicies(state.versions)} currentYear={new Date().getUTCFullYear()} />
+  return <OnboardingClient expectedId={user.id} destination={destination} newAccount={state.newAccount} missing={state.missing} initialDisplayName={state.initialDisplayName} policies={onboardingPolicies(state.versions)} currentYear={new Date().getUTCFullYear()} />
 }
