@@ -1568,5 +1568,16 @@
     ],
     "acquiredAt": "2026-12-04T00:11:23.940Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204010432-58e57b",
+    "runId": "74d5b4c6-c270-47c3-a6bf-c468598722ac",
+    "paths": [
+      ".github/workflows/v3-legacy-admission.yml",
+      "scripts/test-v3-legacy-admission-db.mjs",
+      "supabase/migrations/20261204010406_v3_adult_learning_admission_legacy_identity.sql"
+    ],
+    "acquiredAt": "2026-12-04T01:06:32.388Z",
+    "releasedAt": null
   }
 ]
