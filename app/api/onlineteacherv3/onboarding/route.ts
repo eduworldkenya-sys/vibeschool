@@ -3,7 +3,7 @@ import { identityClient } from '@/lib/identity/server'
 import { validSameOriginMutation } from '@/lib/identity/origin'
 import { validateInterests } from '@/components/v3-onboarding/form-model'
 import { validateUsername } from '@/lib/identity/username'
-import { readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
 
 export const dynamic = 'force-dynamic'
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store', Vary: 'Cookie' } })
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) return fail('Invalid request.', 400)
     const client = await identityClient()
     const { data: { user }, error } = await client.auth.getUser()
-    if (error || !user) return fail('Sign in with Google to continue.', 401)
+    if (error || !user || !verifiedV3GoogleEmail(user)) return fail('Sign in with Google to continue.', 401)
     if (body.expectedId !== user.id) return fail('Your account changed. Refresh before continuing.', 409)
     const state = await readV3Onboarding(client)
     if (!state.enabled) return fail('Onboarding unavailable.', 503)

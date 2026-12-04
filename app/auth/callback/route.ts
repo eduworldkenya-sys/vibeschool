@@ -5,7 +5,7 @@ import { cookies } from 'next/headers'
 import { AUTH_DASHBOARDS, roleCanVisit, safeInternalPath, publicV3Destination, V3_PUBLIC_HOME } from '@/lib/auth-routing'
 import { unifiedIdentityEnabled } from '@/lib/identity/features'
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
-import { onboardingPath, readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { onboardingPath, readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
 import { requiresClassroomOnboarding } from '@/components/v3-onboarding/form-model'
 
 const SELF_SERVICE_ROLES = new Set(['teacher', 'parent'])
@@ -144,12 +144,7 @@ export async function GET(req: NextRequest) {
       await supabase.auth.signOut()
       return authError(req, 'account_unavailable', pendingCookies)
     }
-    const email = user.email?.trim().toLowerCase()
-    const verifiedGoogle = Boolean(email && user.email_confirmed_at &&
-      user.identities?.some(identity => identity.provider === 'google' &&
-        identity.identity_data?.email_verified === true &&
-        String(identity.identity_data?.email ?? '').trim().toLowerCase() === email))
-    if (!verifiedGoogle) {
+    if (!verifiedV3GoogleEmail(user)) {
       await supabase.auth.signOut()
       return redirectWithCookies(req, onlineDestination, pendingCookies)
     }

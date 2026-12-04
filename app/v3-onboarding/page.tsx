@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { identityClient } from '@/lib/identity/server'
-import { onboardingDestination, onboardingPolicies, readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { onboardingDestination, onboardingPolicies, readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
 import OnboardingClient from './OnboardingClient'
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'Create your profile | VibeSchool', robots: { index: false, follow: false } }
@@ -11,7 +11,7 @@ export default async function OnboardingPage({ searchParams }: { searchParams: P
   if (!v3OnboardingEnabled()) redirect(destination)
   const client = await identityClient()
   const { data: { user } } = await client.auth.getUser()
-  if (!user) redirect(destination)
+  if (!user || !verifiedV3GoogleEmail(user)) redirect(destination)
   let state
   try { state = await readV3Onboarding(client) } catch { return <main><h1>Onboarding temporarily unavailable</h1><p>Refresh this page to try again.</p></main> }
   if (!state.enabled || (!state.blocked && state.complete)) redirect(destination)

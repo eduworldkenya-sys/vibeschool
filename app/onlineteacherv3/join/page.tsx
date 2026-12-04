@@ -6,7 +6,7 @@ import JoinPanel from './JoinPanel'
 import AgeConfirmationForm from './AgeConfirmationForm'
 import { classroomAdmissionError, confirmClassroomAdultAge } from '@/lib/live/admission-error.mjs'
 import { redirect } from 'next/navigation'
-import { onboardingPath, readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { onboardingPath, readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
 import { requiresClassroomOnboarding } from '@/components/v3-onboarding/form-model'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 
@@ -22,6 +22,7 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   const {data:{user},error}=await client.auth.getUser()
   if(error&&error.name!=='AuthSessionMissingError')return <main><h1>VibeClass</h1><p role="alert">Your account could not be verified. Refresh to try again.</p><Link href="/onlineteacherv3">Back to VibeSchool</Link></main>
   if(!room||invalid||!user)return <JoinPanel room={invalid?undefined:room??undefined} signedIn={!!user} invalid={invalid}/>
+  if(!verifiedV3GoogleEmail(user))return <JoinPanel room={room} signedIn={false} initialError="Continue with Google to join this classroom."/>
   // Direct invitations must provision the same canonical person as the V3 home,
   // including eligible existing institutional accounts. This grants no room access.
   const {data:person,error:identityError}=await client.rpc('vs_ensure_my_person_identity')

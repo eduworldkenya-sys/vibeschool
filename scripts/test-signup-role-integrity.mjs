@@ -36,6 +36,18 @@ const loadModule=(path,imports={},env={})=>{
 const username=loadModule('lib/identity/username.ts')
 const formModel=loadModule('components/v3-onboarding/form-model.ts',{'../../lib/identity/username':username})
 const onboardingModule=enabled=>loadModule('lib/onlineteacherv3/onboarding.ts',{'@/lib/auth-routing':routing,'@/lib/live/v3-join-route.mjs':joinRouting},{VIBE_V3_ONBOARDING_ENABLED:String(enabled)})
+const {verifiedV3GoogleEmail}=onboardingModule(false)
+const validGoogle={email:' Person@Example.test ',email_confirmed_at:'2026-12-01T00:00:00Z',identities:[{provider:'google',identity_data:{email:'person@example.test',email_verified:true}}]}
+assert.equal(verifiedV3GoogleEmail(validGoogle),'person@example.test')
+for(const user of [
+  {...validGoogle,email_confirmed_at:undefined},
+  {...validGoogle,identities:[]},
+  {...validGoogle,identities:[{provider:'email',identity_data:{email:'person@example.test',email_verified:true}}]},
+  {...validGoogle,identities:[{provider:'google',identity_data:{email:'other@example.test',email_verified:true}}]},
+  {...validGoogle,identities:[{provider:'google',identity_data:{email:'person@example.test',email_verified:'true'}}]},
+  {...validGoogle,identities:[{provider:'google',identity_data:{email:123,email_verified:true}}]},
+])assert.equal(verifiedV3GoogleEmail(user),null)
+for(const path of ['app/onlineteacherv3/account.ts','app/onlineteacherv3/join/page.tsx','app/v3-onboarding/page.tsx','app/api/onlineteacherv3/onboarding/route.ts'])assert.match(readFileSync(path,'utf8'),/verifiedV3GoogleEmail\(user\)/)
 const completeOnboarding={enabled:true,blocked:false,newAccount:false,initialComplete:true,complete:true,initialDisplayName:'',missing:{displayName:false,username:false,birthDate:false,policies:false},versions:{terms:'test-terms',community:'test-community',privacy:'test-privacy'}}
 
 async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false, status = 'active', anonymized = false, v3Enabled = false, v3State = completeOnboarding, v3Error = false }) {
@@ -210,7 +222,7 @@ console.log('Signup role-authority and redirect regression tests passed.')
 
 // Execute the actual V3 account resolver with isolated authenticated fixtures.
 const accountCode=ts.transpileModule(readFileSync('app/onlineteacherv3/account.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-async function resolveV3Fixture({role=null,provider='email',confirmed=true,status='active',anonymized=false,authenticated=true,v3Enabled=false,v3State=completeOnboarding}={}){
+async function resolveV3Fixture({role=null,provider='google',confirmed=true,status='active',anonymized=false,authenticated=true,v3Enabled=false,v3State=completeOnboarding}={}){
   const accountModule={}
   runInNewContext(accountCode,{exports:accountModule,require:name=>{
     if(name==='server-only'||name==='@/lib/identity/server')return {}
@@ -220,7 +232,7 @@ async function resolveV3Fixture({role=null,provider='email',confirmed=true,statu
   const id='fixture-account'
   let provisioned=0
   const client={
-    auth:{getUser:async()=>({data:{user:{id,email:'fixture@example.test',email_confirmed_at:confirmed?'2026-12-01T00:00:00Z':null,identities:[{provider}]}},error:null})},
+    auth:{getUser:async()=>({data:{user:{id,email:'fixture@example.test',email_confirmed_at:confirmed?'2026-12-01T00:00:00Z':null,identities:[{provider,identity_data:{email:'fixture@example.test',email_verified:true}}]}},error:null})},
     rpc:async name=>{
       if(name==='get_my_auth_access_state')return {data:{authenticated,role,account_status:status,is_anonymized:anonymized,reason_code:role?'OK':'ROLE_UNCLAIMED'},error:null}
       if(name==='v3_onboarding_state')return {data:v3State,error:null}
@@ -237,9 +249,14 @@ async function resolveV3Fixture({role=null,provider='email',confirmed=true,statu
 }
 for(const role of [null,'student','teacher','parent'])for(const provider of ['email','google']){
   const {account,provisioned}=await resolveV3Fixture({role,provider})
-  assert.equal(account?.id,'fixture-account')
-  assert.equal(account?.handle,'@fixture')
-  assert.equal(provisioned,1)
+  if(provider==='google'){
+    assert.equal(account?.id,'fixture-account')
+    assert.equal(account?.handle,'@fixture')
+    assert.equal(provisioned,1)
+  }else{
+    assert.equal(account,null)
+    assert.equal(provisioned,0)
+  }
 }
 for(const fixture of [{confirmed:false},{status:'suspended'},{anonymized:true},{authenticated:false}]){
   const {account,provisioned}=await resolveV3Fixture(fixture)
