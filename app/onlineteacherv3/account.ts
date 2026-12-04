@@ -1,6 +1,6 @@
 import 'server-only'
 import { identityClient } from '@/lib/identity/server'
-import { readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
+import { readV3Onboarding, v3OnboardingEnabled, verifiedV3GoogleEmail } from '@/lib/onlineteacherv3/onboarding'
 
 export type V3ProfessionalProfile = {
   headline: string; qualifications: string; subjects: string; skills: string; location: string; available: boolean;
@@ -14,10 +14,10 @@ export async function readV3Account(client: Awaited<ReturnType<typeof identityCl
   const { data: { user }, error } = await client.auth.getUser()
   if (error && error.name !== 'AuthSessionMissingError') throw new Error('session_unavailable')
   if (!user) return null
-  // Supabase verifies the account, not an institutional role or OAuth provider.
-  // Preserve the confirmed-contact requirement for the existing email account flow.
-  const email = user.email?.trim().toLowerCase()
-  if (!email || !user.email_confirmed_at) return null
+  // Apply the same verified Google contract as the public callback, independent of school role.
+  if (!user.email_confirmed_at) return null
+  const email = verifiedV3GoogleEmail(user)
+  if (!email) return null
   const { data: access, error: accessError } = await client.rpc('get_my_auth_access_state')
   if (accessError || !access || typeof access !== 'object' || Array.isArray(access)) throw new Error('access_unavailable')
   if (access.authenticated !== true || access.account_status !== 'active' ||
