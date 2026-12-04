@@ -10,6 +10,7 @@ on:
       - 'app/api/onlineteacherv3/onboarding/**'
       - 'lib/onlineteacherv3/onboarding.ts'
       - 'supabase/migrations/*v3_canonical_onboarding.sql'
+      - 'supabase/migrations/*v3_private_interests.sql'
       - 'scripts/test-v3-onboarding-*.mjs'
       - '.github/workflows/v3-onboarding.yml'
   push:
@@ -23,6 +24,7 @@ on:
       - 'app/api/onlineteacherv3/onboarding/**'
       - 'lib/onlineteacherv3/onboarding.ts'
       - 'supabase/migrations/*v3_canonical_onboarding.sql'
+      - 'supabase/migrations/*v3_private_interests.sql'
       - 'scripts/test-v3-onboarding-*.mjs'
       - '.github/workflows/v3-onboarding.yml'
 permissions:

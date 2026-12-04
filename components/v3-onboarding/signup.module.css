@@ -11,3 +11,8 @@
 .consent { display: flex; align-items: flex-start; gap: 10px; }.consent input { flex-shrink: 0; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #2563eb; }.consent a { color: #a8c4ff; text-decoration: underline; }
 .primary { width: 100%; min-height: 52px; margin-top: 24px; border: 0; border-radius: 12px; background: #2563eb; color: white; font: inherit; font-weight: 600; cursor: pointer; }.primary:disabled { opacity: .65; cursor: not-allowed; }.retry { background: none; color: #a8c4ff; border: 0; text-decoration: underline; padding: 8px 0; cursor: pointer; }.footer { text-align: center; margin-top: 24px; }.card :focus-visible { outline: 3px solid #a8c4ff; outline-offset: 3px; }
 @media(max-width: 360px) { .page { padding-inline: 8px; }.card { padding: 16px; }.dateGrid { gap: 5px; }.dateGrid select { padding-inline: 4px; } }
+
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.suggestion { min-height: 36px; max-width: 100%; overflow-wrap: anywhere; padding: 6px 10px; border: 1px solid #50515b; border-radius: 10px; background: transparent; color: #a8c4ff; font: inherit; font-size: 13px; cursor: pointer; }
+.suggestion:focus-visible { outline: 2px solid #82aaff; outline-offset: 2px; }
+.suggestion[aria-pressed="true"] { background: #2563eb; color: white; border-color: #82aaff; }

@@ -1,11 +1,20 @@
 import 'server-only'
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { publicV3Destination } from '@/lib/auth-routing'
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
 import type { MissingFields, PolicyDocuments } from '@/components/v3-onboarding/form-model'
 
 type ActiveState = { enabled: true; blocked: false; newAccount: boolean; initialComplete: boolean; initialDisplayName: string; complete: boolean; missing: MissingFields; versions: { terms: string; community: string; privacy: string } }
 export type V3OnboardingState = { enabled: false } | { enabled: true; blocked: true } | ActiveState
+// Only accept provider-verified Google identity data returned by auth.getUser().
+export function verifiedV3GoogleEmail(user: Pick<User, 'email' | 'email_confirmed_at' | 'identities'>): string | null {
+  const email = user.email?.trim().toLowerCase()
+  if (!email || !user.email_confirmed_at || !user.identities?.some(identity =>
+    identity.provider === 'google' && identity.identity_data?.email_verified === true &&
+    typeof identity.identity_data?.email === 'string' && identity.identity_data.email.trim().toLowerCase() === email
+  )) return null
+  return email
+}
 export const v3OnboardingEnabled = () => process.env.VIBE_V3_ONBOARDING_ENABLED === 'true'
 export const onboardingDestination = (raw: string | null | undefined) => publicV3Destination(raw, normalizeJoinDestination) ?? '/'
 export const onboardingPath = (destination: string) => `/v3-onboarding?next=${encodeURIComponent(onboardingDestination(destination))}`
