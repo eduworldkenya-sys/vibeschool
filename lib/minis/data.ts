@@ -97,12 +97,12 @@ export async function fetchMiniPage({ search = '', tag = 'All', cursor, creators
 export type OwnMiniStatus = {
   id: string; title: string; tags: string[]; status: string; created_at: string
   like_count: number; save_count: number; learned_count: number
-  publication_method?: string | null; cover_path?: string | null
+  publication_method?: string | null; cover_path?: string | null; updated_at?:string
 }
 
 export async function fetchOwnMiniStatus(userId: string, direct = false): Promise<OwnMiniStatus[]> {
   const { data, error } = await supabase.from('mini_lessons')
-    .select('id,title,tags,status,created_at,like_count,save_count,learned_count'+(direct?',publication_method,cover_path':''))
+    .select('id,title,tags,status,created_at,like_count,save_count,learned_count'+(direct?',publication_method,cover_path,updated_at':''))
     .eq('creator_id',userId).order('created_at',{ascending:false}).limit(30)
   if (error) throw new Error('Unable to load your submissions.')
   return (data ?? []) as OwnMiniStatus[]

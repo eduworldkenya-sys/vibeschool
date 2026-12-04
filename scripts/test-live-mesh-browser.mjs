@@ -24,9 +24,10 @@ for (let i = 2; i < learnerCount; i++) {
 const migration = readFileSync(new URL('../supabase/migrations/20261124192341_live_classroom_mesh_pilot.sql', import.meta.url), 'utf8')
 await db.exec('create table auth.users(id uuid primary key); insert into auth.users select id from public.profiles')
 await db.exec(migration)
-if (openClassrooms) await db.exec(readFileSync(new URL(
+await db.exec(readFileSync(new URL(
   '../supabase/migrations/20261124222141_live_classroom_mesh_classroom_admission.sql', import.meta.url,
 ), 'utf8'))
+await db.exec(readFileSync(new URL('../supabase/migrations/20261202104422_live_mesh_peer_restart.sql', import.meta.url), 'utf8'))
 const room = await rpc(teacher, 'start', null, null, { title: 'VibeMesh browser fixture' })
 for (const seat of seats.slice(2)) {
   await db.query('insert into auth.users(id) values($1)', [seat.user])
@@ -71,7 +72,7 @@ const bundled = await build({
       builder.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: `
         export const supabase = {
           auth: {
-            getSession: async () => ({data:{session:{user:{id:location.pathname}}}}),
+            getSession: async () => ({data:{session:{user:{id:location.pathname},access_token:'fixture-only'}}}),
             onAuthStateChange: () => ({data:{subscription:{unsubscribe(){}}}}),
           },
           rpc(name, payload) {
@@ -157,32 +158,44 @@ try {
       // Deterministic local ICE. The browser still performs real SDP, DTLS and audio transport.
       const NativePeer = window.RTCPeerConnection
       window.peerConnections = []
+      window.requestedIceConfigs = []
       window.micTracks = []
       window.RTCPeerConnection = class extends NativePeer {
-        constructor() {
+        constructor(config) {
           super({ iceServers: [] })
+          window.requestedIceConfigs.push(config)
           window.peerConnections.push(this)
         }
       }
       const capture = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
       navigator.mediaDevices.getUserMedia = async constraints => {
         if (constraints.video !== false) throw Error('VibeMesh must be audio-only')
+        if (window.denyMicrophone) throw new DOMException('Microphone permission denied','NotAllowedError')
         const stream = await capture(constraints)
         window.micTracks.push(...stream.getAudioTracks())
         return stream
       }
     })
+    // The ICE endpoint alone is mocked; no actual relay is used by this fixture.
+    // Teacher gets a transient failure and then short-lived synthetic credentials.
+    let iceRequests=0
+    await context.route('**/api/live/mesh-ice',async route=>{
+      const attempt=++iceRequests
+      if(role==='teacher'&&attempt===1)return route.fulfill({status:503,body:'unavailable'})
+      await route.fulfill({json:role==='teacher'?{
+        turnAvailable:true,expiresAt:new Date(Date.now()+8000).toISOString(),
+        iceServers:[{urls:'stun:stun.example.test'},{urls:'turn:relay.example.test',username:'fixture',credential:'fixture-'+attempt}]
+      }:{turnAvailable:false,expiresAt:null,iceServers:[{urls:'stun:stun.example.test'}]}})
+    })
     const page = await context.newPage()
+    page.iceRequests=()=>iceRequests
     await page.goto(`http://127.0.0.1:${server.address().port}/${role}`)
     return page
   }
   const unavailable = await open('unavailable')
-  if (openClassrooms) {
-    await unavailable.getByRole('alert').getByText('VibeMesh audio unavailable.').waitFor()
-    assert.equal(await unavailable.getByRole('button', { name: 'Join audio' }).count(), 0)
-  } else {
-    await unavailable.getByRole('button', { name: 'Join audio' }).waitFor()
-  }
+  await unavailable.getByRole('alert').getByText('VibeMesh audio is unavailable for this classroom.').waitFor()
+  assert.equal(await unavailable.getByRole('button', { name: 'Join audio' }).count(), 0)
+  assert.equal(await unavailable.getByRole('button', { name: 'Use Daily audio' }).count(), 0)
   assert.equal(await unavailable.evaluate(() => window.peerConnections.length), 0)
   await unavailable.context().close()
 
@@ -193,8 +206,19 @@ try {
   const learnerPages = await Promise.all(seats.map(seat => open(seat.path.slice(1))))
   const [learner, listener] = learnerPages
   const group = [host, ...learnerPages]
+  const connectStarted=Date.now()
   await Promise.all(group.map(page => page.getByRole('status').getByText('Connected').waitFor()))
+  const connectElapsedMs=Date.now()-connectStarted
   await host.getByText('Learners on audio: ' + learnerCount).waitFor()
+  // A successful credential renewal must not restart a healthy peer.
+  const beforeRenewal=await host.evaluate(()=>window.peerConnections.length)
+  const firstRenewal=host.iceRequests()
+  const renewalDeadline=Date.now()+18000
+  while(host.iceRequests()<Math.max(3,firstRenewal+1)&&Date.now()<renewalDeadline)
+    await new Promise(resolve=>setTimeout(resolve,200))
+  assert.ok(host.iceRequests()>=Math.max(3,firstRenewal+1),'ICE must retry after 503 and renew before expiry')
+  assert.equal(await host.evaluate(()=>window.peerConnections.length),beforeRenewal)
+  assert.equal(await host.evaluate(()=>window.peerConnections.every(p=>p.connectionState==='connected')),true)
   for (const page of learnerPages) {
     assert.equal(await page.getByRole('button', { name: 'Unmute' }).isDisabled(), true)
     assert.equal(await page.evaluate(() => window.micTracks.length), 0)
@@ -211,9 +235,16 @@ try {
     return false
   })
 
+  await host.evaluate(()=>{window.denyMicrophone=true})
   await host.getByRole('button', { name: 'Unmute' }).click()
+  await host.getByRole('alert').getByText('Microphone unavailable. Check browser permission.').waitFor()
+  assert.equal(await host.evaluate(()=>window.micTracks.length),0,'Denied microphone must not create a track')
+  await host.evaluate(()=>{window.denyMicrophone=false})
+  const teacherAudioStarted=Date.now()
+  await host.getByRole('button', { name: 'Retry mic' }).click()
   await host.getByRole('button', { name: 'Mute', exact: true }).waitFor()
   await Promise.all(learnerPages.map(hearsAudio))
+  const teacherAudioElapsedMs=Date.now()-teacherAudioStarted
   await host.getByRole('button', { name: 'Mute', exact: true }).click()
   await host.waitForFunction(() => window.micTracks[0]?.enabled === false)
   await host.getByRole('button', { name: 'Unmute' }).click()
@@ -233,15 +264,34 @@ try {
     return Array.from(stats.values()).some(row => row.type === 'inbound-rtp' && row.kind === 'audio' && row.audioLevel < 0.001)
   })
 
+  // A failed ICE edge starts a new canonical signaling epoch and renegotiates.
+  const beforeRestart=await learner.evaluate(()=>window.peerConnections.length)
+  const peerRestartStarted=Date.now()
+  await learner.evaluate(()=>window.peerConnections.at(-1).close())
+  await learner.waitForFunction(count=>window.peerConnections.length>count&&window.peerConnections.at(-1).connectionState==='connected',beforeRestart,{timeout:30000})
+  await host.getByText('Learners on audio: '+learnerCount).waitFor({timeout:30000})
+  const peerRestartElapsedMs=Date.now()-peerRestartStarted
+  await serial(()=>rpc(a,'help',room.id))
+  await host.getByRole('button',{name:'Allow Learner A to speak'}).click()
+  await learner.getByRole('button',{name:'Unmute'}).click()
+  await learner.getByRole('button',{name:'Mute',exact:true}).waitFor()
+  const learnerAudioStarted=Date.now()
+  await hearsAudio(host)
+  const learnerAudioElapsedMs=Date.now()-learnerAudioStarted
+  await host.getByRole('button',{name:'End speaking turn'}).click()
+  await learner.waitForFunction(()=>window.micTracks.at(-1)?.readyState==='ended')
+
   // Network loss ends capture, then reacquires a fresh lease without a speaking grant.
   await serial(() => rpc(a, 'help', room.id))
   await host.getByRole('button', { name: 'Allow Learner A to speak' }).click()
   await learner.getByRole('button', { name: 'Unmute' }).click()
   await learner.getByRole('button', { name: 'Mute', exact: true }).waitFor()
   await learner.context().setOffline(true)
+  const recoveryStarted=Date.now()
   await learner.waitForFunction(() => window.micTracks.every(track => track.readyState === 'ended'))
   await learner.context().setOffline(false)
   await learner.getByRole('status').getByText('Connected').waitFor({timeout:60000})
+  const recoveryElapsedMs=Date.now()-recoveryStarted
   assert.equal(await learner.getByRole('button', {name:'Unmute'}).isDisabled(),true,'Reconnected learner must request a new speaking turn')
   assert.ok(await learner.evaluate(() => window.micTracks.every(track=>track.readyState==='ended')))
   await host.getByText('Learners on audio: '+learnerCount).waitFor({timeout:60000})
@@ -258,20 +308,6 @@ try {
   await hearsAudio(learner)
   await host.getByRole('button',{name:'Mute',exact:true}).click()
 
-  if (openClassrooms) {
-    assert.equal(await host.getByRole('button', { name: 'Use Daily audio' }).count(), 0)
-  } else {
-    await host.getByRole('button', { name: 'Use Daily audio' }).click()
-    await Promise.all(group.map(page => page.getByRole('button', { name: 'Join audio' }).waitFor()))
-    assert.equal(await host.evaluate(() => window.micTracks[0].readyState), 'ended')
-    await Promise.all(group.map(page => page.waitForFunction(() =>
-      window.peerConnections.every(peer => peer.connectionState === 'closed'))))
-
-    // Fresh direct connections exercise database-driven end before the UI state updates.
-    await serial(() => db.query('update vibe_live.mesh_pilot set daily_fallback=false where room_id=$1', [room.id]))
-    await Promise.all(group.map(page => page.reload()))
-    await host.getByText('Learners on audio: ' + learnerCount).waitFor()
-  }
   await host.getByRole('button', { name: 'Unmute' }).click()
   await host.getByRole('button', { name: 'Mute', exact: true }).waitFor()
   await serial(async () => {
@@ -281,7 +317,7 @@ try {
   await Promise.all(group.map(page => page.waitForFunction(() =>
     window.peerConnections.length > 0 && window.peerConnections.every(peer => peer.connectionState === 'closed'))))
   assert.equal(await host.evaluate(() => window.micTracks[0].readyState), 'ended')
-  console.log('PASS: teacher and ' + learnerCount + ' learners exchanged real audio; consent, relay, revoke, provider selection and lesson end verified')
+  console.log(JSON.stringify({testType:'isolated-browser-with-fake-microphone-and-in-memory-signaling',connectionMs:connectElapsedMs,teacherToViberAudioMs:teacherAudioElapsedMs,viberToTeacherAudioMs:learnerAudioElapsedMs,peerRestartMs:peerRestartElapsedMs,networkRecoveryMs:recoveryElapsedMs,participants:learnerCount+1,microphoneDenial:'rejected-without-track',classEnd:'tracks-released-and-peers-closed',productionAudioVerified:false}))
 } finally {
   await browser?.close()
   await queue

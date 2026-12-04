@@ -11676,6 +11676,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          account_preferences: Json
           account_status: Database["public"]["Enums"]["account_status"]
           anonymized_at: string | null
           arrived_at: string | null
@@ -11699,6 +11700,7 @@ export type Database = {
           vc_id: string | null
         }
         Insert: {
+          account_preferences?: Json
           account_status?: Database["public"]["Enums"]["account_status"]
           anonymized_at?: string | null
           arrived_at?: string | null
@@ -11722,6 +11724,7 @@ export type Database = {
           vc_id?: string | null
         }
         Update: {
+          account_preferences?: Json
           account_status?: Database["public"]["Enums"]["account_status"]
           anonymized_at?: string | null
           arrived_at?: string | null

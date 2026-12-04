@@ -122,6 +122,16 @@ Only Cyborg may determine repository mission states from collected evidence.
 
 Before merge Cyborg verifies the PR head has not moved, every required skill/requirement is PASS or legitimate NOT_APPLICABLE, exact-head required checks are green, review/independent assurance obligations are satisfied, contradictions/material findings are resolved, base assumptions remain valid and the merge is constrained to the verified head. Resulting merge/main SHA and required post-merge evidence are recorded.
 
+### Executable pull request release
+
+The Cyborg certifier is the host entry point for routine release decisions. Run `node scripts/cyborg-certify.mjs --pull-request <number> --assess` from clean current main. The existing control-plane policy classifies the actual diff as DOCUMENTATION, STANDARD or PROTECTED. GitHub Actions supplies the attributable routine evidence. Use the emitted decision digest, head, base, workflow IDs and attempts in the mission evidence. Reuse valid exact-head runs within the freshness window and reevaluate against current main before integration.
+
+For an authorized routine merge, pass `--merge`. Cyborg rechecks head and base, requires strict GitHub protection of the applicable checks bound to GitHub Actions, as observed through classic branch protection or a non-bypassable active ruleset and sends the expected head to GitHub. It verifies the integrated commit parents, tree and current-main lineage. The ordinary main deployment workflow continues to own deployment. A GitHub deployment status identifies provider state and does not establish authenticated runtime acceptance. Separately authorized deployment, database, publishing, payment and runtime actions retain their existing gates.
+
+Routine bookkeeping recognizes append-only retry events that cannot change mission state, corroborated evidence for already-passing exact-head CI requirements, and matching supervisor lease releases for missions whose verified completion already exists on main. Changes to mission authority, new completion decisions, unverified evidence and discretionary lease releases remain protected. A locally generated hash chain proves continuity and does not grant authority.
+
+Protected changes, including changes to governance, release authority, checks, security, database or payments, use existing strong preflight, adversarial checks and independently attributable assurance. The routine path cannot certify a protected change. A host without a model adapter can assess routine releases by deterministic provider evidence. A protected assessment requires a separately governed evaluator and is eligible for the existing owner-waiver procedure only where that procedure applies.
+
 ### Human reviewer availability
 
 Cyborg does not require a human GitHub review for a repository merge. When independent assurance applies, a separately governed automated evaluator can satisfy it with fresh, attributable evidence for the exact candidate. An empty GitHub review list is never sufficient grounds on its own to block a merge. GitHub branch protection and the other applicable release gates still apply.

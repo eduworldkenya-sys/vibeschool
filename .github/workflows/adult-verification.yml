@@ -1,0 +1,28 @@
+name: Canonical Adult Verification
+on:
+  pull_request:
+    paths:
+      - 'app/api/**/adult-verification/**'
+      - 'app/**/adult-verification/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/onlineteacherv3/adult-verification-shell-source.ts'
+      - 'supabase/migrations/**'
+      - 'scripts/test-adult-verification.mjs'
+      - '.github/workflows/adult-verification.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/**/adult-verification/**'
+      - 'lib/onlineteacherv3/adult-verification-shell-source.ts'
+      - 'supabase/migrations/**'
+      - 'scripts/test-adult-verification.mjs'
+jobs:
+  verification:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - run: node --experimental-strip-types scripts/test-adult-verification.mjs

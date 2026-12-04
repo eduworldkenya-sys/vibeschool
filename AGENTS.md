@@ -80,6 +80,10 @@ The normative guardrail contract is `docs/ai-governance/CANONICAL_AGENT_GUARDRAI
 - Every preventable material failure must be considered for a regression guard.
 - Cyborg may strengthen itself but may not silently weaken its own policies, tests, evidence requirements or authority boundaries.
 
+## Risk-based pull request release
+
+Use `node scripts/cyborg-certify.mjs --pull-request <number> --assess` from a clean checkout of authoritative current main. The Cyborg certifier derives risk from the candidate diff and protected-main control-plane policy, then uses attributable GitHub Actions results. Routine documentation and standard changes do not require a model adapter or a separate reviewer. Validated bookkeeping can use routine release checks. The certifier independently verifies provider evidence and only recognizes automatic lease closeouts backed by a completion already recorded on main. Protected changes, including every change to this release policy or its evidence producers, remain under the existing independent assurance and authorization requirements. Authorized routine integration can use `--merge` only when the certifier confirms strict branch protection and exact-head proof.
+
 ## Required lifecycle
 
 `USER PROMPT -> PROMPT ENTRY/CLASSIFY -> ENTER/RESUME CYBORG -> COMPILE TYPED MISSION/REQUIREMENTS -> TRUTH -> SCOPE/LEASE -> DEPENDENCY + BLAST-RADIUS MAP -> SELECT/ORDER SKILLS -> EXECUTE -> JOURNAL -> PREFLIGHT -> TEST/NEGATIVE PATHS -> SECURITY/DATA -> ADVERSARIAL VERIFY -> EXACT-HEAD CI -> REPAIR/REVERIFY LOOP -> INDEPENDENT ASSURANCE WHEN REQUIRED -> COMPLETION/CERTIFICATION GATE -> MERGE WHEN APPLICABLE -> POST-MERGE VERIFY -> LEARN/MEMORY RECONCILE -> COMPLETE`

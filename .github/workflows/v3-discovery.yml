@@ -1,0 +1,27 @@
+name: V3 Discovery
+on:
+  pull_request:
+    paths:
+      - 'app/api/onlineteacherv3/discovery/**'
+      - 'app/onlineteacherv3/route.ts'
+      - 'lib/onlineteacherv3/discovery-shell-*'
+      - 'scripts/test-v3-discovery-shell.mjs'
+      - 'scripts/test-v3-public-live-visibility.mjs'
+      - 'supabase/migrations/*v3_classroom_discovery_visibility.sql'
+      - '.github/workflows/v3-discovery.yml'
+permissions:
+  contents: read
+jobs:
+  discovery:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Isolated discovery integration tests
+        run: node --test scripts/test-v3-discovery-shell.mjs
+      - name: Reconstruct canonical classroom visibility and verify privacy
+        run: |
+          npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+          node scripts/test-v3-public-live-visibility.mjs

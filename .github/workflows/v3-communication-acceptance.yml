@@ -1,0 +1,52 @@
+name: V3 Communication Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/v3-communication-acceptance.yml'
+      - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
+      - 'app/vibechat/pro-bridge/**'
+      - 'app/api/vibechat/pro/**'
+      - 'lib/vibechat/**'
+      - 'lib/live/private-file.mjs'
+      - 'lib/live/private-resource-library.mjs'
+      - 'components/live-classroom/LiveStudioFiles.tsx'
+      - 'supabase/migrations/*private_resource*.sql'
+      - 'scripts/live-classroom-test-fixture.mjs'
+      - 'scripts/test-v3-communication-*.mjs'
+      - 'docs/engineering/v3-feature-registry.json'
+      - 'supabase/migrations/*vibechat*.sql'
+      - 'supabase/migrations/*notification*.sql'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: v3-communication-acceptance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  communication:
+    name: Database and two-browser V3 communication
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned fixture dependencies
+        run: |
+          mapfile -t ui_packages < <(node -e 'const packages = require("./package-lock.json").packages; for (const name of ["react","react-dom","lucide-react"]) { const version = packages["node_modules/"+name]?.version; if (!version) throw Error(name); console.log(name+"@"+version) }')
+          npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14 esbuild@0.25.12 playwright@1.56.1 "${ui_packages[@]}"
+          /tmp/live-test/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run V3 communication against disposable identities and storage
+        env:
+          TEST_V3_BROWSER: '1'
+        run: |
+          # The database fixture runs scripts/test-v3-communication-browser.mjs
+          # against the same disposable SQL authority when TEST_V3_BROWSER is set.
+          node scripts/test-v3-communication-db.mjs

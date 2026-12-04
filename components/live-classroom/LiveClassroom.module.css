@@ -1002,3 +1002,30 @@
 
 /* Online Viber delivery shares the flagship visual language, not teacher draft tools. */
 .immersive[data-online-viber=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;--vs-surface:#fff;--vs-text:#101c3c}.immersive[data-online-viber=true] .liveTop{background:#fff;border:1px solid #d8e2f1;border-radius:10px;padding:5px 8px;min-height:47px}.immersive[data-online-viber=true] .dock{background:#f9fbff;border-color:#d8e2f1}.immersive[data-online-viber=true] .learnerTools button[aria-pressed=true]{background:#e2edff;color:#0755ef;border-color:#c5d8ff}.live[data-online-viber-entry=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;min-height:100dvh}.live[data-online-viber-entry=true] .panel{border-color:#d8e2f1;background:white}.live[data-online-viber-entry=true] .discover{border:1px solid #d8e2f1;background:#f9fbff;border-radius:10px}
+
+@media (max-width:600px) and (orientation:portrait){
+  .presentationCanvas[data-learner-view=true]{
+    width:100%;
+    min-height:min(72dvh, 132vw);
+    aspect-ratio:auto;
+    margin:0 auto;
+  }
+}
+
+/* Portrait continuity: keep the canonical stage and tool controls usable without rotation. */
+@media(max-width:600px) and (orientation:portrait){
+ .immersive,.live,.studioPage,.teachingLibrary,.studioSection,.studioCanvasArea,.presentationCanvas,.presentedBoard,.presentedBoardViewer{min-width:0;max-width:100%;box-sizing:border-box}
+ .liveTop,.studioHeader,.studioFooter,.dock{flex-wrap:wrap;gap:6px;height:auto}
+ .liveTop h1,.studioHeader h1{min-width:0;overflow-wrap:anywhere}
+ .presentationCanvas,.presentationCanvas[data-learner-view=true]{width:100%;max-width:100%;min-height:0;aspect-ratio:16/9}
+ .presentationCanvas[data-layout=portrait]{aspect-ratio:3/4}
+ .presentedBoard,.presentedBoardViewer{min-height:220px;overflow:auto}
+ .learnerTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .learnerTools button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .studioTabs,.studioHomeNav{max-width:100%;overflow-x:auto}
+ .studioPage textarea,.live textarea,.immersive textarea,.studioPage input,.live input{min-width:0;max-width:100%;box-sizing:border-box}
+ .viberActivityHistory li{overflow-wrap:anywhere}
+}
+
+/* Saved page orientation is also respected in the shared Viber renderer. */
+.presentationCanvas[data-mini=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;aspect-ratio:16/9}.presentationCanvas[data-learner-view=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true] .presentationBody{min-height:0;overflow:auto;justify-content:safe center}.presentationCanvas[data-learner-view=true] .slideVisualSurface{flex:1;min-height:0;overflow:hidden}.presentationCanvas[data-learner-view=true] .slideVisualSurface .board{max-width:100%;max-height:100%;height:100%;object-fit:contain}

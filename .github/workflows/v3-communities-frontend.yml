@@ -1,0 +1,28 @@
+name: V3 Communities Frontend
+on:
+  pull_request:
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'app/api/onlineteacherv3/communities/**'
+      - 'lib/onlineteacherv3/**'
+      - 'scripts/test-v3-communities-frontend.mjs'
+      - '.github/workflows/v3-communities-frontend.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'app/api/onlineteacherv3/communities/**'
+      - 'lib/onlineteacherv3/**'
+      - 'scripts/test-v3-communities-frontend.mjs'
+      - '.github/workflows/v3-communities-frontend.yml'
+permissions:
+  contents: read
+jobs:
+  communities-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test scripts/test-v3-communities-frontend.mjs scripts/test-onlineteacherv3-account.mjs

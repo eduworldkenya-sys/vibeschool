@@ -9,11 +9,12 @@ import { miniPublicPath, miniExplorePath } from '@/lib/minis/public-url'
 import { rankMiniLessons } from '@/lib/minis/recommendation'
 import { currentMiniUser, miniIsVerifiedAdult, changeMiniFollow, changeMiniInteraction, submitMini,
   addMiniComment, reportMini, recordMiniLearningSignal, publishMiniSafely, MiniSubmissionSavedError,
-  getMiniTeacherPhotoProfile, postMiniTeacherPhoto, uploadMiniTeacherPhoto, type MiniTeacherPhotoProfile } from '@/lib/minis/actions'
+  getMiniTeacherPhotoProfile, postMiniTeacherPhoto, uploadMiniTeacherPhoto, unpublishProMini, type MiniTeacherPhotoProfile } from '@/lib/minis/actions'
 import { miniTagLabel, parseMiniHashtags } from '@/lib/minis/tags'
 import {MiniSlideEditor,MiniSlideReader,MiniSlideCover,blankMiniSlide} from './MiniSlideDeck'
 import {miniSlidesEnabled,miniSlideColumns} from '@/lib/minis/slide-release'
-import {buildMiniDeck} from '@/lib/minis/slides'
+import {buildMiniDeck,parseMiniDeck} from '@/lib/minis/slides'
+import {prepareAssessment,type LiveSlide} from '@/components/live-classroom/LiveSlideProtocol'
 import { prepareMiniPhoto } from '@/lib/minis/photo'
 import { MiniVoiceComposer, MiniVoicePreview, MiniPublishedVoice } from './MiniVoice'
 import {miniVoiceEnabled,miniVoiceColumns} from '@/lib/minis/voice-release'
@@ -39,7 +40,7 @@ function Cover({ url, subject, title }: { url?: string; subject: string; title: 
   </div>
 }
 
-export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }: { enabled?: boolean; directPostingEnabled?: boolean } = {}) {
+export function MiniLiveExplore({ enabled = true, directPostingEnabled = false, proOwner, initialView, initialRequest }: { enabled?: boolean; directPostingEnabled?: boolean; proOwner?:string;initialView?:'create'|'mine';initialRequest?:MiniPublicRequest } = {}) {
   const [posts, setPosts] = useState<MiniPost[]>([])
   const [covers, setCovers] = useState<Record<string,string>>({})
   const [viewer, setViewer] = useState<string | null>(null)
@@ -85,6 +86,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
   const [notice, setNotice] = useState('')
   const [error, setError] = useState('')
   const [draftTitle, setDraftTitle] = useState('')
+  const [draftEdit,setDraftEdit]=useState<{id:string;revision:string;photo:File|null;voice:File|null}|null>(null)
   const [answerRequest, setAnswerRequest] = useState<MiniPublicRequest | null>(null)
   const [createMenu, setCreateMenu] = useState(false)
   const [draftBody, setDraftBody] = useState('')
@@ -134,12 +136,13 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
     setCommentText('')
     setSection('read')
     setError('')
-    window.history.replaceState(null, '', '/explore?mini=' + encodeURIComponent(post.id))
+    window.history.replaceState(null, '', (proOwner?'/onlineteacherv3/publishing/minis':'/explore')+'?mini=' + encodeURIComponent(post.id))
     void loadApprovedComments(post.id).then(setComments).catch(() => setComments([]))
-  }, [])
+  }, [proOwner])
 
   const back = () => {
     setVoice(null)
+    setDraftEdit(null)
     setDraftPreview('')
     setSection('feed')
     setCreatorId(null)
@@ -147,7 +150,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
     setAnswerRequest(null)
     setCreateMenu(false)
     setError('')
-    window.history.replaceState(null, '', '/explore')
+    window.history.replaceState(null, '', proOwner?'/onlineteacherv3/publishing/minis':'/explore')
   }
 
   useEffect(() => {
@@ -155,7 +158,8 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
     let mounted = true
     async function load() {
       try {
-        const userId = await currentMiniUser()
+        const actualId = await currentMiniUser()
+        const userId=proOwner&&actualId!==proOwner?null:actualId
         const adultEligible = userId ? await miniIsVerifiedAdult(userId) : false
         if (!mounted) return
         setViewer(userId)
@@ -182,6 +186,12 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
           setFollows(new Set((following.data ?? []).map((row: {followed_id:string}) => row.followed_id)))
           setDismissed(new Set((learning.data ?? []).filter((row: {signal:string}) => row.signal === 'not_interested').map((row: {mini_id:string}) => row.mini_id)))
         }
+        if(proOwner&&userId===proOwner&&initialView==='mine'){
+          const owned=await fetchOwnMiniStatus(userId,true);if(mounted){setMine(owned);setSection('mine')}
+        }else if(proOwner&&userId===proOwner&&initialRequest){
+          if(adultEligible){setAnswerRequest(initialRequest);setDraftTags(initialRequest.tags.map(tag=>'#'+tag).join(' '));setSection('compose')}
+          else setError('Verified adult creators may submit explanations. Verify your public profile first.')
+        }else if(proOwner&&userId===proOwner&&initialView==='create')setSection('compose')
         const params = new URLSearchParams(window.location.search)
         const initialTag = params.get('tag')
         if(initialTag && /^[a-z][a-z0-9_]{1,29}$/.test(initialTag)) setTag(initialTag)
@@ -209,7 +219,7 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
     }
     void load()
     return () => { mounted = false }
-  }, [open,enabled,directPostingEnabled])
+  }, [open,enabled,directPostingEnabled,proOwner,initialView,initialRequest])
 
   const mergePage = useCallback((items: MiniPost[], append: boolean) => {
     setPosts(old => {
@@ -394,8 +404,9 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
   const directPhoto = directPostingEnabled && !answerRequest && format === 'photo' && !voice &&
     (teacherProfile?.eligible || !adult)
 
-  async function publish(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function publish(event?: React.FormEvent<HTMLFormElement>, saveDraft=false) {
+    event?.preventDefault()
+    if(saveDraft&&!composerRef.current?.reportValidity())return
     if (!enabled) return
     if (!ensureSignIn(viewer) || !viewer || busy || voiceBusy || posting.current) return
     if (format==='photo'&&!photo) {setError('Add a cover photo to publish a Mini Lesson.');return}
@@ -411,7 +422,9 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
     setBusy(true);setError('');setNotice('')
     try {
       parseMiniHashtags(draftTags)
-      const editedPhoto = format==='photo'&&photo?await prepareMiniPhoto(photo,photoRotation,photoZoom):undefined
+      const reuseCover=Boolean(draftEdit?.photo&&draftEdit.photo===photo&&photoRotation===0&&photoZoom===1&&format==='photo')
+      const reuseVoice=Boolean(draftEdit?.voice&&draftEdit.voice===voice)
+      const editedPhoto = format==='photo'&&photo&&!reuseCover?await prepareMiniPhoto(photo,photoRotation,photoZoom):undefined
       const challenge = quizEnabled ? { question:quizQuestion, options:quizOptions, correct:quizCorrect, explanation:quizExplanation } : null
       const consent = directPhoto && !teacherProfile?.isPublic
         ? { accepted:publicConsent, username:publicUsername.trim().toLowerCase(), displayName:publicName.trim() } : null
@@ -423,22 +436,25 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
         direct = { id:pendingPost.current.id, consent }
       }
       await submitMini({ title:draftTitle,body:draftBody,hashtags:draftTags,photo:editedPhoto,voice,slides:format==='slides'?buildMiniDeck(slides):undefined,userId:viewer,
-        challenge, requestId: answerRequest?.id ?? null, direct })
+        challenge, requestId: answerRequest?.id ?? null, direct,saveDraft,edit:draftEdit?{id:draftEdit.id,revision:draftEdit.revision,reuseCover,reuseVoice}:undefined })
       if (consent && teacherProfile) setTeacherProfile({ ...teacherProfile, isPublic:true })
       pendingPost.current = null
       setDraftPreview('');setDraftTitle('');setDraftBody('');setDraftTags('');setPhoto(null);setVoice(null);setFormat('photo');setSlides([blankMiniSlide(),blankMiniSlide()]);setPhotoRotation(0);setPhotoZoom(1);setQuizEnabled(false);setQuizQuestion('');setQuizOptions(['','','']);setQuizCorrect(0);setQuizExplanation('')
-      setNotice(answerRequest ? 'Your explanation is published on the request.' : 'Mini posted to Explore.')
+      if(saveDraft)setNotice('Private draft saved.')
+      else setNotice(answerRequest ? 'Your explanation is published on the request.' : 'Mini posted to Explore.')
       if (directPhoto) { setTab('New'); setTag('All'); setQuery('') }
       back()
+      if(saveDraft){setMine(await fetchOwnMiniStatus(viewer,true));setSection('mine')}
       setRefreshKey(key=>key+1)
     } catch(e) {
       setError(e instanceof Error ? e.message : 'Unable to submit Mini.')
       if(e instanceof MiniSubmissionSavedError){
         if (directPhoto && teacherProfile) setTeacherProfile({ ...teacherProfile, isPublic:true })
         pendingPost.current = null
+        setDraftEdit(null)
         setDraftPreview('');setDraftTitle('');setDraftBody('');setDraftTags('');setPhoto(null);setVoice(null);setFormat('photo');setSlides([blankMiniSlide(),blankMiniSlide()]);setPhotoRotation(0);setPhotoZoom(1);setQuizEnabled(false);setQuizQuestion('');setQuizOptions(['','','']);setQuizCorrect(0);setQuizExplanation('');setAnswerRequest(null)
         setSection('mine')
-        try{setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled))}catch{setError(old=>old+' Open My Minis to reload the saved submission.')}
+        try{setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)))}catch{setError(old=>old+' Open My Minis to reload the saved submission.')}
       }
     }
     finally {posting.current=false;setBusy(false)}
@@ -459,17 +475,56 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
       setRefreshKey(key=>key+1)
     } catch(e) {setError(e instanceof Error ? e.message : 'Unable to retry safety check.')}
     finally {
-      try {setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled))}
+      try {setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)))}
       catch {setError(previous=>previous || 'Unable to refresh publication status.')}
       setBusy(false)
     }
+  }
+
+  async function openProDraft(id:string){
+    if(!proOwner||viewer!==proOwner||busy)return
+    setBusy(true);setError('');setNotice('')
+    try{
+      const {data,error:readError}=await supabase.from('mini_lessons').select('id,updated_at,title,body,tags,quiz_question,quiz_options,quiz_correct,quiz_explanation,cover_path,slide_deck,audio_path').eq('id',id).eq('creator_id',proOwner).is('publication_method',null).in('status',['draft','pending']).maybeSingle()
+      if(readError||!data)throw Error('Private draft unavailable.')
+      let restoredPhoto:File|null=null,restoredVoice:File|null=null
+      let restoredSlides:LiveSlide[]=[blankMiniSlide(),blankMiniSlide()]
+      if(data.slide_deck){
+        if(!miniSlidesEnabled())throw Error('Slide editing is not enabled.')
+        const deck=parseMiniDeck(data.slide_deck);if(!deck)throw Error('The saved slide deck is invalid.')
+        restoredSlides=deck.map(({slide,answer})=>{const {number,total,...item}=slide;void number;void total;return answer?{...item,notes:prepareAssessment(item,answer.option,answer.explanation)??undefined}:item})
+      }else if(data.cover_path){
+        const {data:blob,error}=await supabase.storage.from('mini-covers').download(data.cover_path)
+        if(error||!blob)throw Error('The private cover is unavailable.')
+        restoredPhoto=new File([blob],data.cover_path.split('/').at(-1)||'cover.jpg',{type:blob.type})
+      }else throw Error('The saved Mini has no media.')
+      if(data.audio_path){
+        if(!miniVoiceEnabled())throw Error('Voice editing is not enabled.')
+        const {data:blob,error}=await supabase.storage.from('mini-voice').download(data.audio_path)
+        if(error||!blob)throw Error('The private voice file is unavailable.')
+        restoredVoice=new File([blob],'voice.wav',{type:'audio/wav'})
+      }
+      if(await currentMiniUser()!==proOwner)throw Error('Account changed.')
+      setAnswerRequest(null);setDraftPreview('');setPhotoRotation(0);setPhotoZoom(1)
+      setDraftTitle(data.title);setDraftBody(data.body);setDraftTags(data.tags.map(miniTagLabel).join(' '))
+      setPhoto(restoredPhoto);setVoice(restoredVoice);setSlides(restoredSlides);setFormat(data.slide_deck?'slides':'photo')
+      setQuizEnabled(Boolean(data.quiz_question));setQuizQuestion(data.quiz_question??'');setQuizOptions(data.quiz_options?.length?data.quiz_options:['','','']);setQuizCorrect(data.quiz_correct??0);setQuizExplanation(data.quiz_explanation??'')
+      setDraftEdit({id:data.id,revision:data.updated_at,photo:restoredPhoto,voice:restoredVoice});setSection('compose')
+    }catch(error){setError(error instanceof Error?error.message:'Unable to open draft.')}finally{setBusy(false)}
+  }
+
+  async function withdrawProMini(item:OwnMiniStatus){
+    if(!proOwner||viewer!==proOwner||!item.updated_at||busy||!window.confirm('Unpublish this Mini? It will become a private editable draft.'))return
+    setBusy(true);setError('');setNotice('')
+    try{await unpublishProMini(item.id,proOwner,item.updated_at);setMine(await fetchOwnMiniStatus(proOwner,true));setRefreshKey(v=>v+1);setNotice('Mini unpublished. Edit the private draft before posting again.')}
+    catch(error){setError(error instanceof Error?error.message:'Unable to unpublish Mini.')}finally{setBusy(false)}
   }
 
   async function openMine() {
     if (!enabled) { setNotice('Publishing is not yet available.'); return }
     if (!ensureSignIn(viewer) || !viewer || busy) return
     setBusy(true);setError('')
-    try {setMine(await fetchOwnMiniStatus(viewer,directPostingEnabled));setSection('mine')}
+    try {setMine(await (proOwner?fetchOwnMiniStatus(viewer,true):fetchOwnMiniStatus(viewer,directPostingEnabled)));setSection('mine')}
     catch(e) {setError(e instanceof Error ? e.message : 'Unable to load submissions.')}
     finally {setBusy(false)}
   }
@@ -681,7 +736,8 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
       <form ref={composerRef} onSubmit={event=>void publish(event)}>
         <header className={styles.composerHeader}>
           <button className={styles.back} type="button" disabled={previewBusy||busy} onClick={draftPreview?()=>setDraftPreview(''):back} aria-label={draftPreview?'Edit Mini Lesson':'Back to Explore'}>←</button>
-          <h1>{draftPreview?'Preview':answerRequest?'Explain request':'Create Mini Lesson'}</h1>
+          <h1>{draftPreview?'Preview':draftEdit?'Edit Mini draft':answerRequest?'Explain request':'Create Mini Lesson'}</h1>
+          {proOwner&&!answerRequest&&<button type="button" className={styles.secondary} disabled={!enabled||!viewer||busy||voiceBusy||previewBusy} onClick={()=>void publish(undefined,true)}>Save draft</button>}
           <button type="submit" className={styles.primary} disabled={!enabled || !viewer || busy || voiceBusy || previewBusy || !draftTitle.trim() || !draftBody.trim() || (format==='photo'&&!photo)}>
             {busy?'Posting…':'Post'}</button>
         </header>
@@ -785,6 +841,8 @@ export function MiniLiveExplore({ enabled = true, directPostingEnabled = false }
               onChange={event=>{const file=event.target.files?.[0];if(file)void retryPublication(p.id,true,p.cover_path,file)}} />
           </label>
         </div>}
+        {proOwner&&!p.publication_method&&['draft','pending'].includes(p.status)&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void openProDraft(p.id)}>Edit draft</button>}
+        {proOwner&&!p.publication_method&&p.status==='approved'&&<button type="button" className={styles.secondary} disabled={busy} onClick={()=>void withdrawProMini(p)}>Unpublish</button>}
         {p.status==='pending' && <button type="button" className={styles.secondary} disabled={busy} onClick={()=>void retryPublication(p.id)}>Retry safety check</button>}</div>)
         : <p>No Mini Lessons submitted yet.</p>}
     </section>}

@@ -1,0 +1,43 @@
+name: V3 Responsive Workspace
+on:
+  pull_request:
+    paths:
+      - 'components/live-classroom/CanvasOverlay*.ts'
+      - 'components/live-classroom/VibeCanvasDock*'
+      - 'components/live-classroom/VibeCanvasSlide.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'components/live-classroom/LiveClassroom.module.css'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'lib/live/workspace-fit*'
+      - 'lib/onlineteacherv3/*workspace-shell*'
+      - 'lib/onlineteacherv3/creator-shell-source.ts'
+      - 'scripts/test-v3-responsive-workspace*.mjs'
+      - '.github/workflows/v3-responsive-workspace.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'components/live-classroom/CanvasOverlay*.ts'
+      - 'components/live-classroom/VibeCanvasDock*'
+      - 'components/live-classroom/VibeCanvasSlide.tsx'
+      - 'components/live-classroom/LiveObjectBoard.tsx'
+      - 'components/live-classroom/LiveClassroom.module.css'
+      - 'components/onlineteacherv3/CreatorCanvasSurface.tsx'
+      - 'lib/live/workspace-fit*'
+      - 'lib/onlineteacherv3/*workspace-shell*'
+      - 'lib/onlineteacherv3/creator-shell-source.ts'
+      - 'scripts/test-v3-responsive-workspace*.mjs'
+      - '.github/workflows/v3-responsive-workspace.yml'
+permissions:
+  contents: read
+jobs:
+  responsive:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --experimental-strip-types --test scripts/test-v3-responsive-workspace.mjs
+      - run: npm install --prefix /tmp/v3-responsive-browser --no-audit --no-fund --ignore-scripts playwright-core@1.51.1 esbuild@0.25.0
+      - run: /tmp/v3-responsive-browser/node_modules/.bin/playwright-core install --with-deps chromium
+      - run: node scripts/test-v3-responsive-workspace-browser.mjs

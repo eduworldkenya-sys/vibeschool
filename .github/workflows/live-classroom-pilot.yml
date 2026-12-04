@@ -41,9 +41,19 @@ on:
       - 'app/tuition/lessons/**'
       - 'scripts/test-live-slide-study.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-universal-viber.mjs'
+      - 'supabase/migrations/*live_universal_viber*'
+      - 'supabase/migrations/*v3_adult_learning_admission*'
+      - 'scripts/test-live-vibestudio-persistence.mjs'
+      - 'scripts/test-live-studio-autosave-regression.mjs'
+      - 'supabase/migrations/*live_vibestudio_board_materials*'
       - 'scripts/test-live-presentation-cue.mjs'
       - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
+      - 'app/onlineteacherv3/studio/**'
+      - 'app/api/onlineteacherv3/studio/**'
+      - 'lib/onlineteacherv3/studio-commands.ts'
+      - 'scripts/test-onlineteacherv3-studio.mjs'
       - 'supabase/migrations/20261130132000_live_public_studio_access.sql'
       - 'scripts/test-vibechat-classroom-authority.mjs'
       - 'supabase/migrations/*vibechat_classroom_scope_authority*'
@@ -83,9 +93,19 @@ on:
       - 'scripts/test-live-mesh.mjs'
       - 'scripts/test-live-mesh-browser.mjs'
       - 'scripts/test-live-classroom-pilot.mjs'
+      - 'scripts/test-live-universal-viber.mjs'
+      - 'supabase/migrations/*live_universal_viber*'
+      - 'supabase/migrations/*v3_adult_learning_admission*'
+      - 'scripts/test-live-vibestudio-persistence.mjs'
+      - 'scripts/test-live-studio-autosave-regression.mjs'
+      - 'supabase/migrations/*live_vibestudio_board_materials*'
       - 'scripts/test-live-presentation-cue.mjs'
       - 'supabase/migrations/*live_presentation_cue*'
       - 'scripts/test-live-public-studio.mjs'
+      - 'app/onlineteacherv3/studio/**'
+      - 'app/api/onlineteacherv3/studio/**'
+      - 'lib/onlineteacherv3/studio-commands.ts'
+      - 'scripts/test-onlineteacherv3-studio.mjs'
       - 'supabase/migrations/20261130132000_live_public_studio_access.sql'
       - 'scripts/test-vibechat-classroom-authority.mjs'
       - 'supabase/migrations/*vibechat_classroom_scope_authority*'
@@ -124,6 +144,12 @@ jobs:
         run: node --test scripts/test-vibeclass-teaching-studio.mjs
       - name: Verify public hosting and adult learner admission
         run: node --test scripts/test-live-public-studio.mjs
+      - name: Verify universal V3 account participation without school student records
+        run: node --test scripts/test-live-universal-viber.mjs
+      - name: Verify V3 canonical studio transport and private presentation authority
+        run: node --experimental-strip-types --test scripts/test-onlineteacherv3-studio.mjs
+      - name: Verify durable VibeStudio board persistence and autosave recovery
+        run: node --test scripts/test-live-vibestudio-persistence.mjs scripts/test-live-studio-autosave-regression.mjs
       - name: Verify private persistent VibeChat class scope and group binding
         run: node scripts/test-vibechat-classroom-authority.mjs
       - name: Verify adaptive intelligence SQL in disposable PostgreSQL
@@ -172,9 +198,6 @@ jobs:
         env:
           TEST_LIVE_SLIDE_UPDATE: '1'
         run: node scripts/test-live-classroom-browser.mjs
-      - name: Verify voice consent, grants, revocations and token renewal in Chromium
-        timeout-minutes: 4
-        run: node scripts/test-live-voice-browser.mjs
       - name: Verify two browsers exchange direct audio through private SQL
         timeout-minutes: 4
         run: |

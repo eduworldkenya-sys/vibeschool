@@ -1,0 +1,720 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261201220937-c83245",
+  "runId": "cfb31113-7db8-4a59-8650-181f64046d81",
+  "missionType": "IMPLEMENTATION",
+  "intent": "Implement isolated VibeAds and VibeIntelligence backend, test, merge and verify",
+  "baseSha": "UNRESOLVED",
+  "headSha": "UNRESOLVED",
+  "riskLevel": "R2",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR",
+    "WRITE_DB_REVERSIBLE",
+    "MERGE_PR"
+  ],
+  "scope": {
+    "mission": [
+      "app/api/onlineteacherv3/ads/route.ts",
+      "app/api/onlineteacherv3/intelligence/route.ts",
+      "docs/engineering/V3_ADS_INTELLIGENCE_API.md",
+      "scripts/test-v3-ads-intelligence.mjs",
+      "supabase/migrations/20261201221000_vibeads.sql",
+      "supabase/migrations/20261201221100_v3_discovery_intelligence.sql",
+      ".github/workflows/v3-ads-intelligence.yml",
+      "lib/vibe-intelligence/v3Discovery.ts",
+      "supabase/migrations/20261201220900_vibe_online_intelligence_adult_guard.sql"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": []
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "a2f491ff-419e-4515-a5ab-015ca6fcc66d"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-dependency_map",
+      "description": "dependency map",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "0a5bd358-e5d2-4f80-b58a-dfb3e407d98e"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-contract_integrity",
+      "description": "contract integrity",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "e0bfdfb2-827a-4455-86f6-e8f2ad3a6252"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-implementation",
+      "description": "implementation",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "990f5e3d-947e-4b55-918c-4b7169ce1600"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-preflight",
+      "description": "preflight",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "5ea26131-5677-457e-830b-975a4289b1b7"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-test_integrity",
+      "description": "test integrity",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "a9bc7a11-e82f-45e6-a9d3-fa3b14b4b40e"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [
+        "8f3703e8-2ae8-446f-8335-a83f9c60950a"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-security_and_data",
+      "description": "security and data",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [
+        "b7ca90e1-3852-41f2-bf1d-e54bb01cdfc1"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-escape_hatch_audit",
+      "description": "escape hatch audit",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "7dd752b4-eb7e-4bb0-838b-5755658d7dc5"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-exact_head_ci",
+      "description": "exact head ci",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E5",
+      "evidenceIds": [
+        "c6c69cff-133b-4605-9986-676e9180e22b"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-independent_assurance_when_required",
+      "description": "independent assurance when required",
+      "mandatory": true,
+      "state": "NOT_APPLICABLE",
+      "minimumEvidenceGrade": "E6",
+      "evidenceIds": [
+        "fec18bab-4f06-4e0c-bcf2-1e1054cf2ba0"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-merge_gate",
+      "description": "merge gate",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "09373c4e-8432-48f1-9f8c-36a1b1398c72"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R13-post_merge_verification_when_required",
+      "description": "post merge verification when required",
+      "mandatory": true,
+      "state": "NOT_APPLICABLE",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "ce276264-d5ae-4568-a819-de949806ad1e",
+        "8944686b-f963-4735-b8b7-2e1807c09b04",
+        "830af815-549b-4b70-aed0-7d857454e6f9"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R14-learning_closure",
+      "description": "learning closure",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "bb5fca1b-8594-4f51-8a49-1a63c84430f0"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Current GitHub exact heads, actual main movement, catalog and deployment receipts inspected.",
+      "updatedAt": "2026-12-01T23:18:07.585Z"
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Canonical Mini and intelligence prerequisites inspected and tested; committed API contract delivered unchanged to #2248.",
+      "updatedAt": "2026-12-01T23:18:07.620Z"
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Reused canonical profile, adult verification, Mini ranker, existing API/session and Cyborg supervisor; #2255 retired without competing schema.",
+      "updatedAt": "2026-12-01T23:18:07.658Z"
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Refreshed exact 112740275f6044674b002096217937adab974f28 CI 26/26, expected-head merge 6edb3e49, resulting tree verified.",
+      "updatedAt": "2026-12-01T23:18:07.693Z"
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Explicit owner merge and migration authority recorded; global personalization false, no ad delivery/payment/event activation.",
+      "updatedAt": "2026-12-01T23:18:07.735Z"
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Distinguished database-role/anonymous HTTP evidence from unavailable actual signed-in HTTP; explicit owner acceptance and handoff.",
+      "updatedAt": "2026-12-01T23:18:07.773Z"
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Exact-head focused PostgreSQL negative paths, Portfolio/Requests, Task8 and migration validator, preflight zero escape findings; fresh mandatory build/CI passed.",
+      "updatedAt": "2026-12-01T23:18:07.811Z"
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Exact-head CI, owner waiver not independent PASS, production receipts matched committed source; signed-in limitation documented.",
+      "updatedAt": "2026-12-01T23:18:07.845Z"
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PASS",
+      "reason": "Verified and commissioned canonical Mini and Intelligence prerequisites in order, verified guard before discovery; Ads independently commissioned.",
+      "updatedAt": "2026-12-01T23:18:07.879Z"
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Exact-head Cyborg preflight zero findings; no weakened tests, flags, or authorization; production deny paths tested.",
+      "updatedAt": "2026-12-01T23:18:07.915Z"
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Verified exact-head 26/26, owner waiver, mergeability and expected-head merge; no unresolved material contradiction.",
+      "updatedAt": "2026-12-01T23:18:07.949Z"
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Existing new direct legacy RPC tests cover underage/unverified/revoked, withdrawal/reset, ownership and analytics; unrelated CI loopback failure retried unchanged after exact log inspection.",
+      "updatedAt": "2026-12-01T23:18:07.983Z"
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Reused persistent sandbox and exact source, avoided paid evaluator or duplicate implementation, focused checks; no repeated development.",
+      "updatedAt": "2026-12-01T23:18:08.018Z"
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Existing typed mission, scoped nine paths, requirement ledger and exact evidence; independent Ads commissioning and prerequisite sequence.",
+      "updatedAt": "2026-12-01T23:18:08.056Z"
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "All backend requirements covered or explicit owner-approved limitation transferred; signed-in HTTP is NOT_VERIFIED, not falsely marked PASS.",
+      "updatedAt": "2026-12-01T23:18:08.094Z"
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PASS",
+      "reason": "Resolved two concurrent main lease conflicts, resumed sandbox, repaired verified legacy bypass, diagnosed loopback CI failure; actual production delivery accepted and residual HTTP limitation handed off.",
+      "updatedAt": "2026-12-01T23:18:08.128Z"
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Canonical supervisor verified hash chain; waiver, merge, release, limitation and handoff recorded with exact candidate provenance.",
+      "updatedAt": "2026-12-01T23:18:08.165Z"
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Current release receipts and accepted limitation recorded in mission and GitHub; canonical API docs linked on integration PR.",
+      "updatedAt": "2026-12-01T23:18:08.202Z"
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Resumed exact candidate; migration preflights and source-match receipts prevent replay; preserved latest main and mission journal.",
+      "updatedAt": "2026-12-01T23:18:08.237Z"
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Preserved all concurrent lease records including newly merged Communities/Pods, released only own lease with expected registry revision.",
+      "updatedAt": "2026-12-01T23:18:08.271Z"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "a2f491ff-419e-4515-a5ab-015ca6fcc66d",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.730Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Git base e4d7461e294143de787357a1ae4802b0dcaa1866, current main and concurrent PR diffs inspected"
+    },
+    {
+      "id": "0a5bd358-e5d2-4f80-b58a-dfb3e407d98e",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.762Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R02-dependency_map",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Canonical mini publication eligibility and adult gates exist; Supabase production lacks vibe_online_intelligence and config tables; prerequisite migration is not applied"
+    },
+    {
+      "id": "e0bfdfb2-827a-4455-86f6-e8f2ad3a6252",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.793Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R03-contract_integrity",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "docs/engineering/V3_ADS_INTELLIGENCE_API.md documents owner operations, canonical consent, API and inactive delivery"
+    },
+    {
+      "id": "990f5e3d-947e-4b55-918c-4b7169ce1600",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.824Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R04-implementation",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Eight isolated product files committed to Sandbox local SHA 3dd397197b5a5cf302bc332434272d6f0f37547c"
+    },
+    {
+      "id": "5ea26131-5677-457e-830b-975a4289b1b7",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.858Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R05-preflight",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "cyborg-governance-preflight.mjs generated preflight with exact local candidate; git diff --check passed"
+    },
+    {
+      "id": "a9bc7a11-e82f-45e6-a9d3-fa3b14b4b40e",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.892Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R06-test_integrity",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "scripts/test-v3-ads-intelligence.mjs exercised actual candidate SQL and canonical authorization helper definitions against disposable synthetic PGlite fixtures"
+    },
+    {
+      "id": "8f3703e8-2ae8-446f-8335-a83f9c60950a",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.923Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R07-negative_paths",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "Sandbox tests passed cross-tenant reads/writes, service-only review, invalid states, expired paused cancelled eligibility, deduplication, adult gating, block exclusion, consent reset"
+    },
+    {
+      "id": "b7ca90e1-3852-41f2-bf1d-e54bb01cdfc1",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.955Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R08-security_and_data",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "Sandbox authorization tests and existing Task 8 contract tests passed; no production migration or activation occurred"
+    },
+    {
+      "id": "7dd752b4-eb7e-4bb0-838b-5755658d7dc5",
+      "headSha": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+      "createdAt": "2026-12-01T22:20:01.990Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "localCommit": "3dd397197b5a5cf302bc332434272d6f0f37547c",
+        "environment": "pro-ads-intelligence-dec2",
+        "productionVerified": false
+      },
+      "requirementId": "R09-escape_hatch_audit",
+      "kind": "sandbox-evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Cyborg preflight escapeHatchFindings=[]"
+    },
+    {
+      "id": "ce276264-d5ae-4568-a819-de949806ad1e",
+      "headSha": "e5c2c36834e3406e5e51b3c1cda0333e936b18bc",
+      "createdAt": "2026-12-01T22:23:28.943Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R13-post_merge_verification_when_required",
+      "kind": "production-read-only",
+      "result": "BLOCKED",
+      "grade": "E1",
+      "source": "Supabase schema and migration history read-only verification: prerequisites 20261125190000 and 20261201090000 absent; new migrations not applied. Exact GitHub head e5c2c36834e3406e5e51b3c1cda0333e936b18bc."
+    },
+    {
+      "id": "fec18bab-4f06-4e0c-bcf2-1e1054cf2ba0",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T22:53:42.394Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidate": "112740275f6044674b002096217937adab974f28",
+        "ownerDecision": "waive independent assurance only"
+      },
+      "requirementId": "R11-independent_assurance_when_required",
+      "kind": "owner-waiver",
+      "grade": "E1",
+      "result": "NOT_APPLICABLE",
+      "source": "Explicit owner instruction; PR #2257 comment 7328455838",
+      "reason": "Owner waived assurance for the identified PR and reconciled candidate 112740275f6044674b002096217937adab974f28; not an independent PASS"
+    },
+    {
+      "id": "c6c69cff-133b-4605-9986-676e9180e22b",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T23:01:26.641Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidate": "112740275f6044674b002096217937adab974f28",
+        "base": "6d76b34a3741ad1cc71f1f4acd86c6c85307e318",
+        "total": 26,
+        "passed": 26
+      },
+      "requirementId": "R10-exact_head_ci",
+      "kind": "exact-head-ci",
+      "result": "PASS",
+      "grade": "E5",
+      "source": "GitHub exact candidate 112740275f6044674b002096217937adab974f28: 26/26 workflow runs successful"
+    },
+    {
+      "id": "09373c4e-8432-48f1-9f8c-36a1b1398c72",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T23:04:47.373Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "candidate": "112740275f6044674b002096217937adab974f28",
+        "mergedSha": "6edb3e4916dc4961ace82e2d90764c3184bf0242",
+        "independentAssurance": "WAIVED"
+      },
+      "requirementId": "R12-merge_gate",
+      "kind": "merge",
+      "result": "PASS",
+      "grade": "E5",
+      "source": "GitHub #2257 exact head 112740275f6044674b002096217937adab974f28, 26/26 CI; owner waiver recorded; merge 6edb3e4916dc4961ace82e2d90764c3184bf0242"
+    },
+    {
+      "id": "8944686b-f963-4735-b8b7-2e1807c09b04",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T23:09:07.193Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "mergedSha": "6edb3e4916dc4961ace82e2d90764c3184bf0242",
+        "deployment": "dpl_79FeSL2V14PACzzB8qBQq5uG5fTC",
+        "productionReceipts": [
+          "20261201225353",
+          "20261201225409",
+          "20261201230150",
+          "20261201230236",
+          "20261201230244"
+        ],
+        "signedInHttp": "NOT_VERIFIED",
+        "globalPersonalization": false
+      },
+      "requirementId": "R13-post_merge_verification_when_required",
+      "kind": "production-runtime",
+      "result": "BLOCKED",
+      "grade": "E7",
+      "source": "Supabase all five exact-source receipts and actual role-isolation/lifecycle/reset transactions passed; Vercel READY dpl_79FeSL2V14PACzzB8qBQq5uG5fTC on 6edb3e4916dc4961ace82e2d90764c3184bf0242; domain frontend 200, both API GET/POST unauthenticated 401, cross-origin POST 403; anonymous direct REST table/RPC access denied 401/42501. Actual signed-in HTTP session unavailable."
+    },
+    {
+      "id": "830af815-549b-4b70-aed0-7d857454e6f9",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T23:17:04.346Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "mergedSha": "6edb3e4916dc4961ace82e2d90764c3184bf0242",
+        "signedInHttp": "NOT_VERIFIED",
+        "ownerAcceptance": "BACKEND_DELIVERY_ACCEPTED",
+        "handoffPR": 2248,
+        "handoffComment": 7329147564
+      },
+      "requirementId": "R13-post_merge_verification_when_required",
+      "kind": "owner-accepted-production-delivery",
+      "result": "NOT_APPLICABLE",
+      "grade": "E7",
+      "source": "Owner explicitly accepted backend production delivery after deployed database and anonymous HTTP verification; signed-in HTTP remains outstanding acceptance limitation transferred to frontend integration PR #2248 comment 7329147564",
+      "reason": "Owner accepts backend delivery and directs closeout without further signed-in verification. Full signed-in HTTP verification remains unverified and is transferred to frontend integration, not marked PASS."
+    },
+    {
+      "id": "bb5fca1b-8594-4f51-8a49-1a63c84430f0",
+      "headSha": "UNRESOLVED",
+      "createdAt": "2026-12-01T23:17:04.380Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R14-learning_closure",
+      "kind": "closeout",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "Existing adult-guard, authorization, reset, migration and CI regression coverage retained; no further development authorized; remaining signed-in limitation documented and transferred to frontend integration owner."
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "COMPLETE",
+  "learningClosure": true,
+  "createdAt": "2026-12-01T22:09:37.466Z",
+  "updatedAt": "2026-12-01T23:18:08.338Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261201220937-c83245.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "f60e59385c16b1a2ce970d90a580d370b1fd0232d2b0cc5da093c1685e3f0130",
+  "blocker": {
+    "type": "BLOCKED_EXTERNAL",
+    "reason": "Merged and deployed, all production database role tests and anonymous HTTP route checks passed; actual signed-in HTTP session unavailable. No activation or test data left. No duplicate PR or direct main mutation; preserve reconciled registry until final signed-in verification.",
+    "createdAt": "2026-12-01T23:09:07.233Z"
+  },
+  "completedAt": "2026-12-01T23:18:08.338Z"
+}

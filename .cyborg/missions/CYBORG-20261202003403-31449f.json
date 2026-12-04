@@ -1,0 +1,555 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261202003403-31449f",
+  "runId": "93fdfa83-d213-435c-b56a-fc19e38d714f",
+  "missionType": "SECURITY",
+  "intent": "Implement V3 Professional Portfolio frontend using PR 2253 canonical owner RLS table and public RPC. Test and release with mandatory CI; owner waives independent assurance.",
+  "baseSha": "UNRESOLVED",
+  "headSha": "UNRESOLVED",
+  "riskLevel": "R5",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      "app/api/onlineteacherv3/portfolio/route.ts",
+      "app/onlineteacherv3/VibeSchool-Pro-Universal.html",
+      "scripts/test-v3-portfolio-frontend.mjs",
+      ".github/workflows/v3-portfolio-frontend.yml"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": []
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "4412a945-2c5e-45f3-8c52-6d29fdb9c72e"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-user_visible_entrypoint",
+      "description": "user visible entrypoint",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "11807f0d-72d2-4728-881a-324b4009c0d9"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-input_validation",
+      "description": "input validation",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "1640200b-332d-4d3b-9202-5586d3b72584"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-canonical_data_contract",
+      "description": "canonical data contract",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "1606790c-e427-4969-99e7-46497e528242"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-authorization_and_tenant_isolation",
+      "description": "authorization and tenant isolation",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "405b43e0-f08f-4aa2-8994-09be7f97b4db"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-happy_path",
+      "description": "happy path",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "b4fca81a-08ab-4974-9b15-c8273e9c0540"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [
+        "9a495b06-7e6d-4c86-9b53-c30f8b7acbcc"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-retry_and_idempotency",
+      "description": "retry and idempotency",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-error_recovery",
+      "description": "error recovery",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "80ccabc5-dd25-45db-8255-1122a3945cd8"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-observability",
+      "description": "observability",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "9be78054-5db3-4468-997a-2c3a83f44954"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-mobile_or_runtime_when_applicable",
+      "description": "mobile or runtime when applicable",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-production_configuration_when_claiming_production_ready",
+      "description": "production configuration when claiming production ready",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E7",
+      "evidenceIds": [
+        "9cd8c724-7010-4dd0-a0de-4563a395d712"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "supabase-rls-security",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    },
+    {
+      "id": "production-readiness",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "4412a945-2c5e-45f3-8c52-6d29fdb9c72e",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:12.773Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E5",
+      "source": "GitHub exact-head 12/12 CI and merged PR; merged tree equals verified candidate"
+    },
+    {
+      "id": "11807f0d-72d2-4728-881a-324b4009c0d9",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:12.837Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R02-user_visible_entrypoint",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "Portfolio UI binding and account regression tests"
+    },
+    {
+      "id": "1640200b-332d-4d3b-9202-5586d3b72584",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:12.882Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R03-input_validation",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "Owner-scoped API validation and frontend/account contract tests"
+    },
+    {
+      "id": "1606790c-e427-4969-99e7-46497e528242",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:12.931Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R04-canonical_data_contract",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "Canonical Portfolio SQL fixture; production migration record SQL equality and existing schema"
+    },
+    {
+      "id": "405b43e0-f08f-4aa2-8994-09be7f97b4db",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:12.982Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R05-authorization_and_tenant_isolation",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "Isolated PostgreSQL RLS tests and production grants/RLS catalog checks"
+    },
+    {
+      "id": "b4fca81a-08ab-4974-9b15-c8273e9c0540",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:13.026Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R06-happy_path",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "Frontend VM fixture create/update/remove canonical request and refresh; isolated PostgreSQL tests; not signed-in production"
+    },
+    {
+      "id": "9a495b06-7e6d-4c86-9b53-c30f8b7acbcc",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:13.070Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R07-negative_paths",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "Isolated PostgreSQL RLS authorization and visibility tests; failed mutation and public evidence tests"
+    },
+    {
+      "id": "80ccabc5-dd25-45db-8255-1122a3945cd8",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:13.113Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R09-error_recovery",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "Frontend load/retry and error-path tests"
+    },
+    {
+      "id": "9be78054-5db3-4468-997a-2c3a83f44954",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:37:13.156Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {
+        "pr": "https://github.com/eduworldkenya-sys/vibeschool/pull/2262",
+        "candidate": "8465b79beac8c4d26c3ca52722162c1098806ac7",
+        "merge": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb"
+      },
+      "requirementId": "R10-observability",
+      "kind": "release_evidence",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "GitHub workflow and Vercel build logs accessible; no feature-specific telemetry claimed"
+    },
+    {
+      "id": "9cd8c724-7010-4dd0-a0de-4563a395d712",
+      "headSha": "e648bc954fdc2b380b74b8eabb4e5efe1fc2d9bb",
+      "createdAt": "2026-12-02T05:38:34.777Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R12-production_configuration_when_claiming_production_ready",
+      "kind": "database_production_evidence",
+      "result": "PASS",
+      "grade": "E7",
+      "source": "Supabase yauqsxggtuxuykcbrtzf: exact migration SQL matched, history version reconciled to 20261201214122, RLS 4 owner policies and public RPC/guard confirmed; deployment runtime tracked separately"
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "MISSION",
+  "learningClosure": true,
+  "createdAt": "2026-12-02T00:34:03.720Z",
+  "updatedAt": "2026-12-02T05:38:34.777Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261202003403-31449f.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "286187a002c60b7d4a0ca9febb2e26dd5c57f44007f569144245ffbf5fd0de49"
+}
