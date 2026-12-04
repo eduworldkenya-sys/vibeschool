@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
 import { VibePublication, VibeChapter, FORMAT_META } from '@/lib/publishTypes'
@@ -9,26 +9,7 @@ import { LearningTransformPanel } from '@/components/read/LearningTransformPanel
 import { isStoryPublication, storyLandingHref } from '@/lib/learn/storyPublications'
 import { publicationReturnAction } from '@/lib/read/publication-navigation.mjs'
 
-const BG     = '#090D16'
-const SURF   = '#111827'
-const CARD   = '#1a2235'
-const ACCENT = '#CCFF00'
-const TEXT   = '#ffffff'
-const MUTED  = 'rgba(255,255,255,0.4)'
-const BORDER = 'rgba(255,255,255,0.06)'
-
-const COVER_GRADIENTS = [
-  'linear-gradient(135deg,#1a2235,#2d3748)',
-  'linear-gradient(135deg,#0f2027,#203a43,#2c5364)',
-  'linear-gradient(135deg,#1a1a2e,#16213e,#0f3460)',
-  'linear-gradient(135deg,#0d0d0d,#1a1a1a,#333)',
-  'linear-gradient(135deg,#0a0a0a,#1a2235)',
-]
-
-function coverGradient(id: string): string {
-  const idx = id.charCodeAt(0) % COVER_GRADIENTS.length
-  return COVER_GRADIENTS[idx]
-}
+import styles from './PublicationReader.module.css'
 
 function fmtDate(iso: string) {
   try {
@@ -49,9 +30,21 @@ export default function ReadPublicationPage() {
   const [loadError, setLoadError] = useState(false)
   const [retry, setRetry] = useState(0)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
+  const contentsRef = useRef<HTMLDetailsElement>(null)
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const focusChapter = useRef(false)
+
+  useEffect(() => {
+    if (focusChapter.current) {
+      focusChapter.current = false
+      headingRef.current?.focus()
+      headingRef.current?.scrollIntoView({ block: 'start' })
+    }
+  }, [activeIndex])
 
   useEffect(() => {
     let cancelled = false
+    focusChapter.current = false
     setLoading(true)
     setNotFound(false)
     setLoadError(false)
@@ -109,36 +102,81 @@ export default function ReadPublicationPage() {
 
   function returnToSource() {
     if (publicationReturnAction(document.referrer, window.location.origin, window.history.length) === 'back') router.back()
-    else router.push('/')
+    else window.location.assign('/')
   }
 
-  if (loading) return <div style={{ minHeight: '100dvh', background: BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, borderRadius: '50%', border: '3px solid ' + ACCENT, borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} /><style dangerouslySetInnerHTML={{ __html: '@keyframes spin{to{transform:rotate(360deg)}}' }} /></div>
-  if (loadError) return <div role="alert" style={{ minHeight: '100dvh', background: BG, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: 24, textAlign: 'center' }}><h2>Reader temporarily unavailable</h2><p>Check your connection and try again.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button><button onClick={() => router.push('/')}>Back to VibeSchool</button></div>
-  if (notFound || !publication) return <div style={{ minHeight: '100dvh', background: BG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 24px', textAlign: 'center' }}><div style={{ fontSize: 48 }}>📖</div><h2 style={{ fontSize: 20, fontWeight: 800, color: TEXT, margin: 0 }}>Not found</h2><button onClick={() => router.push('/')} style={{ background: ACCENT, color: '#090D16', border: 'none', borderRadius: 12, padding: '12px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Go Home</button></div>
+  function selectChapter(index: number) {
+    if (index < 0 || index >= chapters.length) return
+    if (contentsRef.current) contentsRef.current.open = false
+    if (index === activeIndex) {
+      headingRef.current?.focus()
+      headingRef.current?.scrollIntoView({ block: 'start' })
+    } else {
+      focusChapter.current = true
+      setActiveIndex(index)
+    }
+  }
+
+  if (loading) return <main className={styles.reader}><div className={styles.state} role="status"><span className={styles.spinner} aria-hidden="true" />Loading publication…</div></main>
+  if (loadError) return <main className={styles.reader}><div className={styles.state} role="alert"><h1>Reader temporarily unavailable</h1><p>Check your connection and try again.</p><button className={styles.primary} onClick={() => setRetry(value => value + 1)}>Retry</button><button onClick={returnToSource}>Back to VibeSchool</button></div></main>
+  if (notFound || !publication) return <main className={styles.reader}><div className={styles.state}><h1>Publication not found</h1><p>This publication may no longer be available.</p><button className={styles.primary} onClick={returnToSource}>Back to VibeSchool</button></div></main>
 
   const meta = FORMAT_META[publication.format]
   const activeChapter = chapters[activeIndex] ?? null
-  const gradient = coverGradient(publication.id)
-  const canReadChapter = (): boolean => {
-    if (!activeChapter) return false
+  const canReadChapter = (chapter: VibeChapter): boolean => {
     if (publication.pricing.type === 'free') return true
-    if (activeChapter.status === 'published') return true
-    if (publication.pricing.type === 'freemium') return activeChapter.number <= publication.pricing.freeChapters
+    if (chapter.status === 'published') return true
+    if (publication.pricing.type === 'freemium') return chapter.number <= publication.pricing.freeChapters
     return false
   }
 
-  return <div style={{ minHeight: '100dvh', background: BG, fontFamily: 'system-ui,-apple-system,sans-serif' }}>
-    <div style={{ position: 'relative', height: 240, overflow: 'hidden' }}>{publication.cover_url ? <img src={publication.cover_url} alt={publication.title || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', background: gradient, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: 56, opacity: 0.4 }}>{meta.icon}</span></div>}<div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top,rgba(9,13,22,1) 0%,rgba(9,13,22,0.3) 70%,transparent 100%)' }} /><button onClick={returnToSource} style={{ position: 'absolute', top: 16, left: 16, background: 'rgba(9,13,22,0.7)', border: '1px solid ' + BORDER, borderRadius: 10, padding: '6px 14px', color: TEXT, fontSize: 13, fontWeight: 600, cursor: 'pointer', backdropFilter: 'blur(8px)' }}>← Back</button></div>
-    <div style={{ maxWidth: 680, margin: '0 auto', padding: '20px 16px 80px', boxSizing: 'border-box' }}>
-      <span style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 24, padding: '3px 10px', fontSize: 11, fontWeight: 700, color: MUTED }}>{meta.icon} {meta.label}</span>
-      <h1 style={{ fontSize: 26, fontWeight: 800, color: TEXT, margin: '10px 0 6px', lineHeight: 1.3 }}>{publication.title}</h1>
-      {publication.subtitle && <p style={{ fontSize: 15, color: MUTED, margin: '0 0 10px', lineHeight: 1.5 }}>{publication.subtitle}</p>}
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}><span style={{ fontSize: 13, color: TEXT, fontWeight: 600 }}>{authorName}</span><span style={{ color: MUTED }}>·</span><span style={{ fontSize: 12, color: MUTED }}>{fmtDate(publication.published_at || publication.created_at)}</span><span style={{ color: MUTED }}>·</span><span style={{ fontSize: 12, color: MUTED }}>{chapters.length} {meta.chapterPlural.toLowerCase()}</span></div>
-      {publication.description && <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.55)', margin: '0 0 20px', lineHeight: 1.65 }}>{publication.description}</p>}
-      <div style={{ borderTop: '1px solid ' + BORDER, marginBottom: 20 }} />
-      <div style={{ marginBottom: 20 }}><div style={{ fontSize: 11, fontWeight: 700, color: MUTED, letterSpacing: '0.1em', marginBottom: 10 }}>{meta.chapterPlural.toUpperCase()}</div><div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{chapters.map((chap, idx) => { const active = idx === activeIndex; const locked = chap.status === 'locked' && !(publication.pricing.type === 'free' || (publication.pricing.type === 'freemium' && chap.number <= publication.pricing.freeChapters)); return <div key={chap.id} onClick={() => setActiveIndex(idx)} style={{ padding: '10px 14px', borderRadius: 10, cursor: 'pointer', background: active ? 'rgba(204,255,0,0.08)' : CARD, border: '1px solid ' + (active ? 'rgba(204,255,0,0.25)' : BORDER), display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><div><div style={{ fontSize: 12, color: active ? ACCENT : MUTED, fontWeight: 700, marginBottom: 2 }}>{meta.chapterLabel} {chap.number}</div><div style={{ fontSize: 13, fontWeight: 600, color: TEXT }}>{chap.title || `${meta.chapterLabel} ${chap.number}`}</div><div style={{ fontSize: 10, color: MUTED, marginTop: 2 }}>{chap.word_count.toLocaleString()} words · {chap.reading_time_min} min</div></div>{locked && <span style={{ fontSize: 16 }}>🔒</span>}</div>})}</div></div>
-      <div style={{ borderTop: '1px solid ' + BORDER, marginBottom: 20 }} />
-      {activeChapter && <div><div style={{ fontSize: 10, fontWeight: 700, color: meta.accent, letterSpacing: '0.12em', marginBottom: 8 }}>{meta.chapterLabel.toUpperCase()} {activeChapter.number}</div><h2 style={{ fontSize: 22, fontWeight: 800, color: TEXT, margin: '0 0 16px' }}>{activeChapter.title || `${meta.chapterLabel} ${activeChapter.number}`}</h2>{canReadChapter() ? <><LearningTransformPanel chapterId={activeChapter.id} chapterTitle={activeChapter.title || `${meta.chapterLabel} ${activeChapter.number}`} /><div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>{activeChapter.blocks.map(block => <ContentBlockEditor key={block.id} block={block} format={publication.format} readOnly={true} isFocused={false} onFocus={() => {}} onUpdate={() => {}} onDelete={() => {}} onMoveUp={() => {}} onMoveDown={() => {}} />)}</div></> : <div style={{ background: SURF, border: '1px solid ' + BORDER, borderRadius: 16, padding: '36px 24px', textAlign: 'center' }}><div style={{ fontSize: 40, marginBottom: 16 }}>🔒</div><h3 style={{ fontSize: 18, fontWeight: 800, color: TEXT, margin: '0 0 8px' }}>Paid {meta.chapterLabel}</h3><p style={{ fontSize: 14, color: MUTED, margin: '0 0 20px', lineHeight: 1.6 }}>{publication.pricing.type === 'freemium' ? `First ${publication.pricing.freeChapters} ${meta.chapterPlural.toLowerCase()} are free.` : publication.pricing.type === 'paid' ? `Purchase for KSh ${publication.pricing.priceKsh}.` : publication.pricing.type === 'school_license' ? 'Available via school license.' : 'This content requires purchase.'}</p><button onClick={() => { if (!isLoggedIn) router.push('/') }} style={{ background: ACCENT, color: '#090D16', border: 'none', borderRadius: 12, padding: '13px 28px', fontSize: 15, fontWeight: 800, cursor: 'pointer' }}>{isLoggedIn ? '💚 Unlock via M-Pesa' : 'Sign in to Continue'}</button></div>}<div style={{ display: 'flex', gap: 10, marginTop: 32 }}>{activeIndex > 0 && <button onClick={() => setActiveIndex(p => p - 1)} style={{ flex: 1, padding: 12, background: CARD, border: '1px solid ' + BORDER, borderRadius: 12, color: TEXT, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>← Previous {meta.chapterLabel}</button>}{activeIndex < chapters.length - 1 && <button onClick={() => setActiveIndex(p => p + 1)} style={{ flex: 1, padding: 12, background: CARD, border: '1px solid ' + BORDER, borderRadius: 12, color: TEXT, fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Next {meta.chapterLabel} →</button>}</div></div>}
+  return <main className={styles.reader}>
+    <header className={styles.toolbar}>
+      <nav aria-label="Publication navigation" className={styles.toolbarInner}>
+        <button onClick={returnToSource} className={styles.back}>← Back</button>
+        <span className={styles.brand}>VibeSchool <span>Reader</span></span>
+        <span className={styles.position}>{chapters.length ? activeIndex + 1 : 0} / {chapters.length}</span>
+      </nav>
+    </header>
+    <div className={styles.layout}>
+      <section aria-label="Publication information" className={styles.summary}>
+        {publication.cover_url && <img className={styles.cover} src={publication.cover_url} alt="" />}
+        <div className={styles.summaryText}>
+          <span className={styles.eyebrow}>{meta.label}</span>
+          <h1>{publication.title}</h1>
+          {publication.subtitle && <p>{publication.subtitle}</p>}
+          <div className={styles.metadata}><strong>{authorName}</strong><span>{fmtDate(publication.published_at || publication.created_at)}</span><span>{chapters.length} {meta.chapterPlural.toLowerCase()}</span></div>
+          {publication.description && <details className={styles.description}><summary>About this publication</summary><p>{publication.description}</p></details>}
+        </div>
+      </section>
+      <details className={styles.contents} ref={contentsRef}>
+        <summary>{meta.chapterPlural} <span className={styles.position}>{chapters.length}</span></summary>
+        <nav aria-label={meta.chapterPlural} className={styles.chapterList}>
+          {chapters.map((chap, idx) => <button type="button" key={chap.id} aria-current={idx === activeIndex ? 'step' : undefined} onClick={() => selectChapter(idx)} className={styles.chapter}>
+            <span><span className={styles.eyebrow}>{meta.chapterLabel} {chap.number}</span><strong>{chap.title || (meta.chapterLabel + ' ' + chap.number)}</strong><small>{chap.word_count.toLocaleString()} words · {chap.reading_time_min} min</small></span>
+            {!canReadChapter(chap) && <span className={styles.locked}>Locked</span>}
+          </button>)}
+          {!chapters.length && <p className={styles.empty}>No published chapters yet.</p>}
+        </nav>
+      </details>
+      {activeChapter ? <article className={styles.article} aria-labelledby="publication-active-chapter">
+        <div className={styles.eyebrow}>{meta.chapterLabel} {activeChapter.number}</div>
+        <h2 id="publication-active-chapter" ref={headingRef} tabIndex={-1}>{activeChapter.title || (meta.chapterLabel + ' ' + activeChapter.number)}</h2>
+        {canReadChapter(activeChapter) ? <>
+          <div className={styles.blocks}>{activeChapter.blocks.map(block => <ContentBlockEditor key={block.id} block={block} format={publication.format} readOnly={true} isFocused={false} onFocus={() => {}} onUpdate={() => {}} onDelete={() => {}} onMoveUp={() => {}} onMoveDown={() => {}} />)}</div>
+          <details className={styles.learning} key={activeChapter.id}><summary>Learning tools</summary><div className={styles.learningPanel}><LearningTransformPanel key={activeChapter.id} chapterId={activeChapter.id} chapterTitle={activeChapter.title || (meta.chapterLabel + ' ' + activeChapter.number)} /></div></details>
+        </> : <section className={styles.lock} aria-label="Locked chapter">
+          <h3>Paid {meta.chapterLabel}</h3>
+          <p>{publication.pricing.type === 'freemium' ? 'First ' + publication.pricing.freeChapters + ' ' + meta.chapterPlural.toLowerCase() + ' are free.' : publication.pricing.type === 'paid' ? 'Price: KSh ' + publication.pricing.priceKsh + '.' : publication.pricing.type === 'school_license' ? 'Available via school license.' : 'This content requires purchase.'}</p>
+          <p>Purchasing is not available in this reader.</p>
+          {!isLoggedIn && <button className={styles.primary} onClick={() => window.location.assign('/')}>Sign in to VibeSchool</button>}
+        </section>}
+        <nav aria-label="Chapter navigation" className={styles.chapterNav}>
+          <button type="button" disabled={activeIndex === 0} onClick={() => selectChapter(activeIndex - 1)}>← Previous</button>
+          <span aria-live="polite" className={styles.position}>{activeIndex + 1} of {chapters.length}</span>
+          <button type="button" disabled={activeIndex >= chapters.length - 1} onClick={() => selectChapter(activeIndex + 1)}>Next →</button>
+        </nav>
+      </article> : <section className={styles.article}><p className={styles.empty}>This publication has no readable chapters yet.</p></section>}
     </div>
-  </div>
+  </main>
 }
