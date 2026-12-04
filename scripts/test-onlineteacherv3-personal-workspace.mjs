@@ -165,3 +165,18 @@ test('Private resource workspace entry renders for authenticated users, never gu
  assert.match(result,/No authored resources/)
  assert.match(result,/Your files stay private/)
 })
+
+test('V3 resources use the universal presentation frame and retain the existing account-scoped engine',()=>{
+ const page=read('app/onlineteacherv3/resources/page.tsx')
+ const frame=read('components/onlineteacherv3/UniversalWorkspace.tsx')
+ const css=read('components/onlineteacherv3/UniversalWorkspace.module.css')
+ assert.match(page,/<UniversalWorkspace current="Resources"><PrivateResourceWorkspace key=\{account.id\} ownerId=\{account.id\}\/>/)
+ for(const href of ["'/'","'/vibestudio'","'/vibeschool/resources'","'/vibeschool/publishing'"]) assert.ok(frame.includes(href))
+ assert.doesNotMatch(frame,/\/teacher\/|\/student\/|\/tuition\/|\/global\//)
+ assert.match(frame,/aria-current=\{current === item.label/)
+ assert.match(frame,/aria-label="VibeSchool workspace"/)
+ assert.match(css,/--v3-primary: #0755ef/)
+ assert.match(css,/min-height: 44px/)
+ assert.match(css,/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+ assert.match(css,/data-workspace="resources"/)
+})
