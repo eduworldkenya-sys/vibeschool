@@ -217,7 +217,7 @@ try{
    await assertV3ViberPalette()
    const admittedRoom=await command('teacher','get',invitedRoom.id)
    const publicSlide='VSLIDE1:'+JSON.stringify({title:'V3 shared slide regression',body:'Canonical slide delivery',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:1,total:1})
-   await fixture.rpc(fixture.teacher,'publish',invitedRoom.id,admittedRoom.version,{kind:'teach',body:publicSlide})
+   await fixture.rpc(fixture.teacher,'publish',invitedRoom.id,admittedRoom.version,{host:true,kind:'teach',body:publicSlide},null)
    await see(v,'V3 shared slide regression')
    await see(v,'Canonical slide delivery')
    await button(v,'Full screen').click()
