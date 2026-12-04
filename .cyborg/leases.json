@@ -1420,7 +1420,6 @@
       "app/api/onlineteacherv3/studio/route.ts",
       "docs/engineering/vibeclass-session-archive.md",
       "lib/onlineteacherv3/archive-shell-binding.js",
-      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-vibeclass-archive-attendance.mjs",
       "scripts/test-vibeclass-archive-shell.mjs",
       "scripts/test-vibeclass-archive-transport.mjs",
@@ -1496,6 +1495,37 @@
           "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
         ],
         "previousRevision": "a99b4d5eb2ad4dff1c80f06a603c7bfee883ce7d315bbb4da462e7a5738697c9"
+      },
+      {
+        "at": "2026-12-04T01:50:49.655Z",
+        "previousPaths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "app/api/onlineteacherv3/studio/route.ts",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+          "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
+        ],
+        "paths": [
+          ".github/workflows/vibeclass-session-archive.yml",
+          "app/api/onlineteacherv3/studio/route.ts",
+          "docs/engineering/vibeclass-session-archive.md",
+          "lib/onlineteacherv3/archive-shell-binding.js",
+          "scripts/test-vibeclass-archive-attendance.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs",
+          "scripts/test-vibeclass-archive-transport.mjs",
+          "scripts/test-vibeclass-session-archive.mjs",
+          "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
+          "supabase/migrations/20261202195000_vibeclass_archive_attendance_delivery.sql",
+          "supabase/migrations/20261203133700_vibeclass_archive_person_followup.sql"
+        ],
+        "previousRevision": "e8664abc0f9320618d675691c87d07f0965ab86e43281220398c8a3063c9ea82"
       }
     ]
   },
@@ -1503,13 +1533,27 @@
     "missionId": "CYBORG-20261202200402-c43f17",
     "runId": "fd3327b2-2c39-4ec4-8bbd-a5a1197a6962",
     "paths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/creator-tools.mjs",
-      "scripts/test-v3-creator-browser.mjs",
-      "scripts/test-v3-creator-tools.mjs"
+      "scripts/test-v3-creator-browser.mjs"
     ],
     "acquiredAt": "2026-12-02T20:04:49.760Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T06:10:09.360Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/creator-tools.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-creator-tools.mjs"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/creator-tools.mjs",
+          "scripts/test-v3-creator-browser.mjs"
+        ],
+        "previousRevision": "7d9479b391b0e4206eb5a936e9e7c20466257294b1183075a539adf8eb1fd90e"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204000523-ec08ba",
@@ -1530,11 +1574,34 @@
       "public/vibeschool-ai-preparation-kit/START_HERE.md",
       "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+      "scripts/fixtures/v3-portable-lessons",
       "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
       "scripts/test-v3-studio-portable.mjs"
     ],
     "acquiredAt": "2026-12-04T00:11:23.940Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204010432-58e57b",
+    "runId": "74d5b4c6-c270-47c3-a6bf-c468598722ac",
+    "paths": [
+      ".github/workflows/v3-legacy-admission.yml",
+      "scripts/test-v3-legacy-admission-db.mjs",
+      "supabase/migrations/20261204010406_v3_adult_learning_admission_legacy_identity.sql"
+    ],
+    "acquiredAt": "2026-12-04T01:06:32.388Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204061009-b1fae9",
+    "runId": "9645fd11-7ff4-4087-99ef-0fe8448314b5",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-creator-tools.mjs"
+    ],
+    "acquiredAt": "2026-12-04T06:10:09.593Z",
     "releasedAt": null
   },
   {

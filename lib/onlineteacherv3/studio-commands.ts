@@ -1,6 +1,7 @@
 import {decodeBoard, encodeBoard} from '../../components/live-classroom/LiveBoardProtocol.ts'
 import {decodeSlide, encodeSlide, validSlide, visualSlidePayload, visualSlideBody, hasRoomPhotoReferences, studioFile, studioResource, type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
 import {liveAnswerChoices} from '../live/learnerActivity.ts'
+import {preparePortableDeck,exportPortableDeck} from './studio-portable.ts'
 
 type RecordValue = Record<string, unknown>
 export type StudioInvoke = (action:string, room:string|null, version:number|null, payload:RecordValue)=>Promise<unknown>
@@ -41,9 +42,10 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   let candidate=value
   if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
     const x=candidate as RecordValue
-    if(typeof x.body==='string'&&!validSlide(candidate)){
+    if(typeof x.body==='string'&&x.body.startsWith('VSLIDE1:')){
       const decoded=decodeSlide(x.body)
-      if(decoded)candidate={...decoded,notes:typeof x.notes==='string'?x.notes:undefined}
+      if(!decoded)throw new StudioCommandError('Invalid published slide snapshot.')
+      candidate={...decoded,notes:typeof x.notes==='string'?x.notes:undefined}
     }
   }
   if(!validSlide(candidate))throw new StudioCommandError('Invalid slide.')
@@ -98,6 +100,10 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:St
     const rows=await call('past_list',null,null,payload)
     if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom history response.',503)
     return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.status==='ended')
+  }
+  if(action==='portable_import'||action==='portable_export'){
+    try{return action==='portable_import'?preparePortableDeck(b.source):{json:exportPortableDeck(b.title,b.slides,b.includeNotes)}}
+    catch(error){throw new StudioCommandError(error instanceof Error?error.message:'Invalid portable presentation.')}
   }
   if(action==='materials_list')return call('materials_list')
   if(action==='materials_get')return call('materials_get',null,null,{id:uuid(b.materialId)})
