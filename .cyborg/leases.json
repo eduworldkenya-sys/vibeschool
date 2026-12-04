@@ -1235,7 +1235,6 @@
     "runId": "461ce558-f83d-44a3-9867-4dfd88980b1c",
     "paths": [
       ".github/workflows/v3-creator-tools.yml",
-      "components/live-classroom/LiveClassroom.module.css",
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-v3-classroom-continuity.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
@@ -1285,6 +1284,23 @@
           "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
         ],
         "previousRevision": "ff3fec71a08bb6b667c466a4c0ba9e90a84e06b6de98960a017858a72b8965c3"
+      },
+      {
+        "at": "2026-12-04T07:59:57.916Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "components/live-classroom/LiveClassroom.module.css",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "previousRevision": "660018f5604faca3eba586386576f5a008e7ca1738f6e1046f0e8ecbf6f4f649"
       }
     ]
   },
@@ -1306,11 +1322,23 @@
     "missionId": "CYBORG-20261203191422-51c595",
     "runId": "a28f9adc-620a-433b-a82e-4044654c2f2d",
     "paths": [
-      "components/live-classroom/LiveObjectBoard.tsx",
       "scripts/test-live-classroom-browser.mjs"
     ],
     "acquiredAt": "2026-12-03T20:47:07.053Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T07:59:58.103Z",
+        "previousPaths": [
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "scripts/test-live-classroom-browser.mjs"
+        ],
+        "paths": [
+          "scripts/test-live-classroom-browser.mjs"
+        ],
+        "previousRevision": "7dcbe5f87fe7e96a5b1ddb616031943753f15ad9281ac1c143f3ad599a8a0f46"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261203203836-0dc9fd",
@@ -1605,8 +1633,6 @@
     "missionId": "CYBORG-20261204000523-ec08ba",
     "runId": "e83d66eb-c7eb-4c87-90f7-3aa53cd7c60a",
     "paths": [
-      "components/onlineteacherv3/CreatorCanvasSurface.tsx",
-      "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-portable-shell.js",
@@ -1672,6 +1698,48 @@
           "scripts/test-v3-studio-portable.mjs"
         ],
         "previousRevision": "b678be87b66ba8ce37d4ea7f36704fd891ac732efabb75cc1c92dbeedecab80a"
+      },
+      {
+        "at": "2026-12-04T07:59:58.276Z",
+        "previousPaths": [
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "previousRevision": "72f4bac10927cebb00b92c04c465b9656514472a2d029fb002f1d0d95dfc5345"
       }
     ]
   },
@@ -1769,6 +1837,30 @@
       "scripts/test-v3-publishing-ui.mjs"
     ],
     "acquiredAt": "2026-12-04T01:11:47.405Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204075957-bf361b",
+    "runId": "27a4e839-7407-40ed-9ac3-996575cf20fc",
+    "paths": [
+      ".github/workflows/v3-responsive-workspace.yml",
+      "components/live-classroom/CanvasOverlayController.ts",
+      "components/live-classroom/CanvasOverlayGeometry.ts",
+      "components/live-classroom/LiveClassroom.module.css",
+      "components/live-classroom/LiveObjectBoard.tsx",
+      "components/live-classroom/VibeCanvasDock.module.css",
+      "components/live-classroom/VibeCanvasDock.tsx",
+      "components/live-classroom/VibeCanvasSlide.tsx",
+      "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+      "docs/engineering/v3-responsive-workspace.md",
+      "lib/live/workspace-fit.d.mts",
+      "lib/live/workspace-fit.mjs",
+      "lib/onlineteacherv3/creator-shell-source.ts",
+      "lib/onlineteacherv3/workspace-shell-binding.js",
+      "scripts/test-v3-responsive-workspace-browser.mjs",
+      "scripts/test-v3-responsive-workspace.mjs"
+    ],
+    "acquiredAt": "2026-12-04T07:59:58.457Z",
     "releasedAt": null
   }
 ]

@@ -307,6 +307,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string;freehand?:FreehandStroke}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<Pinch|null>(null)
  const pendingTouchSelection=useRef<{pointerId:number;objectId:string}|null>(null)
+ const touchTextCandidate=useRef<{pointerId:number;objectId:string;x:number;y:number}|null>(null)
+ const lastTextTap=useRef<{objectId:string;at:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
  const strokePreview=useRef<SVGPathElement>(null),strokeFrame=useRef<number|null>(null)
  useEffect(()=>()=>{if(strokeFrame.current!==null)cancelAnimationFrame(strokeFrame.current)},[])
@@ -515,7 +517,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
      ids:[first,second],distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,
      cameraCenter:{x:160+pan.x,y:110+pan.y},anchor:midpoint(a,b).matrixTransform(screenToWorld),screenToWorld,
     }
-    pendingTouchSelection.current=null
+    pendingTouchSelection.current=null;touchTextCandidate.current=null;lastTextTap.current=null
     if(gesture.current?.freehand&&gesture.current.freehand.points.length>1)setMessage('Drawing cancelled for pinch zoom.')
     gesture.current=null;latest.current=null;setPreview(null);clearStrokePreview()
     if(pinch.current){
@@ -534,6 +536,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId)
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
+  if(e.pointerType==='touch'){
+   touchTextCandidate.current=tool==='select'&&labTools&&!extendSelection&&!e.shiftKey&&o?.kind==='text'&&!o.locked&&!o.groupId&&!inlineTextObject
+    ?{pointerId:e.pointerId,objectId:o.id,x:e.clientX,y:e.clientY}:null
+   if(!touchTextCandidate.current)lastTextTap.current=null
+  }
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
   if(labTools&&(tool==='text'||studioMode&&tool==='select'&&!doc.objects.length&&!o)){
    // Keep the newly mounted inline field focused: the SVG's default pointer focus would otherwise blur it immediately.
@@ -574,6 +581,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   }
  }
  function moveTouch(e:PointerEvent<SVGSVGElement>){
+  const tap=touchTextCandidate.current
+  if(tap?.pointerId===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8){touchTextCandidate.current=null;lastTextTap.current=null}
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
    const active=pinch.current
@@ -651,6 +660,17 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    pendingTouchSelection.current=null
    if(!wasPinching&&!disabled&&e.type==='pointerup')setSelected(pending.objectId)
   }
+  const candidate=touchTextCandidate.current
+  if(candidate?.pointerId===e.pointerId){
+   touchTextCandidate.current=null
+   if(!disabled&&!wasPinching&&e.type==='pointerup'&&Math.hypot(e.clientX-candidate.x,e.clientY-candidate.y)<=8){
+    const now=performance.now(),previous=lastTextTap.current
+    if(previous?.objectId===candidate.objectId&&now-previous.at<=450){
+     lastTextTap.current=null
+     setSelected(candidate.objectId);setTextEditing(candidate.objectId);setCategory('text');setContextOpen(true)
+    }else lastTextTap.current={objectId:candidate.objectId,at:now}
+   }else lastTextTap.current=null
+  }
   if(wasPinching)e.stopPropagation()
  }
  function stop(e:PointerEvent<SVGSVGElement>){
@@ -667,6 +687,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   // A nested instrument losing capture during transfer is not a lost canvas contact.
   if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return
   if(pendingTouchSelection.current?.pointerId===e.pointerId)pendingTouchSelection.current=null
+  if(touchTextCandidate.current?.pointerId===e.pointerId){touchTextCandidate.current=null;lastTextTap.current=null}
   releaseTouch(e.pointerId)
   if(gesture.current?.id!==e.pointerId)return
   if(gesture.current.freehand&&gesture.current.freehand.points.length>1)setMessage('Drawing interrupted. Stroke not saved; try again.')

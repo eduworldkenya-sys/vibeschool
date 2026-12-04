@@ -40,3 +40,17 @@ export function overlayKeyboardPosition(
   if (!Object.prototype.hasOwnProperty.call(delta, key)) return null
   return clampOverlayPosition({ x: current.x + delta[key].x, y: current.y + delta[key].y }, workspace, overlay)
 }
+
+/** Intersect the workspace's visible padding box with the visual viewport.
+ * Values are local CSS pixels, not persisted document coordinates.
+ */
+export function visibleOverlayBounds(
+  workspace: OverlaySize, viewportOrigin: OverlayPoint, viewport: OverlaySize,
+  scroll: OverlayPoint = {x:0,y:0},
+): (OverlayPoint & OverlaySize) | null {
+  const x=Math.max(scroll.x,viewportOrigin.x),y=Math.max(scroll.y,viewportOrigin.y)
+  const right=Math.min(scroll.x+workspace.width,viewportOrigin.x+viewport.width)
+  const bottom=Math.min(scroll.y+workspace.height,viewportOrigin.y+viewport.height)
+  if (![x,y,right,bottom].every(Number.isFinite)||right<=x||bottom<=y)return null
+  return {x,y,width:right-x,height:bottom-y}
+}
