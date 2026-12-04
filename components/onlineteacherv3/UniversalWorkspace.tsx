@@ -17,6 +17,8 @@ export function UniversalWorkspace({ children, current }: {
   return <div className={styles.workspace}>
     <header className={styles.header}>
       <div className={styles.headerInner}>
+        {/* The public root is a middleware-rewritten HTML document, not a Next page. Full document navigation is required. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
         <a href="/" className={styles.brand} aria-label="VibeSchool home">
           <span className={styles.mark} aria-hidden="true" />
           VibeSchool

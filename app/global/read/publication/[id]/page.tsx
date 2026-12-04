@@ -7,6 +7,7 @@ import { VibePublication, VibeChapter, FORMAT_META } from '@/lib/publishTypes'
 import { ContentBlockEditor } from '@/components/global/publish/ContentBlockEditor'
 import { LearningTransformPanel } from '@/components/read/LearningTransformPanel'
 import { isStoryPublication, storyLandingHref } from '@/lib/learn/storyPublications'
+import { publicationReturnAction } from '@/lib/read/publication-navigation.mjs'
 
 const BG     = '#090D16'
 const SURF   = '#111827'
@@ -45,29 +46,47 @@ export default function ReadPublicationPage() {
   const [authorName, setAuthorName] = useState('')
   const [loading, setLoading] = useState(true)
   const [notFound, setNotFound] = useState(false)
+  const [loadError, setLoadError] = useState(false)
+  const [retry, setRetry] = useState(0)
   const [isLoggedIn, setIsLoggedIn] = useState(false)
 
   useEffect(() => {
+    let cancelled = false
+    setLoading(true)
+    setNotFound(false)
+    setLoadError(false)
+    setPublication(null)
+    setChapters([])
+    setActiveIndex(0)
+    setAuthorName('')
     if (!id) { setNotFound(true); setLoading(false); return }
     const sb = createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!)
     async function load() {
       const { data: { user } } = await sb.auth.getUser()
+      if (cancelled) return
       setIsLoggedIn(!!user)
-      const { data: pub, error: pe } = await sb.from('vibe_publications').select('*').eq('id', id).eq('status', 'published').single()
-      if (pe || !pub) { setNotFound(true); setLoading(false); return }
+      const { data: pub, error: pe } = await sb.from('vibe_publications').select('*').eq('id', id).eq('status', 'published').maybeSingle()
+      if (cancelled) return
+      if (pe) throw pe
+      if (!pub) { setNotFound(true); setLoading(false); return }
       // Old publication links for textbooks resolve to the one canonical Learn
       // textbook reader; no duplicate or dark legacy textbook UI.
       if (pub.format === 'vibetextbook') { router.replace('/read/textbook/' + encodeURIComponent(id)); return }
       // Existing public story links remain valid and now open the dedicated Originals book view.
       if (isStoryPublication(pub as VibePublication) && !new URLSearchParams(window.location.search).has('classic')) { router.replace(storyLandingHref(id)); return }
+      const { data: chaps, error: chapterError } = await sb.from('vibe_chapters').select('*').eq('publication_id', id).in('status', ['published', 'locked']).order('number', { ascending: true })
+      if (cancelled) return
+      if (chapterError) throw chapterError
       setPublication(pub as VibePublication)
-      const key = 'read_' + id
-      if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem(key)) {
-        sessionStorage.setItem(key, '1')
-        await sb.rpc('increment_publication_reads', { pub_id: id, viewer_id: user?.id ?? null })
-      }
-      const { data: chaps } = await sb.from('vibe_chapters').select('*').eq('publication_id', id).in('status', ['published', 'locked']).order('number', { ascending: true })
       setChapters((chaps || []) as VibeChapter[])
+      // Read counting is best effort; storage or telemetry must not block the reader.
+      try {
+        const key = 'read_' + id
+        if (!sessionStorage.getItem(key)) {
+          sessionStorage.setItem(key, '1')
+          void Promise.resolve(sb.rpc('increment_publication_reads', { pub_id: id, viewer_id: user?.id ?? null })).catch(() => undefined)
+        }
+      } catch { /* Storage can be disabled in a private browser. */ }
       // Public readers may not have permission to read author profiles.
       // Use an explicitly supplied eBook imprint before falling back to the author profile.
       const imprint = pub.format === 'ebook' && typeof pub.publication_name === 'string'
@@ -77,15 +96,25 @@ export default function ReadPublicationPage() {
         setAuthorName(imprint)
       } else {
         const { data: prof } = await sb.from('profiles').select('full_name').eq('id', pub.author_id).single()
+        if (cancelled) return
         setAuthorName(prof?.full_name || 'Anonymous')
       }
       setLoading(false)
     }
-    void load()
-  }, [id, router])
+    void load().catch(() => {
+      if (!cancelled) { setLoadError(true); setLoading(false) }
+    })
+    return () => { cancelled = true }
+  }, [id, router, retry])
+
+  function returnToSource() {
+    if (publicationReturnAction(document.referrer, window.location.origin, window.history.length) === 'back') router.back()
+    else router.push('/')
+  }
 
   if (loading) return <div style={{ minHeight: '100dvh', background: BG, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><div style={{ width: 32, height: 32, borderRadius: '50%', border: '3px solid ' + ACCENT, borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} /><style dangerouslySetInnerHTML={{ __html: '@keyframes spin{to{transform:rotate(360deg)}}' }} /></div>
-  if (notFound || !publication) return <div style={{ minHeight: '100dvh', background: BG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 24px', textAlign: 'center' }}><div style={{ fontSize: 48 }}>📖</div><h2 style={{ fontSize: 20, fontWeight: 800, color: TEXT, margin: 0 }}>Not found</h2><button onClick={() => router.push('/global')} style={{ background: ACCENT, color: '#090D16', border: 'none', borderRadius: 12, padding: '12px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Go Home</button></div>
+  if (loadError) return <div role="alert" style={{ minHeight: '100dvh', background: BG, color: TEXT, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 16, padding: 24, textAlign: 'center' }}><h2>Reader temporarily unavailable</h2><p>Check your connection and try again.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button><button onClick={() => router.push('/')}>Back to VibeSchool</button></div>
+  if (notFound || !publication) return <div style={{ minHeight: '100dvh', background: BG, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, padding: '0 24px', textAlign: 'center' }}><div style={{ fontSize: 48 }}>📖</div><h2 style={{ fontSize: 20, fontWeight: 800, color: TEXT, margin: 0 }}>Not found</h2><button onClick={() => router.push('/')} style={{ background: ACCENT, color: '#090D16', border: 'none', borderRadius: 12, padding: '12px 24px', fontSize: 14, fontWeight: 700, cursor: 'pointer' }}>Go Home</button></div>
 
   const meta = FORMAT_META[publication.format]
   const activeChapter = chapters[activeIndex] ?? null
@@ -99,7 +128,7 @@ export default function ReadPublicationPage() {
   }
 
   return <div style={{ minHeight: '100dvh', background: BG, fontFamily: 'system-ui,-apple-system,sans-serif' }}>
-    <div style={{ position: 'relative', height: 240, overflow: 'hidden' }}>{publication.cover_url ? <img src={publication.cover_url} alt={publication.title || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', background: gradient, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: 56, opacity: 0.4 }}>{meta.icon}</span></div>}<div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top,rgba(9,13,22,1) 0%,rgba(9,13,22,0.3) 70%,transparent 100%)' }} /><button onClick={() => router.back()} style={{ position: 'absolute', top: 16, left: 16, background: 'rgba(9,13,22,0.7)', border: '1px solid ' + BORDER, borderRadius: 10, padding: '6px 14px', color: TEXT, fontSize: 13, fontWeight: 600, cursor: 'pointer', backdropFilter: 'blur(8px)' }}>← Back</button></div>
+    <div style={{ position: 'relative', height: 240, overflow: 'hidden' }}>{publication.cover_url ? <img src={publication.cover_url} alt={publication.title || ''} style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: '100%', height: '100%', background: gradient, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ fontSize: 56, opacity: 0.4 }}>{meta.icon}</span></div>}<div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top,rgba(9,13,22,1) 0%,rgba(9,13,22,0.3) 70%,transparent 100%)' }} /><button onClick={returnToSource} style={{ position: 'absolute', top: 16, left: 16, background: 'rgba(9,13,22,0.7)', border: '1px solid ' + BORDER, borderRadius: 10, padding: '6px 14px', color: TEXT, fontSize: 13, fontWeight: 600, cursor: 'pointer', backdropFilter: 'blur(8px)' }}>← Back</button></div>
     <div style={{ maxWidth: 680, margin: '0 auto', padding: '20px 16px 80px', boxSizing: 'border-box' }}>
       <span style={{ background: 'rgba(255,255,255,0.06)', borderRadius: 24, padding: '3px 10px', fontSize: 11, fontWeight: 700, color: MUTED }}>{meta.icon} {meta.label}</span>
       <h1 style={{ fontSize: 26, fontWeight: 800, color: TEXT, margin: '10px 0 6px', lineHeight: 1.3 }}>{publication.title}</h1>
