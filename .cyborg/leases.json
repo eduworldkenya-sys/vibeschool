@@ -2040,5 +2040,18 @@
     ],
     "acquiredAt": "2026-12-04T11:06:11.099Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204110402-ae5df1",
+    "runId": "d9c4a34c-3817-4637-ae76-85b575fddd1d",
+    "paths": [
+      "app/global/read/publication/[id]/page.tsx",
+      "lib/onlineteacherv3/scheduling-shell-binding.js",
+      "lib/read/publication-navigation.mjs",
+      "scripts/test-v3-publishing.mjs",
+      "scripts/test-v3-scheduling-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-04T11:04:02.300Z",
+    "releasedAt": null
   }
 ]
