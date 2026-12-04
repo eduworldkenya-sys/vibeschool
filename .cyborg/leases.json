@@ -1990,7 +1990,6 @@
     "missionId": "CYBORG-20261204081014-1abb93",
     "runId": "5f97e08b-bfce-45cc-8024-38b88e0b1a90",
     "paths": [
-      "components/live-classroom/VibeClassRoom.tsx",
       "components/live-classroom/VibeStudioPro.module.css",
       "scripts/test-vibeclass-slides-only.mjs",
       "scripts/test-vibeclass-teaching-studio.mjs"
@@ -2015,6 +2014,21 @@
           "scripts/test-vibeclass-teaching-studio.mjs"
         ],
         "previousRevision": "cb6e58776361013e5d87f4f87df9fd363bdc9c8f7ab31c5aa9fa72ae27c25949"
+      },
+      {
+        "at": "2026-12-04T12:15:59.981Z",
+        "previousPaths": [
+          "components/live-classroom/VibeClassRoom.tsx",
+          "components/live-classroom/VibeStudioPro.module.css",
+          "scripts/test-vibeclass-slides-only.mjs",
+          "scripts/test-vibeclass-teaching-studio.mjs"
+        ],
+        "paths": [
+          "components/live-classroom/VibeStudioPro.module.css",
+          "scripts/test-vibeclass-slides-only.mjs",
+          "scripts/test-vibeclass-teaching-studio.mjs"
+        ],
+        "previousRevision": "3fde7a581b88d6d8d0906b7fc796d5c15d12920e1889f03fa3b4716bb4201098"
       }
     ]
   },
@@ -2024,6 +2038,7 @@
     "paths": [
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/VibeClassRoom.tsx",
       "scripts/test-live-classroom-browser.mjs"
     ],
     "acquiredAt": "2026-12-04T10:24:52.305Z",
