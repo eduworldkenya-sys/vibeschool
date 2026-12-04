@@ -100,3 +100,14 @@ test('public launch preserves the original theme and shared discovery query is c
  assert.match(launch,/searchQuery=\{query\} onSearchChange=\{setQuery\}/)
  assert.match(discovery,/const query=searchQuery\?\?localQuery/)
 })
+
+test('approved connected HTML opens the live studio immediately, retaining private publishing boundaries',()=>{
+ const room=read('VibeClassRoom.tsx'),live=read('LiveClassroom.tsx'),css=read('VibeStudioPro.module.css')
+ assert.doesNotMatch(room,/VibeClass ready|Return to ready screen|setShowContent/)
+ assert.match(room,/aria-label="Teaching canvas" data-show-content=\{true\}/)
+ assert.match(room,/aria-label="Studio workspace tabs"/)
+ assert.match(live,/vibeRailChoice\?\?wideStudio/)
+ assert.match(live,/vibePresentationView==='program'&&!prompt\?'draft'/)
+ assert.match(live,/onClick=\{\(\)=>presentSlide\(slideIndex\)\}>Show to class/)
+ assert.match(css,/position:relative;inset:auto;flex:0 0 145px/)
+})

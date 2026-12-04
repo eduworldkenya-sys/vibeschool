@@ -331,7 +331,6 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [contentTab,setContentTab]=useState<ContentTab|null>(null)
   const resourceInsertRef=useRef<VibeCanvasInsert|null>(null)
   const [resourceHistory,setResourceHistory]=useState<ResourceHistory>({decks:[],library:[],compatibleDecks:[]})
-  const [resourceInserted,setResourceInserted]=useState(0)
   const [contentFeedback,setContentFeedback]=useState('')
   const [executiveInvite,setExecutiveInvite]=useState(false)
   const [endConfirm,setEndConfirm]=useState(false)
@@ -355,7 +354,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [shareLink,setShareLink]=useState('')
   const [inviteFeedback,setInviteFeedback]=useState('')
   const [room,setRoom] = useState<Room|null>(null)
-  useEffect(()=>{setCommandOpen(false);setExecutiveInvite(false);setPremiumMenu(null);setContentTab(null);setContentFeedback('');setResourceHistory({decks:[],library:[],compatibleDecks:[]});setResourceInserted(0)},[room?.id])
+  useEffect(()=>{setCommandOpen(false);setExecutiveInvite(false);setPremiumMenu(null);setContentTab(null);setContentFeedback('');setResourceHistory({decks:[],library:[],compatibleDecks:[]})},[room?.id])
   const [error,setError] = useState('')
   const [loading,setLoading] = useState(true)
   const [busy,setBusy] = useState(false)
@@ -1151,7 +1150,17 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const canNavigateSlides=teacher&&!busy&&!draftLoading&&online&&room?.status==='active'
   function editSlide(patch:Partial<LiveSlide>){setSlides(items=>items.map((item,i)=>i===slideIndex?{...item,...patch}:item))}
   const [slideRailCollapsed,setSlideRailCollapsed]=useState(false)
-  const [vibeSlideRailOpen,setVibeSlideRailOpen]=useState(false)
+  const [wideStudio,setWideStudio]=useState(false)
+  const [vibeRailChoice,setVibeSlideRailOpen]=useState<boolean|null>(null)
+  const vibeSlideRailOpen=vibeRailChoice??wideStudio
+  useEffect(()=>{
+    if(!launchOnly)return
+    const media=window.matchMedia('(min-width: 1001px)')
+    const update=()=>setWideStudio(media.matches)
+    update();media.addEventListener('change',update)
+    return()=>media.removeEventListener('change',update)
+  },[launchOnly])
+  useEffect(()=>{setVibeSlideRailOpen(null)},[room?.id])
   const [liveActivityEdit,setLiveActivityEdit]=useState<{roomId:string;index:number}|null>(null)
   const [liveActivityError,setLiveActivityError]=useState('')
   const [vibePresentationView,setVibePresentationView]=useState<'program'|'draft'|'preview'>('program')
@@ -1437,8 +1446,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const blank=room.mode==='open'&&room.presentationBlank===true
     const canCue=!blank&&room.mode==='open'&&room.status==='active'&&online&&view==='program'&&!!prompt&&(!!liveSlide||prompt.kind==='board'&&!!decodeBoard(prompt.body))
     const cueMode=canCue&&cueSelection?.promptId===prompt?.id?cueSelection.mode:null
-    const openDraft=(workspace:'slides'|'board')=>{setLiveActivityEdit(null);setVibePresentationView('draft');setVibeSlideRailOpen(false);if(workspace==='board')chooseMode('board');else{setEditingBoard(false);setPanel(null)}}
-    const programTitle=liveSlide?.title||(prompt?.kind==='board'?'Whiteboard':prompt?labels[prompt.kind]:'Nothing presented')
+    const openDraft=(workspace:'slides'|'board')=>{setLiveActivityEdit(null);setVibePresentationView('draft');setVibeSlideRailOpen(null);if(workspace==='board')chooseMode('board');else{setEditingBoard(false);setPanel(null)}}
+    const programTitle=liveSlide?.title||(prompt?.kind==='board'?'Whiteboard':prompt?labels[prompt.kind]:'Nothing is being presented')
     const canLiveEdit=!blank&&!!prompt&&!!liveSlide&&canEditCurrentSlide(prompt.body)&&!locked&&online&&room.status==='active'&&process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED==='true'
     return createPortal(<VibeClassRoom key={room.id} sessionTitle={room.title} workspace={editingBoard?'board':'slides'} presentationView={view} editingLive={!!editingLive} programTitle={programTitle} hasReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} onReturnToSlide={()=>void returnToPreparedSlide()} onProgram={()=>{setFrozenProgram(null);setPanel(null);setVibePresentationView('program')}} onPreparedActivity={currentAssessment&&canNavigateSlides&&!locked?startPreparedActivity:undefined} preparedActivityLabel={currentAssessment?.kind} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
       online={online} busy={busy} error={error} focusMode={focusMode}
@@ -1451,8 +1460,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       getInviteLink={()=>new URL(room.mode==='open'?classroomJoinHref(room.id):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}
       audio={onVoicePanel=><LiveVoice onVoicePanel={onVoicePanel} compact simple key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={null} teacher status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
       hasSharedContent={!!prompt}
-      resourcesOpen={!!contentTab} resourceInserted={resourceInserted} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
-      resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setVibePresentationView('draft');setContentFeedback('Inserted privately into the canvas.');setResourceInserted(n=>n+1);setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
+      resourcesOpen={!!contentTab} onResources={()=>{if(!contentTab){setContentFeedback('');setContentTab(resourceHistory.decks.length||resourceHistory.library.length?'recent':'resources')}}}
+      resourceOverlay={contentTab&&<LiveContentDrawer compact history={resourceHistory} onHistory={(kind,ref,compatible)=>setResourceHistory(old=>kind==='deck'&&typeof ref==='string'?{...old,decks:[ref,...old.decks.filter(id=>id!==ref)].slice(0,12),compatibleDecks:(compatible?[ref,...old.compatibleDecks.filter(id=>id!==ref)]:old.compatibleDecks.filter(id=>id!==ref)).slice(0,12)}:kind==='library'&&typeof ref!=='string'?{...old,library:[ref,...old.library.filter(item=>item.id!==ref.id)].slice(0,12)}:old)} tab={contentTab} onTab={setContentTab} onClose={()=>setContentTab(null)} classId={null} lessonPlanId={null} schemeLessonId={null} roomId={room.id} feedbackMessage={contentFeedback} command={call} canAdd={!locked&&!editingLive&&slides.length<30} canShow={!!canNavigateSlides&&!photoPreparing} insertTarget={room.id+':'+(editingBoard?'board:'+boardPage:'slide:'+slideIndex)} onInsert={!locked&&!editingLive?item=>{if(editingBoard){const doc=boardFromLegacy(board,boardPage+1,boardPages.length);const next=doc&&appendResourceObjects(doc,item,()=>crypto.randomUUID());if(!next)throw Error('This resource does not fit on the board or needs its original renderer.');changeBoard(next)}else if(!resourceInsertRef.current?.insert(item))throw Error('This resource does not fit on the slide or needs its original renderer.');setVibePresentationView('draft');setContentFeedback('Inserted privately into the canvas.');setContentTab(null)}:undefined} onAdd={item=>addContentDeck([item])} onAddDeck={addContentDeck} onShow={showContentSlide} onManagePresentations={()=>{}} onShowText={body=>{setContentFeedback('');void act('publish',null,{kind:'teach',body,answerKey:null}).then(next=>{if(next)setContentFeedback('Shown to class.')})}}/>}
       preferredWorkspace={room.mode==='open'&&onlineIntelligence.profile.enabled&&learnedTool(onlineIntelligence.profile.teachingFormat,onlineIntelligence.profile.toolUsage??[])==='whiteboard'?'board':'slides'}
       onOpenWorkspace={workspace=>{if(room.mode==='open')onlineIntelligence.rememberTool(workspace==='board'?'whiteboard':'slides');openDraft(workspace)}}
       slideSettings={!editingBoard&&!editingLive&&slide&&<div className={connected.liveSlideSettings}><strong>Slide</strong><label>Theme<select aria-label="Live slide theme" value={slide.theme??'paper'} disabled={locked} onChange={e=>editSlide({theme:e.target.value as SlideTheme})}>{SLIDE_THEMES.map(theme=><option key={theme} value={theme}>{theme}</option>)}</select></label><label>Layout<select aria-label="Live slide layout" value={slide.layout??'wide'} disabled={locked} onChange={e=>editSlide({layout:e.target.value==='portrait'?'portrait':'wide'})}><option value="wide">Wide</option><option value="portrait">Portrait</option></select></label><label>Text size<select aria-label="Live slide text size" value={slide.font??'normal'} disabled={locked} onChange={e=>editSlide({font:e.target.value==='large'?'large':'normal'})}><option value="normal">Normal</option><option value="large">Large</option></select></label><button type="button" disabled={locked||!!studioFile(slide)||!!studioResource(slide)} onClick={()=>{setLiveActivityError('');setLiveActivityEdit({roomId:room.id,index:slideIndex})}}> {slideAssessment(slide)?'Edit quiz / poll':'Add quiz / poll'}</button></div>}
@@ -1497,7 +1506,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         <div className={presentationStyles.editor} hidden={view!=='draft'}>{editingBoard?<div className={styles.vibeSlides+' '+styles.vibeWhiteboard+' '+connected.liveDraft} aria-label="Whiteboard workspace">
         <div className={styles.vibeSlideBar}>
           <button type="button" onClick={()=>openDraft('slides')}><PanelTop size={17}/> Slides</button>
-          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}>Boards</button><strong>Whiteboard</strong>
+          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(!vibeSlideRailOpen)}>Boards</button><strong>Whiteboard</strong>
           <button type="button" aria-label="Previous board page" disabled={locked||boardPage===0} onClick={()=>switchBoardPage(boardPage-1)}>‹</button>
           <small aria-live="polite">{boardPage+1} / {boardPages.length}</small>
           <button type="button" aria-label="Next board page" disabled={locked||boardPage===boardPages.length-1} onClick={()=>switchBoardPage(boardPage+1)}>›</button>
@@ -1506,7 +1515,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           <button type="button" className={styles.vibeSlideShow} disabled={locked||!online||room.status!=='active'||!board.trim()} onClick={publishBoard}>Share board</button>
         </div>
         <div className={styles.vibeSlideGrid+' '+connected.boardGrid}>
-        {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail+' '+connected.boardRail} aria-label="Whiteboard pages">{boardPages.map((value,i)=><button type="button" key={i} aria-pressed={i===boardPage} aria-label={'Board page '+(i+1)} disabled={locked} onClick={()=>{switchBoardPage(i);setVibeSlideRailOpen(false)}}><span>Board {i+1}</span><small>{(i===boardPage?board:value).trim()?'Saved drawing':'Blank page'}</small></button>)}</nav>}
+        {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail+' '+connected.boardRail} aria-label="Whiteboard pages">{boardPages.map((value,i)=><button type="button" key={i} aria-pressed={i===boardPage} aria-label={'Board page '+(i+1)} disabled={locked} onClick={()=>{switchBoardPage(i);if(!wideStudio)setVibeSlideRailOpen(false)}}><span>Board {i+1}</span><small>{(i===boardPage?board:value).trim()?'Saved drawing':'Blank page'}</small></button>)}</nav>}
         <section className={styles.vibeBoardCanvas} aria-label="Whiteboard canvas">
           <ObjectBoard labTools floatingTools allowInstruments allowRoomPhotos roomId={room.id} roomStatus={room.status} key={room.id+':'+boardPage} value={board} page={boardPage+1} total={boardPages.length} onChange={changeBoard} disabled={locked} onUndo={undoBoard} onRedo={redoBoard} canUndo={!!undoBoards.length} canRedo={!!redoBoards.length}/>
         </section></div>
@@ -1514,7 +1523,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         {draftWarning&&<div role="status" className={styles.liveAlert}>Local recovery unavailable. Shared pages are saved on the server.</div>}
         {workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
         <div className={styles.vibeSlideBar}>
-          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(v=>!v)}><PanelTop size={17}/> Slides</button>
+          <button type="button" aria-expanded={vibeSlideRailOpen} onClick={()=>setVibeSlideRailOpen(!vibeSlideRailOpen)}><PanelTop size={17}/> Slides</button>
           <button type="button" disabled={locked||!!editingLive} onClick={()=>openDraft('board')}><Pencil size={17}/> Whiteboard</button>
           <button type="button" disabled={locked||!!editingLive||slides.length>=30} onClick={()=>addSlide()}>+ Add slide</button>
           <button type="button" aria-label="Previous slide" disabled={locked||!!editingLive||slideIndex===0} onClick={()=>setSlideIndex(i=>i-1)}>‹</button>
@@ -1526,7 +1535,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           {!editingLive&&<button type="button" className={styles.vibeSlideShow} disabled={locked||!canNavigateSlides||!slideText} onClick={()=>presentSlide(slideIndex)}>Show to class</button>}
         </div>
         <div className={styles.vibeSlideGrid} onKeyDown={e=>{if(e.key==='Escape'&&vibeSlideRailOpen){e.stopPropagation();setVibeSlideRailOpen(false)}}}>
-          {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
+          {vibeSlideRailOpen&&<nav className={styles.vibeSlideRail} aria-label="Slide thumbnails">{slides.map((item,i)=><button type="button" key={i} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);if(!wideStudio)setVibeSlideRailOpen(false)}}><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></button>)}</nav>}
           <section className={styles.vibeSlideCanvas} aria-label="Slide canvas">
             {editingLive&&prompt?<LiveCurrentSlideEditor labTools key={room.id+':'+prompt.id} body={prompt.body} roomId={room.id} promptId={prompt.id} active={online&&room.status==='active'} busy={busy} floatingTools onSync={syncCurrentSlide} onClose={()=>{setPanel(null);setVibePresentationView('program')}}/>:slide&&<VibeCanvasSlide insertRef={resourceInsertRef} key={room.id+':'+slideIndex} slide={slide} number={slideIndex+1} total={slides.length} roomId={room.id} roomStatus={room.status} disabled={locked} onChange={editSlide}/>}
           </section>
