@@ -1,0 +1,28 @@
+name: V3 Publishing UI
+on:
+  pull_request:
+    paths:
+      - 'lib/pro-publishing/ProPublishingPanel.tsx'
+      - 'lib/pro-publishing/ProPublishingPanel.module.css'
+      - 'scripts/test-v3-publishing-ui.mjs'
+      - '.github/workflows/v3-publishing-ui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'lib/pro-publishing/ProPublishingPanel.tsx'
+      - 'lib/pro-publishing/ProPublishingPanel.module.css'
+      - 'scripts/test-v3-publishing-ui.mjs'
+      - '.github/workflows/v3-publishing-ui.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/pub-test --ignore-scripts --no-audit --no-fund react@18.3.1 react-dom@18.3.1 esbuild@0.25.12 playwright@1.56.1
+      - run: /tmp/pub-test/node_modules/.bin/playwright install --with-deps chromium
+      - run: node scripts/test-v3-publishing-ui.mjs
