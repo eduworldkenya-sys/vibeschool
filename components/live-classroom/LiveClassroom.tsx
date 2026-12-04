@@ -351,6 +351,12 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [scope,setScope]=useState<'all'|ClassroomMode>('all')
   const [sharedId,setSharedId]=useState('')
   const [sharedWaiting,setSharedWaiting]=useState<Summary['waitingStatus']>(null)
+  const [invitationChecked,setInvitationChecked]=useState(false)
+  const [invitationRevoked,setInvitationRevoked]=useState(false)
+  const [invitationError,setInvitationError]=useState('')
+  const [invitationRetry,setInvitationRetry]=useState(0)
+  const [invitationJoinFailed,setInvitationJoinFailed]=useState(false)
+  const invitationJoinAttempt=useRef<string|null>(null)
   const [shareLink,setShareLink]=useState('')
   const [inviteFeedback,setInviteFeedback]=useState('')
   const [room,setRoom] = useState<Room|null>(null)
@@ -413,6 +419,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     removeDraft(draftKey.current);draftKey.current=null;setDraftBinding(null);setBeforeLibrary(false);preparedDeck.current=null;preparedRoomId.current=null;setPreparedTitle('');setConflictDraft(null)
     pendingPublish.current=null;composerDrafts.current={}
     roomUrl(null);active.current=null;setRoom(null);setRooms([]);setReviewId(null)
+    setSharedWaiting(null);setInvitationChecked(false);setInvitationRevoked(true)
     setError('Classroom access is no longer available.')
   },[])
   useEffect(()=>{
@@ -703,18 +710,25 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   },[classId,teacher,hostModeKey,launchOnly])
   const listedSharedRoom=rooms.some(item=>item.id===sharedId)
   useEffect(()=>{
-    if(!launchOnly||teacher||room||!sharedId||listedSharedRoom||!online)return
-    let cancelled=false
+    if(!launchOnly||teacher||room||!sharedId||!online||invitationRevoked)return
+    let cancelled=false,running=false
     const check=async()=>{
+      if(running||document.visibilityState==='hidden')return
+      running=true
       try{
         const result=await call('wait_status',sharedId) as {status:Summary['waitingStatus']}
-        if(!cancelled)setSharedWaiting(result.status??null)
-      }catch{}
+        if(result.status!==null&&!['pending','admitted','denied'].includes(result.status??''))throw Error('Could not verify classroom admission.')
+        if(!cancelled){setSharedWaiting(result.status);setInvitationChecked(true);setInvitationError('')}
+      }catch(e){
+        if(!cancelled){setInvitationChecked(false);setInvitationError(e instanceof Error?e.message:'Could not check admission. Retry.');if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')setInvitationRevoked(true)}
+      }finally{running=false}
     }
     void check()
     const timer=window.setInterval(()=>void check(),4000)
-    return()=>{cancelled=true;window.clearInterval(timer)}
-  },[call,launchOnly,listedSharedRoom,online,room,sharedId,teacher])
+    const visible=()=>{if(document.visibilityState==='visible')void check()}
+    document.addEventListener('visibilitychange',visible)
+    return()=>{cancelled=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',visible)}
+  },[call,launchOnly,online,room,sharedId,teacher,invitationRetry,invitationRevoked])
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
@@ -793,6 +807,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         }
         preparedRoomId.current=next.id
       }
+      if(action==='join'&&launchOnly&&!teacher&&sharedId&&(next.id!==sharedId||next.teacher||next.status==='ended'))throw Error('Could not enter the invited classroom.')
       accept(next)
       if(startLinkFailure)setLinkedPlanError(startLinkFailure)
       if(action==='publish'){
@@ -827,12 +842,21 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     }
     return undefined
   }
+  // The admission decision is authoritative only on the server. Reuse the
+  // existing join operation to authorize and register actual participation.
+  useEffect(()=>{
+    if(!launchOnly||teacher||room||!sharedId||!online||busy||loading||invitationRevoked||!invitationChecked||sharedWaiting!=='admitted'||invitationJoinAttempt.current===sharedId)return
+    invitationJoinAttempt.current=sharedId
+    void act('join',sharedId).then(next=>{
+      if(mounted.current&&!next)setInvitationJoinFailed(true)
+    })
+  })
   async function requestAdmission(sessionId:string){
     if(busy||!online)return
     setBusy(true);setError('')
     try{
       const result=await call('wait_request',sessionId) as {status:Summary['waitingStatus']}
-      if(launchOnly&&sessionId===sharedId)setSharedWaiting(result.status??null)
+      if(launchOnly&&sessionId===sharedId){setSharedWaiting(result.status??null);setInvitationChecked(false);setInvitationError('');setInvitationRetry(n=>n+1)}
       await refresh()
     }catch(e){setError(e instanceof Error?e.message:'Could not request admission. Retry.')}
     finally{setBusy(false)}
@@ -876,7 +900,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   function leave() {
     if(mutating.current)return
-    if(scheduledId){roomUrl(null);window.location.assign(back);return}
+    if(scheduledId||launchOnly&&!teacher&&sharedId){roomUrl(null);window.location.assign(back);return}
     generation.current++;lock.current=false;roomUrl(null);active.current=null;setRoom(null);setReviewId(null);setError('');setLoading(true);void refresh()
   }
   function rememberBoard(){setUndoBoards(history=>[...history.slice(-29),board]);setRedoBoards([])}
@@ -1807,6 +1831,19 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       {pastOpen&&<section aria-label="Past classes">{pastLoading&&<p role="status">Loading…</p>}{pastError&&<p role="alert">{pastError}</p>}{pastRooms.map(item=><button key={item.id} disabled={busy} onClick={()=>void act('get',item.id)}>{item.title}</button>)}</section>}
     </OnlineTeacherWorkspace>
   }
+  if(launchOnly&&!teacher&&sharedId&&!room)return <main className={styles.invitedViber} data-online-viber-entry="true">
+    <section className={styles.invitationCard} aria-labelledby="invitation-title">
+      <span className={styles.invitationBrand}>VibeSchool · VibeClass</span>
+      <h1 id="invitation-title">{sharedWaiting==='denied'?'Admission declined':sharedWaiting==='admitted'?'Entering classroom':sharedWaiting==='pending'?'Waiting for admission':'Join classroom'}</h1>
+      {rooms.find(item=>item.id===sharedId)?.title&&<h2>{rooms.find(item=>item.id===sharedId)?.title}</h2>}
+      {!online?<p role="status">You are offline. Reconnect to continue.</p>:invitationRevoked?<p role="alert">This classroom is no longer available to your account.</p>:invitationJoinFailed?<p role="alert">Could not enter the classroom. Retry when ready.</p>:invitationError?<p role="alert">{invitationError==='LIVE_ACCESS_REVOKED'?'This classroom is no longer available to your account.':invitationError}</p>:sharedWaiting==='denied'?<p>The teacher did not admit you to this classroom.</p>:sharedWaiting==='admitted'?<p role="status">Admission approved. Connecting to your classroom…</p>:sharedWaiting==='pending'?<p role="status">The teacher controls admission. You will enter automatically when approved.</p>:<p role="status">{invitationChecked?'Request admission to enter the teacher’s classroom.':'Checking your invitation…'}</p>}
+      {error&&sharedWaiting!=='admitted'&&<p role="alert">{error}</p>}
+      {!invitationRevoked&&invitationJoinFailed&&sharedWaiting==='admitted'&&<button className={styles.primary} type="button" disabled={busy||!online} onClick={()=>{invitationJoinAttempt.current=null;setInvitationJoinFailed(false);setInvitationChecked(false);setInvitationRetry(n=>n+1)}}>Retry classroom entry</button>}
+      {!invitationRevoked&&invitationError&&!invitationJoinFailed&&<button type="button" disabled={!online} onClick={()=>setInvitationRetry(n=>n+1)}>Retry admission check</button>}
+      {!invitationRevoked&&invitationChecked&&sharedWaiting===null&&!invitationError&&<button className={styles.primary} type="button" disabled={busy||!online} onClick={()=>void requestAdmission(sharedId)}>Request admission</button>}
+      <Link href={back}>Leave waiting room</Link>
+    </section>
+  </main>
   return <main className={styles.live} data-online-viber-entry={launchOnly&&!teacher?true:undefined}>
     <header className={styles.header}><Link href={back}>{launchOnly&&!teacher?'Back to VibeClass':'Back'}</Link><h1>{launchOnly&&!teacher?'VibeClass':'Live Classroom'}</h1>{room&&<span className={styles.status}>{room.status==='active'?'Live':room.status==='paused'?'Paused':'Ended'}</span>}</header>
     {error&&<div role="alert" className={styles.alert}>{error} <button onClick={()=>void refresh()}>Retry</button></div>}
