@@ -1,3 +1,5 @@
+import './test-v3-studio-portable.mjs'
+import './test-v3-studio-portable-shell.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'

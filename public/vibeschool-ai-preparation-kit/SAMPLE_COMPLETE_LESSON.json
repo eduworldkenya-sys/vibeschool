@@ -1,0 +1,79 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Equivalent fractions — a 25-minute lesson",
+  "slides": [
+    {
+      "title": "Equivalent fractions",
+      "body": "Different fractions can represent the same part of a whole.\nToday: recognise, build and explain equivalent fractions.",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "2 min. Ask learners where they see halves and quarters in everyday life."
+    },
+    {
+      "title": "Start with one half",
+      "body": "VSLIDEDEMO1:{\"kind\":\"fraction-circle\",\"a\":1,\"b\":2}",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "3 min. Ask what the denominator and numerator mean. Compare 1/2 with 2/4 using the controls."
+    },
+    {
+      "title": "Compare halves and quarters",
+      "body": "VSLIDEMULTIDEMO1:[{\"id\":\"model-1\",\"demo\":{\"kind\":\"fraction-circle\",\"a\":1,\"b\":2}},{\"id\":\"model-2\",\"demo\":{\"kind\":\"fraction-bars\",\"a\":2,\"b\":4}}]",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "4 min. Both show one half of equal-sized wholes. Ask learners why the number of pieces changes but the share does not."
+    },
+    {
+      "title": "Build equivalent fractions",
+      "body": "VSLIDEDEMO1:{\"kind\":\"fraction-equivalence\",\"a\":2,\"b\":3}",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "4 min. The model starts with 2/5 and scale factor 3: 2/5 = 6/15. Change the scale to 2 and 4. Ask learners to explain why multiplying both parts by the same positive number preserves the fraction."
+    },
+    {
+      "title": "Worked example",
+      "body": "3/4 = (3 × 2)/(4 × 2) = 6/8\nMultiply numerator and denominator by the same nonzero positive number.",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "3 min. Ask learners to generate another equivalent fraction. Explain that adding the same number to numerator and denominator generally changes the value."
+    },
+    {
+      "title": "Check your understanding",
+      "body": "VSLIDEASK1:{\"kind\":\"quiz\",\"question\":\"Which fraction equals 3/4?\",\"options\":[\"4/5\",\"6/8\",\"3/8\",\"5/8\"]}",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "3 min. Correct answer: B, 6/8. Explanation: multiply numerator and denominator by 2. Before launching the quiz, configure B as the native answer key if needed."
+    },
+    {
+      "title": "Your turn",
+      "body": "VSLIDEDEMO1:{\"kind\":\"fraction-bars\",\"a\":3,\"b\":6}",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "4 min. Ask learners to predict the equivalent fraction with denominator 12, then change the controls to 6/12. Ask for a second example."
+    },
+    {
+      "title": "Exit ticket",
+      "body": "Write two fractions equivalent to 2/3.\nExplain how you know they are equivalent.",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "2 min. Sample answers: 4/6 and 6/9. Accept other valid equivalents. Check that both numerator and denominator were scaled equally."
+    }
+  ]
+}
