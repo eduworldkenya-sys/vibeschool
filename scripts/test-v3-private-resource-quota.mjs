@@ -60,4 +60,36 @@ try{
  await assert.rejects(as(teacher,()=>db.query('select * from vibe_live.resource_upload_reservations')),/permission denied/i)
  await db.query("insert into storage.objects(bucket_id,name,metadata) values('other-bucket','unrelated','{}')")
  console.log('PASS: owner cap, reservation idempotency, over-quota rejection, direct upload denial, privileged finalization, mismatch rejection, immutable update, cancel/expiry recovery, exact accounting, isolation')
+
+ // The recording migration must preserve existing quota, ownership and legacy
+ // attachment constraints. The fixture storage table models trusted metadata,
+ // not media bytes, which are separately validated by the JS tests.
+ await db.exec("alter table storage.buckets add column if not exists public boolean default false, add column if not exists file_size_limit bigint, add column if not exists allowed_mime_types text[]")
+ await db.query("update storage.buckets set public=false,file_size_limit=8388608,allowed_mime_types=array['application/pdf','image/jpeg','image/png','image/webp'] where id=$1",[bucket])
+ await db.exec(readFileSync(new URL('../supabase/migrations/20261204003000_v3_private_recording_resources.sql',import.meta.url),'utf8'))
+ const recMime='audio/webm',recHash=hash('d'),recPath=teacher+'/'+recHash+'.weba'
+ await db.query('update vibe_live.resource_storage_accounts set quota_bytes=67108864 where owner_id=$1',[teacher])
+ const recBytes=9*1024*1024
+ await assert.rejects(reserve(teacher,'e',recBytes),/Invalid upload size/i)
+ await assert.rejects(command(teacher,'reserve',{hash:recHash,mime:recMime,byteSize:33554433}),/Invalid upload size/i)
+ const rec=await command(teacher,'reserve',{hash:recHash,mime:recMime,byteSize:recBytes})
+ assert.equal(rec.reservedBytes,recBytes)
+ await assert.rejects(as(otherTeacher,()=>db.query('insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3::jsonb)',[bucket,recPath,JSON.stringify({mimetype:recMime})])),/reservation|required|policy/i)
+ await db.query('insert into storage.objects(bucket_id,name,metadata) values($1,$2,$3::jsonb)',[bucket,recPath,JSON.stringify({size:recBytes,mimetype:recMime})])
+ const usage=await command(teacher,'status')
+ assert.equal(usage.usedBytes,1000+recBytes);assert.equal(usage.reservedBytes,0)
+ const library=(who,action,payload)=>as(who,async()=>(await db.query('select public.viberesource_library_command($1,$2::jsonb) as v',[action,JSON.stringify(payload)])).rows[0].v)
+ const entry=await library(teacher,'register',{hash:recHash,mime:recMime,name:'Recording.weba',expectedOwner:teacher})
+ assert.equal(entry.mime,recMime)
+ assert.equal((await library(teacher,'list',{})).items.some(x=>x.id===entry.id),false,'Legacy document selectors must not see media')
+ assert.equal((await library(teacher,'list',{includeRecordings:true,mime:recMime})).items[0].id,entry.id)
+ assert.equal((await library(otherTeacher,'list',{includeRecordings:true})).items.some(x=>x.id===entry.id),false)
+ await assert.rejects(library(otherTeacher,'rename',{id:entry.id,name:'Stolen.weba'}),/Resource unavailable/i)
+ await library(teacher,'rename',{id:entry.id,name:'Lesson recording.weba'})
+ await library(teacher,'archive',{id:entry.id})
+ assert.equal((await library(teacher,'list',{includeRecordings:true,archived:true})).items[0].filename,'Lesson recording.weba')
+ await library(teacher,'restore',{id:entry.id})
+ assert.equal((await library(teacher,'list',{includeRecordings:true,mime:recMime})).items[0].id,entry.id)
+ assert.equal((await db.query("select public,file_size_limit from storage.buckets where id=$1",[bucket])).rows[0].public,false)
+ console.log('PASS: recording quota, owner isolation, legacy document compatibility, metadata lifecycle and private bucket')
 }finally{await db.close()}

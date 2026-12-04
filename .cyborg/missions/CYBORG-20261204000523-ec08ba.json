@@ -49,7 +49,6 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "lib/onlineteacherv3/studio-materials-model.mjs",
-      "lib/onlineteacherv3/studio-materials-shell.js",
       "lib/onlineteacherv3/studio-portable-shell.js",
       "lib/onlineteacherv3/studio-portable.ts",
       "public/vibeschool-ai-preparation-kit.zip",
@@ -61,7 +60,6 @@
       "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
       "scripts/fixtures/v3-portable-lessons",
-      "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
       "scripts/test-v3-studio-portable.mjs"
@@ -388,7 +386,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T00:05:23.062Z",
-  "updatedAt": "2026-12-04T01:51:29.406Z",
+  "updatedAt": "2026-12-04T06:26:17.818Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204000523-ec08ba.ndjson",
   "activation": {
     "runtime": false,
@@ -397,5 +395,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "8ec11dbf47867960b32db1c33dff3327fdc3591d2fa62341773aaa1edecd9b9c"
+  "lastJournalHash": "d302909ee194289cdfbdfa5059ee96c1f8ba2f37dbeff8ae73797765deec10a8"
 }
