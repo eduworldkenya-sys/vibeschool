@@ -1533,8 +1533,7 @@
     "missionId": "CYBORG-20261202200402-c43f17",
     "runId": "fd3327b2-2c39-4ec4-8bbd-a5a1197a6962",
     "paths": [
-      "lib/onlineteacherv3/creator-tools.mjs",
-      "scripts/test-v3-creator-browser.mjs"
+      "lib/onlineteacherv3/creator-tools.mjs"
     ],
     "acquiredAt": "2026-12-02T20:04:49.760Z",
     "releasedAt": null,
@@ -1552,6 +1551,17 @@
           "scripts/test-v3-creator-browser.mjs"
         ],
         "previousRevision": "7d9479b391b0e4206eb5a936e9e7c20466257294b1183075a539adf8eb1fd90e"
+      },
+      {
+        "at": "2026-12-04T06:26:17.588Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/creator-tools.mjs",
+          "scripts/test-v3-creator-browser.mjs"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/creator-tools.mjs"
+        ],
+        "previousRevision": "b14d640a32326867b9a9e9e2237010b512b5cf7c88dc75971f7ebbf4d84ef7a9"
       }
     ]
   },
@@ -1563,7 +1573,6 @@
       "lib/onlineteacherv3/creator-shell-source.ts",
       "lib/onlineteacherv3/studio-commands.ts",
       "lib/onlineteacherv3/studio-materials-model.mjs",
-      "lib/onlineteacherv3/studio-materials-shell.js",
       "lib/onlineteacherv3/studio-portable-shell.js",
       "lib/onlineteacherv3/studio-portable.ts",
       "public/vibeschool-ai-preparation-kit.zip",
@@ -1575,13 +1584,60 @@
       "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
       "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
       "scripts/fixtures/v3-portable-lessons",
-      "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-publishing-shell.mjs",
       "scripts/test-v3-studio-portable-shell.mjs",
       "scripts/test-v3-studio-portable.mjs"
     ],
     "acquiredAt": "2026-12-04T00:11:23.940Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T06:26:17.810Z",
+        "previousPaths": [
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-onlineteacherv3-studio.mjs",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "paths": [
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "previousRevision": "b678be87b66ba8ce37d4ea7f36704fd891ac732efabb75cc1c92dbeedecab80a"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204010432-58e57b",
@@ -1598,10 +1654,48 @@
     "missionId": "CYBORG-20261204061009-b1fae9",
     "runId": "9645fd11-7ff4-4087-99ef-0fe8448314b5",
     "paths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "scripts/test-v3-creator-tools.mjs"
     ],
     "acquiredAt": "2026-12-04T06:10:09.593Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T06:26:18.002Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "scripts/test-v3-creator-tools.mjs"
+        ],
+        "paths": [
+          "scripts/test-v3-creator-tools.mjs"
+        ],
+        "previousRevision": "edfadf6291a5debb3bc04720442ecba57722c4dd385fd6f28291db0bf4d771c6"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261204062617-1aab7b",
+    "runId": "cc7d4cf8-8067-409b-a69d-79b32f5f80df",
+    "paths": [
+      ".github/workflows/v3-private-resource-library.yml",
+      "app/api/onlineteacherv3/resources/route.ts",
+      "app/onlineteacherv3/resources/upload/page.tsx",
+      "components/live-classroom/LiveStudioFiles.tsx",
+      "components/live-classroom/PrivateResourceFiles.tsx",
+      "components/live-classroom/PrivateResourceUpload.tsx",
+      "components/live-classroom/PrivateResourceWorkspace.tsx",
+      "lib/live/private-file.d.mts",
+      "lib/live/private-file.mjs",
+      "lib/live/private-resource-library.d.mts",
+      "lib/live/private-resource-library.mjs",
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-materials-shell.js",
+      "scripts/test-onlineteacherv3-studio.mjs",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-private-resource-library.mjs",
+      "scripts/test-v3-private-resource-quota.mjs",
+      "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
+    ],
+    "acquiredAt": "2026-12-04T06:26:18.200Z",
     "releasedAt": null
   }
 ]

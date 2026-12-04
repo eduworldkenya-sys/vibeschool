@@ -111,3 +111,65 @@ test('publishing reuse validates private bytes, owner, limits and the existing p
  await assert.rejects(reusePrivatePublicationImage(storage,owner,entry,getOwner,async()=> 'https://public.invalid/file.png',()=>active),/Draft image could not be confirmed/)
  assert.equal(uploads,1)
 })
+
+
+test('recording format is separate from document attachments; normalize recorder codecs and reject forged headers',async()=>{
+ const {recordingResourceFile,privateResourceSignature,privateResourcePath,validPrivateFile,PRIVATE_RECORDING_LIMIT}=await import('../lib/live/private-file.mjs')
+ const bytes=new Uint8Array([26,69,223,163,0,0,0,0,119,101,98,109])
+ const file=recordingResourceFile({blob:new Blob([bytes],{type:'audio/webm;codecs=opus'}),name:'record.webm',metadata:{source:'mic'}})
+ assert.equal(file.type,'audio/webm');assert.equal(file.name,'record.weba')
+ const ref={hash:'b'.repeat(64),mime:file.type}
+ assert.equal(validPrivateFile(ref),false)
+ assert.equal(privateResourcePath(owner,ref),owner+'/'+ref.hash+'.weba')
+ assert.equal(await privateResourceSignature(file,file.type),true)
+ assert.equal(await privateResourceSignature(new Blob(['<html>unsafe</html>']),file.type),false)
+ assert.equal(await privateResourceSignature({size:PRIVATE_RECORDING_LIMIT+1},file.type),false)
+ assert.throws(()=>recordingResourceFile({blob:file,name:file.name,metadata:{source:'camera'}}),/Unsupported/)
+})
+test('shared upload reserves, verifies immutable bytes, registers once and rejects owner changes or forged receipts',async()=>{
+ const {savePrivateResource}=await import('../lib/live/private-resource-library.mjs')
+ const file=new File([new Uint8Array([26,69,223,163,0,0,0,0,119,101,98,109])],'record.weba',{type:'audio/webm'})
+ const calls=[];let actor=owner,stored=null,changed=false,forge=false
+ const deps={
+  getOwner:async()=>actor,
+  quotaCall:async(action,p)=>{calls.push(action);assert.equal(action,'reserve');assert.equal(p.expectedOwner,owner);assert.equal(p.byteSize,file.size);return {data:{ok:true,quotaBytes:67108864,usedBytes:0,reservedBytes:file.size,availableBytes:67108864-file.size,alreadyStored:false,expiresAt:'2026-12-04'},error:null}},
+  storage:{from(bucket){assert.equal(bucket,PRIVATE_FILE_BUCKET);return {async upload(path,data,options){calls.push('upload');assert.ok(path.startsWith(owner+'/')&&path.endsWith('.weba'));assert.equal(options.upsert,false);stored=data;return {error:null}},async download(){calls.push('read');if(changed)actor='other';return {data:stored,error:null}}}}},
+  libraryCall:async(action,p)=>{calls.push(action);assert.equal(action,'register');assert.equal(p.expectedOwner,owner);return {data:{...saved,...p,ok:true,filename:file.name,hash:forge?'f'.repeat(64):p.hash},error:null}}
+ }
+ await assert.rejects(savePrivateResource(deps,file,owner),/valid supported file/)
+ assert.deepEqual(calls,[])
+ const ref=await savePrivateResource(deps,file,owner,{allowRecording:true})
+ assert.equal(ref.mime,'audio/webm');assert.deepEqual(calls,['reserve','upload','read','register'])
+ calls.length=0;changed=true
+ await assert.rejects(savePrivateResource(deps,file,owner,{allowRecording:true}),/Account changed/)
+ assert.deepEqual(calls,['reserve','upload','read'])
+ changed=false;actor=owner;forge=true
+ await assert.rejects(savePrivateResource(deps,file,owner,{allowRecording:true}),/metadata could not be confirmed/)
+})
+
+ test('recording library opt-in preserves legacy document selector and per-type limits',async()=>{
+ const media={...saved,mime:'audio/webm',filename:'Recording.weba',byteSize:9*1024*1024}
+ const call=async(action,payload)=>({data:{ok:true,items:[media],nextOffset:null,usageBytes:media.byteSize},error:null})
+ await assert.rejects(listPrivateResourceEntries(call),/Invalid resource library response/)
+ assert.deepEqual((await listPrivateResourceEntries(call,{includeRecordings:true})).items,[media])
+ await assert.rejects(listPrivateResourceEntries(async()=>({data:{ok:true,items:[{...media,byteSize:33554433}],nextOffset:null,usageBytes:33554433},error:null}),{includeRecordings:true}),/Invalid resource size/)
+ })
+
+
+test('a fresh resource client can reopen verified recording bytes and manage metadata without broadening document selectors',async()=>{
+ const {privateFileDigest,readPrivateResource,readPrivateFile}=await import('../lib/live/private-file.mjs')
+ const bytes=new Blob([new Uint8Array([26,69,223,163,0,0,0,0,119,101,98,109])],{type:'audio/webm'})
+ const media={...saved,hash:await privateFileDigest(bytes),mime:'audio/webm',filename:'Recording.weba',byteSize:bytes.size}
+ const key=owner+'/'+media.hash+'.weba'
+ const stored=new Map([[key,bytes]])
+ const newClient=actor=>({from(bucket){assert.equal(bucket,PRIVATE_FILE_BUCKET);return {async download(path){return path.startsWith(actor+'/')&&stored.has(path)?{data:stored.get(path),error:null}:{data:null,error:'denied'}}}}})
+ const reopened=await readPrivateResource(newClient(owner),owner,media)
+ assert.equal(reopened.type,media.mime);assert.equal(await privateFileDigest(reopened),media.hash)
+ await assert.rejects(readPrivateResource(newClient('00000000-0000-4000-8000-000000000099'),owner,media),/unavailable/)
+ await assert.rejects(readPrivateFile(newClient(owner),owner,media),/Invalid private file/)
+ stored.set(key,new Blob(['bad bytes'],{type:media.mime}))
+ await assert.rejects(readPrivateResource(newClient(owner),owner,media),/unavailable or has changed/)
+ const rpc=async(action,payload)=>({data:{...media,ok:true,...(action==='rename'?{filename:payload.name}:{archivedAt:'2026-12-04'})},error:null})
+ assert.equal((await renamePrivateResource(rpc,media,'My recording.weba')).filename,'My recording.weba')
+ assert.ok((await managePrivateResource(rpc,media,'archive')).archivedAt)
+})

@@ -2,13 +2,19 @@
 import {useEffect,useState,useRef,type FormEvent} from 'react'
 import {supabase} from '@/lib/supabase'
 import {listPrivateResourceEntries,renamePrivateResource,managePrivateResource,type PrivateResourceEntry,type PrivateResourceRpc} from '@/lib/live/private-resource-library.mjs'
+import {validPrivateFile,type PrivateResourceRef} from '@/lib/live/private-file.mjs'
 import styles from './VibeResourcePanel.module.css'
 
 const resourceCommand:PrivateResourceRpc=(action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload})
 
 type EditAction='rename'|'duplicate'|'organize'|'archive'|'restore'
 /** Manage private metadata aliases without changing immutable file references. */
-export function PrivateResourceFiles({onOpen,disabled,expectedOwner,imagesOnly=false,selectionOnly=false}:{onOpen:(file:PrivateResourceEntry)=>void;disabled:boolean;expectedOwner?:string;imagesOnly?:boolean;selectionOnly?:boolean}){
+type LibraryEntry=PrivateResourceEntry<PrivateResourceRef>
+type CommonProps={disabled:boolean;expectedOwner?:string;imagesOnly?:boolean;selectionOnly?:boolean}
+type Props=CommonProps & ({includeRecordings?:false;onOpen:(file:PrivateResourceEntry)=>void}|{includeRecordings:true;onOpen:(file:LibraryEntry)=>void})
+export function PrivateResourceFiles(props:Props){
+ const {disabled,expectedOwner,imagesOnly=false,selectionOnly=false}=props
+ const includeRecordings=props.includeRecordings===true&&!imagesOnly&&!selectionOnly
  // A V3 page may stay mounted after a cross-tab account change. Pin requests
  // to the server-rendered owner instead of showing that account's successor.
  const call:PrivateResourceRpc=expectedOwner?async(action,payload)=>{
@@ -19,9 +25,9 @@ export function PrivateResourceFiles({onOpen,disabled,expectedOwner,imagesOnly=f
   return response.ok&&data.ok?{data,error:null}:{data:null,error:new Error(data.message||'Resource request failed.')}
  }:resourceCommand
  const [archived,setArchived]=useState(false),[folder,setFolder]=useState(''),[mime,setMime]=useState('')
- const [query,setQuery]=useState(''),[items,setItems]=useState<PrivateResourceEntry[]>([]),[offset,setOffset]=useState<number|null>(null)
+ const [query,setQuery]=useState(''),[items,setItems]=useState<LibraryEntry[]>([]),[offset,setOffset]=useState<number|null>(null)
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[refresh,setRefresh]=useState(0)
- const [editing,setEditing]=useState<{file:PrivateResourceEntry;name:string;owner:string;action:EditAction;operationId?:string}|null>(null)
+ const [editing,setEditing]=useState<{file:LibraryEntry;name:string;owner:string;action:EditAction;operationId?:string}|null>(null)
  const [saving,setSaving]=useState(false),[renameError,setRenameError]=useState(''),[notice,setNotice]=useState('')
  const identity=useRef<string|null>(null),generation=useRef(0),mounted=useRef(false)
  const pendingRename=useRef<symbol|null>(null)
@@ -43,7 +49,7 @@ export function PrivateResourceFiles({onOpen,disabled,expectedOwner,imagesOnly=f
    const {data,error:authError}=await supabase.auth.getUser()
    if(authError||!data.user||expectedOwner&&data.user.id!==expectedOwner)throw Error('Sign in to the original account to access saved files.')
    const owner=data.user.id
-   const result=await listPrivateResourceEntries(call,{offset:start,search:query.trim(),archived,...(folder.trim()?{folder:folder.trim()}:{}),...(mime?{mime}:{})})
+   const result=await listPrivateResourceEntries(call,{offset:start,search:query.trim(),archived,...(includeRecordings?{includeRecordings:true as const}:{}),...(folder.trim()?{folder:folder.trim()}:{}),...(mime?{mime}:{})})
    if(!current()||identity.current!==owner)return
    const visible=imagesOnly?result.items.filter(item=>item.mime.startsWith('image/')):result.items
    setItems(previous=>start?[...previous,...visible]:visible);setOffset(result.nextOffset)
@@ -55,15 +61,17 @@ export function PrivateResourceFiles({onOpen,disabled,expectedOwner,imagesOnly=f
   setItems([]);setOffset(null);setEditing(null);setRenameError('');setError('');setLoading(true)
   const timer=setTimeout(()=>void load(0,token),200)
   return()=>{clearTimeout(timer);generation.current++}
- },[query,refresh,archived,folder,mime,expectedOwner,imagesOnly])
- async function open(file:PrivateResourceEntry){
+ },[query,refresh,archived,folder,mime,expectedOwner,imagesOnly,includeRecordings])
+ async function open(file:LibraryEntry){
   const token=generation.current,owner=identity.current
   const {data,error:authError}=await supabase.auth.getUser()
   if(!mounted.current||generation.current!==token)return
   if(authError||!owner||data.user?.id!==owner||expectedOwner&&owner!==expectedOwner){setError('Account changed. Reload saved files.');return}
-  onOpen(file)
+  if(props.includeRecordings)props.onOpen(file)
+  else if(validPrivateFile(file))props.onOpen(file)
+  else setError('Unsupported file for this selection.')
  }
- function editFile(file:PrivateResourceEntry,action:EditAction){
+ function editFile(file:LibraryEntry,action:EditAction){
   const owner=identity.current
   if(!owner||expectedOwner&&owner!==expectedOwner)return
   setRenameError('');setNotice('');setEditing({file,name:action==='organize'?file.folder:file.filename,owner,action,...(action==='duplicate'?{operationId:crypto.randomUUID()}:{})})
@@ -99,7 +107,7 @@ export function PrivateResourceFiles({onOpen,disabled,expectedOwner,imagesOnly=f
   <strong>My saved files</strong>
   <label className={styles.search}><input type="search" aria-label="Search saved file names or types" placeholder="Search filename or type" value={query} disabled={saving} onChange={e=>{setNotice('');setQuery(e.target.value)}}/></label>
   <label className={styles.search}>Folder<input aria-label="Filter saved files by folder" maxLength={120} value={folder} disabled={saving} onChange={e=>setFolder(e.target.value)}/></label>
-  <label>File type<select aria-label="Filter saved file types" value={mime} disabled={saving} onChange={e=>setMime(e.target.value)}><option value="">{imagesOnly?'All images':'All types'}</option>{!imagesOnly&&<option value="application/pdf">PDF</option>}<option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option></select></label>
+  <label>File type<select aria-label="Filter saved file types" value={mime} disabled={saving} onChange={e=>setMime(e.target.value)}><option value="">{imagesOnly?'All images':'All types'}</option>{!imagesOnly&&<option value="application/pdf">PDF</option>}<option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WebP</option>{includeRecordings&&<><option value="audio/webm">Audio WebM</option><option value="audio/mp4">Audio MP4</option><option value="audio/ogg">Audio Ogg</option><option value="video/webm">Video WebM</option><option value="video/mp4">Video MP4</option></>}</select></label>
   {!selectionOnly&&<label><input type="checkbox" checked={archived} disabled={saving} onChange={e=>{setNotice('');setArchived(e.target.checked)}}/> Archived files</label>}
   {error&&<p role="alert">{error} <button type="button" onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}
   {notice&&<p role="status">{notice}</p>}

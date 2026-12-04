@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
 import { listPrivateResourceEntries, mutatePrivateResource, privateResourceQuota, type PrivateResourceAction } from '@/lib/live/private-resource-library.mjs'
-import { validPrivateFile, readPrivateFile, privateFilePath } from '@/lib/live/private-file.mjs'
+import { validPrivateResource, readPrivateResource, privateResourcePath } from '@/lib/live/private-file.mjs'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -20,11 +20,12 @@ export async function GET(request: NextRequest) {
     if(query.get('expectedOwner')!==account.id)return fail('Account changed. Reopen your resources.',409)
     if (query.has('hash')) {
       const ref = {hash:query.get('hash'),mime:query.get('mime')}
-      if (!validPrivateFile(ref)) return fail('Invalid resource reference.',400)
+      if (!validPrivateResource(ref)) return fail('Invalid resource reference.',400)
       try {
-        const blob = await readPrivateFile(client.storage,account.id,ref)
-        const filename=privateFilePath(account.id,ref).split('/')[1]
-        return new Response(blob,{headers:{...headers,'Content-Type':ref.mime,'Content-Disposition':'attachment; filename="'+filename+'"'}})
+        const blob = await readPrivateResource(client.storage,account.id,ref)
+        const filename=privateResourcePath(account.id,ref).split('/')[1]
+        // Stream already-verified bytes; larger recordings must not use a buffered function response.
+        return new Response(blob.stream(),{headers:{...headers,'Content-Type':ref.mime,'Content-Disposition':'attachment; filename="'+filename+'"'}})
       } catch {return fail('Resource is unavailable.',404)}
     }
     if(query.get('quota')==='true'){
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
     const folder=query.get('folder'),mime=query.get('mime')
     if(folder!==null&&folder.length>120)return fail('Invalid resource folder.',400)
     const page=await listPrivateResourceEntries((action,payload)=>client.rpc('viberesource_library_command',{p_action:action,p_payload:payload}),{
-      offset:Number(rawOffset),search,...(folder===null?{}:{folder}),...(mime===null?{}:{mime}),archived:query.get('archived')==='true'
+      offset:Number(rawOffset),search,...(folder===null?{}:{folder}),...(mime===null?{}:{mime}),archived:query.get('archived')==='true',includeRecordings:query.get('includeRecordings')==='true'
     })
     return NextResponse.json({ok:true,...page},{headers})
   } catch {return fail('Private resource library is unavailable. Retry shortly.',503)}
@@ -57,7 +58,7 @@ export async function POST(request:NextRequest){
     if(!allowedActions.has(action))return fail('Unsupported resource action.',400)
     const payload={id:input.id,hash:input.hash,mime:input.mime,name:input.name,folder:input.folder,operationId:input.operationId,expectedOwner:account.id}
     try{
-      const value=await mutatePrivateResource((name,data)=>client.rpc('viberesource_library_command',{p_action:name,p_payload:data}),action,payload)
+      const value=await mutatePrivateResource((name,data)=>client.rpc('viberesource_library_command',{p_action:name,p_payload:data}),action,payload,true)
       return NextResponse.json(value,{headers})
     }catch{return fail('Resource operation failed. Check the file and retry.',400)}
   }catch{return fail('Resource library unavailable. Retry shortly.',503)}
