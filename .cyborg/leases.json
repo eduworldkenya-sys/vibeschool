@@ -1478,5 +1478,15 @@
     ],
     "acquiredAt": "2026-12-02T20:04:49.760Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204004741-ad5897",
+    "runId": "cdbd2c44-43ee-44cf-a44a-16e68fab9bed",
+    "paths": [
+      "lib/onlineteacherv3/adult-verification-shell-source.ts",
+      "scripts/test-adult-verification.mjs"
+    ],
+    "acquiredAt": "2026-12-04T00:47:41.899Z",
+    "releasedAt": null
   }
 ]

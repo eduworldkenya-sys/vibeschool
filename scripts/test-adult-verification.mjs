@@ -97,9 +97,12 @@ assert.equal(html.replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,''),result.
 assert.match(result,/Adult account verification/)
 const anchor="applyTheme();if(restoreSignInReturn())return;go('home');"
 const original='function settings(){return "<div>Existing settings</div>"};'
-const ctx=createContext({})
+const ctx=createContext({user:{id:'test-account'},B:(label,icon,action,kind)=>'<button data-do="'+action+'" class="'+kind+'">'+label+'</button>'})
 const bound=bindV3AdultVerificationShell(original+anchor).replace(anchor,'')
 runInContext(bound,ctx)
-assert.match(runInContext('settings()',ctx),/Existing settings.*Adult account verification/)
+assert.match(runInContext('settings()',ctx),/Existing settings.*Adult account verification.*data-do="logout".*Sign out/)
+for(const base of ['Loading preferences','Preferences unavailable']){runInContext('v3AdultBaseSettings',ctx);const branch=bindV3AdultVerificationShell('function settings(){return '+JSON.stringify('<div>'+base+'</div>')+'};'+anchor).replace(anchor,'');const branchCtx=createContext({user:{id:'test-account'},B:ctx.B});runInContext(branch,branchCtx);assert.match(runInContext('settings()',branchCtx),/data-do="logout"/)}
+ctx.user=null
+assert.doesNotMatch(runInContext('settings()',ctx),/data-do="logout"/)
 assert.throws(()=>bindV3AdultVerificationShell('no anchor'),/anchor/)
 console.log('PASS V3 settings link, preserved approved HTML and composition')
