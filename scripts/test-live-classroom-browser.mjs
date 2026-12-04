@@ -174,6 +174,54 @@ async function assertStageUsesViewport(p,minHeightRatio){
  assert.ok(bounds.height/bounds.viewportHeight>minHeightRatio,'Reading stage must dominate the device height: '+JSON.stringify(bounds))
 }
 try{
+ {
+ // Test-only authenticated RPC transport; verify admission is not participation,
+ // then the actual invited Viber component joins without another button click.
+ // This is an isolated browser regression, never production acceptance.
+ const command=async(role,action,id=null,payload={})=>{
+   const response=await fetch(origin+'/rpc',{method:'POST',headers:{'Content-Type':'application/json',Cookie:'role='+role},body:JSON.stringify({name:'vibe_live_command',params:{p_action:action,p_class_id:null,p_session_id:id,p_version:null,p_payload:{...payload,host:role==='teacher'}}})})
+   const result=await response.json()
+   if(result.error)throw Error(result.error.message)
+   return result.data
+ }
+ const invitedRoom=await command('teacher','start',null,{mode:'open',title:'Invited Viber fixture'})
+ const invited=await open('outsider',390,844,'?launch=1&room='+invitedRoom.id)
+ const denied=await open('learner',844,390,'?launch=1&room='+invitedRoom.id)
+ try{
+   const v=invited.page,d=denied.page
+   await v.bringToFront()
+   await button(v,'Request admission').click()
+   await v.getByRole('heading',{name:'Waiting for admission'}).waitFor()
+   await d.bringToFront()
+   await button(d,'Request admission').click()
+   await d.getByRole('heading',{name:'Waiting for admission'}).waitFor()
+   assert.equal(await v.getByLabel('Find live lessons').count(),0,'An invitation must not detour through discovery')
+   await noPageOverflow(v);await noPageOverflow(d)
+   assert.equal((await command('teacher','get',invitedRoom.id)).participants.length,0)
+   const waiting=(await command('teacher','wait_list',invitedRoom.id)).requests
+   assert.equal(waiting.length,2)
+   await command('teacher','wait_decide',invitedRoom.id,{studentId:fixture.id(30),admit:false})
+   await command('teacher','wait_decide',invitedRoom.id,{studentId:fixture.id(32),admit:true})
+   await v.bringToFront()
+   await dialog(v).waitFor()
+   assert.equal(new URL(v.url()).searchParams.get('resumeRoom'),invitedRoom.id)
+   assert.equal((await command('teacher','get',invitedRoom.id)).participants.length,1)
+   await noPageOverflow(v)
+   await v.setViewportSize({width:844,height:390})
+   await noPageOverflow(v)
+   await v.reload()
+   await dialog(v).waitFor()
+   assert.equal((await command('teacher','get',invitedRoom.id)).participants.length,1,'Rejoining must not duplicate participation')
+   await d.bringToFront()
+   await d.getByRole('heading',{name:'Admission declined'}).waitFor()
+   assert.equal(await dialog(d).count(),0)
+   assert.equal((await command('teacher','get',invitedRoom.id)).participants.length,1,'Denied Viber cannot enter')
+ }finally{
+   await invited.context.close();await denied.context.close()
+   const latest=await command('teacher','get',invitedRoom.id)
+   await fixture.rpc(fixture.teacher,'end',invitedRoom.id,latest.version,{host:true},null)
+ }
+ }
  // The approved online editor is a distinct fixed workspace, not the school form.
  const proSession=await open('teacher',1366,641,'?executive=1&launch=1&standalone=1')
  try{

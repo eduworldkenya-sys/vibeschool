@@ -1029,3 +1029,11 @@
 
 /* Saved page orientation is also respected in the shared Viber renderer. */
 .presentationCanvas[data-mini=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;aspect-ratio:16/9}.presentationCanvas[data-learner-view=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true] .presentationBody{min-height:0;overflow:auto;justify-content:safe center}.presentationCanvas[data-learner-view=true] .slideVisualSurface{flex:1;min-height:0;overflow:hidden}.presentationCanvas[data-learner-view=true] .slideVisualSurface .board{max-width:100%;max-height:100%;height:100%;object-fit:contain}
+
+/* Direct V3 invitation: room-scoped entry, not a discovery dashboard. */
+.invitedViber{min-height:100dvh;display:grid;place-items:center;padding:16px;background:#edf3fc;color:#101c3c;box-sizing:border-box}
+.invitationCard{width:min(100%,420px);box-sizing:border-box;background:white;border:1px solid #d8e2f1;border-radius:16px;padding:clamp(16px,5vw,32px);display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
+.invitationCard h1,.invitationCard h2,.invitationCard p{margin:0}
+.invitationCard h1{font-size:clamp(1.25rem,5vw,1.65rem)}.invitationCard h2{font-size:1rem}
+.invitationBrand{font-size:.875rem;font-weight:700;color:#0755ef}
+.invitationCard button,.invitationCard a{min-height:44px;display:flex;justify-content:center;align-items:center;text-align:center}

@@ -31,10 +31,8 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
       "components/live-classroom/VibeStudioPro.module.css",
-      "scripts/test-live-classroom-browser.mjs",
       "scripts/test-vibeclass-slides-only.mjs",
       "scripts/test-vibeclass-teaching-studio.mjs"
     ]
@@ -367,7 +365,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T08:10:14.495Z",
-  "updatedAt": "2026-12-04T08:10:14.644Z",
+  "updatedAt": "2026-12-04T10:24:52.128Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204081014-1abb93.ndjson",
   "activation": {
     "runtime": false,
@@ -376,5 +374,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "61110e34d917d6ccbb5ebc25f4a4750ef5c658de9b64f5228dd29a2c37c64e89"
+  "lastJournalHash": "a82cb9c9c44ec241aeebd4468cc9bca32542ebd7f89faa879e0a30a30d071237"
 }

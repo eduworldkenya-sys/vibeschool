@@ -1847,7 +1847,6 @@
       ".github/workflows/v3-responsive-workspace.yml",
       "components/live-classroom/CanvasOverlayController.ts",
       "components/live-classroom/CanvasOverlayGeometry.ts",
-      "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveObjectBoard.tsx",
       "components/live-classroom/VibeCanvasDock.module.css",
       "components/live-classroom/VibeCanvasDock.tsx",
@@ -1862,20 +1861,90 @@
       "scripts/test-v3-responsive-workspace.mjs"
     ],
     "acquiredAt": "2026-12-04T07:59:58.457Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T10:24:52.202Z",
+        "previousPaths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "previousRevision": "0dcfddeb66af5035811f80cf6f0b4ee07c8be7466487b4b8758b6bbe52b355ab"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204081014-1abb93",
     "runId": "5f97e08b-bfce-45cc-8024-38b88e0b1a90",
     "paths": [
-      "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
       "components/live-classroom/VibeStudioPro.module.css",
-      "scripts/test-live-classroom-browser.mjs",
       "scripts/test-vibeclass-slides-only.mjs",
       "scripts/test-vibeclass-teaching-studio.mjs"
     ],
     "acquiredAt": "2026-12-04T08:10:14.639Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T10:24:52.102Z",
+        "previousPaths": [
+          "components/live-classroom/LiveClassroom.tsx",
+          "components/live-classroom/VibeClassRoom.tsx",
+          "components/live-classroom/VibeStudioPro.module.css",
+          "scripts/test-live-classroom-browser.mjs",
+          "scripts/test-vibeclass-slides-only.mjs",
+          "scripts/test-vibeclass-teaching-studio.mjs"
+        ],
+        "paths": [
+          "components/live-classroom/VibeClassRoom.tsx",
+          "components/live-classroom/VibeStudioPro.module.css",
+          "scripts/test-vibeclass-slides-only.mjs",
+          "scripts/test-vibeclass-teaching-studio.mjs"
+        ],
+        "previousRevision": "cb6e58776361013e5d87f4f87df9fd363bdc9c8f7ab31c5aa9fa72ae27c25949"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261204102452-376b8c",
+    "runId": "f5143feb-cfb8-41d6-8b24-65f695e9776e",
+    "paths": [
+      "components/live-classroom/LiveClassroom.module.css",
+      "components/live-classroom/LiveClassroom.tsx",
+      "scripts/test-live-classroom-browser.mjs"
+    ],
+    "acquiredAt": "2026-12-04T10:24:52.305Z",
     "releasedAt": null
   }
 ]
