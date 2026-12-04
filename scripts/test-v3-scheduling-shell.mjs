@@ -75,7 +75,8 @@ try{
  await page.getByText('Real private appointment',{exact:true}).waitFor()
  await page.getByText('Real public session',{exact:true}).waitFor()
  // A stale V2 action must not reopen the prototype room dialog.
- await page.evaluate(()=>{const b=document.createElement('button');b.dataset.do='session:s1';document.body.append(b);b.click();b.remove()})
+ // Product actions are delegated by #product and #productDialog, not document.body.
+ await page.evaluate(()=>{const b=document.createElement('button');b.dataset.do='session:s1';document.getElementById('product').append(b);b.click();b.remove()})
  await page.getByText('Session unavailable. Refresh discovery.',{exact:true}).waitFor()
  assert.equal(await page.locator('dialog[open]').count(),0)
  assert.equal(await page.evaluate(()=>location.pathname),'/onlineteacherv3')
