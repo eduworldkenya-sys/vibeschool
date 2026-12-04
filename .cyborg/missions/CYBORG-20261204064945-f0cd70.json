@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261204064945-f0cd70",
+  "runId": "8276461c-8198-4252-a108-bce0ae0dbe2b",
+  "missionType": "WORKER_ENGINE",
+  "intent": "Recover People public profile and signed-in classroom acceptance after expired sandbox; prior uncommitted CYBORG-20261204063930-eb9cb4 journal unavailable, do not fabricate; #2339 and #2356 verified merged, narrow only released discovery test and routing paths; #2352 actual two eligible account classroom acceptance required",
+  "baseSha": "fd572105b0c6fea7ff2b73dc8bcea6c08bba70d6",
+  "headSha": "fd572105b0c6fea7ff2b73dc8bcea6c08bba70d6",
+  "riskLevel": "R2",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      "app/global/u/[username]/page.tsx",
+      "app/onlineteacherv3/profile",
+      "lib/auth-routing.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-professional-profile-page.mjs"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": [
+      "app/global/u/[username]/page.tsx",
+      "app/onlineteacherv3/profile",
+      "lib/auth-routing.ts",
+      "lib/onlineteacherv3/discovery-shell-binding.js",
+      "scripts/test-v3-discovery-shell.mjs",
+      "scripts/test-v3-professional-profile-page.mjs"
+    ]
+  },
+  "r¶»§q«^

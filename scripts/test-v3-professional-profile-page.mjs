@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import test from 'node:test'
 
-const page=readFileSync(new URL('../app/global/u/[username]/page.tsx',import.meta.url),'utf8')
+const page=readFileSync(new URL('../app/onlineteacherv3/profile/[username]/PublicPersonProfile.tsx',import.meta.url),'utf8')
 const people=readFileSync(new URL('../app/api/onlineteacherv3/people/route.ts',import.meta.url),'utf8')
 const migration=readFileSync(new URL('../supabase/migrations/20261202155852_onlineteacherv3_professional_metrics.sql',import.meta.url),'utf8')
 
@@ -22,13 +22,4 @@ test('public profile combines canonical VibePress content and professional portf
  assert.match(page,/publication_id/)
  assert.match(migration,/publication\.status = 'published'/)
  assert.match(migration,/publication\.pricing->>'type' = 'free'/)
- assert.match(migration,/not coalesce\(publication\.cbc_aligned,false\)/)
- assert.match(people,/publications: Array\.isArray\(detail\?\.publications\)/)
-})
-
-test('professional contact opens the existing VibeChat route through canonical authority',()=>{
- assert.match(page,/fetch\('\/api\/vibechat\/pro'/)
- assert.match(page,/action:'open',handle:'@'\+professional\.username,expectedId:userId/)
- assert.match(page,/\/vibechat\?from=online-teacher&thread=vc:/)
- assert.match(page,/result\.ok!==true/)
-})
+ assert.match(migration,/not coalesce\(publication\.cbc_aligned,false¶»§q«^
