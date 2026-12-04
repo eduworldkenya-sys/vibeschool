@@ -13,7 +13,7 @@ const routeSource=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.
 const id='00000000-0000-4000-8000-000000000001';
 function response(status,body){return {status,ok:status>=200&&status<300,json:async()=>body}}
 function harness(fetcher=async()=>response(200,{ok:true,items:[]})){
- const h={timer:null,document:{visibilityState:'visible',addEventListener(){}},setInterval(fn,ms){assert.equal(ms,15000);h.timer=fn},user:{id},route:'market',zoneTab:'For you',query:'',urls:[],renders:0,alerts:[],fetch:fetcher,
+ const h={timer:null,document:{visibilityState:'visible',addEventListener(){}},setInterval(fn,ms){assert.equal(ms,15000);h.timer=fn},user:{id},route:'market',zoneTab:'For you',query:'',urls:[],actions:[],renders:0,alerts:[],fetch:fetcher,doAction(action){h.actions.push(action)},
   location:{assign(href){h.urls.push(href)}},renderProduct(){h.renders++},toast(x){h.alerts.push(x)},
   E(x){return String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')},
   B(label,icon,action,variant=''){return '<button data-do="'+action+'" class="'+variant+'">'+label+'</button>'},I(){return ''},
@@ -50,7 +50,8 @@ test('Following shows signed-out, empty, loading, error and retry states without
 test('live discovery uses the isolated VibeClass endpoint and joins with the canonical session id',async()=>{
  const h=harness(async url=>{assert.match(url,/view=live/);return response(200,{ok:true,items:[{id,title:'Actual lesson',teacherName:'Teacher'}]})});
  h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);assert.match(h.hubZone(),/Actual lesson/);
- h.hubAction('hub-discovery','join:'+id);assert.equal(h.urls.at(-1),'/onlineteacherv3/join?room='+id);
+ h.hubAction('hub-discovery','join:'+id);assert.deepEqual(h.actions,['join:'+id]);assert.deepEqual(h.urls,[],'Internal discovery must use the existing compact Join Class action');
+ h.hubAction('hub-discovery','join:not-a-room');assert.deepEqual(h.actions,['join:'+id],'Invalid room IDs must not open the popup');
 });
 test('people cards and follows use the canonical professional API',async()=>{
  const h=harness(async(url,opts)=>opts?.method==='POST'?response(200,{ok:true}):response(200,{ok:true,people:[{username:'teacher_1',display_name:'Real Teacher',headline:'Maths',is_following:false}] }));
