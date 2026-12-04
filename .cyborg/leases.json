@@ -1634,7 +1634,6 @@
     "missionId": "CYBORG-20261204000523-ec08ba",
     "runId": "e83d66eb-c7eb-4c87-90f7-3aa53cd7c60a",
     "paths": [
-      "lib/onlineteacherv3/studio-commands.ts",
       "lib/onlineteacherv3/studio-materials-model.mjs",
       "lib/onlineteacherv3/studio-portable-shell.js",
       "lib/onlineteacherv3/studio-portable.ts",
@@ -1741,6 +1740,45 @@
           "scripts/test-v3-studio-portable.mjs"
         ],
         "previousRevision": "72f4bac10927cebb00b92c04c465b9656514472a2d029fb002f1d0d95dfc5345"
+      },
+      {
+        "at": "2026-12-04T11:31:06.028Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/studio-commands.ts",
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/studio-materials-model.mjs",
+          "lib/onlineteacherv3/studio-portable-shell.js",
+          "lib/onlineteacherv3/studio-portable.ts",
+          "public/vibeschool-ai-preparation-kit.zip",
+          "public/vibeschool-ai-preparation-kit/AI_INSTRUCTIONS.md",
+          "public/vibeschool-ai-preparation-kit/LESSON_PLAN_TEMPLATE.md",
+          "public/vibeschool-ai-preparation-kit/PRESENTATION_TEMPLATE.json",
+          "public/vibeschool-ai-preparation-kit/SAMPLE_COMPLETE_LESSON.json",
+          "public/vibeschool-ai-preparation-kit/START_HERE.md",
+          "public/vibeschool-ai-preparation-kit/TEACHING_TOOLS_REFERENCE.md",
+          "public/vibeschool-ai-preparation-kit/VIBESCHOOL_LESSON_SCHEMA.json",
+          "scripts/fixtures/v3-portable-lessons",
+          "scripts/test-v3-publishing-shell.mjs",
+          "scripts/test-v3-studio-portable-shell.mjs",
+          "scripts/test-v3-studio-portable.mjs"
+        ],
+        "previousRevision": "35cfa484b87b6dc5eddb7ee568e2f55bf6c3922f1c8a5714d4de04baf88743f2"
       }
     ]
   },
@@ -1996,7 +2034,9 @@
     "runId": "c9aab0a5-fa15-42ed-b601-cacc9cefd2a2",
     "paths": [
       "lib/onlineteacherv3/creator-shell-binding.js",
-      "scripts/test-v3-unified-teleprompter.mjs"
+      "lib/onlineteacherv3/studio-commands.ts",
+      "scripts/test-v3-unified-teleprompter.mjs",
+      "scripts/test-v3-unified-whiteboard.mjs"
     ],
     "acquiredAt": "2026-12-04T11:06:11.099Z",
     "releasedAt": null

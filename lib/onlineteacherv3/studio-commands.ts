@@ -57,7 +57,7 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
   return encoded
 }
-const roomActions=new Set(['archive_get','archive_reflection_save','archive_followup_create','archive_followup_revoke','get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+const roomActions=new Set(['archive_get','archive_reflection_save','archive_followup_create','archive_followup_revoke','get','workspace_get','workspace_save','publish_slide','publish_board','board_update','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
 export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:StudioStudyInvoke):Promise<unknown>{
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
@@ -185,6 +185,20 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:St
     return call('presentation_cue',room,null,{promptId:uuid(b.promptId),mode:b.mode,x:integer(b.x,0,1000),y:integer(b.y,0,1000)})
   }
   const version=integer(b.version,0,2147483647)
+  if(action==='board_update'){
+    const promptId=uuid(b.promptId)
+    const prompt=current.prompt&&typeof current.prompt==='object'&&!Array.isArray(current.prompt)?current.prompt as RecordValue:null
+    const body=canonicalBoard(b.board,true)
+    if(typeof b.expectedBody!=='string')throw new StudioCommandError('Invalid previous board.')
+    canonicalBoard(b.expectedBody,true)
+    if(current.status!=='active'||current.presentationBlank===true||current.presentedPromptId!==promptId||!prompt||prompt.id!==promptId||prompt.kind!=='board')
+      throw new StudioCommandError('Shared board changed or classroom is not active.',409)
+    if(prompt.body===body)return current
+    if(version!==current.version||prompt.body!==b.expectedBody)throw new StudioCommandError('Shared board changed. Refresh before retrying.',409)
+    const before=decodeBoard(b.expectedBody),after=decodeBoard(body)
+    if(!before||!after||before.page!==after.page||before.total!==after.total)throw new StudioCommandError('Board page changed. Share the selected page first.',409)
+    return call('board_update',room,version,{promptId,expectedBody:b.expectedBody,body})
+  }
   if(action==='publish_slide'||action==='publish_board'){
     const body=action==='publish_slide'?publicSlide(b.slide,b.number,b.total):canonicalBoard(b.board,true)
     return call('publish',room,version,{kind:action==='publish_slide'?'teach':'board',body,answerKey:null,requestId:uuid(b.requestId)})
