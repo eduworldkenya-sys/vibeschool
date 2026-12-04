@@ -1,0 +1,630 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261204123833-c48b62",
+  "runId": "ec28e7c5-c6a7-4834-ba59-9e762313b51c",
+  "missionType": "RELEASE",
+  "intent": "Protected release of existing exact PR #2373 unified live teaching changes, owner waiver recorded, no runtime commissioning; preserve original implementation mission for production acceptance",
+  "baseSha": "5b2b66a06ecf168186d349c8283f5bc416e11a83",
+  "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+  "riskLevel": "R5",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "MERGE_PR"
+  ],
+  "scope": {
+    "mission": [],
+    "affectedDependencies": [],
+    "excluded": []
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "a5e1c414-f1d5-497c-ac3f-440d2a819885"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-dependency_map",
+      "description": "dependency map",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "24f46de0-3093-478b-b1c0-ac3c024b0f3e"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-contract_integrity",
+      "description": "contract integrity",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "aa82f199-4bc6-4bfa-89fa-d7026392fae4"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-implementation",
+      "description": "implementation",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "d8e2f990-6400-49b0-b10a-60b1b82684e6"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-preflight",
+      "description": "preflight",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "e5e366d9-6303-4258-a475-33fd7b08d1b4"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-test_integrity",
+      "description": "test integrity",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "5531c1a5-f4c6-4788-babd-242325311f1f"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [
+        "0bd70cce-b17f-475a-8bc3-158e7bc181aa"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-security_and_data",
+      "description": "security and data",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [
+        "d474edf9-6c45-4aae-b732-a6f4175381d5"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-escape_hatch_audit",
+      "description": "escape hatch audit",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "ddf6adec-5add-486e-ba54-f9f4c769e101"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-exact_head_ci",
+      "description": "exact head ci",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E5",
+      "evidenceIds": [
+        "f57678cb-19f7-4127-8fce-5edff5a55c71"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-independent_assurance_when_required",
+      "description": "independent assurance when required",
+      "mandatory": true,
+      "state": "NOT_APPLICABLE",
+      "minimumEvidenceGrade": "E6",
+      "evidenceIds": [
+        "84826f6a-b6ac-411f-ac0e-c013ba203c67"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-merge_gate",
+      "description": "merge gate",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "73f773b1-f9d1-4063-ba16-cbaf63e8e6d7"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R13-post_merge_verification_when_required",
+      "description": "post merge verification when required",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R14-learning_closure",
+      "description": "learning closure",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Provider and exact sandbox head/base checked.",
+      "updatedAt": "2026-12-04T12:39:53.897Z"
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Existing canonical room update commands and public/private projections verified by targeted tests and Live Classroom Pilot.",
+      "updatedAt": "2026-12-04T12:39:53.931Z"
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "No new engine or schema, no approved HTML or release control changes.",
+      "updatedAt": "2026-12-04T12:39:53.967Z"
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Exact head, current main, 17 successful PR runs, strict protection; constrained merge only.",
+      "updatedAt": "2026-12-04T12:39:54.002Z"
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Explicit exact merge authorization; no new runtime, publishing or scheduler activation.",
+      "updatedAt": "2026-12-04T12:39:54.041Z"
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Fixture evidence not claimed as authenticated production readiness; waiver not independent certification.",
+      "updatedAt": "2026-12-04T12:39:54.077Z"
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "31 focused tests freshly passed, 32 prior combined with scheduling browser, composed shell/browser and exact full Linux validation passed.",
+      "updatedAt": "2026-12-04T12:39:54.112Z"
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Provider run IDs, head/base, waiver and verification limits recorded.",
+      "updatedAt": "2026-12-04T12:39:54.149Z"
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PASS",
+      "reason": "Merged concurrent reader/scheduling work preserved; exact candidate retested.",
+      "updatedAt": "2026-12-04T12:39:54.186Z"
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Changed source and tests scanned for suppression/skip flags, no production escape path added; control-plane CI passed.",
+      "updatedAt": "2026-12-04T12:39:54.220Z"
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Exact authorization, green required CI, strict ruleset, current base and expected-head merge preconditions verified; final safety check still required.",
+      "updatedAt": "2026-12-04T12:39:54.255Z"
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "New durable targeted tests for media, layout, privacy, synchronization, failure and retry included in candidate.",
+      "updatedAt": "2026-12-04T12:39:54.296Z"
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Reused exact-head successful workflows and focused tests rather than rerunning full CI.",
+      "updatedAt": "2026-12-04T12:39:54.331Z"
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "New exact-bound release mission scoped to existing candidate; original implementation acceptance remains open.",
+      "updatedAt": "2026-12-04T12:39:54.367Z"
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PASS",
+      "reason": "Reconciled competing main changes, repaired evidence binding using canonical release mission, no unsupported production completion.",
+      "updatedAt": "2026-12-04T12:39:54.404Z"
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Existing 18-event implementation evidence chain and concurrent mission journal verified; release evidence appended by supervisor.",
+      "updatedAt": "2026-12-04T12:39:54.439Z"
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PASS",
+      "reason": "Waiver recorded with candidate and expiry on movement; production limitations retained.",
+      "updatedAt": "2026-12-04T12:39:54.478Z"
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "Expected head merge constraint and exact candidate checks; no duplicate production write.",
+      "updatedAt": "2026-12-04T12:39:54.512Z"
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PASS",
+      "reason": "No code changes in release mission; original mutation reservations preserved, concurrent lease verified.",
+      "updatedAt": "2026-12-04T12:39:54.550Z"
+    },
+    {
+      "id": "worker-engine-governance",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PASS",
+      "reason": "No Worker Engine mutation or commissioning; canonical workforce and control-plane checks pass, activation remains false.",
+      "updatedAt": "2026-12-04T12:39:54.584Z"
+    },
+    {
+      "id": "production-readiness",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "a5e1c414-f1d5-497c-ac3f-440d2a819885",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.380Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R01-repository_truth",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Exact head and current main verified via GitHub and sandbox."
+    },
+    {
+      "id": "24f46de0-3093-478b-b1c0-ac3c024b0f3e",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.417Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R02-dependency_map",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Only original four teaching code/test paths and existing scope ledger handoffs changed versus current main. Scheduling/reader changes preserved, no migration, workflow, approved HTML or supervisor changes."
+    },
+    {
+      "id": "aa82f199-4bc6-4bfa-89fa-d7026392fae4",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.454Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R03-contract_integrity",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Canonical room commands, slide/board mutation, private presentation and authorized classroom contracts verified."
+    },
+    {
+      "id": "d8e2f990-6400-49b0-b10a-60b1b82684e6",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.490Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R04-implementation",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Existing adapter preserves private teleprompter, live board/model CAS, responsive layout and microphone/recording lifecycle. Scope limited to existing candidate."
+    },
+    {
+      "id": "e5e366d9-6303-4258-a475-33fd7b08d1b4",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.525Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R05-preflight",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E3",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963193",
+      "reason": "Fresh 31 focused tests and composed-shell syntax passed; earlier 32 with scheduling browser, combined composed browser tests passed; full Linux validation green."
+    },
+    {
+      "id": "5531c1a5-f4c6-4788-babd-242325311f1f",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.561Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R06-test_integrity",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Negative path assertions exercise stale, unauthorized and invalid inputs, failed termination and real two-browser fixture slide/audio exchange. No production evidence inferred."
+    },
+    {
+      "id": "0bd70cce-b17f-475a-8bc3-158e7bc181aa",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.597Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R07-negative_paths",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Private presentation, invalid model, access, stale version, paused/changed prompt and conflict tests; adversarial SQL access and RLS passed."
+    },
+    {
+      "id": "d474edf9-6c45-4aae-b732-a6f4175381d5",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.633Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R08-security_and_data",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E4",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47332963256",
+      "reason": "Adversarial SQL and access, private presentation authority, VibeMesh lifecycle and file RLS passed; no schema, policy or access weakening."
+    },
+    {
+      "id": "ddf6adec-5add-486e-ba54-f9f4c769e101",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.670Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R09-escape_hatch_audit",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47333337630",
+      "reason": "Inspected diff for suppression flags, skipped tests, unsafe type escapes and insecure options. Only test-only browser module env selection matched. CI control-plane adversarial checks green; synthetic input isolated to fixtures."
+    },
+    {
+      "id": "f57678cb-19f7-4127-8fce-5edff5a55c71",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.710Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R10-exact_head_ci",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E5",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47333337630",
+      "reason": "17/17 exact-head pull_request workflow runs completed success, all six required named checks verified and no bypass actor."
+    },
+    {
+      "id": "84826f6a-b6ac-411f-ac0e-c013ba203c67",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.746Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R11-independent_assurance_when_required",
+      "kind": "owner-waiver",
+      "result": "NOT_APPLICABLE",
+      "grade": "E1",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373#issuecomment-7411554942",
+      "reason": "Explicit owner waiver for exact candidate and base only; not independent PASS or certification."
+    },
+    {
+      "id": "73f773b1-f9d1-4063-ba16-cbaf63e8e6d7",
+      "headSha": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+      "createdAt": "2026-12-04T12:39:53.789Z",
+      "fresh": true,
+      "producer": "connected-host",
+      "independent": false,
+      "provenance": {
+        "candidate": "fef17888a9a5e61a89283bdd1b60816b9910228d",
+        "base": "5b2b66a06ecf168186d349c8283f5bc416e11a83"
+      },
+      "requirementId": "R12-merge_gate",
+      "kind": "release-preflight",
+      "result": "PASS",
+      "grade": "E5",
+      "source": "https://github.com/eduworldkenya-sys/vibeschool/pull/2373",
+      "reason": "Exact candidate authorization; all CI and security checks pass; strict main ruleset 21046618, no listed bypass actors, mergeable, current base unchanged. Final live safety recheck required immediately before merge."
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "MISSION",
+  "learningClosure": false,
+  "createdAt": "2026-12-04T12:38:33.095Z",
+  "updatedAt": "2026-12-04T12:41:07.116Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261204123833-c48b62.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "f9b5a051c808ae94ec059d300d5a8f9bce81e694ea9cd33f7b7efe5ff01e2478"
+}
