@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "VibeSchool portable presentation v1 — AI preparation profile",
+  "description": "Structural schema for canonical vibeschool-slides v1. Embedded body protocols, UTF-8 byte budget, JavaScript UTF-16 limits, and public serialization require canonical importDeck validation. No future extension fields are accepted by v1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "title",
+    "slides"
+  ],
+  "properties": {
+    "format": {
+      "const": "vibeschool-slides"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "\\S"
+    },
+    "slides": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 30,
+      "items": {
+        "$ref": "#/$defs/slide"
+      }
+    }
+  },
+  "$defs": {
+    "slide": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "body"
+      ],
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "body": {
+          "type": "string",
+          "maxLength": 3878,
+          "description": "Plain text, or a supported encoded body. Use AI_INSTRUCTIONS.md for exact native model and activity encoding."
+        },
+        "diagram": {
+          "enum": [
+            "none",
+            "fraction-circle",
+            "fraction-bars",
+            "number-line",
+            "ruler",
+            "protractor",
+            "coordinate-grid",
+            "counters",
+            "base-ten",
+            "clock",
+            "money",
+            "solids",
+            "handwriting",
+            "music"
+          ]
+        },
+        "theme": {
+          "enum": [
+            "paper",
+            "ocean",
+            "forest",
+            "night"
+          ]
+        },
+        "layout": {
+          "enum": [
+            "wide",
+            "portrait"
+          ]
+        },
+        "font": {
+          "enum": [
+            "normal",
+            "large"
+          ]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000,
+          "description": "Private presenter notes. For AI authoring use ordinary text; do not invent resource identifiers."
+        }
+      }
+    }
+  }
+}
