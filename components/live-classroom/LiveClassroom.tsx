@@ -932,6 +932,14 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const lessonMaterials=history.filter(item=>item.kind==='teach'||item.kind==='board')
   const lessonActivities=history.filter(item=>['quiz','exercise','poll'].includes(item.kind))
   const viewedPrompt=(reviewId?history.find(p=>p.id===reviewId):null)??prompt
+  // Standalone V3 exploration pins the currently shared page locally. Host
+  // publication and room audio keep their existing canonical lifecycle.
+  const exploreIndependently=()=>{
+    if(teacher)return
+    if(launchOnly&&followingTeacher&&viewedPrompt)setReviewId(viewedPrompt.id)
+    setFollowingTeacher(false)
+  }
+  const followLive=()=>{setReviewId(null);setFollowingTeacher(true)}
   const workPromptId=viewedPrompt?.id??'general'
   const workDraft=workingByPrompt[workPromptId]??''
   const answerChoices=prompt&&['quiz','exercise','poll'].includes(prompt.kind)?liveAnswerChoices(prompt.body):[]
@@ -1569,7 +1577,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   if(immersive&&room){
     const stage=<main ref={immersiveRef} tabIndex={-1} className={instantEntry&&teacher?styles.immersive+" "+styles.premium:launchOnly&&!teacher?styles.immersive+" "+styles.onlineViberTheme:styles.immersive} role="dialog" aria-modal="true" aria-label="Live classroom" data-online-viber={launchOnly&&!teacher?true:undefined} onKeyDown={e=>{if((e.target as HTMLElement).closest('dialog'))return;if(instantEntry&&teacher&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!endConfirm&&!executiveInvite){e.preventDefault();setPremiumMenu(null);setCommandOpen(true);return}if(e.key==='Escape'){if(endConfirm)setEndConfirm(false);else if(premiumMenu)setPremiumMenu(null);else if(contentTab){if(!photoPreparing)setContentTab(null)}else if(rehearsalOpen)setRehearsalOpen(false);else if(panel)setPanel(null);else if(focusMode)toggleFocus()}if(e.key==='Tab'&&immersiveRef.current){const controls=Array.from(immersiveRef.current.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled)')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls[controls.length-1];if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===immersiveRef.current)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}}}>
-    <header className={styles.liveTop}><button type="button" onClick={leave} disabled={busy} aria-label="Leave classroom"><X size={19}/></button><div className={styles.liveTitle}>{launchOnly&&!teacher&&<span className={connected.viberIdentity}>VibeClass · Viber</span>}<strong>{room.title}</strong><small><span className={styles.liveDot} data-paused={room.status==='paused'}/>{!online||error?<WifiOff size={13} aria-hidden="true"/>:<Wifi size={13} aria-hidden="true"/>}{room.status==='active'?'LIVE':'PAUSED'} · {classroomLabels[room.mode]} · {phaseLabels[teachingPhase]} · {!online?'Offline':error?'Reconnecting':lastSync?'Connected':'Syncing'}</small></div>{instantEntry&&teacher&&(!focusMode||focusDock)&&<nav aria-label="Classroom menus" className={styles.premiumMenu}>
+    <header className={styles.liveTop}><button type="button" onClick={leave} disabled={busy} aria-label="Leave classroom"><X size={19}/></button><div className={styles.liveTitle}>{launchOnly&&!teacher&&<span className={connected.viberIdentity}>VibeClass</span>}<strong>{room.title}</strong><small><span className={styles.liveDot} data-paused={room.status==='paused'}/>{!online||error?<WifiOff size={13} aria-hidden="true"/>:<Wifi size={13} aria-hidden="true"/>}{room.status==='active'?'LIVE':'PAUSED'} · {classroomLabels[room.mode]} · {phaseLabels[teachingPhase]} · {!online?'Offline':error?'Reconnecting':lastSync?'Connected':'Syncing'}</small></div>{instantEntry&&teacher&&(!focusMode||focusDock)&&<nav aria-label="Classroom menus" className={styles.premiumMenu}>
       <div className={styles.executiveModes} role="group" aria-label="Teaching workspace">
         <button type="button" aria-pressed={panel!=='slides'&&panel!=='library'&&panel!=='production'&&panel!=='live-slide'&&!rehearsalOpen} onClick={()=>{setRehearsalOpen(false);setReviewId(null);setEditingBoard(false);setPanel(null);setDockHidden(true);setPremiumMenu(null)}}><BookOpen size={17}/>Teach</button>
         <button type="button" disabled={draftLoading} aria-pressed={panel==='slides'||panel==='library'||panel==='live-slide'||rehearsalOpen} onClick={()=>{setRehearsalOpen(false);setStudioReturn(false);setPremiumMenu(null);openSlides()}}><PanelTop size={17}/>Prepare</button>
@@ -1592,9 +1600,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       else setFollowingTeacher(id===null)
     }}/>} 
     {!teacher&&typeof room.presentedSeq==='number'&&<div className={styles.followBar} role="group" aria-label="Reading position">
-      <span role="status">{followingTeacher?'Following teacher':'Browsing independently'}</span>
-      <button type="button" aria-pressed={followingTeacher} onClick={()=>setFollowingTeacher(value=>!value)}>
-        {followingTeacher?'Browse freely':'Jump to teacher'}</button>
+      <span role="status">{followingTeacher?(launchOnly?'Following live':'Following teacher'):'Browsing independently'}</span>
+      <button type="button" aria-pressed={followingTeacher} onClick={()=>launchOnly?(followingTeacher?exploreIndependently():followLive()):setFollowingTeacher(value=>!value)}>
+        {followingTeacher?(launchOnly?'Explore independently':'Browse freely'):(launchOnly?'Follow Live':'Jump to teacher')}</button>
     </div>}
     {!teacher&&Number(room.dmUnread)>0&&!privateOpen&&<button type="button" className={styles.helpBanner} onClick={()=>{setPrivateOpen(true);setLearnerTool(null)}}><MessageSquare size={16}/> {room.dmUnread} private {room.dmUnread===1?'message':'messages'} from your teacher</button>}
     {teacher&&room.mode==='open'&&Number(room.waitingCount)>0&&<button type="button" className={styles.helpBanner} onClick={()=>setPanel('learners')}>Waiting room · {room.waitingCount} request{room.waitingCount===1?'':'s'}</button>}
@@ -1614,11 +1622,11 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           const max=element.scrollHeight-element.clientHeight
           queuePresenter(viewedPrompt.id,max>0?element.scrollTop/max:0)
         }}
-        onWheel={()=>{if(!teacher)setFollowingTeacher(false)}}
-        onTouchMove={()=>{if(!teacher)setFollowingTeacher(false)}}
+        onWheel={exploreIndependently}
+        onTouchMove={exploreIndependently}
         onKeyDown={event=>{
           if(!teacher&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))
-            setFollowingTeacher(false)
+            exploreIndependently()
         }}>
         {teacher&&rehearsalOpen?<StudioRehearsal slides={slides} title={room.title} roomId={room.id} onClose={()=>setRehearsalOpen(false)} />:teacher&&panel==='production'?<div className={styles.productionWorkspace} aria-label="Live Production Studio">
           <header className={styles.studioHeading}><div><strong>Teach live</strong><small>Choose what learners see next</small></div><div className={styles.studioActions}><button type="button" onClick={()=>{setStudioReturn(true);openSlides()}}>Prepare slides</button><button type="button" onClick={()=>{setStudioReturn(false);setPanel(null)}}>Standard classroom</button><button type="button" aria-expanded={studioAdvanced} onClick={()=>setStudioAdvanced(v=>!v)}><Settings size={16}/> Advanced</button></div></header>
@@ -1664,7 +1672,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
            <button type="button" onClick={()=>{setLearnerMenu(false);setLearnerTool(null);setClassChatOpen(false);setPrivateOpen(true)}}><MessageSquare size={19}/> Teacher messages{Number(room.dmUnread)>0?' · '+room.dmUnread+' new':''}</button>
            <button type="button" onClick={()=>{setLearnerMenu(false);setPrivateOpen(false);setClassChatOpen(false);setLearnerTool('files')}}><BookOpen size={19}/> Shared files</button>
             <button type="button" onClick={()=>{setLearnerMenu(false);setPrivateOpen(false);setClassChatOpen(false);setLearnerTool('work')}}><Pencil size={19}/> My workpad</button>
-           <button type="button" disabled={!history.length} onClick={()=>{setLearnerMenu(false);setLearnerTool(null);setReviewId(reviewId?null:history[0].id)}}><History size={19}/> {reviewId?'Go live':'Lesson history'}</button>
+           <button type="button" disabled={!history.length} onClick={()=>{setLearnerMenu(false);setLearnerTool(null);if(launchOnly){if(reviewId)followLive();else{setReviewId(history[0].id);setFollowingTeacher(false)}}else setReviewId(reviewId?null:history[0].id)}}><History size={19}/> {reviewId?'Go live':'Lesson history'}</button>
          </div>
        </section>}
        {!teacher&&learnerTool&&<section className={styles.sheet} aria-label={learnerTool==='ask'?'Ask teacher':learnerTool==='files'?'Class PDF and photos':learnerTool==='work'?'Private workpad':'My notes'}>
@@ -1743,7 +1751,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       {canNavigateSlides&&nextLiveSlide!==null&&nextLiveSlide>liveSlide.number&&<small role="status">Blank or invalid draft slides will be skipped.</small>}
       {canNavigateSlides&&nextLiveSlide===null&&liveSlide.number<liveSlide.total&&<small role="status">No matching publishable next slide. Open Edit slides, restore or complete the deck, and present a slide again.</small>}
     </div>}
-    {!teacher&&reviewId===null&&prompt&&['quiz','exercise','poll'].includes(prompt.kind)&&<section className={styles.answerPanel}>{room.ownAnswer!==null&&room.ownAnswer!==undefined?<p role="status"><strong>Submitted:</strong> {room.ownAnswer}</p>:prompt.revealed?<p>Responses closed.</p>:<form onSubmit={e=>{e.preventDefault();void act('answer',null,{body:answer,promptId:prompt.id})}}>
+    {!teacher&&(reviewId===null||launchOnly&&viewedPrompt?.id===prompt?.id)&&prompt&&['quiz','exercise','poll'].includes(prompt.kind)&&<section className={styles.answerPanel}>{room.ownAnswer!==null&&room.ownAnswer!==undefined?<p role="status"><strong>Submitted:</strong> {room.ownAnswer}</p>:prompt.revealed?<p>Responses closed.</p>:<form onSubmit={e=>{e.preventDefault();void act('answer',null,{body:answer,promptId:prompt.id})}}>
        {answerChoices.length?<fieldset className={styles.answerChoices}><legend>Choose your answer</legend>{answerChoices.map(option=><label key={option.letter}><input type="radio" name="live-choice" value={option.value} checked={answerFor===prompt.id&&answer===option.value} onChange={()=>{setAnswerFor(prompt.id);setAnswer(option.value)}} disabled={room.status!=='active'}/><span><strong>{option.letter}.</strong> {option.text}</span></label>)}</fieldset>:<label>Your answer<textarea maxLength={2000} required value={answerFor===prompt.id?answer:''} onChange={e=>{setAnswerFor(prompt.id);setAnswer(e.target.value)}} disabled={room.status!=='active'}/></label>}
        <div className={styles.workpadActions}><button className={styles.primary} disabled={busy||!online||room.status!=='active'||!answer.trim()||answerFor!==prompt.id}>Submit</button><button type="button" onClick={()=>{setLearnerMenu(false);setLearnerTool('work')}}>Work it out</button></div>
      </form>}</section>}
