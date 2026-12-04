@@ -320,14 +320,32 @@ try{
      await v.bringToFront()
      await button(v,'Draw for teacher').click()
      const drawing=v.getByRole('img',{name:'Drawing surface',exact:true})
-     const bounds=await drawing.boundingBox();assert.ok(bounds&&bounds.width>50&&bounds.height>50)
-     await v.mouse.move(bounds.x+bounds.width*.2,bounds.y+bounds.height*.3)
-     await v.mouse.down();await v.mouse.move(bounds.x+bounds.width*.5,bounds.y+bounds.height*.55,{steps:10});await v.mouse.up()
+     // The SVG may extend past the scrollable landscape viewport. Draw only
+     // on actual unobstructed hit targets, not arbitrary full-page coordinates.
+     await drawing.scrollIntoViewIfNeeded()
+     const points=await drawing.evaluate(svg=>{
+       const r=svg.getBoundingClientRect()
+       const stage=svg.closest('[aria-label="Shared lesson"]').getBoundingClientRect()
+       const left=Math.max(r.left,stage.left,0),right=Math.min(r.right,stage.right,innerWidth)
+       const top=Math.max(r.top,stage.top,0),bottom=Math.min(r.bottom,stage.bottom,innerHeight)
+       const visible=[]
+       for(const y of [.25,.5,.75])for(const x of [.2,.4,.6,.8]){
+         const p={x:left+(right-left)*x,y:top+(bottom-top)*y}
+         if(svg.contains(document.elementFromPoint(p.x,p.y)))visible.push(p)
+       }
+       return visible
+     })
+     assert.ok(points.length>=2,'An unobstructed drawing surface must be available in landscape')
+     const first=points[0],last=points[points.length-1]
+     await v.mouse.move(first.x,first.y)
+     await v.mouse.down();await v.mouse.move(last.x,last.y,{steps:10});await v.mouse.up()
+     await v.getByText(/1\/24 strokes/).waitFor()
      await button(v,'Submit drawing').click()
      await see(v,'Drawing sent for teacher review.')
      await h.bringToFront()
      await button(h,'Preview learner drawing').click()
      await button(h,'Share learner drawing').click()
+     await hostRoom.getByRole('img',{name:'Shared presentation annotations',exact:true}).waitFor()
      await v.bringToFront()
      await v.getByRole('img',{name:'Shared presentation annotations',exact:true}).waitFor()
      // The original teaching-model catalogue is available inside the same V3 host workspace.
