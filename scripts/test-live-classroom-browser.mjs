@@ -258,6 +258,8 @@ try{
      const hostRoom=dialog(h)
      await hostRoom.waitFor()
      assert.equal(await hostRoom.getAttribute('data-vibestudio-connected'),'true')
+     // Resuming an existing public program opens the program, not a blank draft.
+     await hostRoom.getByRole('button',{name:'Open slides workspace',exact:true}).click()
      const canvas=hostRoom.getByRole('region',{name:'Slide canvas',exact:true})
      await canvas.waitFor()
      await hostRoom.getByRole('button',{name:'Resources',exact:true}).click()
