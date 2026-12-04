@@ -1325,7 +1325,7 @@
       "scripts/test-live-classroom-browser.mjs"
     ],
     "acquiredAt": "2026-12-03T20:47:07.053Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-04T08:10:14.422Z",
     "narrowingHistory": [
       {
         "at": "2026-12-04T07:59:58.103Z",
@@ -1338,7 +1338,8 @@
         ],
         "previousRevision": "7dcbe5f87fe7e96a5b1ddb616031943753f15ad9281ac1c143f3ad599a8a0f46"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261203203836-0dc9fd",
@@ -1861,6 +1862,20 @@
       "scripts/test-v3-responsive-workspace.mjs"
     ],
     "acquiredAt": "2026-12-04T07:59:58.457Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204081014-1abb93",
+    "runId": "5f97e08b-bfce-45cc-8024-38b88e0b1a90",
+    "paths": [
+      "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/VibeClassRoom.tsx",
+      "components/live-classroom/VibeStudioPro.module.css",
+      "scripts/test-live-classroom-browser.mjs",
+      "scripts/test-vibeclass-slides-only.mjs",
+      "scripts/test-vibeclass-teaching-studio.mjs"
+    ],
+    "acquiredAt": "2026-12-04T08:10:14.639Z",
     "releasedAt": null
   }
 ]
