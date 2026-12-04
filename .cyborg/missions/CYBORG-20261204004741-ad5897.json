@@ -22,11 +22,13 @@
   "scope": {
     "mission": [
       "lib/onlineteacherv3/adult-verification-shell-source.ts",
-      "scripts/test-adult-verification.mjs"
+      "scripts/test-adult-verification.mjs",
+      "app/onlineteacherv3/adult-verification/page.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      "app/onlineteacherv3/adult-verification/page.tsx",
       "lib/onlineteacherv3/adult-verification-shell-source.ts",
       "scripts/test-adult-verification.mjs"
     ]
@@ -339,7 +341,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T00:47:41.718Z",
-  "updatedAt": "2026-12-04T00:47:41.904Z",
+  "updatedAt": "2026-12-04T00:54:04.761Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204004741-ad5897.ndjson",
   "activation": {
     "runtime": false,
@@ -348,5 +350,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "6e2b86a12dde144ab05164665fe8b4764de377a13b0ab5b3f3b8d87f45608a6c"
+  "lastJournalHash": "4598f0f7885f7b1c29f445f9f9a00a45a822e72f1d4d72124142d10d361198e2"
 }
