@@ -1,0 +1,125 @@
+// Runs against the actual approved V3 shell, with disposable HTTP authority.
+// No fixture result is a production classroom acceptance claim.
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import vm from 'node:vm'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+const require=createRequire(import.meta.url)
+const approved=readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
+const account={id:'00000000-0000-4000-8000-000000000003',name:'Script fixture',email:'creator@example.test',handle:'@scriptfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
+const notes=['PRIVATE FIRST '+('Explain the accounting example slowly. '.repeat(60)),'VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE SECOND '+('Discuss the debit and credit. '.repeat(60)),answer:'DO NOT DISPLAY ANSWER'}),'']
+const anchor="if(location.hash==='#companion')"
+const bound=bindV3CreatorShell(approved)
+for(const script of bound.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(script[1])
+console.log('PASS: composed approved shell syntax')
+const fixture='window.__promptFixture={seed(notes){if(surface==="board")switchSurface("slides");deck.slides=notes.map((note,i)=>({...newSlide(),title:"Public slide "+(i+1),body:"Public content",notes:note}));idx=0;presentationDeck=deck;presentationIndex=0;view="draft";render();updateMode()},select(i){selectSlide(i)},open(t){uOpen(t)},closeTools(){uClose()},state(){return {playing:promptPlaying,follow:v3PromptFollow,surface,room:session?.roomId,script:studioPrefs.script,public:pubSlide(cur())}},start(){return beginLive("Teleprompter fixture","waiting","unlisted")},home(){go("home")}};'
+assert.ok(bound.includes(anchor))
+const html=bound.replace(anchor,fixture+anchor).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+if(process.argv.includes('--syntax-only'))process.exit(0)
+const modules=process.env.TELEPROMPTER_TEST_MODULES||'/tmp/v3-responsive-browser/node_modules'
+const {chromium}=require(modules+'/playwright-core')
+const launch={headless:true}
+if(process.env.TELEPROMPTER_CHROMIUM==='sparticuz'){
+ const binary=require(modules+'/@sparticuz/chromium')
+ launch.executablePath=await binary.executablePath()
+ launch.args=binary.args
+}else if(process.env.TELEPROMPTER_CHROMIUM)launch.executablePath=process.env.TELEPROMPTER_CHROMIUM
+const roomId='00000000-0000-4000-8000-000000000009'
+const materials=new Map()
+let room=null
+const server=createServer(async(req,res)=>{
+ const url=new URL(req.url,'http://localhost')
+ if(url.pathname==='/onlineteacherv3'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
+ if(url.pathname==='/onlineteacherv3/studio'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Canvas boundary fixture</title>')}
+ res.setHeader('Content-Type','application/json')
+ const reply=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(status===200?{ok:true,data}:{ok:false,message:data}))}
+ if(url.pathname==='/api/onlineteacherv3/studio'&&req.method==='POST'){
+  let input='';for await(const chunk of req)input+=chunk
+  const b=JSON.parse(input)
+  if(b.expectedId!==account.id)return reply(403,'Wrong owner')
+  if(b.action==='continuity')return reply(200,{rooms:room?[{...room,own:true}]:[]})
+  if(b.action==='materials_list')return reply(200,{materials:[...materials.values()].map(m=>({id:m.id,title:m.title,revision:m.revision,slideCount:m.slides.length,boardCount:m.boardPages.length}))})
+  if(b.action==='materials_get'){const m=materials.get(b.materialId);return m?reply(200,m):reply(404,'Missing')}
+  if(b.action==='materials_save'){
+   const previous=materials.get(b.materialId)
+   if(b.revision!==(previous?.revision||0))return reply(409,'Revision conflict')
+   const m={id:b.materialId,revision:b.revision+1,title:b.title,slides:b.slides,boardPages:b.boardPages}
+   materials.set(m.id,m);return reply(200,m)
+  }
+  if(b.action==='start'){room={id:roomId,mode:'open',teacher:true,title:b.title,discoveryVisibility:b.discoveryVisibility,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[]};return reply(200,room)}
+  if(b.roomId===roomId&&room){
+   if(b.action==='get')return reply(200,room)
+   if(b.action==='wait_list')return reply(200,{requests:[]})
+   if(b.action==='workspace_get')return reply(200,{revision:0})
+   if(b.action==='workspace_save')return reply(200,{revision:1})
+  }
+  return reply(400,'Unsupported fixture command')
+ }
+ return res.end(JSON.stringify({ok:true,items:[],nextOffset:null}))
+})
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+const browser=await chromium.launch(launch)
+try{
+ const page=await browser.newPage({viewport:{width:390,height:740},isMobile:true,hasTouch:true})
+ const errors=[];page.on('pageerror',e=>errors.push(e.message))
+ await page.goto('http://127.0.0.1:'+server.address().port+'/onlineteacherv3')
+ await page.locator('[data-do="universal:tools"]:visible').first().click()
+ await page.locator('[data-u="slides"]').click()
+ await page.waitForFunction(()=>!document.getElementById('app').inert&&document.getElementById('slide').getBoundingClientRect().height>0)
+ await page.evaluate(n=>window.__promptFixture.seed(n),notes)
+ await page.getByRole('button',{name:'Teleprompter',exact:true}).click()
+ const dock=page.locator('#v3PromptDock')
+ const words=dock.locator('#uWords')
+ assert.equal(await words.textContent(),notes[0])
+ await dock.getByRole('button',{name:'Play',exact:true}).click()
+ await page.waitForFunction(()=>window.__promptFixture.state().playing)
+ // Opening and closing the ordinary tools panel cannot stop this engine.
+ await page.evaluate(()=>window.__promptFixture.open('tools'))
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().playing),true)
+ await page.evaluate(()=>window.__promptFixture.closeTools())
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().playing),true)
+ await page.evaluate(()=>window.__promptFixture.select(1))
+ assert.ok((await words.textContent()).startsWith('PRIVATE SECOND'))
+ assert.ok(!(await words.textContent()).includes('DO NOT DISPLAY ANSWER'))
+ await page.evaluate(()=>window.__promptFixture.start())
+ await page.waitForFunction(()=>window.__promptFixture.state().room)
+ await page.locator('#nav [data-tab="Whiteboard"]').click()
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().surface),'board')
+ assert.ok(await dock.isVisible())
+ assert.ok((await words.textContent()).startsWith('PRIVATE SECOND'))
+ await page.locator('#nav [data-tab="Slides"]').click()
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().surface),'slides')
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().room),roomId)
+ // The public projection of a teacher slide never includes its script.
+ const publicSlide=await page.evaluate(()=>window.__promptFixture.state().public)
+ assert.equal(publicSlide.notes,undefined)
+ assert.ok(!JSON.stringify(publicSlide).includes('PRIVATE SECOND'))
+ await page.evaluate(()=>window.__promptFixture.select(2))
+ assert.equal(await words.textContent(),'')
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().playing),false)
+ await dock.locator('summary').click()
+ await dock.locator('#uScript').fill('Manual private script')
+ await page.evaluate(()=>window.__promptFixture.select(0))
+ assert.equal(await words.textContent(),'Manual private script')
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().follow),false)
+ await dock.getByRole('button',{name:'Notes',exact:true}).click()
+ assert.equal(await words.textContent(),notes[0])
+ assert.equal(await page.evaluate(()=>window.__promptFixture.state().script),'Manual private script')
+ for(const [width,height] of [[320,640],[360,800],[390,740],[680,390],[1280,800]]){
+  await page.setViewportSize({width,height})
+  await page.waitForFunction(()=>{
+   const s=document.querySelector('#stage').getBoundingClientRect(),d=document.querySelector('#v3PromptDock').getBoundingClientRect()
+   return s.height>0&&d.height>0&&s.bottom<=d.top+1&&d.right<=innerWidth+1&&d.bottom<=innerHeight+1
+  })
+ }
+ await dock.getByRole('button',{name:'Collapse',exact:true}).click()
+ assert.equal(await dock.getAttribute('data-collapsed'),'true')
+ await dock.getByRole('button',{name:'Expand',exact:true}).click()
+ assert.equal(await dock.getAttribute('data-collapsed'),'false')
+ await page.evaluate(()=>window.__promptFixture.home())
+ await page.waitForFunction(()=>document.querySelector('#v3PromptDock').hidden&&!document.querySelector('#uWords'))
+ assert.deepEqual(errors,[])
+ console.log('PASS: actual composed V3 shell, private slide synchronization, live board interlude, manual script, tool coexistence, geometry and navigation cleanup (fixture authority)')
+}finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
