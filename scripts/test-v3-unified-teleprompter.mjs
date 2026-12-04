@@ -107,12 +107,23 @@ try{
  await dock.getByRole('button',{name:'Notes',exact:true}).click()
  assert.equal(await words.textContent(),notes[0])
  assert.equal(await page.evaluate(()=>window.__promptFixture.state().script),'Manual private script')
- for(const [width,height] of [[320,640],[360,800],[390,740],[680,390],[820,360],[1280,800]]){
+ for(const [width,height] of [[320,568],[320,640],[360,800],[390,740],[640,360],[680,390],[820,360],[1280,800]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(()=>{
    const s=document.querySelector('#stage').getBoundingClientRect(),d=document.querySelector('#v3PromptDock').getBoundingClientRect()
-   return s.height>0&&d.height>0&&(s.bottom<=d.top+1||s.right<=d.left+1)&&d.right<=innerWidth+1&&d.bottom<=innerHeight+1
+   const c=document.querySelector('#slide').getBoundingClientRect()
+   const foot=document.querySelector('.stagefoot').getBoundingClientRect()
+   const inside=c.width>0&&c.height>=60&&c.left>=s.left-1&&c.right<=s.right+1&&c.top>=s.top-1&&c.bottom<=foot.top+1
+   return inside&&Math.abs(c.width/c.height-16/9)<.02&&s.height>0&&d.height>0&&(s.bottom<=d.top+1||s.right<=d.left+1)&&d.right<=innerWidth+1&&d.bottom<=innerHeight+1
   })
+  // Check real hit targets, not only boxes. No scripted force clicks.
+  const targets=await page.evaluate(()=>{
+   return ['liveMic','livePeople','liveChat','livePresent','livePreview','liveMore','endClass','v3PromptToggle','prev','next'].filter(id=>{
+    const el=document.getElementById(id),r=el?.getBoundingClientRect()
+    return !r||r.width<20||r.height<24||r.left<0||r.right>innerWidth+1||r.top<0||r.bottom>innerHeight+1||!el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))
+   })
+  })
+  assert.deepEqual(targets,[],'Obstructed controls at '+width+'x'+height)
  }
  await dock.getByRole('button',{name:'Collapse',exact:true}).click()
  assert.equal(await dock.getAttribute('data-collapsed'),'true')
