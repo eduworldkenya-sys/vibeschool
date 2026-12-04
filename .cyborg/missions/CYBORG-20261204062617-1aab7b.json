@@ -54,7 +54,6 @@
       "lib/live/private-file.mjs",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-creator-browser.mjs",
@@ -384,7 +383,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T06:26:17.400Z",
-  "updatedAt": "2026-12-04T06:26:18.203Z",
+  "updatedAt": "2026-12-04T11:06:10.947Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204062617-1aab7b.ndjson",
   "activation": {
     "runtime": false,
@@ -393,5 +392,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a9d418a0b70a8f0cdf25473973cccc61ed4ccb6398a5216fb14695b404799817"
+  "lastJournalHash": "f92de12001c361baa43c3c1665dfbf6e16e7c27f633ed9271e45b7fdcb75527e"
 }
