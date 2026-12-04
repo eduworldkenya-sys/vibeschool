@@ -338,4 +338,23 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.equal(requests.length, 3, 'Pausing discards a queued position')
   context.showProgram()
   assert.equal(context.programCue, 'none')
+
+  // Private rehearsal and preview must use the same normalized geometry
+  // without invoking any live room transport, even at 50% zoom.
+  context.studioMode='rehearse'
+  context.view='preview'
+  context.programCue='spotlight'
+  context.showProgram()
+  assert.match(styles.get('background'), /circle 56px at/)
+  await host.onpointerdown({pointerType:'touch',clientX:150,clientY:175})
+  assert.equal(styles.get('--px'),'25%')
+  assert.equal(styles.get('--py'),'75%')
+  assert.equal(requests.length,3)
+  // Preparation shares the same geometry with its draft overlay.
+  const draft=runInNewContext('({size:v3SizeSpotlight,place:v3PlaceCue})',context)
+  draft.size(page,cue,'--sx','--sy')
+  draft.place(page,cue,{clientX:350,clientY:75},'--sx','--sy')
+  assert.match(styles.get('background'), /circle 56px at var\(--sx/)
+  assert.equal(styles.get('--sx'),'75%')
+  assert.equal(styles.get('--sy'),'25%')
 })
