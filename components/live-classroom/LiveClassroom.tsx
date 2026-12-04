@@ -946,6 +946,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const followLive=()=>{setLocalZoom(1);if(stageScrollRef.current)stageScrollRef.current.scrollLeft=0;setReviewId(null);setFollowingTeacher(true)}
   // Magnification changes only the local viewport. No content, audio or room mutation.
   const zoomLocally=(value:number)=>{exploreIndependently();setLocalZoom(value)}
+  const currentExplore=useRef(exploreIndependently)
+  useEffect(()=>{currentExplore.current=exploreIndependently})
   useEffect(()=>{
     if(!launchOnly||teacher||!room||room.status==='ended')return
     const element=stageScrollRef.current;if(!element)return
@@ -962,11 +964,11 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(event.touches.length!==2||!(event.target instanceof Element)||event.target.closest('input,textarea,select,button,a,[aria-label="Drawing surface"], [data-draggable=true]'))return
       pinch={distance:Math.max(1,distance(event.touches)),zoom:zoomRef.current}
     }
-    const move=(event:TouchEvent)=>{if(!pinch||event.touches.length!==2)return;if(event.cancelable)event.preventDefault();exploreIndependently();setLocalZoom(pinch.zoom*distance(event.touches)/pinch.distance)}
+    const move=(event:TouchEvent)=>{if(!pinch||event.touches.length!==2)return;if(event.cancelable)event.preventDefault();currentExplore.current();setLocalZoom(pinch.zoom*distance(event.touches)/pinch.distance)}
     const end=()=>{pinch=null}
     element.addEventListener('touchstart',start,{passive:true});element.addEventListener('touchmove',move,{passive:false});element.addEventListener('touchend',end);element.addEventListener('touchcancel',end)
     return()=>{element.removeEventListener('touchstart',start);element.removeEventListener('touchmove',move);element.removeEventListener('touchend',end);element.removeEventListener('touchcancel',end)}
-  },[launchOnly,teacher,room?.id,room?.status,viewedPrompt?.id,followingTeacher,setLocalZoom])
+  },[launchOnly,teacher,room?.id,room?.status,setLocalZoom])
   const workPromptId=viewedPrompt?.id??'general'
   const workDraft=workingByPrompt[workPromptId]??''
   const answerChoices=prompt&&['quiz','exercise','poll'].includes(prompt.kind)?liveAnswerChoices(prompt.body):[]

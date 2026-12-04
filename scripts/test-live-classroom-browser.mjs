@@ -247,6 +247,20 @@ try{
    assert.equal((await command('teacher','get',invitedRoom.id)).prompt.body,nextSlide,'Zoom does not modify the shared lesson')
    await button(v,'Follow Live').click()
    assert.equal(await localView.getAttribute('data-v3-zoom'),null,'Follow Live restores fitted content')
+   const viewportBounds=await localView.boundingBox();assert.ok(viewportBounds&&viewportBounds.width>100&&viewportBounds.height>100)
+   const midpoint={x:Math.round(viewportBounds.x+viewportBounds.width/2),y:Math.round(viewportBounds.y+viewportBounds.height/2)}
+   const points=distance=>[-distance,distance].map((dx,id)=>({x:midpoint.x+dx,y:midpoint.y,id}))
+   const touch=await v.context().newCDPSession(v)
+   try{
+     await touch.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+     await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:points(16)})
+     await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(24)})
+     await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:points(32)})
+     await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+     await v.waitForFunction(()=>Number(document.querySelector('[aria-label="Shared lesson"]')?.getAttribute('data-v3-zoom'))>=1.8)
+   }finally{await touch.send('Emulation.setTouchEmulationEnabled',{enabled:false});await touch.detach()}
+   await button(v,'Follow Live').click()
+   assert.equal(await localView.getAttribute('data-v3-zoom'),null)
    await button(v,'Notes').click()
    await v.getByLabel('Personal notes',{exact:true}).fill('Private V3 exploration note')
    await button(v,'Save notes').click()
