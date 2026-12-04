@@ -62,6 +62,6 @@ export default function CreatorCanvasSurface({ownerId}:{ownerId:string}){
  if(!draft)return <main aria-label="Canonical creator canvas" style={{padding:12}}>Loading canvas…</main>
  return <main aria-label="Canonical creator canvas" className={draft.kind==='board'?'v3-creator-board':undefined} style={{width:'100%',height:'100dvh',display:'flex',flexDirection:'column',overflow:'hidden',background:'#fff'}}>
   <style>{'body{margin:0}.v3-creator-board input[aria-label="Slide title"]{display:none}'}</style>
-  <VibeCanvasSlide key={draft.key} slide={draft.slide} number={draft.number} total={draft.total} disabled={draft.disabled} onChange={change} studioMode studioToolRequest={tool}/>
+  <VibeCanvasSlide key={draft.key} slide={draft.slide} number={draft.number} total={draft.total} disabled={draft.disabled} onChange={change} studioMode contentKind={draft.kind} layoutControls studioToolRequest={tool}/>
  </main>
 }
