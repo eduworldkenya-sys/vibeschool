@@ -14,7 +14,7 @@ const anchor="if(location.hash==='#companion')"
 const bound=bindV3CreatorShell(approved)
 for(const script of bound.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(script[1])
 console.log('PASS: composed approved shell syntax')
-const fixture='window.__promptFixture={seed(notes){if(surface==="board")switchSurface("slides");deck.slides=notes.map((note,i)=>({...newSlide(),title:"Public slide "+(i+1),body:"Public content",notes:note}));idx=0;presentationDeck=deck;presentationIndex=0;view="draft";render();updateMode()},select(i){selectSlide(i)},open(t){uOpen(t)},closeTools(){uClose()},state(){return {playing:promptPlaying,follow:v3PromptFollow,surface,room:session?.roomId,script:studioPrefs.script,public:pubSlide(cur())}},start(){return beginLive("Teleprompter fixture","waiting","unlisted")},home(){go("home")}};'
+const fixture='window.__promptFixture={seed(notes){if(surface==="board")switchSurface("slides");deck.slides=notes.map((note,i)=>({...newSlide(),title:"Public slide "+(i+1),body:"Public content",notes:note}));idx=0;presentationDeck=deck;presentationIndex=0;view="draft";render();updateMode()},select(i){selectSlide(i)},open(t){uOpen(t)},closeTools(){uClose()},state(){return {playing:promptPlaying,follow:v3PromptFollow,surface,room:session?.roomId,script:studioPrefs.script,public:pubSlide(cur())}},start(){return beginLive("Teleprompter fixture","waiting","unlisted")},home(){go("home")},returnStudio(){hostStudio()},restartRoster(){v3StartRoster()},publish(){return presentCurrent()},recording(){return {active:creatorController?.recording?.state,closed:creatorController?.closed,preview:creatorController?.getRecordingPreview()?.blob.size||0,frame:creatorController?.frame}},cleanOutput(){creatorGet();creatorContent=null;outputEnabled=true;return syncOutput(true)},end(){return finishSession()}};'
 assert.ok(bound.includes(anchor))
 const html=bound.replace(anchor,fixture+anchor).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
 if(process.argv.includes('--syntax-only'))process.exit(0)
@@ -26,12 +26,15 @@ if(process.env.TELEPROMPTER_CHROMIUM==='sparticuz'){
  launch.executablePath=await binary.executablePath()
  launch.args=binary.args
 }else if(process.env.TELEPROMPTER_CHROMIUM)launch.executablePath=process.env.TELEPROMPTER_CHROMIUM
+// Real browser MediaRecorder using synthetic microphone input only in this test.
+launch.args=[...(launch.args||[]),'--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']
 const roomId='00000000-0000-4000-8000-000000000009'
 const materials=new Map()
-let room=null
+let room=null,denyEnd=true
 const server=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://localhost')
  if(url.pathname==='/onlineteacherv3'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(html)}
+ if(url.pathname==='/onlineteacherv3/studio/audio'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Audio lifecycle fixture</title>')}
  if(url.pathname==='/onlineteacherv3/studio'){res.setHeader('Content-Type','text/html');return res.end('<!doctype html><title>Canvas boundary fixture</title>')}
  res.setHeader('Content-Type','application/json')
  const reply=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(status===200?{ok:true,data}:{ok:false,message:data}))}
@@ -51,6 +54,11 @@ const server=createServer(async(req,res)=>{
   if(b.action==='start'){room={id:roomId,mode:'open',teacher:true,title:b.title,discoveryVisibility:b.discoveryVisibility,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[]};return reply(200,room)}
   if(b.roomId===roomId&&room){
    if(b.action==='get')return reply(200,room)
+   if(b.action==='publish_slide'){room.version++;room.presentedPromptId='00000000-0000-4000-8000-000000000010';return reply(200,room)}
+   if(b.action==='end'){
+    if(denyEnd){denyEnd=false;return reply(409,'Test end rejection')}
+    room.status='ended';room.version++;return reply(200,room)
+   }
    if(b.action==='wait_list')return reply(200,{requests:[]})
    if(b.action==='workspace_get')return reply(200,{revision:0})
    if(b.action==='workspace_save')return reply(200,{revision:1})
@@ -129,8 +137,43 @@ try{
  assert.equal(await dock.getAttribute('data-collapsed'),'true')
  await dock.getByRole('button',{name:'Expand',exact:true}).click()
  assert.equal(await dock.getAttribute('data-collapsed'),'false')
+ // The actual recorder uses synthetic input under browser test flags. No
+ // classroom audio is faked as evidence: the iframe is a lifecycle boundary.
+ await page.locator('#liveMic').click()
+ const audio=page.locator('#v3InlineAudio')
+ await audio.locator('iframe').waitFor()
+ await page.evaluate(()=>{window.__audioFrame=document.querySelector('#v3InlineAudio iframe')})
+ await audio.getByRole('button',{name:'Hide microphone controls'}).click()
+ await page.evaluate(()=>window.__promptFixture.restartRoster())
+ assert.ok(await page.evaluate(()=>window.__audioFrame===document.querySelector('#v3InlineAudio iframe')))
+ await page.evaluate(()=>window.__promptFixture.open('record'))
+ await page.locator('#uRecConsent').check()
+ await page.locator('[data-u="record-toggle"]').click()
+ await page.waitForFunction(()=>window.__promptFixture.recording().active==='recording')
+ await page.evaluate(()=>window.__promptFixture.closeTools())
+ await page.locator('#nav [data-tab="Whiteboard"]').click()
+ await page.locator('#nav [data-tab="Slides"]').click()
+ assert.equal(await page.evaluate(()=>window.__promptFixture.recording().active),'recording')
+ assert.ok(await page.evaluate(()=>window.__audioFrame===document.querySelector('#v3InlineAudio iframe')))
+ await page.evaluate(()=>window.__promptFixture.publish())
+ assert.ok(await page.evaluate(()=>window.__promptFixture.cleanOutput()))
+ const clean=await page.evaluate(()=>window.__promptFixture.recording().frame)
+ assert.equal(clean.enabled,true)
+ assert.ok(!JSON.stringify(clean).includes('PRIVATE FIRST'))
+ await page.evaluate(()=>window.__promptFixture.end())
+ assert.equal(await page.evaluate(()=>window.__promptFixture.recording().active),'recording','Rejected end must not stop capture')
+ assert.ok(await page.evaluate(()=>window.__audioFrame===document.querySelector('#v3InlineAudio iframe')))
  await page.evaluate(()=>window.__promptFixture.home())
  await page.waitForFunction(()=>document.querySelector('#v3PromptDock').hidden&&!document.querySelector('#uWords'))
+ assert.equal(await page.evaluate(()=>window.__promptFixture.recording().active),'recording')
+ await page.evaluate(()=>window.__promptFixture.returnStudio())
+ await page.waitForTimeout(1200)
+ await page.evaluate(()=>window.__promptFixture.end())
+ await page.waitForFunction(()=>window.__promptFixture.recording().preview>0)
+ assert.equal(await page.evaluate(()=>window.__promptFixture.recording().closed),false)
+ assert.equal(await page.evaluate(()=>window.__promptFixture.recording().frame.enabled),false)
+ assert.equal(await page.locator('#v3InlineAudio').count(),0)
+ console.log('PASS: supported browser microphone recording persists through tools; confirmed end stops capture, preserves preview and hides output (synthetic input; audio iframe fixture)')
  assert.deepEqual(errors,[])
  console.log('PASS: actual composed V3 shell, private slide synchronization, live board interlude, manual script, tool coexistence, geometry and navigation cleanup (fixture authority)')
 }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
