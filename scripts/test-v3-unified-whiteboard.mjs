@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import vm from 'node:vm'
 import {runStudioCommand} from '../lib/onlineteacherv3/studio-commands.ts'
 import {encodeBoard,emptyBoard} from '../components/live-classroom/LiveBoardProtocol.ts'
+import {encodeSlide,encodeDemo,encodeMultiDemo,visualSlideBody,decodeSlide} from '../components/live-classroom/LiveSlideProtocol.ts'
 
 const roomId='00000000-0000-4000-8000-000000000011'
 const promptId='00000000-0000-4000-8000-000000000012'
@@ -65,13 +66,13 @@ const start=source.indexOf('presentCurrent=async function(){')
 const end=source.indexOf('\nfunction v3CloseRefresh()',start)
 const tail=source.indexOf('// A board remains private until the teacher explicitly publishes it.')
 assert.ok(start>=0&&end>start&&tail>end)
-function shell(){
- let current=authority(),draft=first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0
+function shell(model=null){
+ let current=model?modelAuthority(model):authority(),draft=model||first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0
  const calls=[],toasts=[],outputs=[],button={textContent:'',setAttribute(){},title:'',innerHTML:''}
  const timers=new Map()
  const context=vm.createContext({
   session:{roomId,paused:false,version:4,boards:new Set(),slides:new Set()},
-  surface:'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
+  surface:model?'slides':'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
   program:null,P:{hidden:true},idx:0,deck:{slides:[{id:'page-1',title:'Private board',notes:'PRIVATE NOTES'}]},
   v3PresentBusy:false,v3CuePrompt:null,creatorContent:null,structuredClone,crypto,
   isRoomId:v=>typeof v==='string'&&v.length===36,
@@ -79,22 +80,22 @@ function shell(){
   v3CanvasKey:()=>context.surface+':'+context.deck.slides[context.idx].id,
   cur:()=>context.deck.slides[context.idx],
   pubSlide:s=>({id:s.id,title:s.title}),plain:x=>x,
-  creatorSnapshot:()=>({kind:'board',body:draft}),
+  creatorSnapshot:()=>({kind:model?'slide':'board',body:draft}),
   v3TrackVersion:r=>{context.session.version=r.version},
   syncOutput:()=>outputs.push(context.program?.v3CanvasSnapshot?.body),
   v3LiveCall:async(action,payload)=>{
    calls.push({action,payload:structuredClone(payload)})
    if(action==='get'){if(failGet)throw Error('offline');return structuredClone(current)}
-   if(action==='publish_board'){
+   if(action==='publish_board'||action==='publish_slide'){
     if(!allowPublish)throw Error('denied')
-    current=authority(payload.board,{version:current.version+1})
+    current=model?modelAuthority(payload.slide.body,{version:current.version+1}):authority(payload.board,{version:current.version+1})
     return structuredClone(current)
    }
-   if(action==='board_update'){
+   if(action==='board_update'||action==='slide_update'){
     if(failNext){failNext=false;throw Error('stale')}
     if(nextDelay){const wait=nextDelay;nextDelay=null;await wait}
     if(payload.version!==current.version||payload.roomId!==current.id||payload.promptId!==current.prompt.id||payload.expectedBody!==current.prompt.body||current.status!=='active'||current.presentationBlank)throw Error('conflict')
-    current={...current,version:current.version+1,prompt:{...current.prompt,body:payload.board}}
+    current={...current,version:current.version+1,prompt:{...current.prompt,body:model?payload.slide:payload.board}}
     return structuredClone(current)
    }
    throw Error('unexpected action')
@@ -177,4 +178,62 @@ test('leaving board, pause, preview, hidden product and other room prevent autom
   await s.flush();assert.equal(s.state(),null)
   assert.equal(s.calls.filter(c=>c.action==='board_update').length,0)
  }
+})
+
+// Real portable model encodings and canonical object model projection.
+const modelSlide=(a,b,kind='visual',number=1,total=1)=>{
+ const demo={kind:'business-profit',a,b}
+ const body=kind==='single'?encodeDemo(demo):kind==='multi'?encodeMultiDemo([{id:'profit',demo}]):visualSlideBody(encodeBoard({...emptyBoard(),objects:[{id:'profit',kind:'diagram',x:20,y:20,w:150,h:85,angle:0,color:'#1865c0',stroke:3,demo}]}))
+ return encodeSlide({title:'Accounting profit',body,notes:'PRIVATE SCRIPT'},number,total)
+}
+function modelAuthority(body,extra={}){
+ return authority(body,{prompt:{id:promptId,kind:'teach',body},...extra})
+}
+test('native single, multi and canonical canvas models use the authorized slide_update command',async()=>{
+ for(const kind of ['single','multi','visual']){
+  const before=modelSlide(5000,3000,kind),after=modelSlide(7000,3000,kind)
+  assert.ok(before&&after)
+  const {calls,invoke}=transport(modelAuthority(before))
+  await runStudioCommand({action:'slide_update',roomId,version:4,promptId,expectedBody:before,slide:after},invoke)
+  assert.deepEqual(calls[1],{action:'slide_update',room:roomId,version:4,payload:{promptId,expectedBody:before,body:after,host:true}})
+  assert.ok(!JSON.stringify(calls).includes('PRIVATE SCRIPT'))
+ }
+})
+test('model command rejects ordinary slides, malformed payloads, unauthorized prompts and changed positions',async()=>{
+ const before=modelSlide(5000,3000),after=modelSlide(7000,3000)
+ const ordinary=encodeSlide({title:'Private draft',body:'No teaching model'},1,1)
+ for(const [initial,extra] of [
+  [modelAuthority(before,{teacher:false}),{}],
+  [modelAuthority(before,{status:'paused'}),{}],
+  [modelAuthority(before,{presentationBlank:true}),{}],
+  [modelAuthority(before,{presentedPromptId:otherPrompt}),{}],
+  [modelAuthority(before,{version:9}),{}],
+  [modelAuthority(before),{slide:ordinary}],
+  [modelAuthority(before),{slide:modelSlide(7000,3000,'visual',2,2)}],
+  [modelAuthority(before),{slide:'VSLIDE1:'+JSON.stringify({...decodeSlide(after),notes:'PRIVATE'})}],
+  [modelAuthority(before),{expectedBody:ordinary}]
+ ]){
+  const {calls,invoke}=transport(initial)
+  await assert.rejects(runStudioCommand({action:'slide_update',roomId,version:4,promptId,expectedBody:before,slide:after,...extra},invoke))
+  assert.ok(calls.every(c=>c.action==='get'))
+ }
+})
+test('shared accounting model stays editable; rapid slider changes update the same prompt',async()=>{
+ const before=modelSlide(5000,3000),after=modelSlide(7000,3000),last=modelSlide(8000,2000)
+ const s=shell(before)
+ s.setDraft(after);await s.flush();assert.equal(s.calls.length,0)
+ await s.publish()
+ assert.equal(s.context.view,'draft')
+ assert.equal(s.state().kind,'slide')
+ assert.equal(s.button.textContent,'Model live')
+ s.setDraft(before);s.setDraft(last);await s.flush()
+ assert.deepEqual(s.calls.map(c=>c.action),['publish_slide','slide_update'])
+ assert.equal(s.calls[1].payload.slide,last)
+ assert.equal(s.outputs.at(-1),last)
+ assert.equal(s.context.session.lastSlide.v3CanvasSnapshot.body,last)
+ assert.ok(!JSON.stringify(s.calls).includes('PRIVATE SCRIPT'))
+ s.setDraft(encodeSlide({title:'Unshared replacement',body:'Plain text'},1,1))
+ await s.flush()
+ assert.equal(s.state(),null)
+ assert.equal(s.calls.length,2)
 })
