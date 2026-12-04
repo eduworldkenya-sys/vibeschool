@@ -1792,7 +1792,6 @@
       "lib/live/private-file.mjs",
       "lib/live/private-resource-library.d.mts",
       "lib/live/private-resource-library.mjs",
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
       "scripts/test-v3-creator-browser.mjs",
@@ -1801,7 +1800,52 @@
       "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
     ],
     "acquiredAt": "2026-12-04T06:26:18.200Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-04T11:06:10.942Z",
+        "previousPaths": [
+          ".github/workflows/v3-private-resource-library.yml",
+          "app/api/onlineteacherv3/resources/route.ts",
+          "app/onlineteacherv3/resources/upload/page.tsx",
+          "components/live-classroom/LiveStudioFiles.tsx",
+          "components/live-classroom/PrivateResourceFiles.tsx",
+          "components/live-classroom/PrivateResourceUpload.tsx",
+          "components/live-classroom/PrivateResourceWorkspace.tsx",
+          "lib/live/private-file.d.mts",
+          "lib/live/private-file.mjs",
+          "lib/live/private-resource-library.d.mts",
+          "lib/live/private-resource-library.mjs",
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-onlineteacherv3-studio.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-private-resource-library.mjs",
+          "scripts/test-v3-private-resource-quota.mjs",
+          "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-private-resource-library.yml",
+          "app/api/onlineteacherv3/resources/route.ts",
+          "app/onlineteacherv3/resources/upload/page.tsx",
+          "components/live-classroom/LiveStudioFiles.tsx",
+          "components/live-classroom/PrivateResourceFiles.tsx",
+          "components/live-classroom/PrivateResourceUpload.tsx",
+          "components/live-classroom/PrivateResourceWorkspace.tsx",
+          "lib/live/private-file.d.mts",
+          "lib/live/private-file.mjs",
+          "lib/live/private-resource-library.d.mts",
+          "lib/live/private-resource-library.mjs",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-onlineteacherv3-studio.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-private-resource-library.mjs",
+          "scripts/test-v3-private-resource-quota.mjs",
+          "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
+        ],
+        "previousRevision": "3fde7a581b88d6d8d0906b7fc796d5c15d12920e1889f03fa3b4716bb4201098"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204004741-ad5897",
@@ -1945,6 +1989,16 @@
       "scripts/test-live-classroom-browser.mjs"
     ],
     "acquiredAt": "2026-12-04T10:24:52.305Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261204110557-2e8b7f",
+    "runId": "c9aab0a5-fa15-42ed-b601-cacc9cefd2a2",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-unified-teleprompter.mjs"
+    ],
+    "acquiredAt": "2026-12-04T11:06:11.099Z",
     "releasedAt": null
   }
 ]
