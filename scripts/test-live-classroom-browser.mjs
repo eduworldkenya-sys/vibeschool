@@ -208,6 +208,10 @@ try{
    assert.equal((await command('teacher','get',invitedRoom.id)).participants.length,1)
    const assertV3ViberPalette=async()=>{
      assert.equal(await dialog(v).getAttribute('data-online-viber'),'true')
+     assert.equal(await dialog(v).getAttribute('data-vibeclass-workspace'),'shared')
+     assert.equal(await dialog(v).getAttribute('data-vibestudio-connected'),'true')
+     assert.equal(await v.getByRole('region',{name:'Teaching canvas',exact:true}).count(),1)
+     assert.equal(await button(v,'End class').count(),0,'Participant cannot see host-only controls')
      const colors=await dialog(v).evaluate(el=>({background:getComputedStyle(el).backgroundImage,blue:getComputedStyle(el).getPropertyValue('--vco-blue').trim()}))
      assert.ok(colors.background.includes('gradient'),'Admitted Viber uses the approved V3 blue shell, not the legacy green shell')
      assert.equal(colors.blue,'#0754d1')
@@ -258,6 +262,7 @@ try{
      const hostRoom=dialog(h)
      await hostRoom.waitFor()
      assert.equal(await hostRoom.getAttribute('data-vibestudio-connected'),'true')
+     assert.equal(await hostRoom.getAttribute('data-vibeclass-workspace'),'shared')
      // Resuming an existing public program opens the program, not a blank draft.
      await hostRoom.getByRole('button',{name:'Open slides workspace',exact:true}).click()
      const canvas=hostRoom.getByRole('region',{name:'Slide canvas',exact:true})

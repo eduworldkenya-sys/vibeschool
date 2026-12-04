@@ -1,5 +1,5 @@
 'use client'
-import {useEffect,useRef,useState,type ReactNode,type Ref} from 'react'
+import {useEffect,useRef,useState,type ReactNode,type Ref,type KeyboardEventHandler} from 'react'
 import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp,BarChart3,Minus,FolderOpen,NotebookPen,ListOrdered,Eye,GripVertical} from 'lucide-react'
 import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
@@ -13,6 +13,24 @@ import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
 type Props={slideSettings?:ReactNode;activityEditor?:ReactNode;editingLive:boolean;sessionTitle:string;workspace:'slides'|'board';presentationView:'draft'|'preview'|'program';programTitle:string;hasReturn:boolean;onReturnToSlide:()=>void;onProgram:()=>void;onPreparedActivity?:()=>void;preparedActivityLabel?:'quiz'|'poll';stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;notesPanel?:ReactNode;flowPanel?:ReactNode;previewPanel?:ReactNode;preferredWorkspace?:'slides'|'board';onOpenWorkspace:(workspace:'slides'|'board')=>void}
+
+// Shared, session-neutral V3 classroom chrome. The session authority and
+// content engines remain in LiveClassroom; this frame never grants abilities.
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio}:WorkspaceProps){
+  const [opened]=useState(()=>Date.now())
+  const [elapsed,setElapsed]=useState(0)
+  useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
+  const time=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
+  return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
+    <header className={styles.header}><span className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</span><span className={styles.brandDivider}/><span className={pro.liveSessionTitle} title={sessionTitle}>{sessionTitle}</span><span className={pro.liveMode}>VibeClass</span><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>{headerActions}</header>
+    {toolbar}
+    <section className={styles.canvas} aria-label="Teaching canvas" data-show-content={true}>
+      {content}
+    </section>
+    {participant?<div className={styles.dockWrap} data-docked={true}><div className={styles.audio}>{audio}</div>{controls}</div>:controls}
+  </main>
+}
 
 export default function VibeClassRoom({slideSettings,activityEditor,editingLive,sessionTitle,workspace,presentationView,programTitle,hasReturn,onReturnToSlide,onProgram,onPreparedActivity,preparedActivityLabel,stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,notesPanel,flowPanel,previewPanel,preferredWorkspace='slides',onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|'notes'|'flow'|'preview'|null>(null)
@@ -79,28 +97,23 @@ export default function VibeClassRoom({slideSettings,activityEditor,editingLive,
   },[dialog])
   const [link,setLink]=useState('')
   const [feedback,setFeedback]=useState('')
-  const [opened]=useState(()=>Date.now())
-  const [elapsed,setElapsed]=useState(0)
-  useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
-  const time=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
   async function invite(){
     const url=getInviteLink();setLink(url);setFeedback('')
     try{await navigator.clipboard.writeText(url);setFeedback('Invite link copied.')}
     catch{setFeedback('Copy the link from the field above.');setDialog('invite')}
   }
-  return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom} data-vibestudio-connected="true" onKeyDown={e=>{
+  return <VibeClassWorkspace stageRef={stageRef} sessionTitle={sessionTitle} status={status} online={online} error={error} onKeyDown={e=>{
     if((e.target as HTMLElement).closest('dialog'))return
     if(e.key==='Escape'){if(dialog&&dialog!=='end'){e.stopPropagation();closePopup();return}if(hideDock){setHideDock(false);return}if(focusMode)onFullscreen()}
     if(e.key==='Tab'){const controls=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls.at(-1);if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
-  }}>
-    <header className={styles.header}><span className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</span><span className={styles.brandDivider}/><span className={pro.liveSessionTitle} title={sessionTitle}>{sessionTitle}</span><span className={pro.liveMode}>VibeClass</span><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span></header>
+  }} toolbar={<>
     {error&&<div className={styles.alert} role="alert">{error} <button type="button" onClick={onRetry}>Retry</button></div>}
     {!focusMode&&<div className={pro.connectedTabs} role="group" aria-label="Studio workspace tabs"><button type="button" aria-label="Studio slides" aria-pressed={presentationView==='draft'&&workspace==='slides'} onClick={()=>{onOpenWorkspace('slides');closePopup()}}><PanelTop size={17}/>Slides</button><button type="button" aria-label="Studio whiteboard" aria-pressed={presentationView==='draft'&&workspace==='board'} onClick={()=>{onOpenWorkspace('board');closePopup()}}><Pencil size={17}/>Whiteboard</button><button type="button" aria-label="Studio resources" onClick={()=>{closePopup();onResources()}}><FolderOpen size={17}/>Resources</button>{flowPanel&&<button type="button" aria-label="Studio flow" onClick={e=>toggle('flow',e.currentTarget)}><ListOrdered size={17}/>Flow</button>}{notesPanel&&<button type="button" aria-label="Studio notes" onClick={e=>toggle('notes',e.currentTarget)}><NotebookPen size={17}/>Notes</button>}</div>}
-    <section className={styles.canvas} aria-label="Teaching canvas" data-show-content={true}>
+</>} content={<>
       <div className={styles.contentLayer+' '+pro.connectedContent} data-inspector={inspectorOpen&&presentationView==='draft'&&!focusMode}>{content}{presentationView==='draft'&&!focusMode&&<aside className={pro.liveInspector} aria-label="Studio delivery settings"><div className={pro.panelHead}><strong>Teaching</strong><button type="button" aria-label={inspectorOpen?'Collapse delivery settings':'Expand delivery settings'} onClick={()=>setInspectorOpen(v=>!v)}><ChevronDown size={17}/></button></div>{inspectorOpen&&<><div className={pro.liveNow}><small>Now showing</small><strong>{programTitle}</strong><span>{editingLive?'Changes to the current slide are shared after sync.':'Edits here are private until shared.'}</span></div>{hasSharedContent&&<button type="button" onClick={onProgram}><Eye size={17}/>View shared program</button>}{hasReturn&&<button type="button" onClick={onReturnToSlide}><PanelTop size={17}/>Resume last shared slide</button>}{previewPanel&&<button type="button" onClick={e=>toggle('preview',e.currentTarget)}><Eye size={17}/>Viber view</button>}{notesPanel&&<button type="button" onClick={e=>toggle('notes',e.currentTarget)}><NotebookPen size={17}/>Presenter notes</button>}{flowPanel&&<button type="button" onClick={e=>toggle('flow',e.currentTarget)}><ListOrdered size={17}/>Session flow</button>}{onPreparedActivity&&<button type="button" disabled={busy||!online||status!=='active'} onClick={onPreparedActivity}>Start {preparedActivityLabel}</button>}{slideSettings}</>}</aside>}</div>
       {resourceOverlay}
       {activityEditor}
-    </section>
+</>} controls={<>
     <div ref={dockRef} className={styles.dockWrap} data-docked={true}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
         <div className={styles.teachingTools} role="group" aria-label="Teaching tools">
@@ -142,5 +155,5 @@ export default function VibeClassRoom({slideSettings,activityEditor,editingLive,
       </div>}
     </div>
     {dialog==='end'&&<ExecutiveDialog title="End class?" onClose={()=>{if(!busy)setDialog(null)}}><p>This ends the current live session for all participants.</p>{!online&&<p role="status">Reconnect before ending class.</p>}{error&&<p role="alert">{error}</p>}<div className={styles.confirm}><button type="button" disabled={busy} onClick={()=>setDialog(null)}>Keep teaching</button><button type="button" className={styles.end} disabled={busy||!online} onClick={()=>void onEnd().then(ended=>{if(ended)setDialog(null)})}>End class</button></div></ExecutiveDialog>}
-  </main>
+</>}/>
 }

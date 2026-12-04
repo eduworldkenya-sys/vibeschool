@@ -1073,3 +1073,10 @@
  .immersive[data-online-viber=true] .liveTop,.immersive[data-online-viber=true] .dock{padding:3px 6px}
  .immersive[data-online-viber=true] .learnerTools button{min-height:36px}
 }
+
+/* Same VibeClass frame for host and admitted participants. The participant's
+   existing content and communication panels stay within the shared canvas. */
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared]{gap:0;padding:0}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] .stage{margin:0 6px 4px}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] .dock{margin:0 6px 4px}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] :is(.lessonHistory,.followBar,.answerPanel){margin:3px 6px}
