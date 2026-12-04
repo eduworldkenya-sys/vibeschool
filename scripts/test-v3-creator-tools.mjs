@@ -128,6 +128,125 @@ test('pending or navigated popups stay tracked without sending data; close dispo
  assert.equal(t.windows.size,0)
 })
 
+test('recording lifecycle releases media on failed stop, ignores stale events, and permits a new recording',async()=>{
+ const {host,callbacks}=fakeHost(),exports=[],statuses=[]
+ const streams=[],recorders=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>{const x=stream();streams.push(x);return x}
+ host.MediaRecorder=class {
+   static isTypeSupported(){return true}
+   constructor(_stream,options){this.state='inactive';this.mimeType=options.mimeType;recorders.push(this)}
+   start(){this.state='recording'}
+   pause(){this.state='paused';this.onpause?.()}
+   resume(){this.state='recording';this.onresume?.()}
+   stop(){if(this.failStop)throw Error('stop failed');this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args),onStatus:s=>statuses.push(s)})
+ await t.startRecording('mic',true)
+ const first=recorders[0],firstTimer=t.recordTimer
+ assert.equal(t.pauseRecording(),true);assert.equal(first.state,'paused')
+ assert.equal(t.resumeRecording(),true);assert.equal(first.state,'recording')
+ first.failStop=true;t.stopRecording()
+ assert.equal(t.recording,null);assert.equal(t.recordTimer,null)
+ assert.equal(callbacks.has(firstTimer),false);assert.equal(streams[0].stopped(),1)
+ assert.match(statuses.at(-1),/could not be finalized/)
+ await t.startRecording('camera',true)
+ const second=recorders[1],secondTimer=t.recordTimer
+ first.ondataavailable({data:new Blob(['stale'])});first.onstop();first.onerror()
+ assert.equal(t.recording,second);assert.equal(t.recordTimer,secondTimer);assert.equal(callbacks.has(secondTimer),true)
+ second.ondataavailable({data:new Blob(['valid'],{type:'video/webm'})});t.stopRecording();second.onstop()
+ await Promise.resolve()
+ assert.equal(exports.length,1);assert.equal(exports[0][0].size,5);assert.equal(exports[0][2].source,'camera')
+ assert.ok(exports[0][2].durationMs>=0);assert.equal(streams[1].stopped(),1)
+ second.onstop();assert.equal(exports.length,1)
+ t.close()
+})
+test('closing creator after stop but before export suppresses private media delivery',async()=>{
+ const {host}=fakeHost(),exports=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args)})
+ await t.startRecording('mic',true)
+ const r=t.recording;r.ondataavailable({data:new Blob(['private'])});t.stopRecording();r.onstop();t.close()
+ await Promise.resolve()
+ assert.equal(exports.length,0)
+})
+
+test('private preview is transient, duration excludes paused time, and close discards preview',async()=>{
+ const {host}=fakeHost();let now=1000;host.performance={now:()=>now}
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  pause(){this.state='paused';this.onpause?.()}
+  resume(){this.state='recording';this.onresume?.()}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner'})
+ await t.startRecording('mic',true)
+ now=2000;assert.equal(t.recordingDurationMs(),1000)
+ t.pauseRecording();now=5000;assert.equal(t.recordingDurationMs(),1000)
+ t.resumeRecording();now=6500;assert.equal(t.recordingDurationMs(),2500)
+ const r=t.recording;r.ondataavailable({data:new Blob(['local'],{type:'audio/webm'})});t.stopRecording();r.onstop()
+ assert.equal(t.recordingDurationMs(),0)
+ const preview=t.getRecordingPreview()
+ assert.equal(preview.blob.size,5);assert.equal(preview.metadata.durationMs,2500)
+ assert.equal(preview.metadata.source,'mic')
+ t.discardRecordingPreview();assert.equal(t.getRecordingPreview(),null)
+ await t.startRecording('mic',true)
+ const r2=t.recording;r2.ondataavailable({data:new Blob(['private'])});t.stopRecording();r2.onstop()
+ assert.ok(t.getRecordingPreview());t.close();assert.equal(t.getRecordingPreview(),null)
+})
+
+test('discarding a private preview before deferred export prevents delivery',async()=>{
+ const {host}=fakeHost(),exports=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args)})
+ await t.startRecording('mic',true)
+ const r=t.recording;r.ondataavailable({data:new Blob(['private'])});t.stopRecording();r.onstop()
+ assert.ok(t.getRecordingPreview());t.discardRecordingPreview()
+ await Promise.resolve()
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ t.close()
+})
+test('a final recorder flush that exceeds the hard byte cap never exports a partial file',async()=>{
+ const {host,callbacks}=fakeHost(),exports=[],statuses=[],media=stream()
+ host.navigator.mediaDevices.getUserMedia=async()=>media
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args),onStatus:x=>statuses.push(x)})
+ await t.startRecording('mic',true)
+ const r=t.recording,timer=t.recordTimer
+ const oneMiB=new Blob([new Uint8Array(1024*1024)],{type:'audio/webm'})
+ const exactlyLimit=new Blob(Array(100).fill(oneMiB),{type:'audio/webm'})
+ assert.equal(exactlyLimit.size,100*1024*1024)
+ r.ondataavailable({data:exactlyLimit})
+ assert.equal(r.state,'inactive')
+ // The browser can emit a final non-empty chunk after stop was requested.
+ r.ondataavailable({data:new Blob(['overflow'],{type:'audio/webm'})});r.onstop()
+ await Promise.resolve()
+ assert.equal(t.recording,null);assert.equal(t.recordTimer,null)
+ assert.equal(callbacks.has(timer),false);assert.equal(media.stopped(),1)
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ assert.match(statuses.at(-1),/No oversized or partial file was exported/)
+ t.close()
+})
+
 
 test('Studio cues move locally while a room cue request is in flight', async () => {
   const source = readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js', import.meta.url), 'utf8')
