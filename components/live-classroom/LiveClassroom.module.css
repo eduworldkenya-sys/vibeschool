@@ -1037,3 +1037,39 @@
 .invitationCard h1{font-size:clamp(1.25rem,5vw,1.65rem)}.invitationCard h2{font-size:1rem}
 .invitationBrand{font-size:.875rem;font-weight:700;color:#0755ef}
 .invitationCard button,.invitationCard a{min-height:44px;display:flex;justify-content:center;align-items:center;text-align:center}
+
+/* V3 Viber delivery uses the same palette as the V3 host room. The scope
+   deliberately excludes original/institutional classrooms and authored content. */
+.onlineViberTheme{composes:theme from './VibeClassOnlineTheme.module.css'}
+.immersive[data-online-viber=true]{
+ background:var(--vco-background);color:var(--vco-ink);font-family:var(--vco-font);
+ --vs-accent:var(--vco-blue);--vs-surface:#fff;--vs-text:var(--vco-ink);
+ --vs-text-primary:var(--vco-ink);--vc-shell:#fff;--vc-ink:var(--vco-ink);
+ --vc-border:var(--vco-line);--vc-muted:var(--vco-muted);
+}
+.immersive[data-online-viber=true] .liveTop,
+.immersive[data-online-viber=true] .dock{background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line);border-radius:10px;padding:6px 8px}
+.immersive[data-online-viber=true] .liveTitle small{color:var(--vco-muted);flex-wrap:wrap}
+.immersive[data-online-viber=true] .stage{background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line)}
+.immersive[data-online-viber=true] .stageContent .label,
+.immersive[data-online-viber=true] .stageContent .empty{color:var(--vco-muted)}
+.immersive[data-online-viber=true] :is(.lessonHistory,.followBar,.sheet,.answerPanel){background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line);border-radius:10px}
+.immersive[data-online-viber=true] .sheet{border-radius:12px 12px 0 0;box-shadow:0 -12px 30px #102d6833}
+.immersive[data-online-viber=true] :is(.sheet,.answerPanel) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){background:#fff;color:var(--vco-ink);border-color:#b6c5dc}
+.immersive[data-online-viber=true] button:not(.danger):not(.helpBanner):not([data-raised=true]){background:#fff;color:var(--vco-ink);border-color:#c4d1e5}
+.immersive[data-online-viber=true] button:is(.primary,[aria-pressed=true]):not(.danger):not([data-raised=true]){background:var(--vco-blue);color:#fff;border-color:var(--vco-blue)}
+.immersive[data-online-viber=true] :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--vco-focus);outline-offset:2px}
+.immersive[data-online-viber=true] .handStatus{background:#fff3d6;color:#754600;border-radius:8px}
+.immersive[data-online-viber=true] .liveAlert{background:#fff1f2;color:#9f1239}
+.immersive[data-online-viber=true] .solution{border-color:var(--vco-blue)}
+.immersive[data-online-viber=true] .sticker{background:#fff;color:var(--vco-ink);border-color:var(--vco-line);box-shadow:0 4px 15px #102d6826}
+.immersive[data-online-viber=true] .stickerContent{background:var(--vco-selected);color:var(--vco-ink)}
+.immersive[data-online-viber=true] .voiceSlot{color:var(--vco-ink)}
+@media(max-width:600px) and (orientation:portrait){
+ .immersive[data-online-viber=true] .learnerTools{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .immersive[data-online-viber=true] .learnerTools button{min-height:42px;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .immersive[data-online-viber=true] .liveTop,.immersive[data-online-viber=true] .dock{padding:3px 6px}
+ .immersive[data-online-viber=true] .learnerTools button{min-height:36px}
+}
