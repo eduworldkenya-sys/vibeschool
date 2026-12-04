@@ -45,3 +45,24 @@ test('interests are optional and restricted to supported topics', () => {
   assert.deepEqual(buildSubmission(all, { ...valid, interests: ['music'] }).submission.interests, ['music'])
   assert.equal(buildSubmission(all, { ...valid, interests: ['unknown'] }).ok, false)
 })
+
+import { publishedV3Policies, findPublishedPolicy, resolvePublishedPolicies } from '../components/v3-onboarding/policy-publication.ts'
+const policyFixture=['terms','community','privacy'].map(kind=>({kind,version:'test-'+kind,effectiveDate:'2026-01-01',sections:[{heading:'Fixture',paragraphs:['Not a live policy.']}]}))
+test('review drafts and unpublished policy sets cannot be accepted',()=>{
+  assert.equal(publishedV3Policies.some(document=>document.version.includes('-review-')),false)
+  assert.throws(()=>resolvePublishedPolicies(acceptedPolicies,[]),/onboarding_policy_not_published/)
+})
+test('policy links are version-specific and match the published text',()=>{
+  const documents=resolvePublishedPolicies(acceptedPolicies,policyFixture)
+  for(const kind of ['terms','community','privacy']){
+    assert.equal(documents[kind].href,'/v3-onboarding/policies/'+kind+'/test-'+kind)
+    assert.equal(findPublishedPolicy(kind,documents[kind].version,policyFixture),policyFixture.find(p=>p.kind===kind))
+  }
+})
+test('unknown, duplicate, future, invalid, and malformed policies fail closed',()=>{
+  assert.equal(findPublishedPolicy('terms','../test-terms',policyFixture),undefined)
+  assert.equal(findPublishedPolicy('unknown','test-terms',policyFixture),undefined)
+  for(const invalid of [[],[...policyFixture,policyFixture[0]],[{...policyFixture[0],effectiveDate:'2999-01-01'},...policyFixture.slice(1)],[{...policyFixture[0],effectiveDate:'2026-02-30'},...policyFixture.slice(1)],[{...policyFixture[0],sections:[]},...policyFixture.slice(1)]]){
+    assert.throws(()=>resolvePublishedPolicies(acceptedPolicies,invalid),/onboarding_policy_not_published/)
+  }
+})

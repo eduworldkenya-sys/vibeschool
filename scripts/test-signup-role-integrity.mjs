@@ -35,7 +35,9 @@ const loadModule=(path,imports={},env={})=>{
 }
 const username=loadModule('lib/identity/username.ts')
 const formModel=loadModule('components/v3-onboarding/form-model.ts',{'../../lib/identity/username':username})
-const onboardingModule=enabled=>loadModule('lib/onlineteacherv3/onboarding.ts',{'@/lib/auth-routing':routing,'@/lib/live/v3-join-route.mjs':joinRouting},{VIBE_V3_ONBOARDING_ENABLED:String(enabled)})
+const publications=loadModule('components/v3-onboarding/policy-publication.ts')
+const fixturePublications=['terms','community','privacy'].map(kind=>({kind,version:'test-'+kind,effectiveDate:'2026-01-01',sections:[{heading:'Fixture',paragraphs:['Synthetic test policy; never published.']}]}))
+const onboardingModule=(enabled,documents=fixturePublications)=>loadModule('lib/onlineteacherv3/onboarding.ts',{'@/lib/auth-routing':routing,'@/lib/live/v3-join-route.mjs':joinRouting,'@/components/v3-onboarding/policy-publication':{resolvePublishedPolicies:versions=>publications.resolvePublishedPolicies(versions,documents)}},{VIBE_V3_ONBOARDING_ENABLED:String(enabled)})
 const {verifiedV3GoogleEmail}=onboardingModule(false)
 const validGoogle={email:' Person@Example.test ',email_confirmed_at:'2026-12-01T00:00:00Z',identities:[{provider:'google',identity_data:{email:'person@example.test',email_verified:true}}]}
 assert.equal(verifiedV3GoogleEmail(validGoogle),'person@example.test')
@@ -307,3 +309,8 @@ for(const [fixture,status] of [[{sameOrigin:false},403],[{expectedId:'other'},40
 }
 assert.equal((await reviewFixture({supportError:true})).response.status,503)
 console.log('Restricted-account recovery request and rejection fixtures passed.')
+
+// Live release configuration must match a published policy set.
+await assert.rejects(onboardingModule(true,[]).readV3Onboarding({rpc:async()=>({data:completeOnboarding,error:null})}),/onboarding_policy_not_published/)
+assert.equal((await onboardingModule(true).readV3Onboarding({rpc:async()=>({data:completeOnboarding,error:null})})).complete,true)
+console.log('Policy publication fail-closed fixtures passed.')
