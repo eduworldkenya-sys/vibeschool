@@ -1080,3 +1080,9 @@
 .immersive[data-online-viber=true][data-vibeclass-workspace=shared] .stage{margin:0 6px 4px}
 .immersive[data-online-viber=true][data-vibeclass-workspace=shared] .dock{margin:0 6px 4px}
 .immersive[data-online-viber=true][data-vibeclass-workspace=shared] :is(.lessonHistory,.followBar,.answerPanel){margin:3px 6px}
+
+/* Participant-local zoom uses the existing shared lesson surface. It does not
+   scale classroom chrome, modify saved pages, or alter host synchronization. */
+.localZoomTools{display:flex;align-items:center;gap:3px;flex:none}.localZoomTools button{min-height:32px;min-width:32px;padding:3px 6px;font-size:12px}.immersive[data-online-viber=true] .followBar{flex-wrap:wrap;justify-content:flex-start;padding:3px 6px}.immersive[data-online-viber=true] .localZoomTools{margin-left:auto}
+.immersive[data-online-viber=true] .stageContent{touch-action:pan-x pan-y;overflow:auto;overscroll-behavior:contain}
+.immersive[data-online-viber=true] .stageContent[data-v3-zoom]>*{zoom:var(--v3-view-zoom);width:var(--v3-view-width);max-width:none;min-width:0;flex-shrink:0;align-self:flex-start;box-sizing:border-box}

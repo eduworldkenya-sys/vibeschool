@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type PointerEvent, type KeyboardEventHandler } from 'react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent, type KeyboardEventHandler, type CSSProperties } from 'react'
 import Link from 'next/link'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 import { createPortal } from 'react-dom'
@@ -379,6 +379,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [selfPaced,setSelfPaced]=useState(false)
   const [followingTeacher,setFollowingTeacher]=useState(true)
   const stageScrollRef=useRef<HTMLElement|null>(null)
+  const [viewZoom,setViewZoom]=useState(1)
+  const [viewWidth,setViewWidth]=useState(0)
+  const zoomRef=useRef(1)
+  const setLocalZoom=useCallback((value:number)=>{const next=Math.max(1,Math.min(3,Math.round(value*100)/100));zoomRef.current=next;setViewZoom(next)},[])
   const pendingTeacherViewport=useRef<{roomId:string;promptId:string;ratio:number}|null>(null)
   const presenterTimer=useRef<number|null>(null)
   const presenterPending=useRef<PresenterPosition|null>(null)
@@ -404,7 +408,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     return ()=>{window.removeEventListener('online',status);window.removeEventListener('offline',status)}
   },[])
   useEffect(()=>{
-    setFollowingTeacher(true)
+    setFollowingTeacher(true);setLocalZoom(1)
     presenterPending.current=null
     if(presenterTimer.current!==null){window.clearTimeout(presenterTimer.current);presenterTimer.current=null}
     setLearnerTool(null);setWorkingByPrompt({});setQuestionDraft('');questionRequest.current=null;setNoteDraft(active.current?.ownNote??'');noteDirty.current=false;setReplyDrafts({});setPrivateTarget(null);setPrivateOpen(false);setClassChatOpen(false);setLearnerMenu(false);setWaitingRequests([]);setWaitingError('')
@@ -939,7 +943,30 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     if(launchOnly&&followingTeacher&&viewedPrompt)setReviewId(viewedPrompt.id)
     setFollowingTeacher(false)
   }
-  const followLive=()=>{setReviewId(null);setFollowingTeacher(true)}
+  const followLive=()=>{setLocalZoom(1);if(stageScrollRef.current)stageScrollRef.current.scrollLeft=0;setReviewId(null);setFollowingTeacher(true)}
+  // Magnification changes only the local viewport. No content, audio or room mutation.
+  const zoomLocally=(value:number)=>{exploreIndependently();setLocalZoom(value)}
+  useEffect(()=>{
+    if(!launchOnly||teacher||!room||room.status==='ended')return
+    const element=stageScrollRef.current;if(!element)return
+    const measure=()=>{const style=getComputedStyle(element);setViewWidth(Math.max(0,element.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)))}
+    measure();const observer=new ResizeObserver(measure);observer.observe(element)
+    return()=>observer.disconnect()
+  },[launchOnly,teacher,room?.id,room?.status])
+  useEffect(()=>{
+    if(!launchOnly||teacher||!room||room.status==='ended')return
+    const element=stageScrollRef.current;if(!element)return
+    let pinch:{distance:number;zoom:number}|null=null
+    const distance=(touches:TouchList)=>Math.hypot(touches[0].clientX-touches[1].clientX,touches[0].clientY-touches[1].clientY)
+    const start=(event:TouchEvent)=>{
+      if(event.touches.length!==2||!(event.target instanceof Element)||event.target.closest('input,textarea,select,button,a,[aria-label="Drawing surface"], [data-draggable=true]'))return
+      pinch={distance:Math.max(1,distance(event.touches)),zoom:zoomRef.current}
+    }
+    const move=(event:TouchEvent)=>{if(!pinch||event.touches.length!==2)return;if(event.cancelable)event.preventDefault();exploreIndependently();setLocalZoom(pinch.zoom*distance(event.touches)/pinch.distance)}
+    const end=()=>{pinch=null}
+    element.addEventListener('touchstart',start,{passive:true});element.addEventListener('touchmove',move,{passive:false});element.addEventListener('touchend',end);element.addEventListener('touchcancel',end)
+    return()=>{element.removeEventListener('touchstart',start);element.removeEventListener('touchmove',move);element.removeEventListener('touchend',end);element.removeEventListener('touchcancel',end)}
+  },[launchOnly,teacher,room?.id,room?.status,viewedPrompt?.id,followingTeacher,setLocalZoom])
   const workPromptId=viewedPrompt?.id??'general'
   const workDraft=workingByPrompt[workPromptId]??''
   const answerChoices=prompt&&['quiz','exercise','poll'].includes(prompt.kind)?liveAnswerChoices(prompt.body):[]
@@ -1601,12 +1628,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       pendingTeacherViewport.current=null;setEditingBoard(false);setPanel(null);setReviewId(id)
       if(stageScrollRef.current)stageScrollRef.current.scrollTop=0
       if(teacher){if(room.status==='active'&&(id??prompt?.id))queuePresenter(id??prompt!.id,0,true)}
-      else setFollowingTeacher(id===null)
+      else if(launchOnly&&id===null)followLive();else setFollowingTeacher(id===null)
     }}/>} 
     {!teacher&&typeof room.presentedSeq==='number'&&<div className={styles.followBar} role="group" aria-label="Reading position">
       <span role="status">{followingTeacher?(launchOnly?'Following live':'Following teacher'):'Browsing independently'}</span>
       <button type="button" aria-pressed={followingTeacher} onClick={()=>launchOnly?(followingTeacher?exploreIndependently():followLive()):setFollowingTeacher(value=>!value)}>
         {followingTeacher?(launchOnly?'Explore independently':'Browse freely'):(launchOnly?'Follow Live':'Jump to teacher')}</button>
+      {launchOnly&&viewedPrompt&&<div className={styles.localZoomTools} role="group" aria-label="Lesson magnification"><button type="button" aria-label="Zoom out lesson" disabled={viewZoom<=1} onClick={()=>zoomLocally(viewZoom-.25)}>−</button><button type="button" aria-label="Fit lesson to screen" onClick={()=>setLocalZoom(1)}>{Math.round(viewZoom*100)}%</button><button type="button" aria-label="Zoom in lesson" disabled={viewZoom>=3} onClick={()=>zoomLocally(viewZoom+.25)}>+</button></div>}
     </div>}
     {!teacher&&Number(room.dmUnread)>0&&!privateOpen&&<button type="button" className={styles.helpBanner} onClick={()=>{setPrivateOpen(true);setLearnerTool(null)}}><MessageSquare size={16}/> {room.dmUnread} private {room.dmUnread===1?'message':'messages'} from your teacher</button>}
     {teacher&&room.mode==='open'&&Number(room.waitingCount)>0&&<button type="button" className={styles.helpBanner} onClick={()=>setPanel('learners')}>Waiting room · {room.waitingCount} request{room.waitingCount===1?'':'s'}</button>}
@@ -1618,6 +1646,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
 
       </nav>}
       <section ref={stageScrollRef} className={styles.stageContent}
+        data-v3-zoom={launchOnly&&!teacher&&viewZoom>1&&viewWidth>0?viewZoom:undefined} style={launchOnly&&!teacher&&viewWidth>0?{'--v3-view-width':viewWidth+'px','--v3-view-zoom':viewZoom} as CSSProperties:undefined}
         data-board-edit={editingBoard&&teacher} data-workspace={rehearsalOpen?'rehearsal':panel==='slides'?'prepare':panel==='production'?'produce':'teach'}
         aria-label={editingBoard&&teacher?'Draft drawing board':'Shared lesson'}
         onScroll={event=>{
@@ -1627,7 +1656,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           queuePresenter(viewedPrompt.id,max>0?element.scrollTop/max:0)
         }}
         onWheel={exploreIndependently}
-        onTouchMove={exploreIndependently}
+        onTouchMove={event=>{if(launchOnly&&!teacher&&event.target instanceof Element&&event.target.closest('[aria-label="Drawing surface"]'))return;exploreIndependently()}}
         onKeyDown={event=>{
           if(!teacher&&['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))
             exploreIndependently()
