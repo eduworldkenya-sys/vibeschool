@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildSubmission as build, requiresClassroomOnboarding } from '../components/v3-onboarding/form-model.ts'
+import { buildSubmission as build, requiresClassroomOnboarding, usernameSuggestions } from '../components/v3-onboarding/form-model.ts'
 const policies = { terms: { version: 'test-terms', href: '/legal/terms' }, community: { version: 'test-community', href: '/legal/aup' }, privacy: { version: 'test-privacy', href: '/legal/privacy' } }
 const acceptedPolicies = { terms: 'test-terms', community: 'test-community', privacy: 'test-privacy' }
 const buildSubmission = (missing, values) => build(missing, values, policies)
@@ -24,4 +24,14 @@ test('classroom navigation uses canonical onboarding only when required', () => 
   assert.equal(requiresClassroomOnboarding(existing),false)
   assert.equal(requiresClassroomOnboarding({...existing,missing:{birthDate:true}}),true)
   assert.equal(requiresClassroomOnboarding({...existing,newAccount:true,initialComplete:false}),true)
+})
+
+test('username suggestions are valid, distinct and bounded', () => {
+  for (const name of ['John Kamau', 'Élodie Njeri', '123', 'A', '', '名字', 'a'.repeat(100)]) {
+    const candidates = usernameSuggestions(name)
+    assert.ok(candidates.length > 0)
+    assert.equal(new Set(candidates).size, candidates.length)
+    for (const candidate of candidates) assert.match(candidate, /^[a-z][a-z0-9_]{2,23}$/)
+  }
+  assert.equal(usernameSuggestions('John Kamau')[0], 'johnkamau')
 })

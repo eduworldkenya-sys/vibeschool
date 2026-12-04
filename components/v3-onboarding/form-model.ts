@@ -1,5 +1,15 @@
 import { validateUsername } from '../../lib/identity/username'
 
+// Suggestions are candidates only; the existing server availability check remains authoritative.
+export function usernameSuggestions(displayName: string): string[] {
+  const parts = displayName.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[a-z0-9]+/g) ?? []
+  const raw = parts.join('')
+  const base = /^[a-z]/.test(raw) ? raw : 'viber' + raw
+  const stem = base.length < 3 ? 'viber' + base : base
+  const variants = [stem.slice(0, 24), parts.join('_').slice(0, 24), stem.slice(0, 22) + '01', stem.slice(0, 22) + '02']
+  return [...new Set(variants.map(validateUsername).filter((candidate): candidate is string => candidate !== null))]
+}
+
 // Presentation contract only. The authenticated server determines missing fields,
 // policy versions, age eligibility, username availability and account ownership.
 export type MissingFields = { displayName: boolean; username: boolean; birthDate: boolean; policies: boolean }

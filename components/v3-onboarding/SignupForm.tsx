@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { validateUsername } from '../../lib/identity/username'
-import { buildSubmission, type FormValues, type MissingFields, type OnboardingSubmission, type PolicyDocuments } from './form-model'
+import { usernameSuggestions, buildSubmission, type FormValues, type MissingFields, type OnboardingSubmission, type PolicyDocuments } from './form-model'
 import styles from './signup.module.css'
 
 type Availability = 'idle' | 'checking' | 'available' | 'unavailable' | 'error'
@@ -17,13 +17,14 @@ type Props = {
 }
 
 export default function SignupForm({ newAccount, missing, initialDisplayName, policies, currentYear, checkUsername, submitOnboarding }: Props) {
-  const [values, setValues] = useState<FormValues>({ displayName: initialDisplayName, username: '', day: '', month: '', year: '', accepted: false })
+  const [values, setValues] = useState<FormValues>({ displayName: initialDisplayName, username: missing.username ? usernameSuggestions(initialDisplayName)[0] ?? '' : '', day: '', month: '', year: '', accepted: false })
   const [availability, setAvailability] = useState<Availability>('idle')
   const [checkedUsername, setCheckedUsername] = useState('')
   const [retry, setRetry] = useState(0)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const pending = useRef(false)
+  const suggestions = usernameSuggestions(values.displayName)
   const normalized = validateUsername(values.username)
   const effectiveAvailability = normalized === checkedUsername ? availability : normalized ? 'checking' : 'idle'
   const update = <K extends keyof FormValues>(key: K, value: FormValues[K]) => setValues(previous => ({ ...previous, [key]: value }))
@@ -65,6 +66,7 @@ export default function SignupForm({ newAccount, missing, initialDisplayName, po
         <fieldset className={styles.fields} disabled={busy}>
           {missing.displayName && <label>Display name<input autoComplete="name" maxLength={100} required value={values.displayName} onChange={e => update('displayName', e.target.value)} /></label>}
           {missing.username && <div><label>Choose your username<input autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={25} required placeholder="@username" value={values.username} onChange={e => update('username', e.target.value)} aria-describedby="username-status" /></label>
+            <div className={styles.suggestions} aria-label="Suggested usernames">{suggestions.filter(candidate => candidate !== normalized).map(candidate => <button key={candidate} type="button" className={styles.suggestion} onClick={() => update('username', candidate)}> @{candidate}</button>)}</div>
             <p id="username-status" role="status" className={effectiveAvailability === 'available' ? styles.available : styles.hint}>{effectiveAvailability === 'available' ? 'Username available' : effectiveAvailability === 'unavailable' ? 'Username unavailable' : effectiveAvailability === 'checking' ? 'Checking availability…' : effectiveAvailability === 'error' ? 'Unable to check availability.' : '3–24 letters, digits or underscores.'}</p>
             {effectiveAvailability === 'error' && <button type="button" className={styles.retry} onClick={() => setRetry(n => n + 1)}>Retry availability check</button>}
           </div>}
