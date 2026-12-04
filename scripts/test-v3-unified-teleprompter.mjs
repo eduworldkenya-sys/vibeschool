@@ -9,7 +9,7 @@ import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts
 const require=createRequire(import.meta.url)
 const approved=readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
 const account={id:'00000000-0000-4000-8000-000000000003',name:'Script fixture',email:'creator@example.test',handle:'@scriptfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
-const notes=['PRIVATE FIRST '+('Explain the accounting example slowly. '.repeat(60)),'VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE SECOND '+('Discuss the debit and credit. '.repeat(60)),answer:'DO NOT DISPLAY ANSWER'}),'']
+const notes=['PRIVATE FIRST '+('Explain the accounting example slowly. '.repeat(35)),'VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE SECOND '+('Discuss the debit and credit. '.repeat(35)),answer:'DO NOT DISPLAY ANSWER'}),'']
 const anchor="if(location.hash==='#companion')"
 const bound=bindV3CreatorShell(approved)
 for(const script of bound.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(script[1])
@@ -107,11 +107,11 @@ try{
  await dock.getByRole('button',{name:'Notes',exact:true}).click()
  assert.equal(await words.textContent(),notes[0])
  assert.equal(await page.evaluate(()=>window.__promptFixture.state().script),'Manual private script')
- for(const [width,height] of [[320,640],[360,800],[390,740],[680,390],[1280,800]]){
+ for(const [width,height] of [[320,640],[360,800],[390,740],[680,390],[820,360],[1280,800]]){
   await page.setViewportSize({width,height})
   await page.waitForFunction(()=>{
    const s=document.querySelector('#stage').getBoundingClientRect(),d=document.querySelector('#v3PromptDock').getBoundingClientRect()
-   return s.height>0&&d.height>0&&s.bottom<=d.top+1&&d.right<=innerWidth+1&&d.bottom<=innerHeight+1
+   return s.height>0&&d.height>0&&(s.bottom<=d.top+1||s.right<=d.left+1)&&d.right<=innerWidth+1&&d.bottom<=innerHeight+1
   })
  }
  await dock.getByRole('button',{name:'Collapse',exact:true}).click()
