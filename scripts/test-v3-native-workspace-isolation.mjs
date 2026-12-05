@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, realpathSync, lstatSync } from 'node:fs'
+import { existsSync, realpathSync, lstatSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -150,6 +150,71 @@ async function runtime() {
     console.log('PASS: isolated local two-account native workspace vertical slice; NOT physical audio, full content sync, archive or production acceptance')
   } finally {try {await browser?.close()} finally {server.kill('SIGTERM')}}
 }
+
+async function nativeBindingSelfTest(){
+ const {stripTypeScriptTypes}=await import('node:module')
+ const room='00000000-0000-4000-8000-000000000001'
+ const account='00000000-0000-4000-8000-000000000002'
+ const device='00000000-0000-4000-8000-000000000003'
+ const person='00000000-0000-4000-8000-000000000004'
+ const {isRoomId}=await import('../lib/live/v3-join-route.mjs')
+ const source=readFileSync('app/onlineteacherv3/join/JoinPanel.tsx','utf8')
+ const begin=source.indexOf('export async function advanceNativeAdmission')
+ const finish=source.indexOf('\nfunction nativeError',begin)
+ assert.ok(begin>=0&&finish>begin,'Native admission function missing')
+ const ts=source.slice(begin,finish).replace('export async function','async function')
+ const advance=new Function('isRoomId',stripTypeScriptTypes(ts)+'\nreturn advanceNativeAdmission')(isRoomId)
+ let count=0
+ async function run(phases,expected,opts={}){
+  const calls=[]
+  const ctrl=new AbortController()
+  if(opts.cancelBefore)ctrl.abort()
+  const command=async(action,fields)=>{
+   assert.deepEqual(fields,action==='join'?{roomId:room,presenceDeviceId:device}:{roomId:room})
+   const phase=phases[calls.length]
+   calls.push(action)
+   if(opts.cancelAfterStatus&&action==='wait_status')ctrl.abort()
+   return {identity:{personId:person,username:'viber_a'},data:{roomId:room,phase,role:'viber',status:'active',version:1,...opts.data}}
+  }
+  const input={roomId:room,expectedId:account,presenceDeviceId:device,command,signal:ctrl.signal,requestAllowed:opts.requestAllowed??true,personId:opts.personId}
+  if(expected.error)await assert.rejects(advance(input),expected.error)
+  else{
+   const result=await advance(input)
+   assert.equal(result.phase,expected.phase)
+   if(result.phase==='registered'){
+    assert.equal(result.registration.roomId,room)
+    assert.equal(result.registration.expectedId,account)
+    assert.equal(result.registration.presenceDeviceId,device)
+    assert.deepEqual(result.registration.identity,{personId:person,username:'viber_a'})
+   }
+  }
+  assert.deepEqual(calls,expected.calls);count++
+ }
+ await run(['not_requested','pending'],{phase:'pending',calls:['wait_status','wait_request']})
+ await run(['pending'],{phase:'pending',calls:['wait_status']})
+ await run(['admitted','registered'],{phase:'registered',calls:['wait_status','join']})
+ await run(['denied'],{phase:'denied',calls:['wait_status']})
+ await run(['not_requested'],{phase:'not_requested',calls:['wait_status']},{requestAllowed:false})
+ await run(['admitted'],{error:/INVALID_RESPONSE/,calls:['wait_status']},{data:{roomId:account}})
+ await run(['admitted','registered'],{error:/INVALID_JOIN_RESPONSE/,calls:['wait_status','join']},{data:{role:'teacher'}})
+ await run(['admitted','registered'],{error:/INVALID_JOIN_RESPONSE/,calls:['wait_status','join']},{data:{status:'ended'}})
+ await run(['admitted'],{error:/IDENTITY_CHANGED/,calls:['wait_status']},{personId:account})
+ await run(['admitted'],{error:{name:'AbortError'},calls:[]},{cancelBefore:true})
+ await run(['admitted'],{error:{name:'AbortError'},calls:['wait_status']},{cancelAfterStatus:true})
+ const shell=readFileSync('lib/onlineteacherv3/workspace-shell-binding.js','utf8')
+ const a=shell.indexOf('function v3NativeWorkspaceMatches'),b=shell.indexOf('const v3NativeWorkspaceStyle',a)
+ assert.ok(a>=0&&b>a,'Native workspace matcher missing')
+ const matches=new Function('isRoomId',shell.slice(a,b)+'\nreturn v3NativeWorkspaceMatches')(isRoomId)
+ const origin='https://vibeschool.co.ke'
+ const marker={dataset:{v3RoomId:room},isConnected:true}
+ const frame=(url,node)=>({contentWindow:{location:{href:url}},contentDocument:{querySelector:()=>node}})
+ const url=origin+'/vibeclass/join?room='+room
+ for(const [href,node,want] of [[url,marker,true],[url,null,false],[url,{...marker,hidden:true},false],[url,{...marker,dataset:{v3RoomId:account}},false],[url+'&room='+account,marker,false],[url.replace('vibeschool.co.ke','evil.invalid'),marker,false],[url.replace('vibeclass','onlineteacherv1'),marker,false],[url.replace('vibeclass','onlineteacherv3'),marker,true]]){
+  assert.equal(matches(frame(href,node),origin),want);count++
+ }
+ console.log('PASS: '+count+' extracted actual admission and frame predicate cases; not browser/runtime acceptance')
+}
+
 if(process.argv.includes('--runtime')) await runtime()
-else if(process.argv.includes('--self-test')) selfTest()
+else if(process.argv.includes('--self-test')) {selfTest();await nativeBindingSelfTest()}
 else throw Error('Specify --self-test or --runtime; never run against production')
