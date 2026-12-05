@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import {useEffect,useState,type FormEvent} from 'react'
-import {classroomJoinHref,parseClassroomInvitation} from '@/lib/live/v3-join-route.mjs'
+import {useEffect,useState,type FormEvent,type ReactNode} from 'react'
+import {classroomJoinHref,parseClassroomInvitation,isRoomId} from '@/lib/live/v3-join-route.mjs'
 import {feedUrl,liveRows,LIVE_REFRESH_MS} from './live-feed.mjs'
 import styles from './join.module.css'
 import panelStyles from '../classroom-panel/panel.module.css'
@@ -112,4 +112,119 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
    {!embedded&&<p className={styles.hint}>Google sign-in · One VibeSchool account · Teacher-controlled admission</p>}
   </section>
  </main>
+}
+
+/** Native entry is composed by the authorized shared workspace owner, not by
+ * the old discovery route. No route switches to this path until its actual
+ * workspace renderer and server-verified account binding are available. */
+type NativeIdentity={personId:string;username:string|null}
+type NativeReply={data:Record<string,unknown>;identity:NativeIdentity}
+type NativeCommand=(action:'wait_status'|'wait_request'|'join',fields:Record<string,unknown>)=>Promise<NativeReply>
+type NativeRegistration={expectedId:string;roomId:string;presenceDeviceId:string;identity:NativeIdentity;session:Record<string,unknown>}
+type NativeAdmissionInput={roomId:string;expectedId:string;presenceDeviceId:string;command:NativeCommand;signal:AbortSignal;requestAllowed:boolean;personId?:string}
+
+// Exported for the isolation gate; no client-selected role or identity sent.
+export async function advanceNativeAdmission(input:NativeAdmissionInput){
+ const {roomId,expectedId,presenceDeviceId,command,signal,requestAllowed}=input
+ if(!isRoomId(roomId)||!isRoomId(expectedId)||!isRoomId(presenceDeviceId))throw Error('INVALID_IDENTIFIER')
+ let personId=input.personId
+ const read=async(action:'wait_status'|'wait_request'|'join')=>{
+  signal.throwIfAborted()
+  const reply=await command(action,action==='join'?{roomId,presenceDeviceId}:{roomId})
+  signal.throwIfAborted()
+  const {data,identity}=reply
+  if(!data||data.roomId!==roomId||!identity||!isRoomId(identity.personId)||
+     (identity.username!==null&&(typeof identity.username!=='string'||!/^[a-z][a-z0-9_]{2,23}$/.test(identity.username))))throw Error('INVALID_RESPONSE')
+  if(personId&&personId!==identity.personId)throw Error('IDENTITY_CHANGED')
+  personId=identity.personId
+  return reply
+ }
+ let waiting=await read('wait_status')
+ if(waiting.data.phase==='not_requested'&&requestAllowed)waiting=await read('wait_request')
+ const phase=waiting.data.phase
+ if(phase==='pending'||phase==='denied'||phase==='not_requested')return {phase,identity:waiting.identity} as const
+ if(phase!=='admitted')throw Error('INVALID_RESPONSE')
+ const joined=await read('join')
+ const s=joined.data
+ if(s.phase!=='registered'||s.role!=='viber'||!['active','paused'].includes(String(s.status))||
+    typeof s.version!=='number'||!Number.isSafeInteger(s.version)||s.version<0)throw Error('INVALID_JOIN_RESPONSE')
+ return {phase:'registered',registration:{expectedId,roomId,presenceDeviceId,identity:joined.identity,session:s}} as const
+}
+
+function nativeError(code:string){
+ switch(code){
+  case 'SIGN_IN_REQUIRED':return 'Sign in again to continue.'
+  case 'ACCOUNT_CHANGED':case 'IDENTITY_CHANGED':return 'Your account changed. Refresh before entering.'
+  case 'ADMISSION_DENIED':case 'ACCESS_DENIED':return 'Admission was declined or is unavailable for this account.'
+  case 'ROOM_ENDED':return 'This classroom has ended.'
+  case 'FEATURE_DISABLED':return 'Live classroom is unavailable.'
+  default:return 'Classroom connection could not be confirmed. Retry to check your admission.'
+ }
+}
+function nativeDevice(expectedId:string,roomId:string){
+ const key='v3:native-device:'+expectedId+':'+roomId
+ const old=sessionStorage.getItem(key)
+ if(isRoomId(old))return old
+ const id=crypto.randomUUID()
+ sessionStorage.setItem(key,id)
+ return id
+}
+type NativeAdmissionProps={room:string;expectedId:string;renderWorkspace:(registered:NativeRegistration)=>ReactNode}
+export function NativeClassroomAdmission(props:NativeAdmissionProps){
+ return <NativeAdmissionInner key={props.expectedId+':'+props.room.toLowerCase()} {...props}/>
+}
+function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionProps){
+ const roomId=room.toLowerCase()
+ const [intent,setIntent]=useState(0)
+ const [phase,setPhase]=useState<'idle'|'checking'|'pending'|'denied'|'error'|'ended'>('idle')
+ const [message,setMessage]=useState('')
+ const [registration,setRegistration]=useState<NativeRegistration|null>(null)
+ useEffect(()=>{
+  if(!intent)return
+  const controller=new AbortController()
+  let timer:ReturnType<typeof setTimeout>|undefined
+  let requestAllowed=true,personId:string|undefined
+  const signal=controller.signal
+  const command:NativeCommand=async(action,fields)=>{
+   const response=await fetch('/api/onlineteacherv3/classroom',{
+    method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),
+    headers:{'Content-Type':'application/json'},body:JSON.stringify({action,expectedId,...fields})
+   })
+   const result=await response.json()
+   if(!response.ok||result?.ok!==true)throw Error(typeof result?.code==='string'?result.code:'TEMPORARILY_UNAVAILABLE')
+   return result
+  }
+  const tick=async()=>{
+   if(signal.aborted)return
+   setPhase('checking')
+   try{
+    const next=await advanceNativeAdmission({roomId,expectedId,presenceDeviceId:nativeDevice(expectedId,roomId),command,signal,requestAllowed,personId})
+    if(signal.aborted)return
+    requestAllowed=false
+    if(next.phase==='registered'){setRegistration(next.registration);return}
+    personId=next.identity.personId
+    if(next.phase==='pending'){
+     setPhase('pending')
+     timer=setTimeout(()=>void tick(),2000)
+    }else if(next.phase==='denied'){setPhase('denied')}
+    else{setMessage('Admission is no longer pending. Request again if you want to join.');setPhase('error')}
+   }catch(error){
+    if(signal.aborted)return
+    const code=error instanceof Error?error.message:'TEMPORARILY_UNAVAILABLE'
+    setMessage(nativeError(code))
+    setPhase(code==='ROOM_ENDED'?'ended':code==='ADMISSION_DENIED'||code==='ACCESS_DENIED'?'denied':'error')
+   }
+  }
+  void tick()
+  return()=>{controller.abort();if(timer!==undefined)clearTimeout(timer)}
+ },[intent,roomId,expectedId])
+ if(registration)return <>{renderWorkspace(registration)}</>
+ const terminal=phase==='denied'||phase==='ended'
+ return <section className={styles.card} aria-labelledby="native-admission-title">
+  <h1 id="native-admission-title">Join VibeClass</h1>
+  <p role={phase==='error'||terminal?'alert':'status'}>{phase==='idle'?'Request admission to enter this classroom.':phase==='checking'?'Checking admission…':phase==='pending'?'Waiting for teacher approval. You will enter automatically when admitted.':phase==='denied'?(message||'Admission was declined.'):message}</p>
+  {(phase==='idle'||phase==='error')&&<button type="button" className={styles.primary} data-v3-action="request-admission" onClick={()=>{setMessage('');setPhase('checking');setIntent(n=>n+1)}}>{phase==='error'?'Retry admission':'Request admission'}</button>}
+  {phase==='pending'&&<button type="button" className={styles.link} onClick={()=>{setIntent(0);setPhase('idle')}}>Cancel waiting</button>}
+  {terminal&&<Link href="/onlineteacherv3">Back to VibeSchool</Link>}
+ </section>
 }
