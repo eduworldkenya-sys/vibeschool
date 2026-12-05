@@ -411,8 +411,16 @@ try{
  const hosted=await fixture.rpc(fixture.teacher,'start',null,null,{host:true,mode:'open',title:'Native workspace fixture'},null)
  const entered=await open('outsider',390,844,'?native=1&room='+hosted.id)
  const v=entered.page
- const nativeActions=[]
- v.on('request',req=>{if(new URL(req.url()).pathname==='/api/onlineteacherv3/classroom'&&req.method()==='POST')nativeActions.push(req.postDataJSON())})
+ const nativeActions=[],directObservations=[]
+ v.on('request',req=>{
+   if(req.method()!=='POST')return
+   const path=new URL(req.url()).pathname
+   if(path==='/api/onlineteacherv3/classroom')nativeActions.push(req.postDataJSON())
+   if(path==='/rpc'){
+     const body=req.postDataJSON()
+     if(body?.name==='vibe_live_command'&&body.params?.p_action==='get'&&body.params?.p_payload?.observePresence===true)directObservations.push(body.params)
+   }
+ })
  try{
    await v.bringToFront()
    await v.locator('[data-v3-action="request-admission"]').click()
@@ -427,6 +435,11 @@ try{
    assert.equal(await button(v,'End class').count(),0)
    const joins=nativeActions.filter(x=>x.action==='join')
    assert.equal(joins.length,1,'Entry must register exactly once, then mount the existing renderer')
+   await v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='get'&&res.request().postDataJSON()?.observePresence===true&&res.ok())
+   const observed=nativeActions.filter(x=>x.action==='get'&&x.observePresence===true)
+   assert.ok(observed.length>0,'Mounted visible Viber refresh must observe native presence')
+   assert.ok(observed.every(x=>x.roomId===hosted.id&&x.presenceDeviceId===joins[0].presenceDeviceId),'Presence uses exactly the registered device')
+   assert.equal(directObservations.length,0,'Canonical private reads must not duplicate native heartbeat')
    const current=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
    await see(v,'Native synchronized presentation')
@@ -439,6 +452,8 @@ try{
    await see(v,'Native synchronized presentation')
    const recovered=nativeActions.filter(x=>x.action==='join')
    assert.equal(recovered.length,2);assert.equal(recovered[1].presenceDeviceId,recovered[0].presenceDeviceId)
+   assert.ok(nativeActions.filter(x=>x.observePresence===true).every(x=>x.action==='get'&&x.presenceDeviceId===recovered[0].presenceDeviceId))
+   assert.equal(directObservations.length,0,'Recovery retains one native presence authority')
    assert.equal((await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)).participants.length,1)
    const latest=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    await fixture.rpc(fixture.teacher,'end',hosted.id,latest.version,{host:true},null)
