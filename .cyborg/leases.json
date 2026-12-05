@@ -1361,7 +1361,6 @@
       "app/api/onlineteacherv3/onboarding",
       "app/auth/callback/route.ts",
       "app/onlineteacherv3/account.ts",
-      "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding",
       "components/v3-onboarding",
       "docs/legal/v3-onboarding-policy-review.md",
@@ -1373,7 +1372,46 @@
       "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
     ],
     "acquiredAt": "2026-12-03T20:59:48.006Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-05T09:57:41.681Z",
+        "previousPaths": [
+          ".github/workflows/v3-onboarding.yml",
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/api/onlineteacherv3/onboarding",
+          "app/auth/callback/route.ts",
+          "app/onlineteacherv3/account.ts",
+          "app/onlineteacherv3/join/page.tsx",
+          "app/v3-onboarding",
+          "components/v3-onboarding",
+          "docs/legal/v3-onboarding-policy-review.md",
+          "lib/onlineteacherv3/onboarding.ts",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-onboarding-browser.mjs",
+          "scripts/test-v3-onboarding-db.mjs",
+          "scripts/test-v3-onboarding-form.mjs",
+          "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-onboarding.yml",
+          "app/api/onlineteacherv3/account/route.ts",
+          "app/api/onlineteacherv3/onboarding",
+          "app/auth/callback/route.ts",
+          "app/onlineteacherv3/account.ts",
+          "app/v3-onboarding",
+          "components/v3-onboarding",
+          "docs/legal/v3-onboarding-policy-review.md",
+          "lib/onlineteacherv3/onboarding.ts",
+          "scripts/test-signup-role-integrity.mjs",
+          "scripts/test-v3-onboarding-browser.mjs",
+          "scripts/test-v3-onboarding-db.mjs",
+          "scripts/test-v3-onboarding-form.mjs",
+          "supabase/migrations/20261203173028_v3_canonical_onboarding.sql"
+        ],
+        "previousRevision": "a0e6956c64915e323d9bb5659997831600c1cff16e4609ec9038537a0153d537"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261203210057-167b81",
@@ -2140,6 +2178,7 @@
     "missionId": "CYBORG-20261204102452-376b8c",
     "runId": "f5143feb-cfb8-41d6-8b24-65f695e9776e",
     "paths": [
+      "app/onlineteacherv3/join/page.tsx",
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
