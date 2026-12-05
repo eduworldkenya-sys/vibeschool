@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import LiveClassroom from '@/components/live-classroom/LiveClassroom'
+import { NativeInvitedClassroom } from '@/components/live-classroom/LiveClassroom'
+import { readV3Account } from '@/app/onlineteacherv3/account'
 import { identityClient } from '@/lib/identity/server'
 import { resolveRoomQuery } from '@/lib/live/v3-join-route.mjs'
 import JoinPanel from './JoinPanel'
@@ -56,7 +57,12 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
   if(age.data!=='eligible')return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
   const invitation=await client.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:room,p_version:null,p_payload:{host:false}})
   if(invitation.error||!invitation.data)return <JoinPanel room={room} signedIn initialError={classroomAdmissionError(invitation.error).message}/>
-  // The canonical classroom RPC, not a URL or a browser role, controls admission.
-  // Existing school learner sessions remain valid; no learner role is assigned here.
-  return <LiveClassroom classId={null} teacher={false} back="/onlineteacherv3" launchOnly />
+  // Preserve all existing server-side eligibility and room checks. The same
+  // canonical account used by the native API must be resolved on this server.
+  let account
+  try { account=await readV3Account(client) } catch { return <JoinPanel room={room} signedIn initialError="Could not verify your VibeSchool account. Refresh to try again."/> }
+  if(!account||account.id!==user.id)return <JoinPanel room={room} signedIn initialError="Your VibeSchool account could not be confirmed. Sign in again."/>
+  // Only serializable, verified identity and room props cross this boundary.
+  // Native admission controls registration before the shared renderer mounts.
+  return <NativeInvitedClassroom room={room} expectedId={account.id}/>
 }
