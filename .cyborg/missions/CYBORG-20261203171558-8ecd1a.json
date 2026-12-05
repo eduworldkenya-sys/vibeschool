@@ -45,7 +45,6 @@
       "app/api/onlineteacherv3/onboarding",
       "app/auth/callback/route.ts",
       "app/onlineteacherv3/account.ts",
-      "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding",
       "components/v3-onboarding",
       "docs/legal/v3-onboarding-policy-review.md",
@@ -449,7 +448,7 @@
   "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-03T20:59:48.011Z",
+  "updatedAt": "2026-12-05T09:57:41.691Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -458,7 +457,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "e8b009848c86cf42ea1d0dd2f9d917f68b2222db96168ad80869f93f27433898",
+  "lastJournalHash": "41c864a92b739c5f3894e5fa420e10e30850e55adb38066d0273318c8e5407fe",
   "blocker": {
     "type": "BLOCKED_OWNER",
     "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",

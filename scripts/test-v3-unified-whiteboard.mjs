@@ -66,13 +66,13 @@ const start=source.indexOf('presentCurrent=async function(){')
 const end=source.indexOf('\nfunction v3CloseRefresh()',start)
 const tail=source.indexOf('// A board remains private until the teacher explicitly publishes it.')
 assert.ok(start>=0&&end>start&&tail>end)
-function shell(model=null){
- let current=model?modelAuthority(model):authority(),draft=model||first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0
+function shell(model=null,plainSlide=null){
+ let current=model?modelAuthority(model):authority(),draft=model||first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0,publishReply='full'
  const calls=[],toasts=[],outputs=[],button={textContent:'',setAttribute(){},title:'',innerHTML:''}
  const timers=new Map()
  const context=vm.createContext({
   session:{roomId,paused:false,version:4,boards:new Set(),slides:new Set()},
-  surface:model?'slides':'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
+  surface:model||plainSlide?'slides':'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
   program:null,P:{hidden:true},idx:0,deck:{slides:[{id:'page-1',title:'Private board',notes:'PRIVATE NOTES'}]},
   v3PresentBusy:false,v3CuePrompt:null,creatorContent:null,structuredClone,crypto,
   isRoomId:v=>typeof v==='string'&&v.length===36,
@@ -80,7 +80,7 @@ function shell(model=null){
   v3CanvasKey:()=>context.surface+':'+context.deck.slides[context.idx].id,
   cur:()=>context.deck.slides[context.idx],
   pubSlide:s=>({id:s.id,title:s.title}),plain:x=>x,
-  creatorSnapshot:()=>({kind:model?'slide':'board',body:draft}),
+  creatorSnapshot:()=>plainSlide??({kind:model?'slide':'board',body:draft}),
   v3TrackVersion:r=>{context.session.version=r.version},
   syncOutput:()=>outputs.push(context.program?.v3CanvasSnapshot?.body),
   v3LiveCall:async(action,payload)=>{
@@ -88,7 +88,10 @@ function shell(model=null){
    if(action==='get'){if(failGet)throw Error('offline');return structuredClone(current)}
    if(action==='publish_board'||action==='publish_slide'){
     if(!allowPublish)throw Error('denied')
-    current=model?modelAuthority(payload.slide.body,{version:current.version+1}):authority(payload.board,{version:current.version+1})
+    current=plainSlide?modelAuthority(encodeSlide(payload.slide,payload.number,payload.total),{version:current.version+1}):model?modelAuthority(payload.slide.body,{version:current.version+1}):authority(payload.board,{version:current.version+1})
+    if(publishReply==='lost')throw Error('lost response')
+    if(publishReply==='incomplete')return {version:current.version}
+    if(publishReply==='wrong')current={...current,prompt:{...current.prompt,body:'wrong body'}}
     return structuredClone(current)
    }
    if(action==='board_update'||action==='slide_update'){
@@ -110,7 +113,7 @@ function shell(model=null){
   setDraft(value){draft=value;vm.runInContext('v3CanvasStore({})',context)},
   state(){return vm.runInContext('v3BoardLink',context)},
   setAuthority(value){current=value},
-  failNext(){failNext=true},failGet(value){failGet=value},
+  failNext(){failNext=true},failGet(value){failGet=value},publishReply(value){publishReply=value},
   delay(promise){nextDelay=promise},
   publish(){return vm.runInContext('presentCurrent()',context)},
   flush(){return vm.runInContext('clearTimeout(v3BoardTimer);v3BoardTimer=0;v3BoardFlush()',context)}
@@ -236,4 +239,69 @@ test('shared accounting model stays editable; rapid slider changes update the sa
  await s.flush()
  assert.equal(s.state(),null)
  assert.equal(s.calls.length,2)
+})
+
+// Normal slide, lost transport response and wrong authority are separate paths.
+const plainSnapshot={kind:'plain-slide',title:'Lesson A',body:'Public content',theme:'paper',layout:'wide',font:'normal',number:1,total:1}
+test('ordinary slide is acknowledged before program and pointer are bound',async()=>{
+ const s=shell(null,plainSnapshot)
+ await s.publish()
+ assert.deepEqual(s.calls.map(c=>c.action),['publish_slide'])
+ assert.equal(s.context.program.kind,'slide')
+ assert.equal(s.context.view,'program')
+ assert.equal(s.context.v3CuePrompt,promptId)
+})
+test('incomplete or lost publish acknowledgement reads authority without republishing',async()=>{
+ for(const mode of ['incomplete','lost']){
+  const s=shell(null,plainSnapshot);s.publishReply(mode)
+  await s.publish()
+  assert.deepEqual(s.calls.map(c=>c.action),['publish_slide','get'])
+  assert.equal(s.context.program.kind,'slide')
+  assert.equal(s.context.v3CuePrompt,promptId)
+ }
+})
+test('wrong public slide never changes local program or binds pointer',async()=>{
+ const s=shell(null,plainSnapshot);s.publishReply('wrong')
+ await s.publish()
+ assert.deepEqual(s.calls.map(c=>c.action),['publish_slide','get'])
+ assert.equal(s.context.program,null)
+ assert.equal(s.context.v3CuePrompt,null)
+ assert.match(s.toasts.at(-1),/not acknowledged/)
+})
+
+ 
+test('native teacher lifecycle uses one confirmed room, retries read not start, and preserves Studio content',async()=>{
+ const account='00000000-0000-4000-8000-000000000099'
+ const native={roomId,mode:'open',role:'teacher',phase:'hosting',status:'active',version:4}
+ const raw={id:roomId,mode:'open',teacher:true,status:'active',version:4,discoveryVisibility:'public'}
+ const calls=[];let unavailable=true,terminated=false
+ const ctx=vm.createContext({window:{__v3Account:{id:account}},user:{id:account},isRoomId:value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value),
+  fetch:async(url,options)=>{
+   const b=JSON.parse(options.body);calls.push([url,b.action]);assert.equal(b.expectedId,account)
+   let data,ok=true
+   if(url.endsWith('/classroom')){
+    if(b.action==='start')data=native
+    else if(b.action==='wait_list')data={roomId,requests:[]}
+    else if(b.action==='wait_decide')data={roomId,decided:true}
+    else if(b.action==='end'){terminated=true;data={...native,phase:'ended',status:'ended',version:5}}
+    else data=native
+   }else if(b.action==='get'&&unavailable){ok=false;unavailable=false}
+   else if(b.action==='get')data=terminated?{...raw,status:'ended',version:5,archive:{sessionId:roomId,joinedCount:1}}:raw
+   else data={version:5}
+   return {ok,json:async()=>({ok,data,identity:{personId:account}})}
+  }})
+ const from=source.indexOf('let v3PendingNativeStart=null'),to=source.indexOf('function v3TrackVersion',from)
+ assert.ok(from>=0&&to>from);vm.runInContext(source.slice(from,to),ctx)
+ const run=(action,payload)=>vm.runInContext('v3LiveCall('+JSON.stringify(action)+','+JSON.stringify(payload)+')',ctx)
+ await assert.rejects(run('start',{title:'Class',discoveryVisibility:'public'}))
+ await assert.rejects(run('start',{title:'Other',discoveryVisibility:'public'}))
+ const room=await run('start',{title:'Class',discoveryVisibility:'public'})
+ assert.equal(room.id,roomId);assert.deepEqual(calls.map(x=>x[1]),['start','get','get'])
+ await run('wait_list',{roomId});await run('wait_decide',{roomId,studentId:otherPrompt,admit:true})
+ await run('publish_slide',{roomId});const ended=await run('end',{roomId,version:4})
+ assert.equal(ended.status,'ended');assert.equal(ended.archive.sessionId,roomId);assert.equal(ended.archive.joinedCount,1)
+ assert.deepEqual(calls.slice(-2).map(x=>x[1]),['end','get'])
+ assert.equal(calls.filter(x=>x[1]==='end').length,1)
+ assert.equal(calls.find(x=>x[1]==='publish_slide')[0],'/api/onlineteacherv3/studio')
+ assert.equal(calls.filter(x=>x[0].endsWith('/classroom')&&x[1]==='start').length,1)
 })
