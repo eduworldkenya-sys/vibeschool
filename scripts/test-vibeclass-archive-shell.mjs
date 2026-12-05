@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import {createRequire} from 'node:module'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
 import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio-commands.ts'
+import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 const {chromium}=createRequire(import.meta.url)('/tmp/archive-browser/node_modules/playwright')
 const {db,rpc,teacher,solo,id}=await createLiveFixture({learning:true,publicStudio:true})
@@ -50,19 +51,37 @@ try{
  }
  const studyTransport=(action,assignment,payload)=>study(teacher,action,assignment,payload)
  let roomId
- const calls=[]
+ const calls=[],nativeCalls=[]
  server=createServer(async(req,res)=>{
    if(req.url==='/onlineteacherv3'){
      res.setHeader('Content-Type','text/html; charset=utf-8')
      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
      return res.end(html)
    }
+   if(req.url==='/api/onlineteacherv3/classroom'&&req.method==='POST'){
+     let raw='';for await(const chunk of req)raw+=chunk
+     const body=JSON.parse(raw);nativeCalls.push(body.action)
+     const origin='http://127.0.0.1:'+server.address().port
+     const nativeInvoke=async(action,room,version,payload)=>{
+       try{return await rpc(teacher,action,room,version,payload,null)}
+       catch(error){throw classroomRpcError(error)}
+     }
+     const response=await handleClassroomRequest(new Request(origin+req.url,{method:'POST',headers:{origin:req.headers.origin||'','content-type':req.headers['content-type']||''},body:raw}),origin,true,async()=>({accountId:teacher,personId:teacher,username:'teacherfixture',invoke:nativeInvoke}))
+     const result=await response.json()
+     if(result.ok&&body.action==='start'){
+       roomId=result.data.roomId
+       const actual=await runStudioCommand({action:'get',roomId},invoke)
+       assert.equal(actual.discoveryVisibility,body.discoveryVisibility,'Canonical owner read must acknowledge requested visibility')
+     }
+     res.statusCode=response.status
+     res.setHeader('Content-Type','application/json');return res.end(JSON.stringify(result))
+   }
    if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
      try{
        let raw='';for await(const chunk of req)raw+=chunk
        const body=JSON.parse(raw);assert.equal(body.expectedId,teacher);calls.push(body.action)
        const data=await runStudioCommand(body,invoke,studyTransport)
-       if(body.action==='start'){assert.equal(data.discoveryVisibility,body.discoveryVisibility,'Go Live response must acknowledge the requested visibility');roomId=data.id}
+       assert.ok(!['start','end','wait_list','wait_decide'].includes(body.action),'Host lifecycle must not fall back to Studio transport')
        res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,data}))
      }catch(e){console.error('Fixture request rejected:',e.message);res.statusCode=e.status||400;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:false,message:e.message}))}
    }
@@ -130,7 +149,9 @@ try{
  await fresh.locator('#summaryScreen').getByText('Legacy archive',{exact:false}).first().waitFor()
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Teaching start\s+Not recorded/)
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Duration\s+Not recorded/)
- assert.ok(calls.includes('end')&&calls.includes('archive_list')&&calls.includes('archive_get'))
+ assert.equal(nativeCalls.filter(action=>action==='start').length,1,'Exactly one native classroom start')
+ assert.equal(nativeCalls.filter(action=>action==='end').length,1,'Exactly one native classroom end')
+ assert.ok(calls.includes('archive_list')&&calls.includes('archive_get'))
  assert.deepEqual(errors,[])
  await second.close();await ctx.close()
  console.log('Approved V3 browser archive: canonical end, real roster and delivery, private reflection, open follow-up assignment/revocation, mobile cross-context history and historical unknown passed')
