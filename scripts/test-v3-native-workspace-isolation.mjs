@@ -174,7 +174,7 @@ async function nativeBindingSelfTest(){
    const phase=phases[calls.length]
    calls.push(action)
    if(opts.cancelAfterStatus&&action==='wait_status')ctrl.abort()
-   return {identity:{personId:person,username:'viber_a'},data:{roomId:room,phase,role:'viber',status:'active',version:1,...opts.data}}
+   return {identity:{personId:person,username:'viber_a'},data:{roomId:room,phase,role:'viber',status:'active',version:1,mode:'open',prompt:null,history:[],presentedPromptId:null,presentedSeq:0,presentedScrollRatio:0,presentationBlank:false,presentationCue:null,...opts.data}}
   }
   const input={roomId:room,expectedId:account,presenceDeviceId:device,command,signal:ctrl.signal,requestAllowed:opts.requestAllowed??true,personId:opts.personId}
   if(expected.error)await assert.rejects(advance(input),expected.error)
@@ -341,6 +341,30 @@ async function nativeContractTest(){
  assert.equal(result.phase,'registered');assert.equal(result.registration.identity.personId,viberPerson)
  assert.equal(result.registration.presenceDeviceId,device);assert.equal(result.registration.session.role,'viber')
  assert.equal(joined,1);assert.deepEqual(calls.slice(before).map(c=>c.action),['wait_status','wait_status','join']);checks++
+
+ const select=new Function('isRoomId',stripTypeScriptTypes(source.slice(begin,end).replace('export async function','async function'))+'\nreturn selectNativeWorkspaceSnapshot')(isRoomId)
+ const initial=result.registration.session
+ assert.equal(initial.mode,'open');assert.equal(initial.prompt,null);assert.equal(initial.presentedSeq,0)
+ const promptId=id(8)
+ const publicPrompt={id:promptId,kind:'quiz',body:'Question',revealed:false,answerKey:null}
+ const shown={...initial,version:2,presentedSeq:1,prompt:publicPrompt,presentedPromptId:promptId,history:[{...publicPrompt,position:1,createdAt:'2026-12-05T08:00:00Z'}]}
+ assert.equal(select(initial,shown,room,'viber'),shown)
+ assert.equal(select(shown,initial,room,'viber'),shown)
+ assert.equal(select(shown,{...shown,version:3,presentedSeq:0},room,'viber'),shown)
+ assert.throws(()=>select(shown,{...shown,roomId:id(9)},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ assert.throws(()=>select(shown,{...shown,role:'teacher'},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ assert.throws(()=>select(shown,{...shown,prompt:{...publicPrompt,answerKey:'private'}},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ assert.throws(()=>select(shown,{...shown,presentedPromptId:id(9)},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ const cue={promptId,mode:'pointer',x:250,y:750,remainingMs:1500}
+ assert.equal(select(shown,{...shown,presentationCue:cue},room,'viber').presentationCue,cue)
+ assert.throws(()=>select(shown,{...shown,presentationCue:{...cue,promptId:id(9)}},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ assert.throws(()=>select(shown,{...shown,presentationBlank:true,presentationCue:cue},room,'viber'),/INVALID_WORKSPACE_SNAPSHOT/)
+ const closed={...shown,version:4,status:'ended',phase:'ended'}
+ assert.equal(select(shown,closed,room,'viber'),closed)
+ assert.equal(select(closed,{...shown,version:5,presentedSeq:2},room,'viber'),closed)
+ const hosted={...shown,role:'teacher',phase:'hosting',prompt:{...publicPrompt,answerKey:'private'}}
+ assert.equal(select(null,hosted,room,'teacher'),hosted)
+ checks+=13
  const host=await ok(true,'get',{roomId:room,presenceDeviceId:id(7)})
  assert.equal(host.data.participants[0].name,'viber_a')
  assert.equal(host.data.participants[0].studentId,viberPerson);checks++
