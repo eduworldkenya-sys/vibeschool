@@ -236,6 +236,46 @@ async function nativeBindingSelfTest(){
  console.log('PASS: '+count+' extracted actual admission and frame lifecycle cases; not browser/runtime acceptance')
 }
 
+
+async function layoutTest(){
+ // Local browser fixture using the approved shell's CSS and real binding CSS;
+ // no account, backend, microphone or teaching acceptance is implied.
+ const approved=readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')
+ const creator=readFileSync('lib/onlineteacherv3/creator-shell-binding.js','utf8')
+ const workspace=readFileSync('lib/onlineteacherv3/workspace-shell-binding.js','utf8')
+ const css=approved.match(/<style>([\s\S]*?)<\/style>/)?.[1]
+ const bindingCss=(source,anchor)=>{
+  const start=source.indexOf(anchor)
+  assert.ok(start>=0,'Missing binding stylesheet: '+anchor)
+  const from=start+anchor.length,end=source.indexOf(String.fromCharCode(96),from)
+  assert.ok(end>from)
+  return source.slice(from,end)
+ }
+ assert.ok(css,'Approved stylesheet missing')
+ const popup=bindingCss(creator,'v3PopupStyle.textContent='+String.fromCharCode(96))
+ const expanded=bindingCss(workspace,'const v3NativeWorkspaceStyle='+String.fromCharCode(96))
+ const {chromium}=await import('playwright')
+ const browser=await chromium.launch({headless:true})
+ try{
+  const page=await browser.newPage()
+  for(const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844},{width:844,height:390}]){
+   await page.setViewportSize(viewport)
+   await page.setContent('<style>'+css+popup+expanded+'</style><div class="overlay" id="overlay"><section class="dialog" id="dialog"><header class="dialoghead"><h2 id="modalTitle">Join Class</h2><button>Close</button></header><div class="dialogbody" id="modalBody"><iframe id="v3JoinPanel" data-room-view="true" data-v3-expanded="true" title="Classroom"></iframe></div><footer class="dialogfoot" id="modalFoot"></footer></section></div>')
+   for(const selector of ['#dialog','#v3JoinPanel']){
+    const rect=await page.locator(selector).boundingBox()
+    assert.ok(rect&&rect.x>=-1&&rect.y>=-1&&rect.width>0&&rect.height>0&&rect.x+rect.width<=viewport.width+1&&rect.y+rect.height<=viewport.height+1,selector+' clipped at '+JSON.stringify(viewport)+': '+JSON.stringify(rect))
+   }
+   const dialog=await page.locator('#dialog').boundingBox()
+   assert.ok(Math.abs(dialog.width-viewport.width)<=1&&Math.abs(dialog.height-viewport.height)<=1,'Expanded dialog must fill viewport')
+   await page.locator('#v3JoinPanel').evaluate(node=>{delete node.dataset.v3Expanded})
+   const compact=await page.locator('#dialog').boundingBox()
+   assert.ok(compact&&compact.width<viewport.width&&compact.height<viewport.height,'Discovery should remain compact')
+  }
+  console.log('PASS: four viewport expanded/compact browser geometry checks; fixture only')
+ }finally{await browser.close()}
+}
+
 if(process.argv.includes('--runtime')) await runtime()
+else if(process.argv.includes('--layout-test')) await layoutTest()
 else if(process.argv.includes('--self-test')) {selfTest();await nativeBindingSelfTest()}
-else throw Error('Specify --self-test or --runtime; never run against production')
+else throw Error('Specify --self-test, --layout-test or --runtime; never run against production')
