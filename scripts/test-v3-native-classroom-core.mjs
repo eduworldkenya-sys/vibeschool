@@ -47,6 +47,35 @@ test('get derives role and terminal phase from server; does not leak provider ex
     assert.equal(result.role,teacher?'teacher':'viber');assert.equal(result.phase,'ended');assert.equal(result.capabilities.end,false);assert.equal('privateNotes' in result,false)
   }
 })
+test('registered snapshot allowlists prompt/history, reveal and cue fields for each role',async()=>{
+  const prompt={id:student,kind:'quiz',body:'Question',answerKey:'secret',revealed:false,privateNotes:'never'}
+  const cue={promptId:student,mode:'pointer',x:200,y:500,remainingMs:2500,private:'never'}
+  const row=state({prompt,history:[{...prompt,position:1,createdAt:'now'}],presentedPromptId:student,presentedSeq:8,presentedScrollRatio:.5,presentationCue:cue,ownNote:'private'})
+  for(const teacher of [true,false]){
+    const f=fixture([{...row,teacher}]);const x=await f.run('get',{roomId:room,presenceDeviceId:device})
+    assert.equal(x.mode,'open');assert.equal(x.presentedSeq,8);assert.equal(x.presentedScrollRatio,.5)
+    assert.deepEqual(x.prompt,{id:student,kind:'quiz',body:'Question',answerKey:teacher?'secret':null,revealed:false})
+    assert.equal(x.history[0].answerKey,teacher?'secret':null);assert.equal('privateNotes' in x.history[0],false)
+    assert.deepEqual(x.presentationCue,{promptId:student,mode:'pointer',x:200,y:500,remainingMs:2500})
+    assert.equal('ownNote' in x,false)
+  }
+  const revealed={...prompt,revealed:true}
+  const f=fixture([{...row,prompt:revealed,history:[{...revealed,position:1,createdAt:'now'}]}])
+  assert.equal((await f.run('get',{roomId:room,presenceDeviceId:device})).prompt.answerKey,'secret')
+})
+test('malformed snapshot fails closed; stale, blank, paused and ended cues clear',async()=>{
+  const prompt={id:student,kind:'teach',body:'Page',answerKey:null,revealed:false}
+  const cue={promptId:student,mode:'spotlight',x:200,y:500,remainingMs:1000}
+  for(const patch of [{presentationBlank:true},{status:'paused'},{status:'ended'},{presentationCue:{...cue,promptId:room}},{presentationCue:{...cue,remainingMs:0}}]){
+    const f=fixture([state({prompt,presentationCue:cue,...patch})])
+    assert.equal((await f.run('get',{roomId:room,presenceDeviceId:device})).presentationCue,null)
+  }
+  for(const patch of [{prompt:{...prompt,kind:'private'}},{presentedSeq:-1},{presentedScrollRatio:2},{presentedPromptId:room},{history:[{...prompt,position:0,createdAt:'now'}]}]){
+    const f=fixture([state({prompt,...patch})]);await reject(f.run('get',{roomId:room,presenceDeviceId:device}),'INVALID_RESPONSE')
+  }
+  const wait=fixture([{status:'pending',prompt,history:[prompt]}])
+  assert.deepEqual(await wait.run('wait_status',{roomId:room}),{roomId:room,phase:'pending'})
+})
 test('Viber cannot admit, acknowledge, list waiting or end',async()=>{
   for(const [action,fields] of [['wait_decide',{studentId:student,admit:true}],['ack',{studentId:student}],['wait_list',{}],['end',{version:3}]]){
     const f=fixture([state()]);await reject(f.run(action,{roomId:room,...fields}),'ACCESS_DENIED');assert.equal(f.calls.length,1)
@@ -136,6 +165,7 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01'),($3,'active',null,date '2018-01-01')",[viber,denied,minor])
   await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
   await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
+  for(const name of ['20261130140000_live_presentation_cue.sql','20261130140100_live_presentation_cue_blank.sql'])await db.exec(migration(name))
   await installUniversalViberFixture(db,[{account:viber,identity:viberPerson},{account:denied,identity:deniedPerson},{account:minor,identity:minorPerson,verified:false},{account:parent,identity:hostPerson},{account:otherTeacher,identity:otherPerson}],parent)
   const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
   const start=globalSql.indexOf('create table if not exists public.global_public_profiles'),end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
@@ -219,6 +249,29 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.equal((await ok(viber,'get',deviceScope)).data.needsHelp,false)
   await ok(viber,'help',deviceScope)
   assert.equal((await ok(viber,'lower',deviceScope)).data.needsHelp,false)
+  // Teaching writes remain with the canonical RPC; native get/join reads only.
+  const hostSnapshot=(await ok(parent,'get',deviceScope)).data
+  const published=await rpc(parent,'publish',roomId,hostSnapshot.version,{host:true,kind:'quiz',body:'Canonical question',answerKey:'private-key'},null)
+  const promptId=published.prompt.id
+  const read=(await ok(viber,'get',deviceScope)).data
+  assert.equal(read.prompt.id,promptId);assert.equal(read.prompt.body,'Canonical question');assert.equal(read.prompt.answerKey,null)
+  assert.equal(read.history.find(x=>x.id===promptId).answerKey,null)
+  assert.equal((await ok(parent,'get',deviceScope)).data.prompt.answerKey,'private-key')
+  assert.equal('prompt' in (await ok(denied,'wait_status',scope)).data,false)
+  await rpc(parent,'presentation_cue',roomId,null,{host:true,promptId,mode:'pointer',x:100,y:200},null)
+  assert.equal((await ok(viber,'get',deviceScope)).data.presentationCue.promptId,promptId)
+  await rpc(parent,'presentation_blank',roomId,published.version,{host:true,promptId,blank:true},null)
+  const blank=(await ok(viber,'get',deviceScope)).data
+  assert.equal(blank.presentationBlank,true);assert.equal(blank.presentationCue,null)
+  const rejoin=(await ok(viber,'join',deviceScope)).data
+  assert.equal(rejoin.prompt.id,promptId);assert.equal(rejoin.presentationBlank,true)
+  await rpc(parent,'presentation_blank',roomId,blank.version,{host:true,promptId,blank:false},null)
+  const unblank=(await ok(viber,'get',deviceScope)).data
+  assert.equal(unblank.presentationBlank,false)
+  await rpc(parent,'reveal',roomId,unblank.version,{host:true},null)
+  const revealed=(await ok(viber,'get',deviceScope)).data
+  assert.equal(revealed.prompt.answerKey,'private-key');assert.equal(revealed.history.find(x=>x.id===promptId).answerKey,'private-key')
+
   assert.equal((await ok(viber,'leave',deviceScope)).data.phase,'left')
   const departed=(await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0]
   assert.ok(departed.presence_departed_at)

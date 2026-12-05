@@ -37,9 +37,50 @@ function checkedRoom(value:unknown,roomId:string|null,teacher?:boolean) {
 function active(row:Fields) {
   if(row.status==='ended')throw new ClassroomError('ROOM_ENDED',409)
 }
+// Allowlist only the already-authorized public snapshot from the canonical RPC.
+// A Viber never receives an unrevealed answer key, even if a provider regresses.
+function publicPrompt(value:unknown,teacher:boolean) {
+  const p=object(value,true)
+  if(typeof p.id!=='string'||!uuidPattern.test(p.id)||typeof p.kind!=='string'||
+    !['teach','quiz','exercise','poll','clock','board'].includes(p.kind)||
+    typeof p.body!=='string'||typeof p.revealed!=='boolean'||
+    (p.answerKey!==null&&typeof p.answerKey!=='string'))throw new ClassroomError('INVALID_RESPONSE',503)
+  return {id:p.id,kind:p.kind,body:p.body,revealed:p.revealed,answerKey:teacher||p.revealed?p.answerKey:null}
+}
+function presentation(row:Fields,teacher:boolean) {
+  const prompt=row.prompt==null?null:publicPrompt(row.prompt,teacher)
+  const rawHistory=row.history??[]
+  if(!Array.isArray(rawHistory))throw new ClassroomError('INVALID_RESPONSE',503)
+  const history=rawHistory.map(value=>{
+    const item=object(value,true)
+    if(typeof item.position!=='number'||!Number.isSafeInteger(item.position)||item.position<1||
+      typeof item.createdAt!=='string')throw new ClassroomError('INVALID_RESPONSE',503)
+    return {...publicPrompt(item,teacher),position:item.position,createdAt:item.createdAt}
+  })
+  const presentedPromptId=row.presentedPromptId??prompt?.id??null
+  const presentedSeq=row.presentedSeq??0, presentedScrollRatio=row.presentedScrollRatio??0
+  if((presentedPromptId!==null&&(typeof presentedPromptId!=='string'||!uuidPattern.test(presentedPromptId)||
+      (presentedPromptId!==prompt?.id&&!history.some(p=>p.id===presentedPromptId))))||
+    typeof presentedSeq!=='number'||!Number.isSafeInteger(presentedSeq)||presentedSeq<0||
+    typeof presentedScrollRatio!=='number'||!Number.isFinite(presentedScrollRatio)||presentedScrollRatio<0||presentedScrollRatio>1||
+    (row.presentationBlank!==undefined&&typeof row.presentationBlank!=='boolean'))throw new ClassroomError('INVALID_RESPONSE',503)
+  const presentationBlank=row.status==='active'&&prompt!==null&&row.presentationBlank===true
+  let presentationCue=null
+  if(row.status==='active'&&!presentationBlank&&prompt&&row.presentationCue!=null){
+    const c=object(row.presentationCue,true)
+    if(c.promptId===prompt.id&&(c.mode==='pointer'||c.mode==='spotlight')&&
+      typeof c.x==='number'&&Number.isInteger(c.x)&&c.x>=0&&c.x<=1000&&
+      typeof c.y==='number'&&Number.isInteger(c.y)&&c.y>=0&&c.y<=1000&&
+      typeof c.remainingMs==='number'&&Number.isFinite(c.remainingMs)&&c.remainingMs>0&&c.remainingMs<=3000){
+      presentationCue={promptId:c.promptId,mode:c.mode,x:c.x,y:c.y,remainingMs:c.remainingMs}
+    }
+  }
+  return {mode:'open',prompt,history,presentedPromptId,presentedSeq,presentedScrollRatio,presentationBlank,presentationCue}
+}
 function session(row:Fields) {
   const ended=row.status==='ended',teacher=row.teacher===true
   const result={roomId:row.id,title:row.title,version:row.version,status:row.status,role:teacher?'teacher':'viber',
+    ...presentation(row,teacher),
     phase:ended?'ended':teacher?'hosting':'registered',
     capabilities:{admit:!ended&&teacher,end:!ended&&teacher,ack:!ended&&teacher,raiseHand:!ended&&!teacher,leave:!ended&&!teacher}}
   if(!teacher)return {...result,needsHelp:!ended&&row.needsHelp===true,handAckAt:typeof row.handAckAt==='string'?row.handAckAt:null}
