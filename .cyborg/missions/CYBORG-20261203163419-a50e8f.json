@@ -44,7 +44,6 @@
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
       "scripts/live-classroom-test-fixture.mjs",
-      "scripts/test-live-admission-error.mjs",
       "scripts/test-live-universal-viber.mjs",
       "scripts/test-v3-universal-viber-db.mjs",
       "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
@@ -378,7 +377,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T16:34:19.259Z",
-  "updatedAt": "2026-12-03T20:59:47.849Z",
+  "updatedAt": "2026-12-05T18:39:26.613Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203163419-a50e8f.ndjson",
   "activation": {
     "runtime": false,
@@ -387,5 +386,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "799c5d3fb72f262a0bc18c8ba07c35c2e9fb1c8199beb9eb285defe463773eca"
+  "lastJournalHash": "6c10a3bf5f1ac48164368f5bf6e170a3a23a0846d504711f73da92415142acf0"
 }

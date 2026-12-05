@@ -30,7 +30,6 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "app/onlineteacherv3/join/page.tsx",
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
@@ -379,7 +378,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T10:24:52.246Z",
-  "updatedAt": "2026-12-05T09:57:41.737Z",
+  "updatedAt": "2026-12-05T18:12:25.148Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204102452-376b8c.ndjson",
   "activation": {
     "runtime": false,
@@ -388,5 +387,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0aafe51133863d4f1025230e4ff3da1a115173dcb187ec9807c4cebb035bf4d1"
+  "lastJournalHash": "415198ef94060d199db7dfd13015ca41761426c0f059242f1ed3473989a31e97"
 }

@@ -40,12 +40,12 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      ".github/workflows/v3-onboarding.yml",
       "app/api/onlineteacherv3/account/route.ts",
       "app/api/onlineteacherv3/onboarding",
       "app/auth/callback/route.ts",
       "app/onlineteacherv3/account.ts",
-      "app/v3-onboarding",
+      "app/v3-onboarding/OnboardingClient.tsx",
+      "app/v3-onboarding/policies",
       "components/v3-onboarding",
       "docs/legal/v3-onboarding-policy-review.md",
       "lib/onlineteacherv3/onboarding.ts",
@@ -448,7 +448,7 @@
   "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:15:58.646Z",
-  "updatedAt": "2026-12-05T09:57:41.691Z",
+  "updatedAt": "2026-12-05T18:12:25.093Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171558-8ecd1a.ndjson",
   "activation": {
     "runtime": false,
@@ -457,7 +457,7 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "41c864a92b739c5f3894e5fa420e10e30850e55adb38066d0273318c8e5407fe",
+  "lastJournalHash": "adcadf78dd31288384a952a6e2ba6220772e306e437d0fd11559293cde8a64ef",
   "blocker": {
     "type": "BLOCKED_OWNER",
     "reason": "Policy drafts require owner and legal review before release. New-account host and participant gates verified in disposable DB; full direct raw-RPC audit and mandatory CI outstanding, full repo typecheck OOM, real Google accounts not available. No production changes.",
