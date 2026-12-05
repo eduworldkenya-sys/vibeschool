@@ -491,7 +491,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       }
       const request=async(command:'get'|'help'|'lower'|'leave')=>{
         try{
-          return await requestNativeClassroom({expectedId:registered.expectedId,personId:registered.identity.personId,action:command,fields,signal})
+          const observe=command==='get'&&payload.observePresence===true&&mounted.current&&document.visibilityState==='visible'&&navigator.onLine
+          return await requestNativeClassroom({expectedId:registered.expectedId,personId:registered.identity.personId,action:command,fields:observe?{...fields,observePresence:true}:fields,signal})
         }catch(e){
           if(e instanceof Error&&['ACCOUNT_CHANGED','IDENTITY_CHANGED','SIGN_IN_REQUIRED','ACCESS_DENIED','ADMISSION_DENIED'].includes(e.message))throw Error('LIVE_ACCESS_REVOKED')
           throw e
@@ -506,10 +507,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         if(next.status==='ended')return next
         // The public native snapshot intentionally omits private self state.
         // Keep the canonical self-scoped read for notes, submitted answers and
-        // chat flags. Only this read observes presence; reuse the registered
-        // device, never issue another join, and never merge mismatched versions.
+        // chat flags. Presence is observed only by the native mounted-visible
+        // refresh above. This canonical private read is strictly read-only.
         await ensureAccount()
-        const {data:privateRoom,error:privateFailure}=await supabase.rpc('vibe_live_command',{p_action:'get',p_class_id:null,p_session_id:registered.roomId,p_version:null,p_payload:{host:false,observePresence:true,presenceDeviceId:registered.presenceDeviceId}})
+        const {data:privateRoom,error:privateFailure}=await supabase.rpc('vibe_live_command',{p_action:'get',p_class_id:null,p_session_id:registered.roomId,p_version:null,p_payload:{host:false,presenceDeviceId:registered.presenceDeviceId}})
         await ensureAccount()
         if(privateFailure)throw Error(privateFailure.code==='42501'?'LIVE_ACCESS_REVOKED':privateFailure.message||'Could not sync the classroom.')
         const own=privateRoom as Room|null
