@@ -65,7 +65,7 @@ function presentation(row:Fields,teacher:boolean) {
     typeof presentedScrollRatio!=='number'||!Number.isFinite(presentedScrollRatio)||presentedScrollRatio<0||presentedScrollRatio>1||
     (row.presentationBlank!==undefined&&typeof row.presentationBlank!=='boolean'))throw new ClassroomError('INVALID_RESPONSE',503)
   const presentationBlank=row.status==='active'&&prompt!==null&&row.presentationBlank===true
-  let presentationCue=null
+  let presentationCue:{promptId:string;mode:'pointer'|'spotlight';x:number;y:number;remainingMs:number}|null=null
   if(row.status==='active'&&!presentationBlank&&prompt&&row.presentationCue!=null){
     const c=object(row.presentationCue,true)
     if(c.promptId===prompt.id&&(c.mode==='pointer'||c.mode==='spotlight')&&
