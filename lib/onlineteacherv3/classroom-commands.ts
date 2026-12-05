@@ -20,7 +20,7 @@ function version(value:unknown):number {
 }
 const inputFields:Readonly<Record<string,readonly string[]>>=Object.freeze({
   start:['title','discoveryVisibility'],wait_request:['roomId'],wait_status:['roomId'],
-  join:['roomId','presenceDeviceId'],get:['roomId','presenceDeviceId'],
+  join:['roomId','presenceDeviceId'],get:['roomId','presenceDeviceId','observePresence'],
   wait_list:['roomId'],wait_decide:['roomId','studentId','admit'],
   help:['roomId','presenceDeviceId'],lower:['roomId','presenceDeviceId'],
   ack:['roomId','studentId'],leave:['roomId','presenceDeviceId'],end:['roomId','version'],
@@ -149,9 +149,17 @@ export async function runClassroomCommand(raw:unknown,accountId:string,invoke:Cl
   // Validate all client fields before touching the RPC.
   const target=fields.includes('studentId')?uuid(b.studentId):null
   if(action==='wait_decide'&&typeof b.admit!=='boolean')throw new ClassroomError('INVALID_REQUEST')
+  if(action==='get'&&b.observePresence!==undefined&&typeof b.observePresence!=='boolean')throw new ClassroomError('INVALID_REQUEST')
   const requestedVersion=action==='end'?version(b.version):null
   const row=checkedRoom(await invoke('get',room,null,payload),room,action==='get'?undefined:teacherAction)
-  if(action==='get')return session(row)
+  if(action==='get'){
+    // Read-only by default. Only explicit observation in an authorized open Viber
+    // session reaches the existing attendance RPC; never manufacture a join.
+    if(b.observePresence===true&&row.teacher===false&&row.status!=='ended'){
+      return session(checkedRoom(await invoke('get',room,null,{...payload,observePresence:true}),room,false))
+    }
+    return session(row)
+  }
   if(action==='end'&&row.status==='ended')return session(row)
   active(row)
   if(action==='wait_list'){
