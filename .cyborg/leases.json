@@ -2106,5 +2106,43 @@
     ],
     "acquiredAt": "2026-12-04T13:04:33.641Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205063734-2e6508",
+    "runId": "da5ca3bc-d8e4-4902-8203-497e5f625f05",
+    "paths": [
+      ".github/workflows/agent-governance.yml",
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-mission-compiler.mjs",
+      "scripts/cyborg-prompt-entry-test.mjs",
+      "scripts/cyborg-prompt-entry.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs",
+      "scripts/cyborg-supervisor-test.mjs",
+      "scripts/cyborg-supervisor.mjs"
+    ],
+    "acquiredAt": "2026-12-05T06:37:34.679Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205063734-a670dc",
+    "runId": "1277e55e-e15e-41fa-be7c-6dbf8096a227",
+    "paths": [
+      "app/api/onlineteacherv3/classroom/route.ts",
+      "docs/engineering/v3-native-classroom-core.md",
+      "lib/onlineteacherv3/classroom-commands.ts",
+      "scripts/test-v3-native-classroom-core.mjs"
+    ],
+    "acquiredAt": "2026-12-05T06:37:34.944Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205063735-7ac058",
+    "runId": "4960ca17-d1d2-4471-a638-06f3b884887a",
+    "paths": [
+      "scripts/test-v3-native-workspace-isolation.mjs"
+    ],
+    "acquiredAt": "2026-12-05T06:37:35.176Z",
+    "releasedAt": null
   }
 ]

@@ -1,8 +1,27 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
-import {runPullRequestRelease} from './cyborg-release.mjs'
+import {runPullRequestRelease, runReleaseShadow, runReleaseQueue} from './cyborg-release.mjs'
 if(process.argv[2]==='--pull-request') {
   process.exitCode=runPullRequestRelease(process.argv.slice(3))?0:2
+} else if (['--shadow-queue','--authorized-queue'].includes(process.argv[2])) {
+  const args=process.argv.slice(3)
+  const authorizeMerge=process.argv[2]==='--authorized-queue'
+  const routineBatch=authorizeMerge&&args[0]==='--routine-batch'
+  if(routineBatch)args.shift()
+  let assurance
+  if(!authorizeMerge&&args[0]==='--assurance-file'){
+    args.shift()
+    const file=args.shift()
+    if(!file)throw new Error('Supply an assessor envelope file')
+    assurance=JSON.parse(fs.readFileSync(file,'utf8'))
+  }
+  const result=await runReleaseQueue(args.map(chain=>chain.split(':')),{authorizeMerge,routineBatch,assurance})
+  console.log(JSON.stringify(result,null,2))
+  process.exitCode=result.state==='CONFIRMED'?0:2
+} else if (process.argv[2]==='--shadow-sequence') {
+  const result=await runReleaseShadow(process.argv.slice(3))
+  console.log(JSON.stringify(result,null,2))
+  process.exitCode=result.state==='CONFIRMED'?0:2
 } else {
   const statePath=process.env.CYBORG_STATE_PATH||'.cyborg/engine-state.json'
   const outPath=process.env.CYBORG_CERT_PATH||'.cyborg/certification.json'
