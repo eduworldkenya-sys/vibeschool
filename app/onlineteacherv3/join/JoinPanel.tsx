@@ -194,6 +194,43 @@ function selectNativeWorkspaceSnapshot(current:Record<string,unknown>|null,next:
  return next
 }
 
+
+/** Shared transport, not another room store or connection engine.
+ * The renderer supplies its already-registered identity and device in fields;
+ * it owns serial commands, refresh order, media lifecycle and snapshot state.
+ */
+async function requestNativeClassroom(input:{
+ expectedId:string;action:'start'|'wait_status'|'wait_request'|'join'|'get'|'wait_list'|'wait_decide'|'help'|'lower'|'ack'|'leave'|'end';
+ fields:Record<string,unknown>;signal:AbortSignal;personId?:string;
+ transport?:typeof fetch
+}):Promise<NativeReply>{
+ const {expectedId,action,fields,signal,personId,transport=fetch}=input
+ if(!isRoomId(expectedId)||(personId!==undefined&&!isRoomId(personId)))throw Error('INVALID_IDENTIFIER')
+ signal.throwIfAborted()
+ const controller=new AbortController()
+ const abort=()=>controller.abort()
+ signal.addEventListener('abort',abort,{once:true})
+ const timer=setTimeout(abort,10000)
+ try{
+  const response=await transport('/api/onlineteacherv3/classroom',{
+   method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,
+   headers:{'Content-Type':'application/json'},body:JSON.stringify({...fields,action,expectedId})
+  })
+  const result=await response.json()
+  signal.throwIfAborted()
+  controller.signal.throwIfAborted()
+  if(!response.ok||result?.ok!==true)throw Error(typeof result?.code==='string'?result.code:'TEMPORARILY_UNAVAILABLE')
+  const identity=result.identity
+  if(!result.data||typeof result.data!=='object'||Array.isArray(result.data)||!identity||!isRoomId(identity.personId)||
+     (identity.username!==null&&(typeof identity.username!=='string'||!/^[a-z][a-z0-9_]{2,23}$/.test(identity.username))))throw Error('INVALID_RESPONSE')
+  if(personId&&personId!==identity.personId)throw Error('IDENTITY_CHANGED')
+  return {data:result.data,identity:{personId:identity.personId,username:identity.username}}
+ }finally{
+  clearTimeout(timer)
+  signal.removeEventListener('abort',abort)
+ }
+}
+
 function nativeError(code:string){
  switch(code){
   case 'SIGN_IN_REQUIRED':return 'Sign in again to continue.'
@@ -204,7 +241,7 @@ function nativeError(code:string){
   default:return 'Classroom connection could not be confirmed. Retry to check your admission.'
  }
 }
-export { selectNativeWorkspaceSnapshot }
+export { selectNativeWorkspaceSnapshot, requestNativeClassroom }
 
 function nativeDevice(expectedId:string,roomId:string){
  const key='v3:native-device:'+expectedId+':'+roomId
@@ -230,15 +267,7 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
   let timer:ReturnType<typeof setTimeout>|undefined
   let requestAllowed=true,personId:string|undefined
   const signal=controller.signal
-  const command:NativeCommand=async(action,fields)=>{
-   const response=await fetch('/api/onlineteacherv3/classroom',{
-    method:'POST',credentials:'same-origin',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)]),
-    headers:{'Content-Type':'application/json'},body:JSON.stringify({action,expectedId,...fields})
-   })
-   const result=await response.json()
-   if(!response.ok||result?.ok!==true)throw Error(typeof result?.code==='string'?result.code:'TEMPORARILY_UNAVAILABLE')
-   return result
-  }
+  const command:NativeCommand=(action,fields)=>requestNativeClassroom({expectedId,action,fields,signal,personId})
   const tick=async()=>{
    if(signal.aborted)return
    setPhase('checking')
