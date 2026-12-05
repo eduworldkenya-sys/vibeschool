@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type KeyboardEventHandler, type CSSProperties } from 'react'
 import Link from 'next/link'
-import {NativeClassroomAdmission,requestNativeClassroom,selectNativeWorkspaceSnapshot,type NativeRegistration} from '@/app/onlineteacherv3/join/JoinPanel'
+import {NativeClassroomAdmission,requestNativeClassroom,selectNativeWorkspaceSnapshot,clearNativeClassroomResume,type NativeRegistration} from '@/app/onlineteacherv3/join/JoinPanel'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 import { createPortal } from 'react-dom'
 import { Search, ChevronDown, Settings, Link2, Pause, Play, Maximize, Minimize, Users, PanelTop, Pencil, HelpCircle, ClipboardList, BarChart3, MoreHorizontal, X, Video, Move, GripHorizontal, Hand, MessageSquare, NotebookPen, History, Wifi, WifiOff, BookOpen } from 'lucide-react'
@@ -437,10 +437,11 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     removeDraft(draftKey.current);draftKey.current=null;setDraftBinding(null);setBeforeLibrary(false);preparedDeck.current=null;preparedRoomId.current=null;setPreparedTitle('');setConflictDraft(null)
     pendingPublish.current=null;composerDrafts.current={}
     nativeAbort.current?.abort()
+    if(nativeRegistration)clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId)
     roomUrl(null);active.current=null;setRoom(null);setRooms([]);setReviewId(null)
     setSharedWaiting(null);setInvitationChecked(false);setInvitationRevoked(true)
     setError('Classroom access is no longer available.')
-  },[])
+  },[nativeRegistration])
   useEffect(()=>{
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
       if(event==='SIGNED_OUT'||(nativeRegistration&&session?.user?.id!==nativeRegistration.expectedId)){generation.current++;lock.current=false;mutating.current=false;setBusy(false);setLoading(false);revoke()}
@@ -559,7 +560,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     setRoom(next)
     setLastSync(Date.now())
     roomUrl(next.id)
-    if(next.status==='ended') setError('')
+    if(next.status==='ended'){if(nativeRegistration)clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);setError('')}
   },[teacher,nativeRegistration])
   const refresh=useCallback(async():Promise<boolean|null>=>{
     if(lock.current||!mounted.current||document.visibilityState==='hidden'||!navigator.onLine) return null
@@ -976,7 +977,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       const stamp=++generation.current;mutating.current=true;lock.current=true;setBusy(true)
       void call('leave',nativeRegistration.roomId).then(value=>{
         if((value as {phase?:string})?.phase!=='left')throw Error('Could not confirm leaving.')
-        if(mounted.current&&generation.current===stamp){nativeAbort.current?.abort();active.current=null;setRoom(null);roomUrl(null);window.location.assign(back)}
+        if(mounted.current&&generation.current===stamp){clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);nativeAbort.current?.abort();active.current=null;setRoom(null);roomUrl(null);window.location.assign(back)}
       }).catch(e=>{if(mounted.current&&generation.current===stamp){if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')revoke();else setError('Could not leave the classroom. Retry.')}}).finally(()=>{if(mounted.current&&generation.current===stamp){mutating.current=false;lock.current=false;setBusy(false)}})
       return
     }
