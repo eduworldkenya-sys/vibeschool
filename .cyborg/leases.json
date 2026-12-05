@@ -1418,6 +1418,7 @@
     "runId": "616629cd-3bc4-4985-8cc1-72664e1e928d",
     "paths": [
       "app/onlineteacherv3/classroom-panel",
+      "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-live-invite.mjs"
     ],
     "acquiredAt": "2026-12-03T21:00:57.634Z",

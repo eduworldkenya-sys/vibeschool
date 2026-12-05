@@ -29,12 +29,14 @@
       "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-live-invite.mjs",
       "lib/auth-routing.ts",
-      "lib/live/mesh-turn.test.mjs"
+      "lib/live/mesh-turn.test.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       "app/onlineteacherv3/classroom-panel",
+      "scripts/test-v3-join-route.mjs",
       "scripts/test-v3-live-invite.mjs"
     ]
   },
@@ -373,7 +375,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T21:00:57.482Z",
-  "updatedAt": "2026-12-05T07:13:59.764Z",
+  "updatedAt": "2026-12-05T10:53:52.658Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203210057-167b81.ndjson",
   "activation": {
     "runtime": false,
@@ -382,5 +384,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a8cd04e5c991cb0c5c280363904000a06f26c0d41643c8f12e86104381b4ba3d"
+  "lastJournalHash": "5ed2730c9249b1650323d87fef8447220525d23ff518e9f19383731a11a96f68"
 }

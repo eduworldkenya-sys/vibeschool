@@ -3,6 +3,7 @@ import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 
 // Same committed SQL and React classroom as the pilot. Test-only identity
 // transport is restricted to loopback; no real Supabase project or credentials.
@@ -50,14 +51,14 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:location.search.includes('native=1')?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -93,6 +94,22 @@ const server=createServer(async(req,res)=>{
     }
     res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'})
     return res.end(JSON.stringify({data:data??null}))
+  }
+  if(path==='/api/onlineteacherv3/classroom'&&req.method==='POST'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    let raw='';for await(const part of req){raw+=part;if(raw.length>8192){res.writeHead(413);return res.end()}}
+    const request=queue.then(async()=>{
+      const localOrigin='http://127.0.0.1:'+server.address().port
+      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32)}[viewer]
+      return handleClassroomRequest(new Request(localOrigin+path,{method:'POST',headers:{origin:req.headers.origin??'', 'content-type':req.headers['content-type']??''},body:raw}),localOrigin,true,async()=>({
+        accountId:identity[viewer],personId:person,username:viewer==='outsider'?'fixture_viber':viewer==='teacher'?'fixture_teacher':'fixture_learner',
+        invoke:async(action,room,version,payload)=>{try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}catch(e){throw classroomRpcError(e)}}
+      }))
+    })
+    queue=request.then(()=>undefined,()=>undefined)
+    const reply=await request
+    res.writeHead(reply.status,Object.fromEntries(reply.headers));return res.end(await reply.text())
   }
   if(path!=='/rpc'||req.method!=='POST'){res.writeHead(404);return res.end()}
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -386,6 +403,51 @@ try{
    await invited.context.close();await denied.context.close()
    const latest=await command('teacher','get',invitedRoom.id)
    await fixture.rpc(fixture.teacher,'end',invitedRoom.id,latest.version,{host:true},null)
+ }
+ }
+ // Native registered entry uses the actual HTTP adapter and the existing
+ // renderer, with only isolated authenticated fixture identity/SQL transport.
+ {
+ const hosted=await fixture.rpc(fixture.teacher,'start',null,null,{host:true,mode:'open',title:'Native workspace fixture'},null)
+ const entered=await open('outsider',390,844,'?native=1&room='+hosted.id)
+ const v=entered.page
+ const nativeActions=[]
+ v.on('request',req=>{if(new URL(req.url()).pathname==='/api/onlineteacherv3/classroom'&&req.method()==='POST')nativeActions.push(req.postDataJSON())})
+ try{
+   await v.bringToFront()
+   await v.locator('[data-v3-action="request-admission"]').click()
+   await v.getByText('Waiting for teacher approval. You will enter automatically when admitted.',{exact:true}).waitFor()
+   assert.equal(await dialog(v).count(),0)
+   assert.equal((await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)).participants.length,0)
+   await fixture.rpc(fixture.teacher,'wait_decide',hosted.id,null,{host:true,studentId:fixture.id(32),admit:true},null)
+   const joined=v.locator('[data-v3-classroom-workspace][data-v3-session-role="viber"][data-v3-room-id="'+hosted.id+'"]')
+   await joined.waitFor()
+   assert.equal(await joined.count(),1)
+   assert.equal(await joined.locator('[data-v3-canvas]').count(),1)
+   assert.equal(await button(v,'End class').count(),0)
+   const joins=nativeActions.filter(x=>x.action==='join')
+   assert.equal(joins.length,1,'Entry must register exactly once, then mount the existing renderer')
+   const current=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
+   await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
+   await see(v,'Native synchronized presentation')
+   await v.locator('[data-v3-action="raise-hand"]').click()
+   await v.getByText('Hand raised — teacher notified',{exact:true}).waitFor()
+   const host=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
+   assert.equal(host.participants.length,1);assert.equal(host.participants[0].needsHelp,true)
+   await v.reload()
+   await joined.waitFor()
+   await see(v,'Native synchronized presentation')
+   const recovered=nativeActions.filter(x=>x.action==='join')
+   assert.equal(recovered.length,2);assert.equal(recovered[1].presenceDeviceId,recovered[0].presenceDeviceId)
+   assert.equal((await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)).participants.length,1)
+   const latest=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
+   await fixture.rpc(fixture.teacher,'end',hosted.id,latest.version,{host:true},null)
+   await v.locator('[data-v3-classroom-ended]').waitFor()
+   console.log('PASS: native invitation, automatic registered Viber workspace, real SQL presentation, raise hand, same-device reload and end (isolated fixture)')
+ }finally{
+   await entered.context.close()
+   const latest=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
+   if(latest.status!=='ended')await fixture.rpc(fixture.teacher,'end',hosted.id,latest.version,{host:true},null)
  }
  }
  // The approved online editor is a distinct fixed workspace, not the school form.

@@ -15,8 +15,22 @@ assert.match(invite,/new URL\(classroomJoinHref\(v3RoomId\(\)\),location\.origin
   'V3 invitations must land on the canonical universal Viber entry with the exact room')
 assert.match(joinPage,/identityClient\(\)/,'V3 entry authenticates the canonical account')
 assert.match(joinPage,/vs_ensure_my_person_identity/,'V3 entry provisions canonical identity, not a fake student')
-assert.match(joinPage,/<LiveClassroom classId=\{null\} teacher=\{false\} back="\/onlineteacherv3" launchOnly \/>/,
-  'V3 invitation must open the canonical classroom UI')
+assert.match(joinPage,/<NativeInvitedClassroom room=\{room\} expectedId=\{account\.id\}\/>/,
+  'V3 invitations must open the native account-bound classroom composition')
+assert.doesNotMatch(joinPage,/<LiveClassroom\b/,'Direct V3 invitations must not fall back to the legacy admission renderer')
+assert.match(joinPage,/if\(!room\|\|invalid\|\|!user\)return <JoinPanel/,'Guest and invalid invitation routes remain guarded')
+assert.match(joinPage,/if\(age\.data!=='eligible'\)return <JoinPanel/,'Native entry must retain server eligibility')
+assert.match(joinPage,/p_action:'wait_status'/,'Native entry must retain canonical invitation authority')
+assert.match(joinPage,/if\(!account\|\|account\.id!==user\.id\)return <JoinPanel/,'Native entry must match the authenticated account')
+assert.match(classroom,/<NativeClassroomAdmission room=\{room\} expectedId=\{expectedId\} renderWorkspace=\{registered=>/,'The existing renderer mounts only through native registration')
+assert.match(classroom,/nativeRegistration=\{registered\}/,'The shared renderer receives the authorized session rather than creating a second room')
+assert.match(classroom,/if\(nativeRegistration\|\|!launchOnly\|\|teacher\|\|room\|\|!sharedId\|\|!online\|\|busy\|\|loading/,'Native registered entry must bypass legacy autojoin')
+const admission=readFileSync('app/onlineteacherv3/join/JoinPanel.tsx','utf8')
+assert.match(admission,/let waiting=await read\('wait_status'\)/)
+assert.match(admission,/if\(phase!=='admitted'\)throw Error\('INVALID_RESPONSE'\)/)
+assert.match(admission,/await read\('join'\)/)
+assert.match(admission,/if\(registration\)return <>\{renderWorkspace\(registration\)\}<\/>/)
+
 assert.match(classroom,/searchParams\.get\('resumeRoom'\)/,'canonical classroom retains recovery support')
 assert.ok(!classroom.includes('/onlineteacherv1/join'),'Shared classroom must not generate V1 invitations')
 assert.equal(classroom.split("room.mode==='open'?classroomJoinHref(room.id)").length-1,3,'All three open-room invite generators use canonical V3');

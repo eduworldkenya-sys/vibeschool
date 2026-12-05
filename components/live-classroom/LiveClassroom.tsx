@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type KeyboardEventHandler, type CSSProperties } from 'react'
 import Link from 'next/link'
+import {NativeClassroomAdmission,requestNativeClassroom,selectNativeWorkspaceSnapshot,clearNativeClassroomResume,type NativeRegistration} from '@/app/onlineteacherv3/join/JoinPanel'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 import { createPortal } from 'react-dom'
 import { Search, ChevronDown, Settings, Link2, Pause, Play, Maximize, Minimize, Users, PanelTop, Pencil, HelpCircle, ClipboardList, BarChart3, MoreHorizontal, X, Video, Move, GripHorizontal, Hand, MessageSquare, NotebookPen, History, Wifi, WifiOff, BookOpen } from 'lucide-react'
@@ -76,6 +77,43 @@ type PresenterPosition = {roomId:string;promptId:string;currentPromptId:string;r
 type WaitingRequest = {studentId:string;name:string;requestedAt:string}
 type LiveQuestion = {id:string;body:string;reply:string|null;name?:string}
 type Room = { bookingCreated?:boolean; teachingPhase?:TeachingPhase; mode: ClassroomMode; id: string; title: string; version: number; status: 'active' | 'paused' | 'ended'; teacher: boolean; prompt: Prompt | null; history?: HistoryPrompt[]; handAckAt?: string|null; ownNote?:string; questions?:LiveQuestion[]; participants?: Participant[]; ownAnswer?: string | null; needsHelp?: boolean; dmUnread?: number; chatUnread?:number; chatEnabled?:boolean; waitingCount?:number; presentedPromptId?:string|null; presentedScrollRatio?:number; presentedSeq?:number; presentationCue?:PresentationCue|null; presentationBlank?:boolean }
+// Only a server-registered Viber reaches this existing renderer. The canonical
+// public snapshot is already validated by the native entry component.
+function nativeRoom(snapshot:Record<string,unknown>,registration:NativeRegistration):Room {
+  const checked=selectNativeWorkspaceSnapshot(null,snapshot,registration.roomId,'viber')
+  const promptOf=(value:unknown):Prompt=>{
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    const p=value as Record<string,unknown>
+    const {id,kind,body,answerKey,revealed}=p
+    if(typeof id!=='string'||typeof body!=='string'||typeof revealed!=='boolean'||(answerKey!==null&&typeof answerKey!=='string')||
+      (kind!=='teach'&&kind!=='quiz'&&kind!=='exercise'&&kind!=='poll'&&kind!=='clock'&&kind!=='board'))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    return {id,kind,body,answerKey,revealed}
+  }
+  const {title,version,status,presentedSeq,presentedPromptId,presentedScrollRatio,presentationBlank}=checked
+  if(typeof title!=='string'||typeof version!=='number'||(status!=='active'&&status!=='paused'&&status!=='ended')||
+    typeof presentedSeq!=='number'||(presentedPromptId!==null&&typeof presentedPromptId!=='string')||
+    typeof presentedScrollRatio!=='number'||typeof presentationBlank!=='boolean'||!Array.isArray(checked.history))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+  const history:HistoryPrompt[]=checked.history.map(value=>{
+    const prompt=promptOf(value)
+    const item=value as Record<string,unknown>
+    if(typeof item.position!=='number'||!Number.isSafeInteger(item.position)||item.position<1||typeof item.createdAt!=='string')throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    return {...prompt,position:item.position,createdAt:item.createdAt}
+  })
+  let presentationCue:PresentationCue|null=null
+  if(checked.presentationCue!==null){
+    const cue=checked.presentationCue as Record<string,unknown>
+    const {promptId,mode,x,y,remainingMs}=cue
+    if(typeof promptId!=='string'||(mode!=='pointer'&&mode!=='spotlight')||typeof x!=='number'||typeof y!=='number'||typeof remainingMs!=='number')throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    presentationCue={promptId,mode,x,y,remainingMs}
+  }
+  return {id:registration.roomId,teacher:false,mode:'open',title,version,status,prompt:checked.prompt===null?null:promptOf(checked.prompt),history,
+    presentedPromptId,presentedSeq,presentedScrollRatio,presentationBlank,presentationCue,needsHelp:checked.needsHelp===true,
+    handAckAt:typeof checked.handAckAt==='string'?checked.handAckAt:null}
+}
+export function NativeInvitedClassroom({room,expectedId}:{room:string;expectedId:string}){
+  return <NativeClassroomAdmission room={room} expectedId={expectedId} renderWorkspace={registered=>
+    <LiveClassroom key={registered.expectedId+':'+registered.roomId+':'+registered.presenceDeviceId} classId={null} teacher={false} back="/onlineteacherv3" launchOnly nativeRegistration={registered}/>}/>
+}
 type ComposerDraft = { body: string; key: string }
 type DraftState = { serverRevision?:number; board: string; boardPages?: string[]; boardPage?: number; slides: LiveSlide[]; slideIndex: number; mode: Mode; body: string; key: string; clock: string; composers: Partial<Record<Mode,ComposerDraft>> }
 const validModes = ['teach','quiz','exercise','poll','clock','board'] as const
@@ -246,7 +284,7 @@ function TeacherSticker({prompt,hidden,onHide}:{prompt:Prompt|null|undefined;hid
  </div>
 }
 
-export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext}) {
+export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking,nativeRegistration}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext;nativeRegistration?:NativeRegistration}) {
   const onlineIntelligence=useIntelligence(launchOnly&&teacher&&!classId)
   const scheduledId=scheduledBooking?.id
   const bookedRoomRef=useRef<string|null>(scheduledBooking?.roomId??null)
@@ -349,7 +387,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [publicGrade,setPublicGrade]=useState('Grade 4')
   const [publicSubject,setPublicSubject]=useState('Mathematics')
   const [scope,setScope]=useState<'all'|ClassroomMode>('all')
-  const [sharedId,setSharedId]=useState('')
+  const [sharedId,setSharedId]=useState(nativeRegistration?.roomId??'')
   const [sharedWaiting,setSharedWaiting]=useState<Summary['waitingStatus']>(null)
   const [invitationChecked,setInvitationChecked]=useState(false)
   const [invitationRevoked,setInvitationRevoked]=useState(false)
@@ -359,10 +397,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const invitationJoinAttempt=useRef<string|null>(null)
   const [shareLink,setShareLink]=useState('')
   const [inviteFeedback,setInviteFeedback]=useState('')
-  const [room,setRoom] = useState<Room|null>(null)
+  const initialNativeRoom=useRef<Room|null>(nativeRegistration?nativeRoom(nativeRegistration.session,nativeRegistration):null)
+  const nativeSnapshot=useRef<Record<string,unknown>|null>(nativeRegistration?.session??null)
+  const nativeAbort=useRef<AbortController|null>(null)
+  const [room,setRoom] = useState<Room|null>(initialNativeRoom.current)
   useEffect(()=>{setCommandOpen(false);setExecutiveInvite(false);setPremiumMenu(null);setContentTab(null);setContentFeedback('');setResourceHistory({decks:[],library:[],compatibleDecks:[]})},[room?.id])
   const [error,setError] = useState('')
-  const [loading,setLoading] = useState(true)
+  const [loading,setLoading] = useState(!nativeRegistration)
   const [busy,setBusy] = useState(false)
   const [title,setTitle] = useState('')
   const [mode,setMode] = useState<Mode>('teach')
@@ -373,7 +414,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const lock=useRef(false)
   const mutating=useRef(false)
   const mounted=useRef(false)
-  const active=useRef<Room|null>(null)
+  const active=useRef<Room|null>(initialNativeRoom.current)
   const generation=useRef(0)
   const [reviewId,setReviewId]=useState<string|null>(null)
   const [selfPaced,setSelfPaced]=useState(false)
@@ -401,7 +442,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const [waitingRequests,setWaitingRequests]=useState<WaitingRequest[]>([])
   const [waitingError,setWaitingError]=useState('')
   const [online,setOnline]=useState(true)
-  const [lastSync,setLastSync]=useState(0)
+  const [lastSync,setLastSync]=useState(()=>nativeRegistration?Date.now():0)
   useEffect(()=>{
     const status=()=>setOnline(navigator.onLine)
     status();window.addEventListener('online',status);window.addEventListener('offline',status)
@@ -422,20 +463,71 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   const revoke=useCallback(()=>{
     removeDraft(draftKey.current);draftKey.current=null;setDraftBinding(null);setBeforeLibrary(false);preparedDeck.current=null;preparedRoomId.current=null;setPreparedTitle('');setConflictDraft(null)
     pendingPublish.current=null;composerDrafts.current={}
+    nativeAbort.current?.abort()
+    if(nativeRegistration)clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId)
     roomUrl(null);active.current=null;setRoom(null);setRooms([]);setReviewId(null)
     setSharedWaiting(null);setInvitationChecked(false);setInvitationRevoked(true)
     setError('Classroom access is no longer available.')
-  },[])
+  },[nativeRegistration])
   useEffect(()=>{
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((event)=>{
-      if(event==='SIGNED_OUT'){generation.current++;lock.current=false;mutating.current=false;setBusy(false);setLoading(false);revoke()}
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT'||(nativeRegistration&&session?.user?.id!==nativeRegistration.expectedId)){generation.current++;lock.current=false;mutating.current=false;setBusy(false);setLoading(false);revoke()}
     })
     return ()=>subscription.unsubscribe()
-  },[revoke])
+  },[revoke,nativeRegistration])
   const call=useCallback(async (action:string,id:string|null=null,version:number|null=null,payload:Record<string,unknown>={})=>{
     if(scheduledId&&action==='past_list')return []
     if(scheduledId&&action==='get'&&id!==bookedRoomRef.current)throw Error('This is not the room for this booking.')
     if(scheduledId&&action==='list'&&!bookedRoomRef.current)return []
+    if(nativeRegistration){
+      const registered=nativeRegistration
+      const signal=nativeAbort.current?.signal
+      if(!signal||signal.aborted||id!==registered.roomId||teacher||classId!==null)throw Error('LIVE_ACCESS_REVOKED')
+      if(['join','start','wait_request','wait_status','list','past_list'].includes(action))throw Error('Native entry is already registered.')
+      const fields={roomId:registered.roomId,presenceDeviceId:registered.presenceDeviceId}
+      const ensureAccount=async()=>{
+        const {data,error}=await supabase.auth.getSession()
+        if(signal.aborted||error||data.session?.user.id!==registered.expectedId)throw Error('LIVE_ACCESS_REVOKED')
+      }
+      const request=async(command:'get'|'help'|'lower'|'leave')=>{
+        try{
+          return await requestNativeClassroom({expectedId:registered.expectedId,personId:registered.identity.personId,action:command,fields,signal})
+        }catch(e){
+          if(e instanceof Error&&['ACCOUNT_CHANGED','IDENTITY_CHANGED','SIGN_IN_REQUIRED','ACCESS_DENIED','ADMISSION_DENIED'].includes(e.message))throw Error('LIVE_ACCESS_REVOKED')
+          throw e
+        }
+      }
+      if(action==='leave')return (await request('leave')).data
+      if(action==='get'||action==='help'||action==='lower'){
+        const response=await request(action)
+        const accepted=selectNativeWorkspaceSnapshot(nativeSnapshot.current,response.data,registered.roomId,'viber')
+        nativeSnapshot.current=accepted
+        const next=nativeRoom(accepted,registered)
+        if(next.status==='ended')return next
+        // The public native snapshot intentionally omits private self state.
+        // Keep the canonical self-scoped read for notes, submitted answers and
+        // chat flags. Only this read observes presence; reuse the registered
+        // device, never issue another join, and never merge mismatched versions.
+        await ensureAccount()
+        const {data:privateRoom,error:privateFailure}=await supabase.rpc('vibe_live_command',{p_action:'get',p_class_id:null,p_session_id:registered.roomId,p_version:null,p_payload:{host:false,observePresence:true,presenceDeviceId:registered.presenceDeviceId}})
+        await ensureAccount()
+        if(privateFailure)throw Error(privateFailure.code==='42501'?'LIVE_ACCESS_REVOKED':privateFailure.message||'Could not sync the classroom.')
+        const own=privateRoom as Room|null
+        if(!own||own.id!==registered.roomId||own.teacher!==false)throw Error('LIVE_ACCESS_REVOKED')
+        if(own.version===next.version&&(own.presentedSeq??0)===(next.presentedSeq??0)&&own.prompt?.id===next.prompt?.id)
+          return {...next,ownAnswer:own.ownAnswer,ownNote:own.ownNote,questions:own.questions,dmUnread:own.dmUnread,chatUnread:own.chatUnread,chatEnabled:own.chatEnabled,teachingPhase:own.teachingPhase}
+        return next
+      }
+      // Existing content/chat/workbook operations remain on their canonical
+      // authorized engine. The registered account and room are checked before
+      // and after each call; SQL permissions remain the final authority.
+      await ensureAccount()
+      const {data,error:failure}=await supabase.rpc('vibe_live_command',{p_action:action,p_class_id:null,p_session_id:registered.roomId,p_version:version,p_payload:{...payload,host:false,presenceDeviceId:registered.presenceDeviceId}})
+      await ensureAccount()
+      if(failure)throw Object.assign(new Error(failure.code==='42501'?'LIVE_ACCESS_REVOKED':failure.message||'Could not sync the classroom.'),{code:failure.code,details:failure.details})
+      if(data===null||typeof data!=='object')throw Error('Invalid classroom response.')
+      return data
+    }
     const bookingStart=!!scheduledId&&action==='start'
     const {data,error:failure}=bookingStart
       ?await supabase.rpc('vibe_live_tuition_booking',{p_booking:scheduledId,p_action:'start'})
@@ -447,7 +539,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     if(bookingStart){if(typeof data.id!=='string'||data.teacher!==true)throw Error('Invalid scheduled room.');bookedRoomRef.current=data.id}
     if(scheduledId&&action==='list')return Array.isArray(data)?data.filter((item:Summary)=>item.id===bookedRoomRef.current):[]
     return data
-  },[classId,teacher,scheduledId])
+  },[classId,teacher,scheduledId,nativeRegistration])
   // Position metadata follows the existing authorized RPC; never broadcast
   // document contents or grant browsers write access to the Realtime topic.
   const queuePresenter=useCallback((promptId:string,ratio:number,immediate=false)=>{
@@ -481,8 +573,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   },[teacher,call])
   const accept=useCallback((next:Room)=>{
     if(next.teacher!==teacher) throw new Error('Choose the correct classroom account.')
+    if(nativeRegistration&&next.id!==nativeRegistration.roomId)throw Error('LIVE_ACCESS_REVOKED')
     const old=active.current
     if(old?.id===next.id){
+      if(old.status==='ended'&&next.status!=='ended')return
       if(next.version<old.version)return
       if(next.version===old.version&&typeof old.presentedSeq==='number'&&
         typeof next.presentedSeq==='number'&&next.presentedSeq<old.presentedSeq)return
@@ -493,8 +587,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     setRoom(next)
     setLastSync(Date.now())
     roomUrl(next.id)
-    if(next.status==='ended') setError('')
-  },[teacher])
+    if(next.status==='ended'){if(nativeRegistration)clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);setError('')}
+  },[teacher,nativeRegistration])
   const refresh=useCallback(async():Promise<boolean|null>=>{
     if(lock.current||!mounted.current||document.visibilityState==='hidden'||!navigator.onLine) return null
     lock.current=true
@@ -505,6 +599,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         const next=await call('get',current.id,null,teacher?{}:{observePresence:true}) as Room
         if(mounted.current&&generation.current===stamp) accept(next)
       } else if(!current) {
+        if(nativeRegistration)return null
         const resumeId=recoverRoomId()
         if(resumeId&&scheduledId&&resumeId!==bookedRoomRef.current)roomUrl(null)
         if(resumeId&&(!scheduledId||resumeId===bookedRoomRef.current)){
@@ -526,25 +621,26 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     } finally {
       if(generation.current===stamp) {lock.current=false;if(mounted.current)setLoading(false)}
     }
-  },[call,accept,teacher,classId,hostModeKey,revoke,scheduledId])
+  },[call,accept,teacher,classId,hostModeKey,revoke,scheduledId,nativeRegistration])
   // Backend capability probing keeps the archive control hidden until the
   // compatible, independently verified read-only RPC has been commissioned.
   useEffect(()=>{
-    if(loading){setPastAvailable(false);return}
+    if(loading||nativeRegistration){setPastAvailable(false);return}
     if(room?.id)return
     let cancelled=false
     void call('past_list').then(data=>{
       if(!cancelled)setPastAvailable(Array.isArray(data))
     }).catch(()=>{if(!cancelled)setPastAvailable(false)})
     return ()=>{cancelled=true}
-  },[call,loading,room?.id])
+  },[call,loading,room?.id,nativeRegistration])
   useEffect(()=>{
     mounted.current=true
     generation.current++
     lock.current=false
     mutating.current=false
-    active.current=null
-    setRoom(null); setRooms([]); setLoading(true);setBusy(false);setError('')
+    if(nativeRegistration)nativeAbort.current=new AbortController()
+    active.current=initialNativeRoom.current
+    setRoom(initialNativeRoom.current); setRooms([]); setLoading(!nativeRegistration);setBusy(false);setError('')
     let timer:number|undefined
     let sequence=0
     let failures=0
@@ -564,8 +660,8 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     window.addEventListener('online',wake)
     window.addEventListener('offline',wake)
     document.addEventListener('visibilitychange',wake)
-    return ()=>{disposed=true;cancel();mounted.current=false;generation.current++;window.removeEventListener('online',wake);window.removeEventListener('offline',wake);document.removeEventListener('visibilitychange',wake)}
-  },[refresh])
+    return ()=>{disposed=true;cancel();nativeAbort.current?.abort();mounted.current=false;generation.current++;window.removeEventListener('online',wake);window.removeEventListener('offline',wake);document.removeEventListener('visibilitychange',wake)}
+  },[refresh,nativeRegistration])
   // Private session WebSocket carries only an invalidation signal. All lesson,
   // roster and answer content is fetched again through the canonical scoped RPC.
   // The existing bounded adaptive poll remains active during outages, reconnects
@@ -714,7 +810,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   },[classId,teacher,hostModeKey,launchOnly])
   const listedSharedRoom=rooms.some(item=>item.id===sharedId)
   useEffect(()=>{
-    if(!launchOnly||teacher||room||!sharedId||!online||invitationRevoked)return
+    if(nativeRegistration||!launchOnly||teacher||room||!sharedId||!online||invitationRevoked)return
     let cancelled=false,running=false
     const check=async()=>{
       if(running||document.visibilityState==='hidden')return
@@ -732,7 +828,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const visible=()=>{if(document.visibilityState==='visible')void check()}
     document.addEventListener('visibilitychange',visible)
     return()=>{cancelled=true;window.clearInterval(timer);document.removeEventListener('visibilitychange',visible)}
-  },[call,launchOnly,online,room,sharedId,teacher,invitationRetry,invitationRevoked])
+  },[call,launchOnly,online,room,sharedId,teacher,invitationRetry,invitationRevoked,nativeRegistration])
   useEffect(()=>{setShareLink('')},[room?.id])
   useEffect(()=>{if(room?.id)setPastOpen(false)},[room?.id])
   useEffect(()=>{setAnswer('');setAnswerFor(room?.prompt?.id??'')},[room?.prompt?.id])
@@ -849,7 +945,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   // The admission decision is authoritative only on the server. Reuse the
   // existing join operation to authorize and register actual participation.
   useEffect(()=>{
-    if(!launchOnly||teacher||room||!sharedId||!online||busy||loading||invitationRevoked||!invitationChecked||sharedWaiting!=='admitted'||invitationJoinAttempt.current===sharedId)return
+    if(nativeRegistration||!launchOnly||teacher||room||!sharedId||!online||busy||loading||invitationRevoked||!invitationChecked||sharedWaiting!=='admitted'||invitationJoinAttempt.current===sharedId)return
     invitationJoinAttempt.current=sharedId
     void act('join',sharedId).then(next=>{
       if(mounted.current&&!next)setInvitationJoinFailed(true)
@@ -904,6 +1000,14 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   function leave() {
     if(mutating.current)return
+    if(nativeRegistration){
+      const stamp=++generation.current;mutating.current=true;lock.current=true;setBusy(true)
+      void call('leave',nativeRegistration.roomId).then(value=>{
+        if((value as {phase?:string})?.phase!=='left')throw Error('Could not confirm leaving.')
+        if(mounted.current&&generation.current===stamp){clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);nativeAbort.current?.abort();active.current=null;setRoom(null);roomUrl(null);window.location.assign(back)}
+      }).catch(e=>{if(mounted.current&&generation.current===stamp){if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')revoke();else setError('Could not leave the classroom. Retry.')}}).finally(()=>{if(mounted.current&&generation.current===stamp){mutating.current=false;lock.current=false;setBusy(false)}})
+      return
+    }
     if(scheduledId||launchOnly&&!teacher&&sharedId){roomUrl(null);window.location.assign(back);return}
     generation.current++;lock.current=false;roomUrl(null);active.current=null;setRoom(null);setReviewId(null);setError('');setLoading(true);void refresh()
   }
@@ -1811,7 +1915,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const stageFooter=<>    <div className={instantEntry&&teacher?styles.compactFooter:styles.standardFooter}>
     {instantEntry&&teacher&&<div className={styles.premiumVoiceDock} hidden={focusMode&&!focusDock}><div className={styles.voiceSlot}><LiveVoice compact key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={classId} teacher={teacher} status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/></div></div>}
     {(!focusMode||focusDock)&&<footer className={styles.dock}>{teacher?<><div className={styles.dockHeader} hidden={instantEntry}><button type="button" aria-expanded={!dockHidden} onClick={()=>{setDockHidden(v=>!v);setToolPickerOpen(false)}}>{dockHidden?"Tools":"Hide tools"}</button><button type="button" aria-pressed={panel==='kit'} onClick={()=>{setDockHidden(true);setToolPickerOpen(false);setEditingBoard(false);setPanel(panel==='kit'?null:'kit')}}>Teaching Kit</button></div>{!dockHidden&&<div role="group" aria-label="Teaching phase" className={styles.sessionRow}>{(Object.keys(phaseLabels) as TeachingPhase[]).map(phase=><button key={phase} type="button" aria-pressed={teachingPhase===phase} disabled={busy||!online||room.status!=='active'||!room.teachingPhase} onClick={()=>{if(phase===teachingPhase){if(phase==='teaching')setPanel('kit');else if(phase==='activity')chooseMode('exercise');else setPanel('chat');return}void act('phase_set',null,{phase})}}>{phaseLabels[phase]}</button>)}</div>}{!dockHidden&&toolPickerOpen&&<div className={styles.toolPicker} aria-label="Customize teaching tools">{["board","teach","quiz","exercise","poll","files"].map(kind=><label key={kind}><input type="checkbox" checked={pinnedTools.includes(kind)} onChange={()=>togglePinnedTool(kind)}/>{kind==="teach"?"Slides":kind==="files"?"Files":labels[kind as Mode]}</label>)}</div>}{!dockHidden&&<nav aria-label="Teaching tools" className={styles.toolRow}>{([{kind:'board',icon:Pencil},{kind:'teach',icon:PanelTop},{kind:'quiz',icon:HelpCircle},{kind:'exercise',icon:ClipboardList},{kind:'poll',icon:BarChart3}] as const).filter(({kind})=>pinnedTools.includes(kind)).map(({kind,icon:Icon})=><button key={kind} aria-pressed={kind==='board'?editingBoard:kind==='teach'?panel==='slides':panel==='compose'&&mode===kind} disabled={draftLoading} onClick={()=>kind==='teach'?openSlides():chooseMode(kind)}><Icon size={18}/><span>{kind==='teach'?'Slides':labels[kind]}</span></button>)}{pinnedTools.includes("files")&&<button type="button" disabled={draftLoading} aria-label="Resources" title="Resources and shared files" aria-pressed={panel==='resources'} onClick={()=>{setDockHidden(true);setToolPickerOpen(false);setReviewId(null);setEditingBoard(false);setPanel(panel==='resources'?null:'resources')}}><BookOpen size={18}/><span>Files</span></button>}<button disabled={draftLoading} aria-pressed={panel==='more'} onClick={()=>{setDockHidden(true);setToolPickerOpen(false);setPanel(panel==='more'?null:'more');setEndConfirm(false)}}><MoreHorizontal size={18}/><span>More</span></button><button type="button" aria-expanded={toolPickerOpen} onClick={()=>setToolPickerOpen(v=>!v)}>+ Add tools</button></nav>}<div className={styles.sessionRow}><button aria-pressed={panel==='learners'} onClick={()=>setPanel(panel==='learners'?null:'learners')}><Users size={18}/> Learners · {participants.length}{participants.some(p=>Number(p.unreadDm)>0)?' · '+participants.reduce((n,p)=>n+Number(p.unreadDm??0),0)+' new':''}</button><button type="button" aria-pressed={panel==='chat'} onClick={()=>{setEditingBoard(false);setPanel(panel==='chat'?null:'chat')}}><MessageSquare size={16}/> Chat{room.chatEnabled?' · On':''}{groupUnreadLabel}</button><button disabled={busy} onClick={()=>void act(room.status==='paused'?'resume':'pause')}>{instantEntry&&(room.status==='paused'?<Play size={18}/>:<Pause size={18}/>)}{room.status==='paused'?'Resume':'Pause'}</button>{!instantEntry&&<button className={styles.danger} onClick={()=>{setPanel('more');setEndConfirm(true)}}>End</button>}{instantEntry&&<button type="button" aria-haspopup="dialog" onClick={openExecutiveInvite}><Link2 size={18}/> Invite</button>}{instantEntry&&<button type="button" onClick={()=>{setShareLink('');setEndConfirm(false);setPanel('more')}}><Settings size={18}/> Settings</button>}</div></>:<nav aria-label="Learner tools" className={styles.learnerTools}>
-      <button type="button" aria-label={room.needsHelp?'Lower hand':'Raise hand'} aria-pressed={!!room.needsHelp} data-raised={!!room.needsHelp} disabled={busy||!online} onClick={()=>void act(room.needsHelp?'lower':'help')}><Hand size={21}/><span>{room.needsHelp?'Lower hand':'Hand'}</span></button>
+      <button type="button" data-v3-action={nativeRegistration?(room.needsHelp?'lower-hand':'raise-hand'):undefined} aria-label={room.needsHelp?'Lower hand':'Raise hand'} aria-pressed={!!room.needsHelp} data-raised={!!room.needsHelp} disabled={busy||!online} onClick={()=>void act(room.needsHelp?'lower':'help')}><Hand size={21}/><span>{room.needsHelp?'Lower hand':'Hand'}</span></button>
       <button type="button" aria-pressed={learnerTool==='ask'} onClick={()=>{setLearnerMenu(false);setClassChatOpen(false);setPrivateOpen(false);setLearnerTool(v=>v==='ask'?null:'ask')}}><MessageSquare size={21}/><span>Ask</span></button>
       <button type="button" aria-pressed={learnerTool==='notes'} onClick={()=>{setLearnerMenu(false);setClassChatOpen(false);setPrivateOpen(false);setLearnerTool(v=>v==='notes'?null:'notes')}}><NotebookPen size={21}/><span>Notes</span></button>
       <button type="button" aria-label={(room.chatEnabled?'Chat · On':'Chat')+groupUnreadLabel} aria-pressed={classChatOpen} onClick={()=>{setLearnerMenu(false);setLearnerTool(null);setPrivateOpen(false);setClassChatOpen(v=>!v)}}><MessageSquare size={21}/><span>Chat{groupUnreadLabel}</span></button>
@@ -1820,7 +1924,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </div>
 </>
     const stage=launchOnly&&!teacher?<VibeClassWorkspace stageRef={immersiveRef} sessionTitle={room.title} status={room.status==='paused'?'paused':'active'} online={online} error={error} onKeyDown={onStageKeyDown}
-      participant className={styles.immersive+' '+styles.onlineViberTheme}
+      participant nativeRoomId={nativeRegistration?.roomId} className={styles.immersive+' '+styles.onlineViberTheme}
       headerActions={<div className={styles.headerActions}><button type="button" disabled={busy} onClick={leave} aria-label="Leave classroom"><X size={19}/></button><button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={toggleFocus}>{focusMode?<Minimize size={20}/>:<Maximize size={20}/>}</button>{focusMode&&<button type="button" aria-label={focusDock?'Hide classroom controls':'Show classroom controls'} aria-pressed={focusDock} onClick={()=>setFocusDock(v=>!v)}><MoreHorizontal size={20}/></button>}</div>}
       content={stageBody} controls={stageFooter}
       audio={<LiveVoice key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={classId} teacher={teacher} status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
@@ -1881,6 +1985,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       {pastOpen&&<section aria-label="Past classes">{pastLoading&&<p role="status">Loading…</p>}{pastError&&<p role="alert">{pastError}</p>}{pastRooms.map(item=><button key={item.id} disabled={busy} onClick={()=>void act('get',item.id)}>{item.title}</button>)}</section>}
     </OnlineTeacherWorkspace>
   }
+  if(nativeRegistration&&!room)return <main className={styles.invitedViber} role="alert"><h1>Classroom access is no longer available</h1><Link href={back}>Back to VibeSchool</Link></main>
   if(launchOnly&&!teacher&&sharedId&&!room)return <main className={styles.invitedViber} data-online-viber-entry="true">
     <section className={styles.invitationCard} aria-labelledby="invitation-title">
       <span className={styles.invitationBrand}>VibeSchool · VibeClass</span>
@@ -1968,7 +2073,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     {teacher&&room?.status==='ended'&&room.mode==='school'&&
       <LiveLessonReview roomId={room.id} roomStatus={room.status}
         preparedPlanId={linkedPlan?.id??null} selectedPlanId={selectedPlanId} classId={classId??''} savedPlans={savedPlans} onSelectPlan={setSelectedPlanId}/>}
-    {room?.status==='ended'&&<section className={styles.panel}><h2>{room.title}</h2><p>This session has ended.</p>{teacher&&room.mode!=='open'&&<LiveIndependentStudy key={room.id} classId={room.mode==='school'?classId:null} teacher mode={room.mode} roomId={room.id}/>} {!teacher&&history.length>0&&<button type="button" onClick={()=>setSelfPaced(v=>!v)}>{selfPaced?'Close self-paced review':'Study independently'}</button>}{!teacher&&selfPaced?<LiveSelfPacedReview key={room.id} items={history} renderPage={item=><SharedPrompt prompt={item} roomId={room.id} learner/>} onClose={()=>setSelfPaced(false)}/>:<><LessonNavigation items={history} reviewId={reviewId} onReview={setReviewId} ended/>
+    {room?.status==='ended'&&<section className={styles.panel} data-v3-classroom-ended={nativeRegistration?'true':undefined}><h2>{room.title}</h2><p>This session has ended.</p>{teacher&&room.mode!=='open'&&<LiveIndependentStudy key={room.id} classId={room.mode==='school'?classId:null} teacher mode={room.mode} roomId={room.id}/>} {!teacher&&history.length>0&&<button type="button" onClick={()=>setSelfPaced(v=>!v)}>{selfPaced?'Close self-paced review':'Study independently'}</button>}{!teacher&&selfPaced?<LiveSelfPacedReview key={room.id} items={history} renderPage={item=><SharedPrompt prompt={item} roomId={room.id} learner/>} onClose={()=>setSelfPaced(false)}/>:<><LessonNavigation items={history} reviewId={reviewId} onReview={setReviewId} ended/>
        <section aria-label="Lesson summary" className={styles.savedMaterials}><h3>Lesson summary</h3><div className={styles.metrics}><span>{lessonMaterials.length} teaching pages</span><span>{lessonActivities.length} activities</span>{teacher&&<span>{participants.length} joined</span>}</div>{lessonActivities.length>0&&<><strong>Review and practise</strong><ul className={styles.savedMaterialList}>{lessonActivities.map((item,i)=><li key={item.id}><button type="button" aria-pressed={viewedPrompt?.id===item.id} onClick={()=>setReviewId(item.id)}>{i+1}. {item.body.slice(0,100)}</button></li>)}</ul><small>Review the questions and any revealed solutions.</small></>}</section><section aria-label="Saved teaching materials" className={styles.savedMaterials}><strong>Lesson materials</strong><p>Review the pages, diagrams and board work your teacher presented. Access still follows your current class or tuition permission.</p>
        <div className={styles.savedMaterialList}>{history.filter(item=>item.kind==='teach'||item.kind==='board').map(item=><button type="button" key={item.id} aria-pressed={viewedPrompt?.id===item.id} onClick={()=>setReviewId(item.id)}>{item.kind==='board'?'Shared whiteboard':decodeLiveFileRef(item.body)?'Shared PDF or photo':decodeSlide(item.body)?.title??item.body.split('\n')[0]?.slice(0,85)??'Lesson page'}</button>)}</div>
        {!history.some(item=>item.kind==='teach'||item.kind==='board')&&<p>No teaching materials were presented in this class.</p>}</section>
