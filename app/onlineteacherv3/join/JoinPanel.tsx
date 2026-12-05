@@ -251,6 +251,10 @@ function nativeDevice(expectedId:string,roomId:string){
  sessionStorage.setItem(key,id)
  return id
 }
+function nativeResumeKey(expectedId:string,roomId:string){return 'v3:native-resume:'+expectedId+':'+roomId}
+export function clearNativeClassroomResume(expectedId:string,roomId:string){
+ try{sessionStorage.removeItem(nativeResumeKey(expectedId,roomId))}catch{/* storage unavailable */}
+}
 type NativeAdmissionProps={room:string;expectedId:string;renderWorkspace:(registered:NativeRegistration)=>ReactNode}
 export function NativeClassroomAdmission(props:NativeAdmissionProps){
  return <NativeAdmissionInner key={props.expectedId+':'+props.room.toLowerCase()} {...props}/>
@@ -261,11 +265,16 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
  const [phase,setPhase]=useState<'idle'|'checking'|'pending'|'denied'|'error'|'ended'|'account'>('idle')
  const [message,setMessage]=useState('')
  const [registration,setRegistration]=useState<NativeRegistration|null>(null)
+ // Resume only a previously registered room in this tab and account. An
+ // invitation on a fresh device still requires an explicit request gesture.
+ useEffect(()=>{
+  try{if(sessionStorage.getItem(nativeResumeKey(expectedId,roomId))==='registered')setIntent(value=>value||-1)}catch{/* explicit request remains available */}
+ },[expectedId,roomId])
  useEffect(()=>{
   if(!intent)return
   const controller=new AbortController()
   let timer:ReturnType<typeof setTimeout>|undefined
-  let requestAllowed=true,personId:string|undefined
+  let requestAllowed=intent>0,personId:string|undefined
   const signal=controller.signal
   const command:NativeCommand=(action,fields)=>requestNativeClassroom({expectedId,action,fields,signal,personId})
   const tick=async()=>{
@@ -275,16 +284,20 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
     const next=await advanceNativeAdmission({roomId,expectedId,presenceDeviceId:nativeDevice(expectedId,roomId),command,signal,requestAllowed,personId})
     if(signal.aborted)return
     requestAllowed=false
-    if(next.phase==='registered'){setRegistration(next.registration);return}
+    if(next.phase==='registered'){
+     try{sessionStorage.setItem(nativeResumeKey(expectedId,roomId),'registered')}catch{/* do not block confirmed entry */}
+     setRegistration(next.registration);return
+    }
     personId=next.identity.personId
     if(next.phase==='pending'){
      setPhase('pending')
      timer=setTimeout(()=>void tick(),2000)
-    }else if(next.phase==='denied'){setPhase('denied')}
+    }else if(next.phase==='denied'){clearNativeClassroomResume(expectedId,roomId);setPhase('denied')}
     else{setMessage('Admission is no longer pending. Request again if you want to join.');setPhase('error')}
    }catch(error){
     if(signal.aborted)return
     const code=error instanceof Error?error.message:'TEMPORARILY_UNAVAILABLE'
+    if(['ROOM_ENDED','ADMISSION_DENIED','ACCESS_DENIED','ACCOUNT_CHANGED','IDENTITY_CHANGED','SIGN_IN_REQUIRED'].includes(code))clearNativeClassroomResume(expectedId,roomId)
     setMessage(nativeError(code))
     setPhase(code==='ROOM_ENDED'?'ended':code==='ADMISSION_DENIED'||code==='ACCESS_DENIED'?'denied':code==='ACCOUNT_CHANGED'||code==='IDENTITY_CHANGED'||code==='SIGN_IN_REQUIRED'?'account':'error')
    }
@@ -297,7 +310,7 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
  return <section className={styles.card} aria-labelledby="native-admission-title">
   <h1 id="native-admission-title">Join VibeClass</h1>
   <p role={phase==='error'||terminal?'alert':'status'}>{phase==='idle'?'Request admission to enter this classroom.':phase==='checking'?'Checking admission…':phase==='pending'?'Waiting for teacher approval. You will enter automatically when admitted.':phase==='denied'?(message||'Admission was declined.'):message}</p>
-  {(phase==='idle'||phase==='error')&&<button type="button" className={styles.primary} data-v3-action="request-admission" onClick={()=>{setMessage('');setPhase('checking');setIntent(n=>n+1)}}>{phase==='error'?'Retry admission':'Request admission'}</button>}
+  {(phase==='idle'||phase==='error')&&<button type="button" className={styles.primary} data-v3-action="request-admission" onClick={()=>{setMessage('');setPhase('checking');setIntent(n=>Math.max(n,0)+1)}}>{phase==='error'?'Retry admission':'Request admission'}</button>}
   {phase==='pending'&&<button type="button" className={styles.link} onClick={()=>{setIntent(0);setPhase('idle')}}>Cancel waiting</button>}
   {terminal&&<Link href="/onlineteacherv3">Back to VibeSchool</Link>}
  </section>
