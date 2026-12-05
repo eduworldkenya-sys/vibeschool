@@ -16,16 +16,16 @@ type Props={modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;a
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
-type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode}
-export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio}:WorkspaceProps){
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio,nativeRoomId}:WorkspaceProps){
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
   const time=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
-  return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
+  return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-v3-classroom-workspace={nativeRoomId?"true":undefined} data-v3-room-id={nativeRoomId} data-v3-session-role={nativeRoomId&&participant?"viber":undefined} data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
     <header className={styles.header}><span className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</span><span className={styles.brandDivider}/><span className={pro.liveSessionTitle} title={sessionTitle}>{sessionTitle}</span><span className={pro.liveMode}>VibeClass</span><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>{headerActions}</header>
     {toolbar}
-    <section className={styles.canvas} aria-label="Teaching canvas" data-show-content={true}>
+    <section className={styles.canvas} aria-label="Teaching canvas" data-v3-canvas={nativeRoomId?"true":undefined} data-show-content={true}>
       {content}
     </section>
     {participant?<div className={styles.dockWrap} data-docked={true}><div className={styles.audio}>{audio}</div>{controls}</div>:controls}
