@@ -10,6 +10,8 @@ on:
       - 'app/api/onlineteacherv3/onboarding/**'
       - 'lib/onlineteacherv3/onboarding.ts'
       - 'supabase/migrations/*v3_canonical_onboarding.sql'
+      - 'supabase/migrations/*v3_pilot_legacy_default_access.sql'
+      - 'app/onlineteacherv3/join/page.tsx'
       - 'scripts/test-v3-onboarding-*.mjs'
       - '.github/workflows/v3-onboarding.yml'
   push:
@@ -23,6 +25,8 @@ on:
       - 'app/api/onlineteacherv3/onboarding/**'
       - 'lib/onlineteacherv3/onboarding.ts'
       - 'supabase/migrations/*v3_canonical_onboarding.sql'
+      - 'supabase/migrations/*v3_pilot_legacy_default_access.sql'
+      - 'app/onlineteacherv3/join/page.tsx'
       - 'scripts/test-v3-onboarding-*.mjs'
       - '.github/workflows/v3-onboarding.yml'
 permissions:
@@ -42,4 +46,5 @@ jobs:
       - run: /tmp/live-test/node_modules/.bin/playwright install --with-deps chromium
       - run: node --import ./scripts/register-typescript.mjs --test scripts/test-v3-onboarding-form.mjs
       - run: node scripts/test-v3-onboarding-db.mjs
+      - run: node scripts/test-v3-onboarding-pilot-access.mjs
       - run: node scripts/test-v3-onboarding-browser.mjs
