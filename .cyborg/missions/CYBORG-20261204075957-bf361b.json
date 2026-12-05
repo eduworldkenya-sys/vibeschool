@@ -53,7 +53,6 @@
       "lib/live/workspace-fit.d.mts",
       "lib/live/workspace-fit.mjs",
       "lib/onlineteacherv3/creator-shell-source.ts",
-      "lib/onlineteacherv3/workspace-shell-binding.js",
       "scripts/test-v3-responsive-workspace-browser.mjs",
       "scripts/test-v3-responsive-workspace.mjs"
     ]
@@ -386,7 +385,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T07:59:57.790Z",
-  "updatedAt": "2026-12-04T10:24:52.206Z",
+  "updatedAt": "2026-12-05T07:13:59.863Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204075957-bf361b.ndjson",
   "activation": {
     "runtime": false,
@@ -395,5 +394,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "22e66a92344a087fe1914b6219e9270802ce6f9444a295f23992ab1777610430"
+  "lastJournalHash": "547bc1d9013389f8a062d48266f7bc4269015a2d5583691ae6d2b75c2a4180bf"
 }

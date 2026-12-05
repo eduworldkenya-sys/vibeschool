@@ -4,6 +4,8 @@ import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {runStudioCommand} from '../lib/onlineteacherv3/studio-commands.ts'
+import {decodeSlide} from '../components/live-classroom/LiveSlideProtocol.ts'
 const require=createRequire(import.meta.url)
 const {build}=require('/tmp/v3-creator/node_modules/esbuild')
 const {chromium}=require('/tmp/v3-creator/node_modules/playwright')
@@ -111,7 +113,7 @@ const server=createServer((req,res)=>{
   if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
     let input=''
     req.on('data',chunk=>input+=chunk)
-    req.on('end',()=>{
+    req.on('end',async()=>{
       res.setHeader('Content-Type','application/json')
       const reply=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(status===200?{ok:true,data}:{ok:false,message:data}))}
       try{
@@ -137,8 +139,19 @@ const server=createServer((req,res)=>{
           if(body.action==='workspace_get')return reply(200,{revision:0})
           if(body.action==='workspace_save')return reply(200,{revision:1})
           if(body.action==='wait_decide'){liveFixture.waiting=[];if(body.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true}];return reply(200,{ok:true})}
-          if(body.action==='publish_slide'||body.action==='publish_board'){liveFixture.presentedPromptId=promptId;liveFixture.version++;return reply(200,{version:liveFixture.version})}
-          if(body.action==='presentation_cue')return reply(200,{mode:body.mode})
+          if(body.action==='publish_slide'||body.action==='publish_board'){
+            // Exercise the real server's public projection rather than inventing a version-only acknowledgement.
+            const published=await runStudioCommand(body,async(action,room,version,payload)=>{
+              assert.equal(room,realRoomId);assert.equal(payload.host,true)
+              if(action==='get')return liveFixture
+              assert.equal(action,'publish');assert.equal(version,liveFixture.version)
+              assert.equal(payload.answerKey,null)
+              liveFixture={...liveFixture,presentedPromptId:promptId,presentationBlank:false,version:version+1,prompt:{id:promptId,kind:payload.kind,body:payload.body}}
+              return liveFixture
+            })
+            return reply(200,published)
+          }
+          if(body.action==='presentation_cue'){assert.equal(body.promptId,liveFixture.presentedPromptId);return reply(200,{mode:body.mode})}
           if(body.action==='end'){if(endResult==='fail')return reply(503,'Fixture end refused');liveFixture.status='ended';liveFixture.version++;return reply(200,{version:liveFixture.version})}
         }
         return reply(400,'Unsupported fixture action')
@@ -520,6 +533,10 @@ try{
   await shell.locator('#livePresent').click()
   await shell.waitForFunction(()=>document.querySelector('#programStage .programMark')?.textContent.includes('Viber program'))
   assert.ok(roomCommands.includes('publish_slide'))
+  assert.equal(liveFixture.prompt.id,liveFixture.presentedPromptId)
+  assert.equal(liveFixture.prompt.kind,'teach')
+  assert.ok(decodeSlide(liveFixture.prompt.body),'canonical public slide must be acknowledged')
+  assert.equal(decodeSlide(liveFixture.prompt.body).notes,undefined)
   await shell.locator('[data-session-tool="Pointer"]').click()
   await shell.waitForFunction(()=>document.querySelector('[data-session-tool="Pointer"]')?.getAttribute('aria-pressed')==='true')
   assert.ok(roomCommands.includes('presentation_cue'))

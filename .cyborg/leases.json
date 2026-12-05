@@ -1380,8 +1380,6 @@
     "runId": "616629cd-3bc4-4985-8cc1-72664e1e928d",
     "paths": [
       "app/onlineteacherv3/classroom-panel",
-      "app/onlineteacherv3/join/JoinPanel.tsx",
-      "lib/live/mesh-turn.test.mjs",
       "scripts/test-v3-live-invite.mjs"
     ],
     "acquiredAt": "2026-12-03T21:00:57.634Z",
@@ -1481,6 +1479,20 @@
           "scripts/test-v3-live-invite.mjs"
         ],
         "previousRevision": "e2ee5ea26b620ca646bdaab30ef429cd0b09d0ad8b7d55417f16ba06c86cfc39"
+      },
+      {
+        "at": "2026-12-05T07:13:59.752Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "previousRevision": "e362836246d421cdeccf31641dfea5e5c2df19860cb58c7905aadbcf3c8ecd6e"
       }
     ]
   },
@@ -1954,7 +1966,6 @@
       "lib/live/workspace-fit.d.mts",
       "lib/live/workspace-fit.mjs",
       "lib/onlineteacherv3/creator-shell-source.ts",
-      "lib/onlineteacherv3/workspace-shell-binding.js",
       "scripts/test-v3-responsive-workspace-browser.mjs",
       "scripts/test-v3-responsive-workspace.mjs"
     ],
@@ -1999,6 +2010,43 @@
           "scripts/test-v3-responsive-workspace.mjs"
         ],
         "previousRevision": "0dcfddeb66af5035811f80cf6f0b4ee07c8be7466487b4b8758b6bbe52b355ab"
+      },
+      {
+        "at": "2026-12-05T07:13:59.859Z",
+        "previousPaths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "previousRevision": "b87a9568cd5c3356e410ce0b8bb5417eb1b1b5562749bdc6993c9c30dff618cc"
       }
     ]
   },
@@ -2192,6 +2240,46 @@
       "lib/onlineteacherv3/studio-commands.ts"
     ],
     "acquiredAt": "2026-12-05T06:51:05.630Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071359-74afae",
+    "runId": "0b85d389-3721-4e63-9ea6-0ff357044936",
+    "paths": [
+      "supabase/migrations/20261205070500_v3_classroom_canonical_username_projection.sql"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.003Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-2a2fc1",
+    "runId": "4d6901ce-4784-42b6-98dc-4df90af4cf1f",
+    "paths": [
+      "lib/live/mesh-turn.test.mjs"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.260Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-310755",
+    "runId": "32c5f1d6-ab83-4106-a3ea-eddc32f31720",
+    "paths": [
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "lib/onlineteacherv3/workspace-shell-binding.js"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.518Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-1133d2",
+    "runId": "2127e455-6a1f-4a20-a272-96baffcbd33d",
+    "paths": [
+      ".github/workflows/cyborg-routine-release.yml",
+      "docs/engineering/cyborg-routine-release.md",
+      "scripts/cyborg-routine-release.mjs",
+      "scripts/cyborg-routine-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.785Z",
     "releasedAt": null
   }
 ]

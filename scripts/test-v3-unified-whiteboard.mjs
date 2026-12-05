@@ -66,13 +66,13 @@ const start=source.indexOf('presentCurrent=async function(){')
 const end=source.indexOf('\nfunction v3CloseRefresh()',start)
 const tail=source.indexOf('// A board remains private until the teacher explicitly publishes it.')
 assert.ok(start>=0&&end>start&&tail>end)
-function shell(model=null){
- let current=model?modelAuthority(model):authority(),draft=model||first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0
+function shell(model=null,plainSlide=null){
+ let current=model?modelAuthority(model):authority(),draft=model||first,allowPublish=true,failNext=false,failGet=false,nextDelay=null,serial=0,publishReply='full'
  const calls=[],toasts=[],outputs=[],button={textContent:'',setAttribute(){},title:'',innerHTML:''}
  const timers=new Map()
  const context=vm.createContext({
   session:{roomId,paused:false,version:4,boards:new Set(),slides:new Set()},
-  surface:model?'slides':'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
+  surface:model||plainSlide?'slides':'board',view:'draft',studioMode:'live',programBlank:false,programCue:'none',
   program:null,P:{hidden:true},idx:0,deck:{slides:[{id:'page-1',title:'Private board',notes:'PRIVATE NOTES'}]},
   v3PresentBusy:false,v3CuePrompt:null,creatorContent:null,structuredClone,crypto,
   isRoomId:v=>typeof v==='string'&&v.length===36,
@@ -80,7 +80,7 @@ function shell(model=null){
   v3CanvasKey:()=>context.surface+':'+context.deck.slides[context.idx].id,
   cur:()=>context.deck.slides[context.idx],
   pubSlide:s=>({id:s.id,title:s.title}),plain:x=>x,
-  creatorSnapshot:()=>({kind:model?'slide':'board',body:draft}),
+  creatorSnapshot:()=>plainSlide??({kind:model?'slide':'board',body:draft}),
   v3TrackVersion:r=>{context.session.version=r.version},
   syncOutput:()=>outputs.push(context.program?.v3CanvasSnapshot?.body),
   v3LiveCall:async(action,payload)=>{
@@ -88,7 +88,10 @@ function shell(model=null){
    if(action==='get'){if(failGet)throw Error('offline');return structuredClone(current)}
    if(action==='publish_board'||action==='publish_slide'){
     if(!allowPublish)throw Error('denied')
-    current=model?modelAuthority(payload.slide.body,{version:current.version+1}):authority(payload.board,{version:current.version+1})
+    current=plainSlide?modelAuthority(encodeSlide(payload.slide,payload.number,payload.total),{version:current.version+1}):model?modelAuthority(payload.slide.body,{version:current.version+1}):authority(payload.board,{version:current.version+1})
+    if(publishReply==='lost')throw Error('lost response')
+    if(publishReply==='incomplete')return {version:current.version}
+    if(publishReply==='wrong')current={...current,prompt:{...current.prompt,body:'wrong body'}}
     return structuredClone(current)
    }
    if(action==='board_update'||action==='slide_update'){
@@ -110,7 +113,7 @@ function shell(model=null){
   setDraft(value){draft=value;vm.runInContext('v3CanvasStore({})',context)},
   state(){return vm.runInContext('v3BoardLink',context)},
   setAuthority(value){current=value},
-  failNext(){failNext=true},failGet(value){failGet=value},
+  failNext(){failNext=true},failGet(value){failGet=value},publishReply(value){publishReply=value},
   delay(promise){nextDelay=promise},
   publish(){return vm.runInContext('presentCurrent()',context)},
   flush(){return vm.runInContext('clearTimeout(v3BoardTimer);v3BoardTimer=0;v3BoardFlush()',context)}
@@ -236,4 +239,32 @@ test('shared accounting model stays editable; rapid slider changes update the sa
  await s.flush()
  assert.equal(s.state(),null)
  assert.equal(s.calls.length,2)
+})
+
+// Normal slide, lost transport response and wrong authority are separate paths.
+const plainSnapshot={kind:'plain-slide',title:'Lesson A',body:'Public content',theme:'paper',layout:'wide',font:'normal',number:1,total:1}
+test('ordinary slide is acknowledged before program and pointer are bound',async()=>{
+ const s=shell(null,plainSnapshot)
+ await s.publish()
+ assert.deepEqual(s.calls.map(c=>c.action),['publish_slide'])
+ assert.equal(s.context.program.kind,'slide')
+ assert.equal(s.context.view,'program')
+ assert.equal(s.context.v3CuePrompt,promptId)
+})
+test('incomplete or lost publish acknowledgement reads authority without republishing',async()=>{
+ for(const mode of ['incomplete','lost']){
+  const s=shell(null,plainSnapshot);s.publishReply(mode)
+  await s.publish()
+  assert.deepEqual(s.calls.map(c=>c.action),['publish_slide','get'])
+  assert.equal(s.context.program.kind,'slide')
+  assert.equal(s.context.v3CuePrompt,promptId)
+ }
+})
+test('wrong public slide never changes local program or binds pointer',async()=>{
+ const s=shell(null,plainSnapshot);s.publishReply('wrong')
+ await s.publish()
+ assert.deepEqual(s.calls.map(c=>c.action),['publish_slide','get'])
+ assert.equal(s.context.program,null)
+ assert.equal(s.context.v3CuePrompt,null)
+ assert.match(s.toasts.at(-1),/not acknowledged/)
 })
