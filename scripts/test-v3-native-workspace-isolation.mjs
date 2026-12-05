@@ -323,9 +323,26 @@ async function nativeContractTest(){
   return response.body
  }
  const controller=new AbortController()
- const input={roomId:room,expectedId:viber,presenceDeviceId:device,signal:controller.signal,
-  requestAllowed:true,command:async(action,fields)=>ok(false,action,fields)}
+ const request=new Function('isRoomId',stripTypeScriptTypes(source.slice(begin,end).replace('export async function','async function'))+'\nreturn requestNativeClassroom')(isRoomId)
+ const transportFor=host=>async(url,options)=>{
+  assert.equal(url,'/api/onlineteacherv3/classroom');assert.equal(options.credentials,'same-origin')
+  assert.equal(options.cache,'no-store')
+  const req=new Request(origin+url,{...options,headers:{...options.headers,origin}})
+  return handleClassroomRequest(req,origin,true,async()=>principal(host))
+ }
+ const command=(action,fields)=>request({expectedId:viber,action,fields,signal:controller.signal,transport:transportFor(false)})
+ const input={roomId:room,expectedId:viber,presenceDeviceId:device,signal:controller.signal,requestAllowed:true,command}
  let checks=0
+ const cancelled=new AbortController();cancelled.abort()
+ await assert.rejects(request({expectedId:viber,action:'wait_status',fields:{roomId:room},signal:cancelled.signal,transport:()=>{throw Error('must not fetch')}}),{name:'AbortError'});checks++
+ await assert.rejects(request({expectedId:teacher,action:'wait_status',fields:{roomId:room},signal:controller.signal,transport:transportFor(false)}),/ACCOUNT_CHANGED/);checks++
+ const beforeAbort=calls.length
+ assert.equal((await request({expectedId:viber,action:'wait_status',fields:{roomId:room,expectedId:teacher,action:'end'},signal:controller.signal,transport:transportFor(false)})).data.phase,'not_requested')
+ assert.deepEqual(calls.slice(beforeAbort).map(c=>c.action),['wait_status']);calls.length=0;checks++
+ const midflight=new AbortController()
+ await assert.rejects(request({expectedId:viber,action:'wait_status',fields:{roomId:room},signal:midflight.signal,transport:async(url,options)=>{midflight.abort();assert.equal(options.signal.aborted,true);return Response.json({ok:true,data:{phase:'not_requested'},identity:{personId:viberPerson,username:'viber_a'}})}}),{name:'AbortError'});checks++
+ const fakeReply=async()=>Response.json({ok:true,data:{phase:'not_requested'},identity:{personId:teacherPerson,username:'teacher_a'}})
+ await assert.rejects(request({expectedId:viber,action:'wait_status',fields:{roomId:room},signal:controller.signal,personId:viberPerson,transport:fakeReply}),/IDENTITY_CHANGED/);checks++
  assert.equal((await send(false,'wait_status',{roomId:room},{body:{expectedId:teacher}})).body.code,'ACCOUNT_CHANGED')
  assert.equal((await send(false,'wait_status',{roomId:room},{origin:'https://invalid.test'})).body.code,'INVALID_ORIGIN')
  assert.equal(calls.length,0);checks++
@@ -365,10 +382,10 @@ async function nativeContractTest(){
  const hosted={...shown,role:'teacher',phase:'hosting',prompt:{...publicPrompt,answerKey:'private'}}
  assert.equal(select(null,hosted,room,'teacher'),hosted)
  checks+=13
- const host=await ok(true,'get',{roomId:room,presenceDeviceId:id(7)})
+ const host=await request({expectedId:teacher,personId:teacherPerson,action:'get',fields:{roomId:room,presenceDeviceId:id(7)},signal:controller.signal,transport:transportFor(true)})
  assert.equal(host.data.participants[0].name,'viber_a')
  assert.equal(host.data.participants[0].studentId,viberPerson);checks++
- const help=await ok(false,'help',{roomId:room,presenceDeviceId:device})
+ const help=await request({expectedId:viber,personId:viberPerson,action:'help',fields:{roomId:room,presenceDeviceId:device},signal:controller.signal,transport:transportFor(false)})
  assert.equal(help.data.needsHelp,true)
  assert.equal((await ok(false,'leave',{roomId:room,presenceDeviceId:device})).data.phase,'left')
  assert.equal(registered,false);assert.equal(joined,1);checks++
