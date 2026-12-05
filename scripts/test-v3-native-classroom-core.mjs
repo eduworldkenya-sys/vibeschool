@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {readFileSync} from 'node:fs'
-import {runClassroomCommand,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
+import {runClassroomCommand,classroomRpcError,handleClassroomRequest} from '../lib/onlineteacherv3/classroom-commands.ts'
 const account='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',room='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',device='cccccccc-cccc-4ccc-8ccc-cccccccccccc',student='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
 const state=(patch={})=>({id:room,mode:'open',title:'Test',teacher:false,version:3,status:'active',participants:[],...patch})
 function fixture(responses=[]){
@@ -88,7 +88,7 @@ test('provider errors are typed, never expose raw details or silently retry',asy
 })
 test('route preserves existing feature, origin, account and RPC boundaries; no legacy import',()=>{
   const route=readFileSync('app/api/onlineteacherv3/classroom/route.ts','utf8')
-  for(const text of ['NEXT_PUBLIC_VIBE_LIVE_ENABLED','req.nextUrl.origin','readV3Account(client)','account.id',"rpc('vibe_live_command'",'p_class_id:null','private, no-store'])assert.ok(route.includes(text),text)
+  for(const text of ['NEXT_PUBLIC_VIBE_LIVE_ENABLED','req.nextUrl.origin','readV3Account(client)','account.id',"rpc('vibe_live_command'",'p_class_id:null',"eq('auth_user_id',account.id)"])assert.ok(route.includes(text),text)
   assert.doesNotMatch(route,/components\/live-classroom|onlineteacher(?:v1|v2)\//i)
 })
 
@@ -99,4 +99,123 @@ test('teacher roster projects canonical presence and raise hand without private 
   const v=fixture([state({needsHelp:true,handAckAt:'ack',participants:row.participants})]);const own=await v.run('get',{roomId:room,presenceDeviceId:device})
   assert.equal(own.needsHelp,true);assert.equal(own.handAckAt,'ack');assert.equal('participants' in own,false)
   const ended=fixture([state({...row,status:'ended'})]);const closed=await ended.run('get',{roomId:room,presenceDeviceId:device});assert.equal(closed.participants[0].connection,'ended');assert.equal(closed.participants[0].needsHelp,false)
+})
+
+test('HTTP boundary denies cross-origin, disabled, malformed, unauthenticated and account-switched requests before RPC',async()=>{
+ const origin='https://classroom.example',principal={accountId:account,personId:student,username:'actual_viber',invoke:async()=>{assert.fail('RPC must not run')}}
+ const request=(body,headers={})=>new Request(origin+'/api/onlineteacherv3/classroom',{method:'POST',headers:{origin,'content-type':'application/json',...headers},body})
+ const checks=[
+   [request('{}',{origin:'https://elsewhere.example'}),true,()=>assert.fail('resolve'),403,'INVALID_ORIGIN'],
+   [request('{}'),false,()=>assert.fail('resolve'),503,'FEATURE_DISABLED'],
+   [request('{'),true,()=>assert.fail('resolve'),400,'INVALID_REQUEST'],
+   [request(' '.repeat(8193)),true,()=>assert.fail('resolve'),413,'REQUEST_TOO_LARGE'],
+   [request('{}'),true,async()=>null,401,'SIGN_IN_REQUIRED'],
+   [request(JSON.stringify({expectedId:student,action:'start',title:'x'})),true,async()=>principal,409,'ACCOUNT_CHANGED'],
+ ]
+ for(const [req,enabled,resolve,status,code] of checks){
+   const res=await handleClassroomRequest(req,origin,enabled,resolve)
+   assert.equal(res.status,status);assert.equal((await res.json()).code,code);assert.equal(res.headers.get('cache-control'),'private, no-store')
+ }
+})
+test('HTTP success returns self-only canonical identity, never account UUID as participant key',async()=>{
+ const origin='https://classroom.example'
+ const res=await handleClassroomRequest(new Request(origin,{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({expectedId:account,action:'start',title:'x'})}),origin,true,async()=>({accountId:account,personId:student,username:'actual_viber',invoke:async()=>state({teacher:true})}))
+ assert.equal(res.status,200)
+ const body=await res.json();assert.deepEqual(body.identity,{personId:student,username:'actual_viber'});assert.equal(body.data.role,'teacher')
+})
+
+test('HTTP handler with actual migrated SQL: separate account/person IDs, admission, membership, hand, leave, return and authorization',async()=>{
+ const {createLiveFixture,installUniversalViberFixture}=await import('./live-classroom-test-fixture.mjs')
+ const {db,rpc,id,parent,otherTeacher,cpa}=await createLiveFixture({learning:true,publicStudio:true})
+ try{
+  const viber=id(99),denied=id(98),minor=id(97),viberPerson=id(199),deniedPerson=id(198),minorPerson=id(197),hostPerson=id(196),otherPerson=id(195)
+  const presence=id(901)
+  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
+  await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
+  for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql'])await db.exec(migration(name))
+  await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01'),($3,'active',null,date '2018-01-01')",[viber,denied,minor])
+  await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
+  await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
+  await installUniversalViberFixture(db,[{account:viber,identity:viberPerson},{account:denied,identity:deniedPerson},{account:minor,identity:minorPerson,verified:false},{account:parent,identity:hostPerson},{account:otherTeacher,identity:otherPerson}],parent)
+  const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
+  const start=globalSql.indexOf('create table if not exists public.global_public_profiles'),end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
+  assert.ok(start>=0&&end>start);await db.exec(globalSql.slice(start,end))
+  await db.exec("create view public.vibetutor_online_public_tutors as select profile_id,display_name from public.vibetutor_tutors where status='published'")
+  const schedule=migration('20261202072856_online_scheduling_appointments.sql')
+  const eventStart=schedule.indexOf('create table if not exists vibe_live.online_class_events'),eventEnd=schedule.indexOf('-- Candidate: private appointment agreement',eventStart)
+  assert.ok(eventStart>=0&&eventEnd>eventStart);await db.exec(schedule.slice(eventStart,eventEnd))
+  await db.exec(migration('20261203130814_v3_classroom_discovery_visibility.sql'))
+  for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql','20261203133700_vibeclass_archive_person_followup.sql'])await db.exec(migration(name))
+  // The shared fixture installs the identity table but not its self-read RLS section.
+  const identity=migration('20261123090000_unified_identity_foundation.sql')
+  const policy=identity.match(/create policy vs_identity_self_read on public\.vs_identities[\s\S]*?;/i)?.[0]
+  assert.ok(policy)
+  await db.exec('alter table public.vs_identities enable row level security; revoke all on public.vs_identities from anon,authenticated; grant select on public.vs_identities to authenticated;'+policy)
+  await db.query("update public.vs_identities set username='host_actual',display_name='Host Display' where id=$1",[hostPerson])
+  await db.query("update public.vs_identities set username='viber_actual',display_name='Viber Display' where id=$1",[viberPerson])
+  const self=async who=>{
+    await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+who+"',false)")
+    try{return (await db.query('select id,username from public.vs_identities')).rows}
+    finally{await db.exec('reset role')}
+  }
+  assert.deepEqual(await self(viber),[{id:viberPerson,username:'viber_actual'}])
+  assert.deepEqual(await self(parent),[{id:hostPerson,username:'host_actual'}])
+  const origin='https://classroom.example'
+  const call=async(who,action,fields={},expected=who)=>{
+    const request=new Request(origin+'/api/onlineteacherv3/classroom',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({expectedId:expected,action,...fields})})
+    const response=await handleClassroomRequest(request,origin,true,async()=>{
+      const rows=await self(who);assert.equal(rows.length,1)
+      return {accountId:who,personId:rows[0].id,username:rows[0].username,invoke:async(a,r,v,p)=>{
+        try{return await rpc(who,a,r,v,p,null)}catch(error){throw classroomRpcError(error)}
+      }}
+    })
+    return {status:response.status,body:await response.json()}
+  }
+  const ok=async(...args)=>{const x=await call(...args);assert.equal(x.status,200,JSON.stringify(x.body));return x.body}
+  const no=async(status,code,...args)=>{const x=await call(...args);assert.equal(x.status,status,JSON.stringify(x.body));assert.equal(x.body.code,code)}
+  const started=await ok(parent,'start',{title:'SQL cross-account test'})
+  assert.equal(started.data.role,'teacher');assert.deepEqual(started.identity,{personId:hostPerson,username:'host_actual'})
+  const roomId=started.data.roomId
+  const scope={roomId},deviceScope={roomId,presenceDeviceId:presence}
+  await no(409,'ACCOUNT_CHANGED',viber,'wait_request',scope,parent)
+  await no(409,'ADMISSION_REQUIRED',viber,'join',deviceScope)
+  await no(403,'ACCESS_DENIED',minor,'wait_request',scope)
+  assert.equal((await ok(viber,'wait_request',scope)).data.phase,'pending')
+  assert.equal((await ok(viber,'wait_request',scope)).data.phase,'pending')
+  assert.equal((await ok(denied,'wait_request',scope)).data.phase,'pending')
+  await no(403,'ACCESS_DENIED',otherTeacher,'wait_decide',{...scope,studentId:viberPerson,admit:true})
+  const waiting=(await ok(parent,'wait_list',scope)).data.requests
+  assert.ok(waiting.some(x=>x.studentId===viberPerson&&x.name==='Viber Display'))
+  assert.ok(!waiting.some(x=>x.studentId===viber))
+  await ok(parent,'wait_decide',{...scope,studentId:deniedPerson,admit:false})
+  await no(403,'ADMISSION_DENIED',denied,'join',deviceScope)
+  await ok(parent,'wait_decide',{...scope,studentId:viberPerson,admit:true})
+  assert.equal((await ok(viber,'wait_status',scope)).data.phase,'admitted')
+  assert.equal((await db.query('select count(*)::int n from vibe_live.participants where session_id=$1',[roomId])).rows[0].n,0)
+  for(let i=0;i<2;i++){const x=await ok(viber,'join',deviceScope);assert.equal(x.data.role,'viber');assert.equal(x.data.phase,'registered');assert.deepEqual(x.identity,{personId:viberPerson,username:'viber_actual'})}
+  assert.deepEqual((await db.query('select student_id,person_identity_id,legacy_student_id from vibe_live.participants where session_id=$1',[roomId])).rows,[{student_id:viberPerson,person_identity_id:viberPerson,legacy_student_id:null}])
+  assert.equal((await db.query('select count(*)::int n from public.students where profile_id=$1',[viber])).rows[0].n,0)
+  await no(403,'ACCESS_DENIED',viber,'wait_list',scope)
+  await no(403,'ACCESS_DENIED',denied,'get',deviceScope)
+  await no(403,'ACCESS_DENIED',viber,'end',{...scope,version:0})
+  assert.equal((await ok(viber,'help',deviceScope)).data.needsHelp,true)
+  const hostRoom=(await ok(parent,'get',deviceScope)).data
+  assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).needsHelp,true)
+  await ok(parent,'ack',{...scope,studentId:viberPerson})
+  assert.equal((await ok(viber,'get',deviceScope)).data.needsHelp,false)
+  await ok(viber,'help',deviceScope)
+  assert.equal((await ok(viber,'lower',deviceScope)).data.needsHelp,false)
+  assert.equal((await ok(viber,'leave',deviceScope)).data.phase,'left')
+  const departed=(await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0]
+  assert.ok(departed.presence_departed_at)
+  await ok(viber,'get',deviceScope)
+  assert.ok((await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0].presence_departed_at,'Read cannot silently undo explicit leave')
+  await ok(viber,'join',deviceScope)
+  assert.equal((await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0].presence_departed_at,null)
+  const current=(await ok(parent,'get',deviceScope)).data
+  await no(409,'STATE_CHANGED',parent,'end',{...scope,version:Math.max(0,current.version-1)})
+  assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
+  assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
+  await no(409,'ROOM_ENDED',viber,'join',deviceScope)
+ }finally{await db.close()}
 })

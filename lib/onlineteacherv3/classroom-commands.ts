@@ -139,3 +139,31 @@ export async function runClassroomCommand(raw:unknown,accountId:string,invoke:Cl
   if(action==='end'&&updated.status!=='ended')throw new ClassroomError('INVALID_RESPONSE',503)
   return session(updated)
 }
+
+
+// Shared HTTP boundary, executed by the production route and SQL-backed tests.
+// The resolver must bind both identity and RPC invocation to the same verified account.
+export type ClassroomPrincipal = {accountId:string;personId:string;username:string|null;invoke:ClassroomInvoke}
+export async function handleClassroomRequest(req:Request,origin:string,enabled:boolean,resolve:()=>Promise<ClassroomPrincipal|null>):Promise<Response> {
+  const headers={'Cache-Control':'private, no-store','Vary':'Cookie'}
+  const fail=(code:string,status:number)=>Response.json({ok:false,code},{status,headers})
+  if(!enabled)return fail('FEATURE_DISABLED',503)
+  if(req.headers.get('origin')!==origin||req.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json')return fail('INVALID_ORIGIN',403)
+  try{
+    if(Number(req.headers.get('content-length'))>8192)return fail('REQUEST_TOO_LARGE',413)
+    const raw=await req.text()
+    if(new TextEncoder().encode(raw).length>8192)return fail('REQUEST_TOO_LARGE',413)
+    let body:unknown
+    try{body=JSON.parse(raw)}catch{return fail('INVALID_REQUEST',400)}
+    if(!body||typeof body!=='object'||Array.isArray(body))return fail('INVALID_REQUEST',400)
+    const principal=await resolve()
+    if(!principal)return fail('SIGN_IN_REQUIRED',401)
+    if(!uuidPattern.test(principal.accountId)||!uuidPattern.test(principal.personId)||
+       (principal.username!==null&&!/^[a-z][a-z0-9_]{2,23}$/.test(principal.username)))return fail('IDENTITY_UNAVAILABLE',503)
+    const data=await runClassroomCommand(body,principal.accountId,principal.invoke)
+    return Response.json({ok:true,data,identity:{personId:principal.personId,username:principal.username}},{headers})
+  }catch(error){
+    if(error instanceof ClassroomError)return fail(error.code,error.status)
+    return fail('TEMPORARILY_UNAVAILABLE',503)
+  }
+}
