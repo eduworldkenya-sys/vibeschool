@@ -1860,7 +1860,6 @@
       "lib/live/private-resource-library.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-quota.mjs",
       "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
@@ -1910,6 +1909,47 @@
           "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
         ],
         "previousRevision": "3fde7a581b88d6d8d0906b7fc796d5c15d12920e1889f03fa3b4716bb4201098"
+      },
+      {
+        "at": "2026-12-05T07:28:50.880Z",
+        "previousPaths": [
+          ".github/workflows/v3-private-resource-library.yml",
+          "app/api/onlineteacherv3/resources/route.ts",
+          "app/onlineteacherv3/resources/upload/page.tsx",
+          "components/live-classroom/LiveStudioFiles.tsx",
+          "components/live-classroom/PrivateResourceFiles.tsx",
+          "components/live-classroom/PrivateResourceUpload.tsx",
+          "components/live-classroom/PrivateResourceWorkspace.tsx",
+          "lib/live/private-file.d.mts",
+          "lib/live/private-file.mjs",
+          "lib/live/private-resource-library.d.mts",
+          "lib/live/private-resource-library.mjs",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-onlineteacherv3-studio.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-private-resource-library.mjs",
+          "scripts/test-v3-private-resource-quota.mjs",
+          "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-private-resource-library.yml",
+          "app/api/onlineteacherv3/resources/route.ts",
+          "app/onlineteacherv3/resources/upload/page.tsx",
+          "components/live-classroom/LiveStudioFiles.tsx",
+          "components/live-classroom/PrivateResourceFiles.tsx",
+          "components/live-classroom/PrivateResourceUpload.tsx",
+          "components/live-classroom/PrivateResourceWorkspace.tsx",
+          "lib/live/private-file.d.mts",
+          "lib/live/private-file.mjs",
+          "lib/live/private-resource-library.d.mts",
+          "lib/live/private-resource-library.mjs",
+          "lib/onlineteacherv3/studio-materials-shell.js",
+          "scripts/test-onlineteacherv3-studio.mjs",
+          "scripts/test-v3-private-resource-library.mjs",
+          "scripts/test-v3-private-resource-quota.mjs",
+          "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
+        ],
+        "previousRevision": "329f349e3c9bec1e1291e0cdde2cef415967fecccf0015d27b928254091fcfb9"
       }
     ]
   },
@@ -2112,8 +2152,7 @@
     "missionId": "CYBORG-20261204110557-2e8b7f",
     "runId": "c9aab0a5-fa15-42ed-b601-cacc9cefd2a2",
     "paths": [
-      "scripts/test-v3-unified-teleprompter.mjs",
-      "scripts/test-v3-unified-whiteboard.mjs"
+      "scripts/test-v3-unified-teleprompter.mjs"
     ],
     "acquiredAt": "2026-12-04T11:06:11.099Z",
     "releasedAt": null,
@@ -2131,6 +2170,17 @@
           "scripts/test-v3-unified-whiteboard.mjs"
         ],
         "previousRevision": "7c0de2367be627eb49e5b9c1926d048970981043c8e976ee4a392cea76ff570d"
+      },
+      {
+        "at": "2026-12-05T07:28:51.034Z",
+        "previousPaths": [
+          "scripts/test-v3-unified-teleprompter.mjs",
+          "scripts/test-v3-unified-whiteboard.mjs"
+        ],
+        "paths": [
+          "scripts/test-v3-unified-teleprompter.mjs"
+        ],
+        "previousRevision": "0af9f12748adb4ff20ccc77bd807c45d78d089bd6d0ecb498c11f661e6e59b6e"
       }
     ]
   },
@@ -2280,6 +2330,25 @@
       "scripts/cyborg-routine-release.test.mjs"
     ],
     "acquiredAt": "2026-12-05T07:14:00.785Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205072851-20d88f",
+    "runId": "2bc310f7-d3bf-4489-b335-f6d76effeb8b",
+    "paths": [
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-unified-whiteboard.mjs"
+    ],
+    "acquiredAt": "2026-12-05T07:28:51.178Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205072851-cdc1df",
+    "runId": "07870d43-1e8c-40c5-bcfe-73549420df7b",
+    "paths": [
+      "docs/engineering/routine-canary.md"
+    ],
+    "acquiredAt": "2026-12-05T07:28:51.405Z",
     "releasedAt": null
   }
 ]
