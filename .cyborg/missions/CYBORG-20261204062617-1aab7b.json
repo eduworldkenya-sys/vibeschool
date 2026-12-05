@@ -56,7 +56,6 @@
       "lib/live/private-resource-library.mjs",
       "lib/onlineteacherv3/studio-materials-shell.js",
       "scripts/test-onlineteacherv3-studio.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-private-resource-library.mjs",
       "scripts/test-v3-private-resource-quota.mjs",
       "supabase/migrations/20261204003000_v3_private_recording_resources.sql"
@@ -383,7 +382,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T06:26:17.400Z",
-  "updatedAt": "2026-12-04T11:06:10.947Z",
+  "updatedAt": "2026-12-05T07:28:50.891Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204062617-1aab7b.ndjson",
   "activation": {
     "runtime": false,
@@ -392,5 +391,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "f92de12001c361baa43c3c1665dfbf6e16e7c27f633ed9271e45b7fdcb75527e"
+  "lastJournalHash": "1501d36164abaa59d5f934b353340ff55c619d4a87e2047be7436d0ec25c710c"
 }
