@@ -223,13 +223,7 @@ async function nativeBindingSelfTest(){
  const doc={createElement(){return{}},head:{append(){styles++}}}
  const overlay={}
  class Observer{constructor(cb){this.cb=cb}observe(){observers++}disconnect(){disconnects++}}
- const open=new Function('v3OpenJoinPanel','document','
-}
-
-if(process.argv.includes('--runtime')) await runtime()
-else if(process.argv.includes('--self-test')) {selfTest();await nativeBindingSelfTest()}
-else throw Error('Specify --self-test or --runtime; never run against production')
-,'MutationObserver','location','isRoomId',
+ const open=new Function('v3OpenJoinPanel','document','$','MutationObserver','location','isRoomId',
   shell.slice(a)+'\nreturn (...args)=>v3OpenJoinPanel(...args)')(
   ()=>{opens++;return nativeFrame},doc,id=>id==='v3JoinPanel'?nativeFrame:overlay,Observer,{origin},isRoomId)
  assert.equal(styles,0);assert.equal(observers,0);count++
