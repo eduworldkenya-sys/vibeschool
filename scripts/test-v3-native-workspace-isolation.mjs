@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict'
+import { existsSync, realpathSync, lstatSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+
+// Chat 5 / #2381. Run only in a disposable, local-backend checkout.
+// Export the integrated candidate with git archive, remove the product roots
+// below (not shared engines), install dependencies, then run --runtime.
+// UI data attributes below are the proposed integration test contract, not
+// claims about the current approved HTML. Missing markers fail the gate.
+const productRoots = ['app/onlineteacherv1', 'app/onlineteacherv2',
+  'components/onlineteacherv1', 'components/onlineteacherv2',
+  'lib/onlineteacherv1', 'lib/onlineteacherv2']
+const nativeApi = '/api/onlineteacherv3/classroom'
+const sharedApi = new Set(['/api/onlineteacherv1/marketplace/schedule',
+  '/api/onlineteacherv1/marketplace/bookings'])
+function forbiddenPath(path) {
+  return /^\/(?:onlineteacherv[12](?:\/|$)|student\/(?:live|tutoring)(?:\/|$)|tuition\/lessons(?:\/|$))/.test(path)
+    || (/^\/api\/onlineteacherv[12](?:\/|$)/.test(path) && !sharedApi.has(path))
+}
+function loopback(value) {
+  const url = new URL(value)
+  assert.equal(url.protocol, 'http:')
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname), 'Only a loopback test backend is allowed')
+  assert.ok(!url.username && !url.password && !url.search && !url.hash)
+  return url
+}
+function verifySourceIsolation(root, exists = existsSync) {
+  for (const path of productRoots) assert.ok(!exists(resolve(root, path)), `Legacy product source still present: ${path}`)
+  assert.ok(exists(resolve(root, 'app/onlineteacherv3/VibeSchool-Pro-Universal.html')), 'Approved V3 shell missing')
+  assert.ok(exists(resolve(root, 'app/api/onlineteacherv3/classroom/route.ts')), 'Native classroom adapter missing')
+}
+function selfTest() {
+  const root = '/isolated'
+  const sources = new Set(['app/onlineteacherv3/VibeSchool-Pro-Universal.html', 'app/api/onlineteacherv3/classroom/route.ts'].map(p => resolve(root,p)))
+  verifySourceIsolation(root, p => sources.has(p))
+  for (const p of productRoots) {
+    sources.add(resolve(root,p)); assert.throws(() => verifySourceIsolation(root, p => sources.has(p)), /Legacy product source/); sources.delete(resolve(root,p))
+  }
+  assert.throws(() => verifySourceIsolation(root, () => false), /Approved V3 shell missing/)
+  for (const p of ['/onlineteacherv1','/onlineteacherv2/join','/student/live','/student/tutoring','/tuition/lessons/1','/api/onlineteacherv1/anything']) assert.ok(forbiddenPath(p),p)
+  for (const p of ['/vibeclass/join','/onlineteacherv3',nativeApi,...sharedApi]) assert.ok(!forbiddenPath(p),p)
+  for (const p of ['https://vibeschool.co.ke','http://127.0.0.1.example.com','http://localhost@evil.test','http://localhost?x=1']) assert.throws(() => loopback(p))
+  assert.equal(loopback('http://127.0.0.1:54321').port,'54321')
+  console.log('PASS: isolation guard positive/negative controls (not classroom acceptance)')
+}
+function actionResponse(page, action) {
+  return page.waitForResponse(r => new URL(r.url()).pathname === nativeApi && r.request().method() === 'POST' && r.request().postDataJSON()?.action === action, {timeout:45000})
+}
+async function data(response) {
+  const body = await response.json()
+  assert.ok(response.ok() && body.ok === true, `Native classroom command failed: ${body.code ?? response.status()}`)
+  return body.data
+}
+async function account(page, origin) {
+  await page.goto(origin+'/onlineteacherv3')
+  await page.waitForFunction(() => !!window.__v3Account?.id && !!window.__v3Account?.handle)
+  return page.evaluate(() => ({id:window.__v3Account.id,handle:window.__v3Account.handle}))
+}
+async function workspace(page, room, role) {
+  const surface = page.locator(`[data-v3-classroom-workspace][data-v3-room-id="${room}"][data-v3-session-role="${role}"]`)
+  await surface.waitFor({state:'visible',timeout:45000})
+  assert.equal(await surface.count(),1,'Exactly one active workspace per role')
+  const canvas = surface.locator('[data-v3-canvas]')
+  await canvas.waitFor({state:'visible'})
+  for (const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844},{width:844,height:390}]) {
+    await page.setViewportSize(viewport)
+    const box = await canvas.boundingBox()
+    assert.ok(box && box.width>0 && box.height>0 && box.x>=-1 && box.x+box.width<=viewport.width+1, `Canvas clipped at ${viewport.width}x${viewport.height}`)
+  }
+  return surface
+}
+async function runtime() {
+  assert.equal(process.env.V3_ISOLATION_LOCAL_ONLY,'1','Explicit disposable local backend acknowledgement required')
+  const backend = loopback(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
+  if(process.env.SUPABASE_URL) assert.equal(loopback(process.env.SUPABASE_URL).origin,backend)
+  const root = realpathSync(process.cwd())
+  assert.ok(!existsSync(resolve(root,'.git')),'Use an exported disposable tree, not a development checkout')
+  assert.ok(!existsSync(resolve(root,'.next')),'Build fresh after physical source removal')
+  assert.ok(existsSync(resolve(root,'node_modules')) && !lstatSync(resolve(root,'node_modules')).isSymbolicLink(),'Install dependencies in the isolated tree')
+  verifySourceIsolation(root)
+  const teacherState = process.env.V3_ISOLATION_TEACHER_STATE
+  const viberState = process.env.V3_ISOLATION_VIBER_STATE
+  assert.ok(teacherState && viberState && realpathSync(teacherState)!==realpathSync(viberState),'Two separate local fixture auth states required')
+  const {chromium} = await import('playwright')
+  const build = spawnSync('npm',['run','build'],{cwd:root,stdio:'inherit',env:process.env})
+  assert.equal(build.status,0,'Build with product modules absent failed')
+  const port=Number(process.env.V3_ISOLATION_PORT??43183)
+  assert.ok(Number.isInteger(port)&&port>=1024&&port<=65535)
+  const origin=`http://127.0.0.1:${port}`
+  const server=spawn('node',['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{cwd:root,stdio:'inherit',env:process.env})
+  let browser
+  try {
+    let ready=false
+    for(let i=0;i<60;i++) {
+      assert.equal(server.exitCode,null,'Isolated server exited')
+      try {const r=await fetch(origin+'/onlineteacherv3',{signal:AbortSignal.timeout(1000)});if(r.ok){ready=true;break}} catch {}
+      await new Promise(r=>setTimeout(r,500))
+    }
+    assert.ok(ready,'Isolated server did not become ready')
+    browser=await chromium.launch({headless:true})
+    const teacher=await browser.newContext({storageState:teacherState,viewport:{width:1440,height:900},serviceWorkers:'block'})
+    const viber=await browser.newContext({storageState:viberState,viewport:{width:390,height:844},serviceWorkers:'block'})
+    const forbidden=[]
+    for(const context of [teacher,viber]) await context.route('**/*',route=>{
+      const url=new URL(route.request().url())
+      if((url.origin!==origin && url.origin!==backend) || (url.origin===origin && forbiddenPath(url.pathname))) {forbidden.push(url.origin===origin?url.pathname:'external origin');return route.abort()}
+      return route.continue()
+    })
+    const t=await teacher.newPage(),v=await viber.newPage()
+    const ta=await account(t,origin),va=await account(v,origin)
+    assert.notEqual(ta.id,va.id,'Accounts must be independent')
+    assert.notEqual(ta.handle,va.handle,'Expected distinct canonical usernames')
+    const start=actionResponse(t,'start')
+    await t.getByRole('button',{name:'Go Live',exact:true}).click()
+    await t.locator('#readyName').fill('Isolation '+randomUUID().slice(0,8))
+    await t.locator('#startDemo').click()
+    const hosted=await data(await start)
+    assert.equal(hosted.role,'teacher');assert.equal(hosted.phase,'hosting')
+    const room=hosted.roomId
+    assert.match(room,/^[0-9a-f-]{36}$/i)
+    const host=await workspace(t,room,'teacher')
+    const requested=actionResponse(v,'wait_request')
+    await v.goto(origin+'/vibeclass/join?room='+encodeURIComponent(room))
+    await v.locator('[data-v3-action="request-admission"]').click()
+    const pending=await data(await requested)
+    assert.equal(pending.roomId,room);assert.equal(pending.phase,'pending')
+    assert.equal(await v.locator('[data-v3-classroom-workspace]').count(),0,'Pending admission cannot enter classroom')
+    const joined=actionResponse(v,'join')
+    const decided=actionResponse(t,'wait_decide')
+    const row=host.locator('[data-v3-participant-username]').filter({hasText:va.handle})
+    await row.locator('[data-v3-action="admit"]').click()
+    assert.equal((await data(await decided)).decided,true)
+    // No Viber click after approval: native registered join must occur automatically.
+    const entered=await data(await joined)
+    assert.equal(entered.roomId,room);assert.equal(entered.role,'viber');assert.equal(entered.phase,'registered')
+    const participant=await workspace(v,room,'viber')
+    assert.equal(await participant.locator('[data-v3-action="end"]').count(),0,'Viber must not have host controls')
+    const raised=actionResponse(v,'help')
+    await participant.locator('[data-v3-action="raise-hand"]').click()
+    assert.equal((await data(await raised)).needsHelp,true)
+    await row.locator('[data-v3-hand-raised="true"]').waitFor({state:'visible'})
+    const ended=actionResponse(t,'end')
+    await host.locator('[data-v3-action="end"]').click()
+    await host.locator('[data-v3-action="confirm-end"]').click()
+    assert.equal((await data(await ended)).status,'ended')
+    await v.locator('[data-v3-classroom-ended]').waitFor({state:'visible'})
+    assert.deepEqual(forbidden,[],'Unexpected legacy or external runtime requests')
+    console.log('PASS: isolated local two-account native workspace vertical slice; NOT physical audio, full content sync, archive or production acceptance')
+  } finally {try {await browser?.close()} finally {server.kill('SIGTERM')}}
+}
+if(process.argv.includes('--runtime')) await runtime()
+else if(process.argv.includes('--self-test')) selfTest()
+else throw Error('Specify --self-test or --runtime; never run against production')
