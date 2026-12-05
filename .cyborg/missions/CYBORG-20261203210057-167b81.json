@@ -35,9 +35,6 @@
     "excluded": [],
     "activeMutationPaths": [
       "app/onlineteacherv3/classroom-panel",
-      "app/onlineteacherv3/join/JoinPanel.tsx",
-      "app/onlineteacherv3/studio/audio",
-      "lib/live/mesh-turn.test.mjs",
       "scripts/test-v3-live-invite.mjs"
     ]
   },
@@ -376,7 +373,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T21:00:57.482Z",
-  "updatedAt": "2026-12-04T06:49:45.353Z",
+  "updatedAt": "2026-12-05T07:13:59.764Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203210057-167b81.ndjson",
   "activation": {
     "runtime": false,
@@ -385,5 +382,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "d0fbe3a2e8cc0fa4b2237c246b3cbf0d32b8eda0d5c5aa160ae7dd1d9f222804"
+  "lastJournalHash": "a8cd04e5c991cb0c5c280363904000a06f26c0d41643c8f12e86104381b4ba3d"
 }

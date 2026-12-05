@@ -153,6 +153,13 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await db.exec('alter table public.vs_identities enable row level security; revoke all on public.vs_identities from anon,authenticated; grant select on public.vs_identities to authenticated;'+policy)
   await db.query("update public.vs_identities set username='host_actual',display_name='Host Display' where id=$1",[hostPerson])
   await db.query("update public.vs_identities set username='viber_actual',display_name='Viber Display' where id=$1",[viberPerson])
+  await db.query("update public.vs_identities set username=null,display_name='Unclaimed Display' where id=$1",[deniedPerson])
+  // Apply the actual reserved migration; never patch the fixture view inline.
+  await db.exec(migration('20261205070500_v3_classroom_canonical_username_projection.sql'))
+  const grants=(await db.query("select has_table_privilege('authenticated','vibe_live.participant_directory','SELECT') as authenticated,has_table_privilege('anon','vibe_live.participant_directory','SELECT') as anon")).rows[0]
+  assert.deepEqual(grants,{authenticated:false,anon:false})
+  assert.equal((await db.query("select reloptions from pg_class where oid='vibe_live.participant_directory'::regclass")).rows[0].reloptions.includes('security_invoker=true'),true)
+  assert.equal((await db.query("select count(*)::int n from public.students s join vibe_live.participant_directory d on d.id=s.id where d.name is distinct from s.name")).rows[0].n,0)
   const self=async who=>{
     await db.exec("set role authenticated; select set_config('request.jwt.claim.sub','"+who+"',false)")
     try{return (await db.query('select id,username from public.vs_identities')).rows}
@@ -177,6 +184,8 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.equal(started.data.role,'teacher');assert.deepEqual(started.identity,{personId:hostPerson,username:'host_actual'})
   const roomId=started.data.roomId
   const scope={roomId},deviceScope={roomId,presenceDeviceId:presence}
+  assert.equal((await db.query('select discovery_visibility from vibe_live.sessions where id=$1',[roomId])).rows[0].discovery_visibility,'unlisted')
+  await no(403,'ACCESS_DENIED',viber,'get',deviceScope)
   await no(409,'ACCOUNT_CHANGED',viber,'wait_request',scope,parent)
   await no(409,'ADMISSION_REQUIRED',viber,'join',deviceScope)
   await no(403,'ACCESS_DENIED',minor,'wait_request',scope)
@@ -185,7 +194,8 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.equal((await ok(denied,'wait_request',scope)).data.phase,'pending')
   await no(403,'ACCESS_DENIED',otherTeacher,'wait_decide',{...scope,studentId:viberPerson,admit:true})
   const waiting=(await ok(parent,'wait_list',scope)).data.requests
-  assert.ok(waiting.some(x=>x.studentId===viberPerson&&x.name==='Viber Display'))
+  assert.ok(waiting.some(x=>x.studentId===viberPerson&&x.name==='viber_actual'))
+  assert.ok(waiting.some(x=>x.studentId===deniedPerson&&x.name==='Unclaimed Display'))
   assert.ok(!waiting.some(x=>x.studentId===viber))
   await ok(parent,'wait_decide',{...scope,studentId:deniedPerson,admit:false})
   await no(403,'ADMISSION_DENIED',denied,'join',deviceScope)
@@ -201,6 +211,10 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.equal((await ok(viber,'help',deviceScope)).data.needsHelp,true)
   const hostRoom=(await ok(parent,'get',deviceScope)).data
   assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).needsHelp,true)
+  assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).name,'viber_actual')
+  await db.query("update public.vs_identities set username='viber_renamed' where id=$1",[viberPerson])
+  assert.equal((await ok(parent,'get',deviceScope)).data.participants.find(x=>x.studentId===viberPerson).name,'viber_renamed')
+  assert.equal((await ok(viber,'get',deviceScope)).identity.username,'viber_renamed')
   await ok(parent,'ack',{...scope,studentId:viberPerson})
   assert.equal((await ok(viber,'get',deviceScope)).data.needsHelp,false)
   await ok(viber,'help',deviceScope)
@@ -217,5 +231,11 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
   assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
   await no(409,'ROOM_ENDED',viber,'join',deviceScope)
+  // Canonical start throttles repeat creation for the same host for ten seconds.
+  await no(409,'STATE_CHANGED',parent,'start',{title:'Immediate restart',discoveryVisibility:'public'})
+  const publicRoom=await ok(otherTeacher,'start',{title:'Public classroom',discoveryVisibility:'public'})
+  assert.notEqual(publicRoom.data.roomId,roomId)
+  assert.equal((await db.query('select discovery_visibility from vibe_live.sessions where id=$1',[publicRoom.data.roomId])).rows[0].discovery_visibility,'public')
+  await ok(otherTeacher,'end',{roomId:publicRoom.data.roomId,version:publicRoom.data.version})
  }finally{await db.close()}
 })
