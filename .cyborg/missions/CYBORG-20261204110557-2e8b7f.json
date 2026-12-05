@@ -29,8 +29,6 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
-      "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-unified-teleprompter.mjs",
       "scripts/test-v3-unified-whiteboard.mjs"
     ]
@@ -350,7 +348,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T11:05:57.354Z",
-  "updatedAt": "2026-12-04T11:31:06.191Z",
+  "updatedAt": "2026-12-05T06:51:05.554Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204110557-2e8b7f.ndjson",
   "activation": {
     "runtime": false,
@@ -359,5 +357,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "294362279e56d34029afde72055af15cf7cdd1487c0670db9a8487aa480a3b92"
+  "lastJournalHash": "5ec8a5cdbf13a51d98070009a81c3b5b43c63616e1aa21ca064380e54d3f5ec7"
 }
