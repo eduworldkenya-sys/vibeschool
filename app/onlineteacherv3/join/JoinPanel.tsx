@@ -120,7 +120,7 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
 type NativeIdentity={personId:string;username:string|null}
 type NativeReply={data:Record<string,unknown>;identity:NativeIdentity}
 type NativeCommand=(action:'wait_status'|'wait_request'|'join',fields:Record<string,unknown>)=>Promise<NativeReply>
-type NativeRegistration={expectedId:string;roomId:string;presenceDeviceId:string;identity:NativeIdentity;session:Record<string,unknown>}
+export type NativeRegistration={expectedId:string;roomId:string;presenceDeviceId:string;identity:NativeIdentity;session:Record<string,unknown>}
 type NativeAdmissionInput={roomId:string;expectedId:string;presenceDeviceId:string;command:NativeCommand;signal:AbortSignal;requestAllowed:boolean;personId?:string}
 
 // Exported for the isolation gate; no client-selected role or identity sent.
@@ -148,7 +148,50 @@ export async function advanceNativeAdmission(input:NativeAdmissionInput){
  const s=joined.data
  if(s.phase!=='registered'||s.role!=='viber'||!['active','paused'].includes(String(s.status))||
     typeof s.version!=='number'||!Number.isSafeInteger(s.version)||s.version<0)throw Error('INVALID_JOIN_RESPONSE')
- return {phase:'registered',registration:{expectedId,roomId,presenceDeviceId,identity:joined.identity,session:s}} as const
+ return {phase:'registered',registration:{expectedId,roomId,presenceDeviceId,identity:joined.identity,session:selectNativeWorkspaceSnapshot(null,s,roomId,'viber')}} as const
+}
+
+
+/** Renderer input only. The server remains the sole source of authorization.
+ * Keep a single accepted snapshot in the incumbent shared workspace; use this
+ * reducer for initial admission, refresh, command acknowledgement and recovery.
+ * A stale response must not overwrite newer presentation or reopen an ended room.
+ */
+function selectNativeWorkspaceSnapshot(current:Record<string,unknown>|null,next:Record<string,unknown>,roomId:string,role:'teacher'|'viber'){
+ const version=next.version,seq=next.presentedSeq
+ if(next.roomId!==roomId||next.role!==role||next.mode!=='open'||
+    !['active','paused','ended'].includes(String(next.status))||
+    next.phase!==(next.status==='ended'?'ended':role==='teacher'?'hosting':'registered')||
+    typeof version!=='number'||!Number.isSafeInteger(version)||version<0||
+    typeof seq!=='number'||!Number.isSafeInteger(seq)||seq<0||
+    !Array.isArray(next.history)||!(next.prompt===null||typeof next.prompt==='object'&&next.prompt!==null&&!Array.isArray(next.prompt))||
+    typeof next.presentedScrollRatio!=='number'||!Number.isFinite(next.presentedScrollRatio)||next.presentedScrollRatio<0||next.presentedScrollRatio>1||
+    typeof next.presentationBlank!=='boolean')throw Error('INVALID_WORKSPACE_SNAPSHOT')
+ const prompt=next.prompt as Record<string,unknown>|null
+ const publicPrompt=(p:unknown)=>{
+  if(!p||typeof p!=='object'||Array.isArray(p))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+  const item=p as Record<string,unknown>
+  if(!isRoomId(item.id)||typeof item.body!=='string'||!['teach','quiz','exercise','poll','clock','board'].includes(String(item.kind))||
+     typeof item.revealed!=='boolean'||(item.answerKey!==null&&typeof item.answerKey!=='string')||
+     (role==='viber'&&!item.revealed&&item.answerKey!==null))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+  return item
+ }
+ if(prompt)publicPrompt(prompt)
+ const history=next.history.map(publicPrompt)
+ if(next.presentedPromptId!==null&&(!isRoomId(next.presentedPromptId)||
+   (next.presentedPromptId!==prompt?.id&&!history.some(p=>p.id===next.presentedPromptId))))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+ const cue=next.presentationCue as Record<string,unknown>|null
+ if(cue!==null&&(!cue||typeof cue!=='object'||Array.isArray(cue)||next.status!=='active'||next.presentationBlank||
+    cue.promptId!==prompt?.id||!prompt||!['pointer','spotlight'].includes(String(cue.mode))||
+    typeof cue.x!=='number'||!Number.isInteger(cue.x)||cue.x<0||cue.x>1000||
+    typeof cue.y!=='number'||!Number.isInteger(cue.y)||cue.y<0||cue.y>1000||
+    typeof cue.remainingMs!=='number'||!Number.isFinite(cue.remainingMs)||cue.remainingMs<=0||cue.remainingMs>3000))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+ if(next.presentationBlank&&(next.status!=='active'||!prompt))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+ if(current){
+  if(current.roomId!==roomId||current.role!==role)throw Error('INVALID_WORKSPACE_SNAPSHOT')
+  if(current.status==='ended'||version<Number(current.version)||seq<Number(current.presentedSeq))return current
+ }
+ return next
 }
 
 function nativeError(code:string){
@@ -161,6 +204,8 @@ function nativeError(code:string){
   default:return 'Classroom connection could not be confirmed. Retry to check your admission.'
  }
 }
+export { selectNativeWorkspaceSnapshot }
+
 function nativeDevice(expectedId:string,roomId:string){
  const key='v3:native-device:'+expectedId+':'+roomId
  const old=sessionStorage.getItem(key)
@@ -176,7 +221,7 @@ export function NativeClassroomAdmission(props:NativeAdmissionProps){
 function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionProps){
  const roomId=room.toLowerCase()
  const [intent,setIntent]=useState(0)
- const [phase,setPhase]=useState<'idle'|'checking'|'pending'|'denied'|'error'|'ended'>('idle')
+ const [phase,setPhase]=useState<'idle'|'checking'|'pending'|'denied'|'error'|'ended'|'account'>('idle')
  const [message,setMessage]=useState('')
  const [registration,setRegistration]=useState<NativeRegistration|null>(null)
  useEffect(()=>{
@@ -212,14 +257,14 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
     if(signal.aborted)return
     const code=error instanceof Error?error.message:'TEMPORARILY_UNAVAILABLE'
     setMessage(nativeError(code))
-    setPhase(code==='ROOM_ENDED'?'ended':code==='ADMISSION_DENIED'||code==='ACCESS_DENIED'?'denied':'error')
+    setPhase(code==='ROOM_ENDED'?'ended':code==='ADMISSION_DENIED'||code==='ACCESS_DENIED'?'denied':code==='ACCOUNT_CHANGED'||code==='IDENTITY_CHANGED'||code==='SIGN_IN_REQUIRED'?'account':'error')
    }
   }
   void tick()
   return()=>{controller.abort();if(timer!==undefined)clearTimeout(timer)}
  },[intent,roomId,expectedId])
  if(registration)return <>{renderWorkspace(registration)}</>
- const terminal=phase==='denied'||phase==='ended'
+ const terminal=phase==='denied'||phase==='ended'||phase==='account'
  return <section className={styles.card} aria-labelledby="native-admission-title">
   <h1 id="native-admission-title">Join VibeClass</h1>
   <p role={phase==='error'||terminal?'alert':'status'}>{phase==='idle'?'Request admission to enter this classroom.':phase==='checking'?'Checking admission…':phase==='pending'?'Waiting for teacher approval. You will enter automatically when admitted.':phase==='denied'?(message||'Admission was declined.'):message}</p>
