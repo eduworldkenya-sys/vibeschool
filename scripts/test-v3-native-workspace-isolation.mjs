@@ -7,8 +7,8 @@ import { randomUUID } from 'node:crypto'
 // Chat 5 / #2381. Run only in a disposable, local-backend checkout.
 // Export the integrated candidate with git archive, remove the product roots
 // below (not shared engines), install dependencies, then run --runtime.
-// UI data attributes below are the proposed integration test contract, not
-// claims about the current approved HTML. Missing markers fail the gate.
+// Drive the approved teacher shell's real controls and the actual registered
+// Viber workspace. Native HTTP acknowledgements bind both views to one room.
 const productRoots = ['app/onlineteacherv1', 'app/onlineteacherv2',
   'components/onlineteacherv1', 'components/onlineteacherv2',
   'lib/onlineteacherv1', 'lib/onlineteacherv2']
@@ -59,10 +59,10 @@ async function account(page, origin) {
   return page.evaluate(() => ({id:window.__v3Account.id,handle:window.__v3Account.handle}))
 }
 async function workspace(page, room, role) {
-  const surface = page.locator(`[data-v3-classroom-workspace][data-v3-room-id="${room}"][data-v3-session-role="${role}"]`)
+  const surface = role==='teacher'?page.locator('#app[data-mode="live"]'):page.locator(`[data-v3-classroom-workspace][data-v3-room-id="${room}"][data-v3-session-role="${role}"]`)
   await surface.waitFor({state:'visible',timeout:45000})
   assert.equal(await surface.count(),1,'Exactly one active workspace per role')
-  const canvas = surface.locator('[data-v3-canvas]')
+  const canvas = surface.locator(role==='teacher'?'#stage':'[data-v3-canvas]')
   await canvas.waitFor({state:'visible'})
   for (const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844},{width:844,height:390}]) {
     await page.setViewportSize(viewport)
@@ -113,14 +113,19 @@ async function runtime() {
     assert.notEqual(ta.id,va.id,'Accounts must be independent')
     assert.notEqual(ta.handle,va.handle,'Expected distinct canonical usernames')
     const start=actionResponse(t,'start')
-    await t.getByRole('button',{name:'Go Live',exact:true}).click()
+    await t.locator('[data-do="start"]:visible').first().click()
     await t.locator('#readyName').fill('Isolation '+randomUUID().slice(0,8))
+    await t.locator('#roomVisibility').selectOption('unlisted')
     await t.locator('#startDemo').click()
     const hosted=await data(await start)
     assert.equal(hosted.role,'teacher');assert.equal(hosted.phase,'hosting')
     const room=hosted.roomId
     assert.match(room,/^[0-9a-f-]{36}$/i)
     const host=await workspace(t,room,'teacher')
+    await t.setViewportSize({width:1440,height:900})
+    const hostRead=await data(await actionResponse(t,'get'))
+    assert.equal(hostRead.roomId,room);assert.equal(hostRead.role,'teacher');assert.equal(hostRead.phase,'hosting')
+    await v.bringToFront()
     const requested=actionResponse(v,'wait_request')
     await v.goto(origin+'/vibeclass/join?room='+encodeURIComponent(room))
     await v.locator('[data-v3-action="request-admission"]').click()
@@ -128,26 +133,46 @@ async function runtime() {
     assert.equal(pending.roomId,room);assert.equal(pending.phase,'pending')
     assert.equal(await v.locator('[data-v3-classroom-workspace]').count(),0,'Pending admission cannot enter classroom')
     const joined=actionResponse(v,'join')
+    const username=va.handle.replace(/^@/,'')
+    assert.match(username,/^[a-z][a-z0-9_]{2,23}$/)
+    const name=t.getByText(username,{exact:true}).or(t.getByText('@'+username,{exact:true}))
+    await t.bringToFront()
+    await host.locator('#livePeople').click()
+    const pendingRow=t.locator('#v3WaitingRows .stateRow').filter({has:name})
+    await pendingRow.waitFor({state:'visible'})
     const decided=actionResponse(t,'wait_decide')
-    const row=host.locator('[data-v3-participant-username]').filter({hasText:va.handle})
-    await row.locator('[data-v3-action="admit"]').click()
+    await pendingRow.locator('[data-v3-admit="true"]').click()
     assert.equal((await data(await decided)).decided,true)
+    await v.bringToFront()
     // No Viber click after approval: native registered join must occur automatically.
     const entered=await data(await joined)
     assert.equal(entered.roomId,room);assert.equal(entered.role,'viber');assert.equal(entered.phase,'registered')
     const participant=await workspace(v,room,'viber')
     assert.equal(await participant.locator('[data-v3-action="end"]').count(),0,'Viber must not have host controls')
+    await t.bringToFront()
+    await t.locator('#closeModal').click()
+    const slideTitle='Isolated teaching '+randomUUID().slice(0,8)
+    await host.locator('#slideTitle').fill(slideTitle)
+    await host.locator('#slideBody').fill('One canonical classroom presentation')
+    const published=t.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_slide',{timeout:45000})
+    await host.locator('#livePresent').click()
+    assert.ok((await published).ok(),'Teacher publication must be acknowledged')
+    await v.bringToFront()
+    await participant.getByText(slideTitle,{exact:true}).first().waitFor({state:'visible'})
     const raised=actionResponse(v,'help')
     await participant.locator('[data-v3-action="raise-hand"]').click()
     assert.equal((await data(await raised)).needsHelp,true)
-    await row.locator('[data-v3-hand-raised="true"]').waitFor({state:'visible'})
+    await t.bringToFront()
+    await host.locator('#livePeople').click()
+    await t.locator('#modalBody .stateRow').filter({has:name}).getByText('Hand raised',{exact:true}).waitFor({state:'visible'})
+    await t.locator('#closeModal').click()
     const ended=actionResponse(t,'end')
-    await host.locator('[data-v3-action="end"]').click()
-    await host.locator('[data-v3-action="confirm-end"]').click()
+    await host.locator('#endClass').click()
+    await t.locator('#confirmEnd').click()
     assert.equal((await data(await ended)).status,'ended')
     await v.locator('[data-v3-classroom-ended]').waitFor({state:'visible'})
     assert.deepEqual(forbidden,[],'Unexpected legacy or external runtime requests')
-    console.log('PASS: isolated local two-account native workspace vertical slice; NOT physical audio, full content sync, archive or production acceptance')
+    console.log('PASS: isolated local two-account native teacher/Viber workspace, admission, slide publication, raised hand and end; NOT physical audio, complete content suite, archive or production acceptance')
   } finally {try {await browser?.close()} finally {server.kill('SIGTERM')}}
 }
 
