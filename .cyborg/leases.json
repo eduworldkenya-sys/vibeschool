@@ -1177,7 +1177,6 @@
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
       "scripts/live-classroom-test-fixture.mjs",
-      "scripts/test-live-admission-error.mjs",
       "scripts/test-live-universal-viber.mjs",
       "scripts/test-v3-universal-viber-db.mjs",
       "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
@@ -1215,6 +1214,35 @@
           "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
         ],
         "previousRevision": "d757323323d068d0cc4fff5b677f0d2c18a195cb3986fd76ae23077e311ea75a"
+      },
+      {
+        "at": "2026-12-05T18:39:26.599Z",
+        "previousPaths": [
+          ".github/workflows/live-classroom-pilot.yml",
+          ".github/workflows/v3-liveclass-invite.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
+          "lib/live/admission-error.d.mts",
+          "lib/live/admission-error.mjs",
+          "scripts/live-classroom-test-fixture.mjs",
+          "scripts/test-live-admission-error.mjs",
+          "scripts/test-live-universal-viber.mjs",
+          "scripts/test-v3-universal-viber-db.mjs",
+          "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
+        ],
+        "paths": [
+          ".github/workflows/live-classroom-pilot.yml",
+          ".github/workflows/v3-liveclass-invite.yml",
+          "app/api/onlineteacherv3/discovery/route.ts",
+          "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
+          "lib/live/admission-error.d.mts",
+          "lib/live/admission-error.mjs",
+          "scripts/live-classroom-test-fixture.mjs",
+          "scripts/test-live-universal-viber.mjs",
+          "scripts/test-v3-universal-viber-db.mjs",
+          "supabase/migrations/20261203164701_v3_adult_learning_admission.sql"
+        ],
+        "previousRevision": "7530d295963ab330be992e8e24db24926af2224a5fa1c906e277a7f19e6cbd7e"
       }
     ]
   },
@@ -2452,6 +2480,7 @@
       ".github/workflows/v3-onboarding.yml",
       "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding/page.tsx",
+      "scripts/test-live-admission-error.mjs",
       "scripts/test-v3-onboarding-pilot-access.mjs",
       "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql"
     ],

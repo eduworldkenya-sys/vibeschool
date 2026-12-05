@@ -25,7 +25,8 @@
       "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding/page.tsx",
       "scripts/test-v3-onboarding-pilot-access.mjs",
-      "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql"
+      "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql",
+      "scripts/test-live-admission-error.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -33,6 +34,7 @@
       ".github/workflows/v3-onboarding.yml",
       "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding/page.tsx",
+      "scripts/test-live-admission-error.mjs",
       "scripts/test-v3-onboarding-pilot-access.mjs",
       "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql"
     ]
@@ -352,7 +354,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T18:12:25.034Z",
-  "updatedAt": "2026-12-05T18:12:25.207Z",
+  "updatedAt": "2026-12-05T18:39:26.665Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205181225-80ece8.ndjson",
   "activation": {
     "runtime": false,
@@ -361,5 +363,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "6c2c35654aee71a99912d85e85ac97653c2041918d271dbafebb6e9ee5f6f393"
+  "lastJournalHash": "c3e99e503ab2d01f1e010e176a18f5bfc52392b0351fff2d0d4e1a0e19def313"
 }
