@@ -212,7 +212,34 @@ async function nativeBindingSelfTest(){
  for(const [href,node,want] of [[url,marker,true],[url,null,false],[url,{...marker,hidden:true},false],[url,{...marker,dataset:{v3RoomId:account}},false],[url+'&room='+account,marker,false],[url.replace('vibeschool.co.ke','evil.invalid'),marker,false],[url.replace('vibeclass','onlineteacherv1'),marker,false],[url.replace('vibeclass','onlineteacherv3'),marker,true]]){
   assert.equal(matches(frame(href,node),origin),want);count++
  }
- console.log('PASS: '+count+' extracted actual admission and frame predicate cases; not browser/runtime acceptance')
+
+ // Exercise the real Join-controller wrapper as well as its matching helper.
+ // A geometry-only consumer must not allocate DOM resources at evaluation.
+ let styles=0,opens=0,observers=0,disconnects=0
+ const listeners=new Map()
+ const nativeMarker={dataset:{v3RoomId:room},isConnected:true}
+ const nativeFrame={isConnected:true,dataset:{},attrs:{},contentWindow:{location:{href:url}},contentDocument:{documentElement:{},querySelector:()=>nativeMarker},
+  setAttribute(k,v){this.attrs[k]=v},addEventListener(k,v){listeners.set(k,v)},removeEventListener(k,v){if(listeners.get(k)===v)listeners.delete(k)}}
+ const doc={createElement(){return{}},head:{append(){styles++}}}
+ const overlay={}
+ class Observer{constructor(cb){this.cb=cb}observe(){observers++}disconnect(){disconnects++}}
+ const open=new Function('v3OpenJoinPanel','document','
+}
+
+if(process.argv.includes('--runtime')) await runtime()
+else if(process.argv.includes('--self-test')) {selfTest();await nativeBindingSelfTest()}
+else throw Error('Specify --self-test or --runtime; never run against production')
+,'MutationObserver','location','isRoomId',
+  shell.slice(a)+'\nreturn (...args)=>v3OpenJoinPanel(...args)')(
+  ()=>{opens++;return nativeFrame},doc,id=>id==='v3JoinPanel'?nativeFrame:overlay,Observer,{origin},isRoomId)
+ assert.equal(styles,0);assert.equal(observers,0);count++
+ assert.equal(open(),nativeFrame);assert.equal(nativeFrame.dataset.v3Expanded,'true')
+ assert.equal(nativeFrame.attrs.allow,'microphone; autoplay; fullscreen');count++
+ assert.equal(open(),nativeFrame);assert.equal(styles,1);assert.equal(opens,2)
+ assert.equal(disconnects,1);assert.equal(listeners.size,1);count++
+ nativeMarker.hidden=true;listeners.get('load')()
+ assert.ok(!('v3Expanded' in nativeFrame.dataset));count++
+ console.log('PASS: '+count+' extracted actual admission and frame lifecycle cases; not browser/runtime acceptance')
 }
 
 if(process.argv.includes('--runtime')) await runtime()
