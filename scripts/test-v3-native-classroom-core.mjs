@@ -96,6 +96,19 @@ test('hand raise/lower are Viber-only and preserve device scope',async()=>{
     const host=fixture([state({teacher:true})]);await reject(host.run(action,{roomId:room,presenceDeviceId:device}),'ACCESS_DENIED');assert.equal(host.calls.length,1)
   }
 })
+test('presence observation is explicit, scoped and never a join',async()=>{
+  const fields={roomId:room,presenceDeviceId:device}
+  const f=fixture([state(),state(),state()])
+  await f.run('get',fields)
+  await f.run('get',{...fields,observePresence:true})
+  assert.deepEqual(f.calls,[['get',room,null,{host:false,presenceDeviceId:device}],['get',room,null,{host:false,presenceDeviceId:device}],['get',room,null,{host:false,presenceDeviceId:device,observePresence:true}]])
+  for(const patch of [{teacher:true},{status:'ended'}]){
+    const x=fixture([state(patch)]);await x.run('get',{...fields,observePresence:true});assert.equal(x.calls.length,1)
+  }
+  const invalid=fixture();await reject(invalid.run('get',{...fields,observePresence:'true'}),'INVALID_REQUEST');assert.equal(invalid.calls.length,0)
+  const foreign=fixture([state({mode:'school'})]);await reject(foreign.run('get',{...fields,observePresence:true}),'ROOM_MISMATCH');assert.equal(foreign.calls.length,1)
+  const raced=fixture([state(),state({id:student})]);await reject(raced.run('get',{...fields,observePresence:true}),'ROOM_MISMATCH')
+})
 test('explicit leave is device scoped; read does not automatically rejoin',async()=>{
   const f=fixture([state(),{left:true},state()]);assert.equal((await f.run('leave',{roomId:room,presenceDeviceId:device})).phase,'left');assert.deepEqual(f.calls[1],['leave',room,null,{host:false,presenceDeviceId:device}])
   await f.run('get',{roomId:room,presenceDeviceId:device});assert.deepEqual(f.calls.map(x=>x[0]),['get','leave','get'])
@@ -272,10 +285,21 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   const revealed=(await ok(viber,'get',deviceScope)).data
   assert.equal(revealed.prompt.answerKey,'private-key');assert.equal(revealed.history.find(x=>x.id===promptId).answerKey,'private-key')
 
+  // Age only this disposable fixture's sample to cross the canonical four-second
+  // write throttle without a wall-clock sleep or a fabricated production sample.
+  await db.query("update vibe_live.participants set presence_last_seen_at=clock_timestamp()-interval '8 seconds',presence_devices=jsonb_set(presence_devices,array[$2::text,'lastSeenAt'],to_jsonb(clock_timestamp()-interval '8 seconds')) where session_id=$1 and student_id=$3",[roomId,presence,viberPerson])
+  const seen=async()=> (await db.query('select presence_last_seen_at,presence_departed_at,presence_devices from vibe_live.participants where session_id=$1 and student_id=$2',[roomId,viberPerson])).rows[0]
+  const oldSeen=await seen()
+  await ok(viber,'get',deviceScope)
+  assert.deepEqual(await seen(),oldSeen,'Ordinary read must not refresh observation')
+  await ok(viber,'get',{...deviceScope,observePresence:true})
+  const freshSeen=await seen()
+  assert.ok(new Date(freshSeen.presence_last_seen_at)>new Date(oldSeen.presence_last_seen_at))
+  assert.deepEqual(Object.keys(freshSeen.presence_devices),[presence])
   assert.equal((await ok(viber,'leave',deviceScope)).data.phase,'left')
   const departed=(await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0]
   assert.ok(departed.presence_departed_at)
-  await ok(viber,'get',deviceScope)
+  await ok(viber,'get',{...deviceScope,observePresence:true})
   assert.ok((await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0].presence_departed_at,'Read cannot silently undo explicit leave')
   await ok(viber,'join',deviceScope)
   assert.equal((await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0].presence_departed_at,null)
