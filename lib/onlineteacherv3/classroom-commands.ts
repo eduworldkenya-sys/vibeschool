@@ -39,9 +39,20 @@ function active(row:Fields) {
 }
 function session(row:Fields) {
   const ended=row.status==='ended',teacher=row.teacher===true
-  return {roomId:row.id,title:row.title,version:row.version,status:row.status,role:teacher?'teacher':'viber',
+  const result={roomId:row.id,title:row.title,version:row.version,status:row.status,role:teacher?'teacher':'viber',
     phase:ended?'ended':teacher?'hosting':'registered',
     capabilities:{admit:!ended&&teacher,end:!ended&&teacher,ack:!ended&&teacher,raiseHand:!ended&&!teacher,leave:!ended&&!teacher}}
+  if(!teacher)return {...result,needsHelp:!ended&&row.needsHelp===true,handAckAt:typeof row.handAckAt==='string'?row.handAckAt:null}
+  // Preserve canonical participant keys; do not expose answers, notes or messages.
+  if(!Array.isArray(row.participants))throw new ClassroomError('INVALID_RESPONSE',503)
+  const participants=row.participants.map(value=>{
+    const item=object(value,true)
+    if(typeof item.studentId!=='string'||!uuidPattern.test(item.studentId)||typeof item.name!=='string')throw new ClassroomError('INVALID_RESPONSE',503)
+    const connection=ended?'ended':['recent','interrupted','unknown','departed','ended'].includes(String(item.connection))?item.connection:'unknown'
+    return {studentId:item.studentId,name:item.name,needsHelp:!ended&&item.needsHelp===true,connection,
+      joinedAt:typeof item.joinedAt==='string'?item.joinedAt:null,lastSeenAt:typeof item.lastSeenAt==='string'?item.lastSeenAt:null}
+  })
+  return {...result,participants}
 }
 function wait(value:unknown) {
   const status=object(value,true).status

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {readFileSync} from 'node:fs'
 import {runClassroomCommand,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 const account='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',room='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',device='cccccccc-cccc-4ccc-8ccc-cccccccccccc',student='dddddddd-dddd-4ddd-8ddd-dddddddddddd'
-const state=(patch={})=>({id:room,mode:'open',title:'Test',teacher:false,version:3,status:'active',...patch})
+const state=(patch={})=>({id:room,mode:'open',title:'Test',teacher:false,version:3,status:'active',participants:[],...patch})
 function fixture(responses=[]){
   const calls=[]
   const invoke=async(...args)=>{calls.push(args);assert.ok(responses.length,'unexpected RPC');const next=responses.shift();if(next instanceof Error)throw next;return next}
@@ -90,4 +90,13 @@ test('route preserves existing feature, origin, account and RPC boundaries; no l
   const route=readFileSync('app/api/onlineteacherv3/classroom/route.ts','utf8')
   for(const text of ['NEXT_PUBLIC_VIBE_LIVE_ENABLED','req.nextUrl.origin','readV3Account(client)','account.id',"rpc('vibe_live_command'",'p_class_id:null','private, no-store'])assert.ok(route.includes(text),text)
   assert.doesNotMatch(route,/components\/live-classroom|onlineteacher(?:v1|v2)\//i)
+})
+
+test('teacher roster projects canonical presence and raise hand without private content',async()=>{
+  const row=state({teacher:true,participants:[{studentId:student,name:'@viber',needsHelp:true,connection:'recent',joinedAt:'joined',lastSeenAt:'seen',answer:'private',ownNote:'private'}]})
+  const f=fixture([row]);const result=await f.run('get',{roomId:room,presenceDeviceId:device})
+  assert.deepEqual(result.participants,[{studentId:student,name:'@viber',needsHelp:true,connection:'recent',joinedAt:'joined',lastSeenAt:'seen'}])
+  const v=fixture([state({needsHelp:true,handAckAt:'ack',participants:row.participants})]);const own=await v.run('get',{roomId:room,presenceDeviceId:device})
+  assert.equal(own.needsHelp,true);assert.equal(own.handAckAt,'ack');assert.equal('participants' in own,false)
+  const ended=fixture([state({...row,status:'ended'})]);const closed=await ended.run('get',{roomId:room,presenceDeviceId:device});assert.equal(closed.participants[0].connection,'ended');assert.equal(closed.participants[0].needsHelp,false)
 })
