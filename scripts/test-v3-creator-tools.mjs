@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {runInNewContext} from 'node:vm'
 import {readFileSync} from 'node:fs'
 import {audienceFrame,youtubeVideoId,recordingExtension,CreatorTools,CREATOR_PROTOCOL} from '../lib/onlineteacherv3/creator-tools.mjs'
 import {normalizeCreatorFrame} from '../lib/onlineteacherv3/creator-output.ts'
@@ -125,4 +126,261 @@ test('pending or navigated popups stay tracked without sending data; close dispo
  assert.ok(popups.every(p=>p.closed))
  assert.equal(t.heartbeat,null)
  assert.equal(t.windows.size,0)
+})
+
+test('recording lifecycle releases media on failed stop, ignores stale events, and permits a new recording',async()=>{
+ const {host,callbacks}=fakeHost(),exports=[],statuses=[]
+ const streams=[],recorders=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>{const x=stream();streams.push(x);return x}
+ host.MediaRecorder=class {
+   static isTypeSupported(){return true}
+   constructor(_stream,options){this.state='inactive';this.mimeType=options.mimeType;recorders.push(this)}
+   start(){this.state='recording'}
+   pause(){this.state='paused';this.onpause?.()}
+   resume(){this.state='recording';this.onresume?.()}
+   stop(){if(this.failStop)throw Error('stop failed');this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args),onStatus:s=>statuses.push(s)})
+ await t.startRecording('mic',true)
+ const first=recorders[0],firstTimer=t.recordTimer
+ assert.equal(t.pauseRecording(),true);assert.equal(first.state,'paused')
+ assert.equal(t.resumeRecording(),true);assert.equal(first.state,'recording')
+ first.failStop=true;t.stopRecording()
+ assert.equal(t.recording,null);assert.equal(t.recordTimer,null)
+ assert.equal(callbacks.has(firstTimer),false);assert.equal(streams[0].stopped(),1)
+ assert.match(statuses.at(-1),/could not be finalized/)
+ await t.startRecording('camera',true)
+ const second=recorders[1],secondTimer=t.recordTimer
+ first.ondataavailable({data:new Blob(['stale'])});first.onstop();first.onerror()
+ assert.equal(t.recording,second);assert.equal(t.recordTimer,secondTimer);assert.equal(callbacks.has(secondTimer),true)
+ second.ondataavailable({data:new Blob(['valid'],{type:'video/webm'})});t.stopRecording();second.onstop()
+ await Promise.resolve()
+ assert.equal(exports.length,1);assert.equal(exports[0][0].size,5);assert.equal(exports[0][2].source,'camera')
+ assert.ok(exports[0][2].durationMs>=0);assert.equal(streams[1].stopped(),1)
+ second.onstop();assert.equal(exports.length,1)
+ t.close()
+})
+test('closing creator after stop but before export suppresses private media delivery',async()=>{
+ const {host}=fakeHost(),exports=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args)})
+ await t.startRecording('mic',true)
+ const r=t.recording;r.ondataavailable({data:new Blob(['private'])});t.stopRecording();r.onstop();t.close()
+ await Promise.resolve()
+ assert.equal(exports.length,0)
+})
+
+test('private preview is transient, duration excludes paused time, and close discards preview',async()=>{
+ const {host}=fakeHost();let now=1000;host.performance={now:()=>now}
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  pause(){this.state='paused';this.onpause?.()}
+  resume(){this.state='recording';this.onresume?.()}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner'})
+ await t.startRecording('mic',true)
+ now=2000;assert.equal(t.recordingDurationMs(),1000)
+ t.pauseRecording();now=5000;assert.equal(t.recordingDurationMs(),1000)
+ t.resumeRecording();now=6500;assert.equal(t.recordingDurationMs(),2500)
+ const r=t.recording;r.ondataavailable({data:new Blob(['local'],{type:'audio/webm'})});t.stopRecording();r.onstop()
+ assert.equal(t.recordingDurationMs(),0)
+ const preview=t.getRecordingPreview()
+ assert.equal(preview.blob.size,5);assert.equal(preview.metadata.durationMs,2500)
+ assert.equal(preview.metadata.source,'mic')
+ t.discardRecordingPreview();assert.equal(t.getRecordingPreview(),null)
+ await t.startRecording('mic',true)
+ const r2=t.recording;r2.ondataavailable({data:new Blob(['private'])});t.stopRecording();r2.onstop()
+ assert.ok(t.getRecordingPreview());t.close();assert.equal(t.getRecordingPreview(),null)
+})
+
+test('discarding a private preview before deferred export prevents delivery',async()=>{
+ const {host}=fakeHost(),exports=[]
+ host.navigator.mediaDevices.getUserMedia=async()=>stream()
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args)})
+ await t.startRecording('mic',true)
+ const r=t.recording;r.ondataavailable({data:new Blob(['private'])});t.stopRecording();r.onstop()
+ assert.ok(t.getRecordingPreview());t.discardRecordingPreview()
+ await Promise.resolve()
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ t.close()
+})
+test('a final recorder flush that exceeds the hard byte cap never exports a partial file',async()=>{
+ const {host,callbacks}=fakeHost(),exports=[],statuses=[],media=stream()
+ host.navigator.mediaDevices.getUserMedia=async()=>media
+ host.MediaRecorder=class {
+  static isTypeSupported(){return true}
+  constructor(){this.state='inactive';this.mimeType='audio/webm'}
+  start(){this.state='recording'}
+  stop(){this.state='inactive'}
+ }
+ const t=new CreatorTools({host,ownerId:'owner',onRecording:(...args)=>exports.push(args),onStatus:x=>statuses.push(x)})
+ await t.startRecording('mic',true)
+ const r=t.recording,timer=t.recordTimer
+ const oneMiB=new Blob([new Uint8Array(1024*1024)],{type:'audio/webm'})
+ const exactlyLimit=new Blob(Array(100).fill(oneMiB),{type:'audio/webm'})
+ assert.equal(exactlyLimit.size,100*1024*1024)
+ r.ondataavailable({data:exactlyLimit})
+ assert.equal(r.state,'inactive')
+ // The browser can emit a final non-empty chunk after stop was requested.
+ r.ondataavailable({data:new Blob(['overflow'],{type:'audio/webm'})});r.onstop()
+ await Promise.resolve()
+ assert.equal(t.recording,null);assert.equal(t.recordTimer,null)
+ assert.equal(callbacks.has(timer),false);assert.equal(media.stopped(),1)
+ assert.equal(t.getRecordingPreview(),null);assert.equal(exports.length,0)
+ assert.match(statuses.at(-1),/No oversized or partial file was exported/)
+ t.close()
+})
+
+
+test('Studio cues move locally while a room cue request is in flight', async () => {
+  const source = readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js', import.meta.url), 'utf8')
+  const start = source.indexOf('const v3ShowProgramLocal=showProgram')
+  const end = source.indexOf('const v3RenderToolsLocal=renderTools')
+  assert.ok(start >= 0 && end > start)
+  const styles = new Map()
+  const cue = { style: { setProperty: (name, value) => styles.set(name, value) } }
+  const page = {
+    clientWidth: 800, clientHeight: 400,
+    getBoundingClientRect: () => ({ left: 50, top: 25, width: 400, height: 200 }),
+  }
+  const host = { querySelector: () => page }
+  const requests = []
+  let completeRequest, failRequest
+  const failures = []
+  let now = 1000
+  let timerId = 0
+  const timers = new Map()
+  const context = {
+    showProgram() {}, studioMode: 'live', view: 'program', programCue: 'pointer',
+    v3RoomId: () => 'room', v3CuePrompt: 'prompt', v3CueBusy: false, v3CueAt: 0,
+    session: { paused: false }, programBlank: false,
+    Date: { now: () => now },
+    setTimeout(callback, delay) {
+      timers.set(++timerId, { callback, delay })
+      return timerId
+    },
+    $: id => id === 'programStage' ? host : cue,
+    uStatus: message => failures.push(message),
+    v3LiveCall(action, payload) {
+      requests.push({ action, ...payload })
+      return new Promise((resolve, reject) => { completeRequest = resolve; failRequest = reject })
+    },
+  }
+  runInNewContext(source.slice(start, end), context)
+  context.showProgram()
+  const first = host.onpointermove({ clientX: 150, clientY: 75 })
+  assert.equal(styles.get('--px'), '25%')
+  assert.equal(styles.get('--py'), '25%')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].x, 250)
+  assert.equal(requests[0].y, 250)
+  await host.onpointermove({ clientX: 350, clientY: 175 })
+  assert.equal(styles.get('--px'), '75%')
+  assert.equal(styles.get('--py'), '75%')
+  assert.equal(requests.length, 1)
+  completeRequest()
+  await first
+  assert.equal(styles.get('--px'), '75%', 'A late acknowledgement cannot move the local cue backward')
+  assert.equal(timers.size, 1)
+  await host.onpointermove({ clientX: 370, clientY: 185 })
+  assert.equal(timers.size, 1)
+  const [id, next] = timers.entries().next().value
+  assert.equal(next.delay, 250)
+  timers.delete(id)
+  now += next.delay
+  const dispatch = next.callback()
+  assert.equal(requests.length, 2)
+  assert.equal(requests[1].x, 800)
+  assert.equal(requests[1].y, 800)
+  completeRequest()
+  await dispatch
+
+  context.programCue = 'spotlight'
+  context.v3CuePrompt = null
+  await host.onpointerdown({ pointerType: 'touch', clientX: 650, clientY: -25 })
+  assert.match(styles.get('background'), /circle 56(?:\.0+)?px at/)
+  assert.equal(styles.get('--px'), '100%')
+  assert.equal(styles.get('--py'), '0%')
+  assert.equal(requests.length, 2, 'A missing prompt suppresses the remote update')
+
+  context.v3CuePrompt = 'prompt'
+  context.v3CueAt = 0
+  const failed = host.onpointermove({ clientX: 250, clientY: 125 })
+  failRequest(new Error('Cue sync refused'))
+  await failed
+  assert.deepEqual(failures, ['Cue sync refused'])
+  assert.equal(context.programCue, 'spotlight')
+  assert.equal(styles.get('--px'), '50%')
+  assert.equal(styles.get('--py'), '50%')
+
+  await host.onpointermove({ clientX: 330, clientY: 165 })
+  const [expiredId, expired] = timers.entries().next().value
+  timers.delete(expiredId)
+  now += expired.delay
+  context.session.paused = true
+  await expired.callback()
+  assert.equal(requests.length, 3, 'Pausing discards a queued position')
+  context.showProgram()
+  assert.equal(context.programCue, 'none')
+
+  // Private rehearsal and preview must use the same normalized geometry
+  // without invoking any live room transport, even at 50% zoom.
+  context.studioMode='rehearse'
+  context.view='preview'
+  context.programCue='spotlight'
+  context.showProgram()
+  assert.match(styles.get('background'), /circle 56px at/)
+  await host.onpointerdown({pointerType:'touch',clientX:150,clientY:175})
+  assert.equal(styles.get('--px'),'25%')
+  assert.equal(styles.get('--py'),'75%')
+  assert.equal(requests.length,3)
+  // Preparation shares the same geometry with its draft overlay.
+  const draft=runInNewContext('({size:v3SizeSpotlight,place:v3PlaceCue})',context)
+  draft.size(page,cue,'--sx','--sy')
+  draft.place(page,cue,{clientX:350,clientY:75},'--sx','--sy')
+  assert.match(styles.get('background'), /circle 56px at var\(--sx/)
+  assert.equal(styles.get('--sx'),'75%')
+  assert.equal(styles.get('--sy'),'25%')
+})
+
+
+test('all direct classroom joins use the existing compact modal; both discovery aliases keep compact geometry',()=>{
+  const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+  const panelCode=source.slice(source.indexOf('function v3OpenJoinPanel('),source.indexOf('const v3PopupStyle='))
+  const joinCode=source.slice(source.indexOf('join=function(id){'),source.indexOf('const v3InspectorLocal='))
+  const room='00000000-0000-4000-8000-000000000009'
+  const events=[]
+  const frame={dataset:{},contentWindow:{location:{pathname:'/vibeclass/classroom-panel'}},addEventListener(type,fn){assert.equal(type,'load');this.loaded=fn}}
+  const context={join:null,window:{__v3Account:{id:'account'}},location:{origin:'https://vibeschool.co.ke',assign(){assert.fail('Direct join must not navigate away from the shell')}},$:id=>id==='v3JoinPanel'?frame:null,
+    modal:(title,body)=>{assert.equal(title,'Join Class');assert.match(body,/id="v3JoinPanel"/);events.push('modal')},v3HideNavigationForModal(){},
+    classroomJoinHref:id=>'/vibeclass/join?room='+id,parseClassroomInvitation:raw=>raw===room?room:null,v3RoomId:()=>room,inviteModal:()=>events.push('invite'),toast:message=>events.push(message)}
+  runInNewContext(panelCode+';'+joinCode,context)
+  context.join(room)
+  assert.deepEqual(events,['modal'])
+  assert.equal(frame.src,'/vibeclass/join?room='+room)
+  for(const pathname of ['/onlineteacherv3/classroom-panel','/vibeclass/classroom-panel','/vibeclass/classroom-panel/']){
+    frame.contentWindow.location.pathname=pathname;frame.loaded();assert.equal(frame.dataset.roomView,'false')
+  }
+  frame.contentWindow.location.pathname='/vibeclass/join';frame.loaded();assert.equal(frame.dataset.roomView,'true')
+  context.join('invalid');assert.match(events.at(-1),/authorized/)
+  context.join('own-live');assert.equal(events.at(-1),'invite')
+  context.window.__v3Account=null;context.join(room)
+  assert.match(frame.src,/classroom-panel\?room=/)
+  assert.equal(events.at(-1),'modal')
 })

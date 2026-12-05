@@ -1,0 +1,34 @@
+:global(body):has(.panel) { margin: 0; }
+.panel:global(main) {
+  min-height: 100dvh;
+  color: #182233;
+  background: #fff;
+}
+.panel > section {
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 12px 16px 16px;
+  border: 0;
+  gap: 12px;
+}
+.panel > section > div:first-child {
+  padding-bottom: 8px;
+  padding-right: 36px;
+  border-bottom: 1px solid #e3e7ef;
+}
+.panel > section h1 { font-size: 18px; }
+.panel > section h2 { font-size: 15px; }
+.panel > section h3 { font-size: 14px; }
+.panel article {
+  flex-direction: row;
+  align-items: center;
+  padding: 10px 12px;
+  gap: 8px;
+}
+.panel article > div { flex: 1; }
+.panel article button[type=button] { width: auto; padding: 8px 10px; }
+@media (max-width: 360px) {
+  .panel > section { padding-inline: 10px; }
+  .panel article { padding-inline: 8px; }
+}

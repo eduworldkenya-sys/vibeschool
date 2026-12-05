@@ -94,12 +94,20 @@ const scripts=h=>[...h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].m
 assert.equal(scripts(html).length,scripts(result).length)
 for(const script of scripts(result))new Script(script)
 assert.equal(html.replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,''),result.replace(/<script(?:\s[^>]*)?>[\s\S]*?<\/script>/gi,''))
-assert.match(result,/Adult account verification/)
+assert.doesNotMatch(result,/Adult account verification|\/onlineteacherv3\/adult-verification/)
+assert.match(result,/B\('Sign out','logout','logout','danger'\)/)
 const anchor="applyTheme();if(restoreSignInReturn())return;go('home');"
 const original='function settings(){return "<div>Existing settings</div>"};'
-const ctx=createContext({})
+const ctx=createContext({user:{id:'test-account'},B:(label,icon,action,kind)=>'<button data-do="'+action+'" class="'+kind+'">'+label+'</button>'})
 const bound=bindV3AdultVerificationShell(original+anchor).replace(anchor,'')
 runInContext(bound,ctx)
-assert.match(runInContext('settings()',ctx),/Existing settings.*Adult account verification/)
+assert.match(runInContext('settings()',ctx),/Existing settings.*data-do="logout".*Sign out/)
+assert.doesNotMatch(runInContext('settings()',ctx),/Adult account verification|adult-verification/)
+for(const base of ['Loading preferences','Preferences unavailable']){const branch=bindV3AdultVerificationShell('function settings(){return '+JSON.stringify('<div>'+base+'</div>')+'};'+anchor).replace(anchor,'');const branchCtx=createContext({user:{id:'test-account'},B:ctx.B});runInContext(branch,branchCtx);assert.match(runInContext('settings()',branchCtx),/data-do="logout"/)}
+ctx.user=null
+assert.equal(runInContext('settings()',ctx),'<div>Existing settings</div>')
 assert.throws(()=>bindV3AdultVerificationShell('no anchor'),/anchor/)
-console.log('PASS V3 settings link, preserved approved HTML and composition')
+const retired=readFileSync('app/onlineteacherv3/adult-verification/page.tsx','utf8')
+assert.match(retired,/redirect\('\/onlineteacherv3'\)/)
+assert.doesNotMatch(retired,/use client|<form|<button|Request verification|\/api\/onlineteacherv3\/adult-verification/)
+console.log('PASS public verification screen retired, canonical logout retained, approved HTML preserved')

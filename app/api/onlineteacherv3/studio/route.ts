@@ -31,6 +31,16 @@ export async function POST(req:NextRequest){
       }
       if(data===null||typeof data!=='object')throw new StudioCommandError('Invalid classroom response.',503)
       return data
+    },async(action,assignment,payload)=>{
+      const {data,error}=await client.rpc('vibe_live_study_command',{p_action:action,p_class:null,p_id:assignment,p_payload:payload})
+      if(error){
+        if(error.code==='42501')throw new StudioCommandError('Follow-up access denied.',403)
+        if(/conflict|stale|already|revision/i.test(error.message))throw new StudioCommandError('Lesson or assignment changed. Refresh before retrying.',409)
+        if(/invalid|limit|required|no_eligible/i.test(error.message)||error.code==='22023')throw new StudioCommandError('The follow-up request was rejected or no eligible Vibers remain.',400)
+        throw new StudioCommandError('Could not save the follow-up.',503)
+      }
+      if(data===null||typeof data!=='object')throw new StudioCommandError('Invalid follow-up response.',503)
+      return data
     })
     return reply({ok:true,data:result})
   }catch(error){

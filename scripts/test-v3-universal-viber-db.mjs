@@ -18,8 +18,8 @@ try{
  const adult=id(99),minor=id(98)
  await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '2018-01-01')",[adult,minor])
  await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
- await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
- await installUniversalViberFixture(db,[{account:adult,identity:id(199)},{account:otherTeacher,identity:id(197)},{account:minor,identity:id(198),verified:false}],parent)
+ await db.query("update independent_learner_identities set age_band='adult',account_state='eligible' where user_id=$1",[cpa])
+ await installUniversalViberFixture(db,[{account:adult,identity:id(199)},{account:otherTeacher,identity:id(197)},{account:minor,identity:id(198),verified:false},{account:cpa,identity:id(196),verified:false}],parent)
  const room=await rpc(parent,'start',null,null,{mode:'open',title:'Isolated assurance probe'},null)
  const command=(who,action,payload={})=>rpc(who,action,room.id,null,payload,null)
  const count=async who=>(await db.query('select count(*)::int as n from students where profile_id=$1',[who])).rows[0].n

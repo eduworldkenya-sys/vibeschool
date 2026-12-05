@@ -2,7 +2,9 @@ import {NextRequest,NextResponse} from 'next/server'
 import {identityClient} from '@/lib/identity/server'
 import {publicClient,minisPublicEnabled} from '@/lib/minis/public-server'
 import {KINDS,isId,publicationKind,publicationMarker,publicPublication,readerPath,searchText,type ProKind} from '@/lib/pro-publishing/contract.mjs'
-import {matchesOnlineLiveRoom,onlineLiveRoomHref,onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
+import {onlineLiveRooms} from '@/components/vibetutor/OnlineLiveDiscovery'
+import {classroomJoinHref} from '@/lib/live/v3-join-route.mjs'
+import {classroomAdmissionError} from '@/lib/live/admission-error.mjs'
 
 export const dynamic='force-dynamic'
 const limit=24
@@ -52,12 +54,23 @@ async function readFollowedIds(db:any,profileId:string){
  }
  throw new Error('following_limit')
 }
-async function liveItems(db:any,q:string){
- const {data,error}=await db.rpc('vibe_live_command',{
-  p_action:'list',p_class_id:null,p_session_id:null,p_version:null,p_payload:{host:false}
- })
- if(error)throw new Error('live_unavailable')
- return onlineLiveRooms(data).filter(room=>matchesOnlineLiveRoom(room,q)).map(room=>({...room,href:onlineLiveRoomHref(room.id)}))
+async function liveItems(db:any,q:string,offset:number,signedIn:boolean){
+ const {data,error}=await db.rpc('v3_public_live_rooms',{p_query:q,p_offset:offset})
+ if(error||!Array.isArray(data))throw new Error('live_unavailable')
+ let waiting=new Map<string,string|null>()
+ if(signedIn){
+  const result=await db.rpc('vibe_live_command',{p_action:'list',p_class_id:null,p_session_id:null,p_version:null,p_payload:{host:false}})
+  if(!result.error&&Array.isArray(result.data))waiting=new Map(onlineLiveRooms(result.data).map(room=>[room.id,room.waitingStatus]))
+ }
+ const items=data.filter(row=>row&&typeof row.id==='string'&&uuid.test(row.id)&&typeof row.title==='string'&&row.title.trim())
+ .map(row=>({id:row.id,title:row.title,teacherName:typeof row.teacherName==='string'?row.teacherName:null,waitingStatus:waiting.get(row.id)??null,href:classroomJoinHref(row.id)}))
+ return {items:items.slice(0,limit),nextOffset:items.length>limit?offset+limit:null}
+}
+async function upcomingItems(db:any){
+ const {data,error}=await db.from('vibetutor_online_upcoming_classes').select('id,host_name,title,starts_at,ends_at').gte('starts_at',new Date().toISOString()).order('starts_at',{ascending:true}).limit(limit)
+ if(error||!Array.isArray(data))throw new Error('upcoming_unavailable')
+ return data.filter(row=>row&&uuid.test(row.id)&&typeof row.title==='string'&&Number.isFinite(Date.parse(row.starts_at)))
+ .map(row=>({id:row.id,title:row.title,teacherName:typeof row.host_name==='string'?row.host_name:null,startsAt:row.starts_at}))
 }
 async function followingItems(db:any,profileId:string,offset:number,q:string){
  const followed=await readFollowedIds(db,profileId)
@@ -89,19 +102,47 @@ async function followingItems(db:any,profileId:string,offset:number,q:string){
 
 export async function GET(req:NextRequest){
  const view=req.nextUrl.searchParams.get('view')
- if(view!=='live'&&view!=='following')return fail(400,'Unsupported discovery view.')
+ if(view!=='live'&&view!=='following'&&view!=='upcoming')return fail(400,'Unsupported discovery view.')
  try{
   const db=await identityClient()
   const {data:{user},error:authError}=await db.auth.getUser()
   if(authError&&authError.name!=='AuthSessionMissingError')throw new Error('identity_unavailable')
-  if(!user)return fail(401,'Sign in to view this discovery feed.')
   const q=queryValue(req.nextUrl.searchParams.get('q'))
-  if(view==='live')return reply({ok:true,items:await liveItems(db,q)})
   const offset=offsetValue(req.nextUrl.searchParams.get('offset'))
+  if(view==='live')return reply({ok:true,...await liveItems(db,q,offset,!!user)})
+  if(view==='upcoming')return reply({ok:true,items:await upcomingItems(db)})
+  if(!user)return fail(401,'Sign in to view this discovery feed.')
   return reply({ok:true,...await followingItems(db,user.id,offset,q)})
  }catch(error){
   if(error instanceof Error&&error.message==='invalid_offset')return fail(400,'Invalid page.')
   if(error instanceof Error&&error.message==='invalid_query')return fail(400,'Invalid search.')
-  return fail(503,view==='live'?'Live sessions are temporarily unavailable.':'Following is temporarily unavailable.')
+  return fail(503,view==='live'?'Live sessions are temporarily unavailable.':view==='upcoming'?'Upcoming classes are temporarily unavailable.':'Following is temporarily unavailable.')
  }
+}
+
+// Validate only through the signed-in canonical waiting-room authority. Never
+// expose a private room existence oracle or create an admission request here.
+export async function POST(req:NextRequest){
+ if(req.headers.get('origin')!==req.nextUrl.origin||!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return fail(403,'Invalid request.')
+ try{
+  const db=await identityClient()
+  const {data:{user},error}=await db.auth.getUser()
+  if(error&&error.name!=='AuthSessionMissingError')return fail(503,'Could not verify your account. Try again.')
+  if(!user)return fail(401,'Sign in to validate your invitation.')
+  const raw=await req.text()
+  if(raw.length>1000)return fail(400,'Invalid invitation.')
+  const body=JSON.parse(raw)
+  if(body?.action!=='validate-invitation'||typeof body.room!=='string'||!uuid.test(body.room))return fail(400,'Invalid invitation.')
+  const identity=await db.rpc('vs_ensure_my_person_identity')
+  if(identity.error||!identity.data||typeof identity.data.identity_id!=='string')return fail(403,'Your account identity could not be verified.')
+  const age=await db.rpc('vibe_live_learning_age',{p_confirm:false})
+  if(age.error)return fail(503,'Could not check classroom eligibility. Try again.')
+  if(age.data==='confirm')return fail(403,'Confirm you are 18 or older on the classroom join page.')
+  if(age.data==='blocked')return fail(403,'This classroom pilot is for eligible adults aged 18 and over.')
+  if(age.data!=='eligible')return fail(503,'Could not check classroom eligibility. Try again.')
+  const result=await db.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:body.room,p_version:null,p_payload:{host:false}})
+  if(result.error){const outcome=classroomAdmissionError(result.error);return fail(outcome.status,outcome.message)}
+  if(!result.data||typeof result.data!=='object')return fail(503,'Could not verify this invitation. Try again.')
+  return reply({ok:true})
+ }catch{return fail(503,'Could not verify this invitation. Try again.')}
 }

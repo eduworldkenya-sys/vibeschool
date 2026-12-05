@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 import {stripTypeScriptTypes} from 'node:module';
 import {KINDS,publicationMarker,searchText} from '../lib/pro-publishing/contract.mjs';
+import {classroomJoinHref} from '../lib/live/v3-join-route.mjs';
 
 const binding=readFileSync(new URL('../lib/onlineteacherv3/discovery-shell-binding.js',import.meta.url),'utf8');
 const shellHtml=readFileSync(new URL('../app/onlineteacherv3/VibeSchool-Pro-Universal.html',import.meta.url),'utf8');
@@ -12,7 +13,7 @@ const routeSource=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.
 const id='00000000-0000-4000-8000-000000000001';
 function response(status,body){return {status,ok:status>=200&&status<300,json:async()=>body}}
 function harness(fetcher=async()=>response(200,{ok:true,items:[]})){
- const h={timer:null,document:{visibilityState:'visible',addEventListener(){}},setInterval(fn,ms){assert.equal(ms,15000);h.timer=fn},user:{id},route:'market',zoneTab:'For you',query:'',urls:[],renders:0,alerts:[],fetch:fetcher,
+ const h={timer:null,document:{visibilityState:'visible',addEventListener(){}},setInterval(fn,ms){assert.equal(ms,15000);h.timer=fn},user:{id},route:'market',zoneTab:'For you',query:'',urls:[],actions:[],renders:0,alerts:[],fetch:fetcher,doAction(action){h.actions.push(action)},
   location:{assign(href){h.urls.push(href)}},renderProduct(){h.renders++},toast(x){h.alerts.push(x)},
   E(x){return String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')},
   B(label,icon,action,variant=''){return '<button data-do="'+action+'" class="'+variant+'">'+label+'</button>'},I(){return ''},
@@ -49,7 +50,8 @@ test('Following shows signed-out, empty, loading, error and retry states without
 test('live discovery uses the isolated VibeClass endpoint and joins with the canonical session id',async()=>{
  const h=harness(async url=>{assert.match(url,/view=live/);return response(200,{ok:true,items:[{id,title:'Actual lesson',teacherName:'Teacher'}]})});
  h.zoneTab='Live';h.hubZone();await new Promise(setImmediate);assert.match(h.hubZone(),/Actual lesson/);
- h.hubAction('hub-discovery','join:'+id);assert.equal(h.urls.at(-1),'/onlineteacherv3/join?room='+id);
+ h.hubAction('hub-discovery','join:'+id);assert.deepEqual(h.actions,['join:'+id]);assert.deepEqual(h.urls,[],'Internal discovery must use the existing compact Join Class action');
+ h.hubAction('hub-discovery','join:not-a-room');assert.deepEqual(h.actions,['join:'+id],'Invalid room IDs must not open the popup');
 });
 test('people cards and follows use the canonical professional API',async()=>{
  const h=harness(async(url,opts)=>opts?.method==='POST'?response(200,{ok:true}):response(200,{ok:true,people:[{username:'teacher_1',display_name:'Real Teacher',headline:'Maths',is_following:false}] }));
@@ -115,7 +117,7 @@ test('sharing is limited to a current listing and uses the canonical V3 join lin
  assert.equal(shares.length,0);
  h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);
  assert.deepEqual(shares,['https://vibeschool.co.ke/onlineteacherv3/join?room='+id]);
- h.hubAction('hub-discovery','profile:teacher_1');assert.equal(h.urls.at(-1),'/global/u/teacher_1');
+ h.hubAction('hub-discovery','profile:teacher_1');assert.equal(h.urls.at(-1),'/vibeschool/profile/teacher_1');
  h.user=null;h.hubAction('hub-discovery','share:'+id);await new Promise(setImmediate);assert.equal(shares.length,1);
 });
 test('actual discovery GET filters canonical eligible rooms and never grants guest classroom access',async()=>{
@@ -124,11 +126,11 @@ test('actual discovery GET filters canonical eligible rooms and never grants gue
  let caller={id},calls=0;
  const live={id,title:'Heart biology',mode:'open',status:'active',own:false,canJoin:true,teacherName:'Teacher',waitingStatus:'pending'};
  const rows=[live,{...live,id:'00000000-0000-4000-8000-000000000002',title:'Private biology',mode:'school'},{...live,id:'00000000-0000-4000-8000-000000000003',title:'Ended biology',status:'ended'},{...live,id:'00000000-0000-4000-8000-000000000004',title:'Mathematics'}];
- const h=vm.createContext({KINDS,publicationMarker,searchText,NextResponse:{json:(body,opts)=>({body,...opts})},identityClient:async()=>({auth:{getUser:async()=>({data:{user:caller}})},rpc:async(name,payload)=>{assert.equal(name,'vibe_live_command');assert.equal(payload.p_action,'list');assert.equal(payload.p_payload.host,false);calls++;return {data:rows}}})});
+ const h=vm.createContext({KINDS,publicationMarker,searchText,classroomJoinHref,NextResponse:{json:(body,opts)=>({body,...opts})},identityClient:async()=>({auth:{getUser:async()=>({data:{user:caller}})},rpc:async(name,payload)=>{if(name==='v3_public_live_rooms'){calls++;return {data:rows.filter(row=>row.mode==='open'&&row.status==='active'&&row.title.toLowerCase().includes(payload.p_query)).map(row=>({id:row.id,title:row.title,teacherName:row.teacherName,notes:'never return'}))}}assert.ok(caller,'guests must never call classroom command');assert.equal(name,'vibe_live_command');assert.equal(payload.p_action,'list');assert.equal(payload.p_payload.host,false);return {data:rows}}})});
  const executable=source=>stripTypeScriptTypes(source.replace(/^import .*$/gm,'').replace(/\bexport\s+(?=(?:async\s+)?(?:const|function|type)\b)/g,''));
  vm.runInContext(executable(projection)+'\n'+executable(api),h);
  const get=q=>h.GET({nextUrl:new URL('https://vibeschool.co.ke/api/onlineteacherv3/discovery?view=live&q='+encodeURIComponent(q))});
  const result=await get('biology');assert.equal(result.status,200);assert.equal(result.body.items.length,1);assert.equal(result.body.items[0].id,id);assert.equal(result.body.items[0].waitingStatus,'pending');assert.equal(result.headers['Cache-Control'],'private, no-store, max-age=0');
  const invalid=await get('x'.repeat(121));assert.equal(invalid.status,400);assert.equal(calls,1);
- caller=null;const guest=await get('biology');assert.equal(guest.status,401);assert.equal(calls,1);
+ caller=null;const guest=await get('biology');assert.equal(guest.status,200);assert.equal(calls,2);assert.equal(guest.body.items.length,1);assert.equal(guest.body.items[0].waitingStatus,null);assert.equal(guest.body.items[0].notes,undefined);
 });

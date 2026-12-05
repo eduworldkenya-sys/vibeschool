@@ -1,0 +1,43 @@
+import { validateUsername } from '../../lib/identity/username'
+
+// Presentation contract only. The authenticated server determines missing fields,
+// policy versions, age eligibility, username availability and account ownership.
+export type MissingFields = { displayName: boolean; username: boolean; birthDate: boolean; policies: boolean }
+export type FormValues = { displayName: string; username: string; day: string; month: string; year: string; accepted: boolean }
+export type OnboardingSubmission = { displayName?: string; username?: string; birthDate?: string; acceptedPolicies?: { terms: string; community: string; privacy: string } }
+export type PolicyDocument = { label: string; href: string; version: string }
+export type PolicyDocuments = { terms: PolicyDocument; community: PolicyDocument; privacy: PolicyDocument }
+export type FormResult = { ok: true; submission: OnboardingSubmission } | { ok: false; message: string }
+
+export function buildSubmission(missing: MissingFields, values: FormValues, policies: PolicyDocuments): FormResult {
+  const submission: OnboardingSubmission = {}
+  if (missing.displayName) {
+    const name = values.displayName.trim()
+    if (!name || name.length > 100) return { ok: false, message: 'Enter a display name of 1–100 characters.' }
+    submission.displayName = name
+  }
+  if (missing.username) {
+    const username = validateUsername(values.username)
+    if (!username) return { ok: false, message: 'Choose 3–24 letters, digits or underscores, starting with a letter.' }
+    submission.username = username
+  }
+  if (missing.birthDate) {
+    const { day, month, year } = values
+    if (!/^\d{1,2}$/.test(day) || !/^\d{1,2}$/.test(month) || !/^\d{4}$/.test(year)) return { ok: false, message: 'Choose your complete date of birth.' }
+    const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)))
+    if (date.getUTCFullYear() !== Number(year) || date.getUTCMonth() + 1 !== Number(month) || date.getUTCDate() !== Number(day)) return { ok: false, message: 'Choose a valid calendar date.' }
+    submission.birthDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+  }
+  if (missing.policies) {
+    if (!values.accepted) return { ok: false, message: 'Please review and accept the required policies.' }
+    const { terms, community, privacy } = policies
+    if (!terms.version || !community.version || !privacy.version) return { ok: false, message: 'Current policy information is unavailable. Please refresh.' }
+    submission.acceptedPolicies = { terms: terms.version, community: community.version, privacy: privacy.version }
+  }
+  return { ok: true, submission }
+}
+
+// Navigation only; the server remains the eligibility and admission authority.
+export function requiresClassroomOnboarding(state: {enabled:false}|{enabled:true;blocked:true}|{enabled:true;blocked:false;newAccount:boolean;initialComplete:boolean;missing:{birthDate:boolean}}): boolean {
+  return state.enabled && (state.blocked || state.missing.birthDate || (state.newAccount && !state.initialComplete))
+}

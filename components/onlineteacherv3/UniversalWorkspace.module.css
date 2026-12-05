@@ -1,0 +1,138 @@
+.workspace {
+  --v3-primary: #0755ef;
+  --v3-ink: #101c3c;
+  --v3-surface: #edf3fc;
+  --v3-line: #d8e2f1;
+  --v3-muted: #596b88;
+  min-height: 100dvh;
+  background: var(--v3-surface);
+  color: var(--v3-ink);
+  font-family: Inter, "Segoe UI", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.header {
+  background: #fff;
+  border-bottom: 1px solid var(--v3-line);
+}
+.headerInner {
+  max-width: 1100px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 8px clamp(12px, 3vw, 32px);
+  flex-wrap: wrap;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 18px;
+  font-weight: 750;
+  color: var(--v3-ink);
+  text-decoration: none;
+}
+.mark { width: 30px; height: 30px; position: relative; display: inline-block; flex: none; }
+.mark::before, .mark::after { content: ""; position: absolute; width: 10px; border-radius: 6px; top: 3px; height: 28px; transform: rotate(-34deg); left: 6px; background: #0649f7; }
+.mark::after { transform: rotate(34deg); left: 16px; background: #30a2f7; mix-blend-mode: multiply; }
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.nav a {
+  min-height: 44px;
+  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--v3-ink);
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 650;
+  border-radius: 9px;
+}
+.nav a[aria-current="page"] {
+  color: var(--v3-primary);
+  background: #e2edff;
+}
+.workspace :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--v3-primary);
+  outline-offset: 2px;
+}
+.content { min-width: 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.content[data-workspace="resources"] > main {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  align-content: start;
+}
+.content[data-workspace="resources"] > main > :is(h1, p) { margin: 0; }
+.content[data-workspace="resources"] > main > h1 { font-size: clamp(22px, 4vw, 28px); }
+.content[data-workspace="resources"] > main > p { color: var(--v3-muted); line-height: 1.55; }
+.content[data-workspace="resources"] a { color: var(--v3-primary); }
+.content[data-workspace="resources"] > main > :is(section, main) {
+  background: white;
+  padding: clamp(12px, 3vw, 20px) !important;
+  border: 1px solid var(--v3-line);
+  border-radius: 14px;
+  min-width: 0;
+  width: 100%;
+  max-width: none !important;
+  box-sizing: border-box;
+}
+.content[data-workspace="resources"] section[aria-label="Saved private files"] {
+  display: grid;
+  gap: 10px;
+}
+.content[data-workspace="resources"] :is(form, label) { min-width: 0; }
+.content[data-workspace="resources"] label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.content[data-workspace="resources"] :is(input:not([type="checkbox"]), select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 16px;
+  color: var(--v3-ink);
+  background: white;
+  border: 1px solid var(--v3-line);
+  border-radius: 8px;
+  padding: 8px;
+}
+.content[data-workspace="resources"] input[type="checkbox"] { width: 20px; height: 20px; }
+.content[data-workspace="resources"] button {
+  min-height: 44px;
+  min-width: 44px;
+  max-width: 100%;
+  padding: 8px 10px;
+  white-space: normal;
+  border: 1px solid var(--v3-line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--v3-ink);
+  background: white;
+  cursor: pointer;
+}
+.content[data-workspace="resources"] button[type="submit"] {
+  background: var(--v3-primary);
+  border-color: var(--v3-primary);
+  color: white;
+}
+.content[data-workspace="resources"] button:disabled { opacity: .55; cursor: default; }
+.content[data-workspace="resources"] :is(audio, video, img) { max-width: 100%; }
+.content[data-workspace="resources"] [role="alert"] { color: #b42318; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .headerInner { align-items: flex-start; }
+  .nav { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .nav a { font-size: 12px; padding: 8px 2px; overflow-wrap: anywhere; }
+  .content[data-workspace="resources"] section[aria-label="Saved private files"] :is(input:not([type="checkbox"]), select) { width: 100%; }
+  .content[data-workspace="resources"] section[aria-label="Saved private files"] div:has(> button[aria-label]) { flex-wrap: wrap; }
+}

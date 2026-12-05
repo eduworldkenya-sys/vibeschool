@@ -1,0 +1,419 @@
+{
+  "schemaVersion": 1,
+  "kernelVersion": 2,
+  "registryVersion": 5,
+  "missionId": "CYBORG-20261203143431-b831e3",
+  "runId": "4a834605-2631-40ad-b523-827b53e8bf85",
+  "missionType": "REPAIR",
+  "intent": "Repair #2322 guest control parity after #2341; existing probe only, production read-only",
+  "baseSha": "a7a12cbae9fdb8cae814954c12ea458adc1201f6",
+  "headSha": "a7a12cbae9fdb8cae814954c12ea458adc1201f6",
+  "riskLevel": "R2",
+  "capabilities": [
+    "READ_REPO",
+    "READ_CI",
+    "READ_DB",
+    "READ_RUNTIME",
+    "RUN_TESTS",
+    "EDIT_CODE",
+    "CREATE_BRANCH",
+    "CREATE_PR"
+  ],
+  "scope": {
+    "mission": [
+      "scripts/audit-v3-control-connections.mjs"
+    ],
+    "affectedDependencies": [],
+    "excluded": [],
+    "activeMutationPaths": [
+      "scripts/audit-v3-control-connections.mjs"
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R01-repository_truth",
+      "description": "repository truth",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "7577d10e-7dff-4645-8743-1209ed9ab142"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R02-dependency_map",
+      "description": "dependency map",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "6edac4b0-75b5-412a-8e50-6e533c8483a0"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R03-contract_integrity",
+      "description": "contract integrity",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R04-implementation",
+      "description": "implementation",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R05-preflight",
+      "description": "preflight",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R06-test_integrity",
+      "description": "test integrity",
+      "mandatory": true,
+      "state": "PASS",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [
+        "2f185715-f24a-4a84-9aa3-e4279b9aecd4"
+      ],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R07-negative_paths",
+      "description": "negative paths",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R08-security_and_data",
+      "description": "security and data",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E4",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R09-escape_hatch_audit",
+      "description": "escape hatch audit",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R10-exact_head_ci",
+      "description": "exact head ci",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E5",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R11-independent_assurance_when_required",
+      "description": "independent assurance when required",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E6",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R12-merge_gate",
+      "description": "merge gate",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R13-post_merge_verification_when_required",
+      "description": "post merge verification when required",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    },
+    {
+      "id": "R14-learning_closure",
+      "description": "learning closure",
+      "mandatory": true,
+      "state": "UNKNOWN",
+      "minimumEvidenceGrade": "E1",
+      "evidenceIds": [],
+      "dependencies": [],
+      "negativePaths": []
+    }
+  ],
+  "selectedSkills": [
+    {
+      "id": "repo-truth-first",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "contract-integrity",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "canonical-architecture-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "exact-head-pr-certification-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "activation-authority-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "evidence-status-guardrail",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "preflight-before-ci",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "test-the-test",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "ci-failure-repair-loop",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "evidence-and-certification",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "dependency-integrity-loop",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "escape-hatch-auditor",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "security-authority-gate",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "merge-certification-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "regression-learning",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "resource-conservation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "mission-decomposition",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "completion-coverage-gate",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "autonomous-repair-until-terminal",
+      "activation": "always-armed",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "execution-journal-integrity",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "knowledge-reconciliation",
+      "activation": "continuous",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "tool-failure-recovery",
+      "activation": "triggered",
+      "required": false,
+      "result": "NOT_APPLICABLE",
+      "reason": "trigger not observed at mission compile"
+    },
+    {
+      "id": "idempotency-and-resume",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "concurrency-and-ownership",
+      "activation": "always",
+      "required": true,
+      "result": "PENDING",
+      "reason": null
+    },
+    {
+      "id": "production-readiness",
+      "activation": "domain-match",
+      "required": true,
+      "result": "PENDING",
+      "reason": "domain match"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "7577d10e-7dff-4645-8743-1209ed9ab142",
+      "headSha": "a7a12cbae9fdb8cae814954c12ea458adc1201f6",
+      "createdAt": "2026-12-03T14:36:11.727Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R01-repository_truth",
+      "kind": "git",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "GitHub refs/heads/main and clean local base a7a12cbae9fdb8cae814954c12ea458adc1201f6; #2328 merged and audit lease released in #2340."
+    },
+    {
+      "id": "6edac4b0-75b5-412a-8e50-6e533c8483a0",
+      "headSha": "a7a12cbae9fdb8cae814954c12ea458adc1201f6",
+      "createdAt": "2026-12-03T14:36:11.989Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R02-dependency_map",
+      "kind": "source",
+      "result": "PASS",
+      "grade": "E1",
+      "source": "#2341 middleware and app/onlineteacherv3/route.ts use root rewrite and bindV3OfficialPublicPaths. Only the guest probe is leased; route, HTML, authority, archive and recording are outside this candidate."
+    },
+    {
+      "id": "2f185715-f24a-4a84-9aa3-e4279b9aecd4",
+      "headSha": "a7a12cbae9fdb8cae814954c12ea458adc1201f6",
+      "createdAt": "2026-12-03T14:36:12.237Z",
+      "fresh": true,
+      "producer": "cyborg",
+      "independent": false,
+      "provenance": {},
+      "requirementId": "R06-test_integrity",
+      "kind": "local-regression",
+      "result": "PASS",
+      "grade": "E2",
+      "source": "Evaluated the probe and canonical route guest composition against actual checked-in adapters; byte comparison passed with the repair and failed with the old probe. Five inline script blocks retained. Registry integrity, node syntax and git diff --check passed."
+    }
+  ],
+  "contradictions": [],
+  "findings": [],
+  "decisions": [],
+  "technicalDebt": [],
+  "attempts": {},
+  "state": "MISSION",
+  "learningClosure": false,
+  "createdAt": "2026-12-03T14:34:31.678Z",
+  "updatedAt": "2026-12-03T14:36:12.238Z",
+  "journalPath": ".cyborg/journal/CYBORG-20261203143431-b831e3.ndjson",
+  "activation": {
+    "runtime": false,
+    "schedulers": false,
+    "publishing": false,
+    "payments": false,
+    "consequentialAuthority": false
+  },
+  "lastJournalHash": "c98097c11fa936caf54c45a2dbd7aeae7a2b1df2ee8aa4d9fcd726027ec08b9c"
+}

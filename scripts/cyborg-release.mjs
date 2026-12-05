@@ -140,7 +140,7 @@ export function assessRelease({ candidate, base, paths, policy, runs, mergeable,
   const contentPaths = paths.filter(path => !bookkeeping.includes(path));
   const scope = contentPaths.length ? releaseRisk(contentPaths, policy) : 'STANDARD';
   const risk = sensitiveContent ? 'PROTECTED' : bookkeeping.length && scope === 'DOCUMENTATION' ? 'STANDARD' : scope;
-  const required = risk === 'DOCUMENTATION' ? commonWorkflows : [...commonWorkflows, 'agent-governance.yml'];
+  const required = [...commonWorkflows, 'agent-governance.yml'];
   for (const workflow of required) {
     const run = runs.find(item => item.path === `.github/workflows/${workflow}`);
     if (!validRun(run, candidate, now)) reasons.push(`Missing fresh exact-head success: ${workflow}`);
@@ -210,7 +210,7 @@ function printDecision(payload) {
 }
 
 function routineMergeSupported(risk) {
-  const required = risk === 'STANDARD' ? [...requiredContexts, 'Agent Governance'] : requiredContexts;
+  const required = [...requiredContexts, 'Agent Governance'];
   try {
     const branch = api(`${endpoint}/branches/main/protection`);
     const protection = branch.required_status_checks;

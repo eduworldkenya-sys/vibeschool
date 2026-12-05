@@ -19,3 +19,10 @@ Use Cyborg mission/lease and exact-head release gates. P0 security/data loss/lau
 ## Initial regression evidence
 
 The universal admission regression reuses the shared canonical SQL fixture and runs strictly via `node scripts/test-v3-universal-viber-db.mjs`. CI does not exempt expected failures. The integrated candidate passed all five isolated cases; production acceptance and the wider admission/participation lifecycle still require evidence. The browser job remains strict; desktop click interception is a product finding rather than a reason to weaken its assertion. Live Pod and Episode creation are temporarily disabled while canonical backend persistence is unverified. Existing drafts are retained; this is containment, not backend verification.
+
+
+## Guest navigation and communication coverage
+
+The desktop VibeZone click interception observed in GitHub run [46987223949](https://github.com/eduworldkenya-sys/vibeschool/actions/runs/46987223949) was repaired in `59ff8ffa6`. The exact integrated V3 candidate `fbb6a6f7c7960301237b62820cba95be66836b90` passed [Guest acceptance](https://github.com/eduworldkenya-sys/vibeschool/actions/runs/47004168532). A separate Chromium run of the same bound shell passed 30 cases with no page errors, including VibeZone navigation on desktop and mobile. Public homepage cutover remains blocked by deployment recovery.
+
+The V3 communication workflow runs the existing database fixture and its two-browser companion together. Successful local proof covered messaging, typing, unread/history, attachments and access isolation using disposable identities and storage. Production Google sign-in, Web Push and the first real classroom require their own acceptance evidence.

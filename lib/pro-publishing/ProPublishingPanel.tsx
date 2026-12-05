@@ -1,11 +1,16 @@
 'use client'
 import Link from 'next/link'
+import styles from './ProPublishingPanel.module.css'
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {type ProKind} from './contract.mjs'
 type Item={id:string;kind:ProKind|'mini';title:string;description:string;status:string;readHref:string|null;editHref?:string|null;coverHref?:string|null}
 type Tab='discover'|'mine'|'saved'|'performance'
 type Metrics={published_count:number;views:number;saves:number;followers:number;save_rate:number|null;recent_activity:Array<{id:string;title:string;format:string;status:string;updated_at:string;views:number;saves:number}>}
 const labels:Record<Item['kind'],string>={mini:'Mini',ebook:'eBook',guide:'Guide',article:'Article',video:'Video'}
+function PublicationIcon({kind}:{kind:Item['kind']}){
+ const paths:Record<Item['kind'],string>={mini:'M4 5h16v14H4zM10 9l5 3-5 3z',ebook:'M4 5h7v14H4zM13 5h7v14h-7z',guide:'M5 4h14v16H5zM8 8h8M8 12h8M8 16h5',article:'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6',video:'M3 6h18v12H3zM10 9l5 3-5 3z'}
+ return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[kind]}/></svg>
+}
 async function request<T>(path:string,init?:RequestInit):Promise<T>{
  const response=await fetch('/api/pro-publishing'+path,{...init,credentials:'same-origin',cache:'no-store'})
  const body=await response.json()
@@ -82,49 +87,57 @@ export function ProPublishingPanel({owner,initialTab='discover',initialKind}:{ow
   try{const url=new URL(item.readHref,location.origin).href;if(navigator.share)await navigator.share({title:item.title,url});else{await navigator.clipboard.writeText(url);setNotice('Link copied.')}}
   catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))setError('Unable to share the link. Open the publication to copy its URL.')}
  }
- return <main style={{maxWidth:1100,margin:'0 auto',padding:'20px 16px',color:'#14233c',background:'#f6f8fc',minHeight:'100dvh'}}>
-  <Link href="/onlineteacherv3">Back to VibeSchool Pro</Link>
-  <h1>Publishing</h1>
-  <nav aria-label="Publishing" style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+ return <main className={styles.workspace}>
+  <header className={styles.header}><div className={styles.headerInner}>
+   <Link className={styles.back} href="/onlineteacherv3"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m12 5-7 7 7 7M5 12h14"/></svg>Back to VibeSchool</Link>
+   <span className={styles.brand} aria-hidden="true"><em>Vibe</em>School</span>
+  </div></header>
+  <div className={styles.content}>
+  <div className={styles.title}><h1>Publishing</h1><p>Create, manage and discover educational content.</p></div>
+  <nav aria-label="Publishing" className={styles.tabs}>
    {(['discover','mine','saved','performance'] as Tab[]).filter(t=>t==='discover'||owner).map(t=><button key={t} type="button" aria-pressed={tab===t} onClick={()=>{setTab(t);setOffset(0);setCreating(null)}}>{t==='discover'?'Discover':t==='mine'?'My publications':t==='saved'?'Saved':'Performance'}</button>)}
   </nav>
-  {owner?<div style={{display:'flex',gap:8,flexWrap:'wrap',margin:'16px 0'}}>
-   <Link href="/onlineteacherv3/publishing/minis?view=create">Create Mini</Link>
-   {(['ebook','guide','article','video'] as ProKind[]).map(k=><button key={k} type="button" disabled={busy} onClick={()=>{operation.current=null;setTitle('');setDescription('');setVideo('');setCreating(k)}}>Create {labels[k]}</button>)}
-  </div>:<p><Link href="/onlineteacherv3">Sign in with Google</Link> to create or save.</p>}
-  {creating&&<form onSubmit={e=>{e.preventDefault();void create()}} style={{display:'grid',gap:10,maxWidth:560,background:'white',padding:16,border:'1px solid #d8e2f1'}}>
+  {owner?<section className={styles.panel} aria-label="Create content">
+   <h2>Create content</h2>
+   <div className={styles.createGrid}>
+   <Link className={styles.createTile} href="/onlineteacherv3/publishing/minis?view=create"><PublicationIcon kind="mini"/>Create Mini</Link>
+   {(['ebook','guide','article','video'] as ProKind[]).map(k=><button className={styles.createTile} key={k} type="button" disabled={busy} onClick={()=>{operation.current=null;setTitle('');setDescription('');setVideo('');setCreating(k)}}><PublicationIcon kind={k}/>Create {labels[k]}</button>)}
+   </div>
+  </section>:<section className={styles.panel}><p className={styles.hint}>Sign in with Google to create or save publications.</p><div className={styles.actions}><Link href="/onlineteacherv3" className={styles.primary}>Sign in with Google</Link></div></section>}
+  {creating&&<form className={styles.form} onSubmit={e=>{e.preventDefault();void create()}}>
     <h2>New {labels[creating]}</h2>
     <label>Title <input required maxLength={120} value={title} onChange={e=>setTitle(e.target.value)} disabled={busy}/></label>
     <label>Description <textarea maxLength={1000} value={description} onChange={e=>setDescription(e.target.value)} disabled={busy}/></label>
     {creating==='video'&&<label>YouTube URL <input type="url" required value={video} onChange={e=>setVideo(e.target.value)} disabled={busy}/></label>}
-    <button type="submit" disabled={busy}>Create private draft</button><button type="button" disabled={busy} onClick={()=>setCreating(null)}>Cancel</button>
+    <div className={styles.actions}><button className={styles.primary} type="submit" disabled={busy}>Create private draft</button><button type="button" disabled={busy} onClick={()=>setCreating(null)}>Cancel</button></div>
   </form>}
-  {tab==='discover'&&<div style={{display:'flex',gap:10,margin:'16px 0',flexWrap:'wrap'}}>
+  {tab==='discover'&&<div className={styles.filters}>
    <input aria-label="Search publications" placeholder="Search publications" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0)}} maxLength={120}/>
    <select aria-label="Publication type" value={kind} onChange={e=>{setKind(e.target.value);setOffset(0)}}><option value="all">All types</option>{Object.entries(labels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
   </div>}
-  {error&&<p role="alert">{error} <button type="button" disabled={loading} onClick={()=>void refresh()}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
-  {tab==='performance'&&!loading&&metrics&&<section aria-label="Creator performance" style={{marginTop:16}}>
-   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,180px),1fr))',gap:12}}>
-    {([['Published',metrics.published_count],['Signed-in views',metrics.views],['Saves',metrics.saves],['Followers',metrics.followers],['Save engagement',metrics.save_rate===null?'—':metrics.save_rate+'%']] as const).map(([label,value])=><article key={label} style={{background:'white',border:'1px solid #d8e2f1',padding:16}}><small>{label}</small><p><strong>{value}</strong></p></article>)}
+  {error&&<div className={styles.alert} role="alert">{error} <button className={styles.button} type="button" disabled={loading} onClick={()=>void refresh()}>Retry</button></div>}{notice&&<p className={styles.notice} role="status">{notice}</p>}
+  {tab==='performance'&&!loading&&metrics&&<section className={styles.metricsPanel} aria-label="Creator performance">
+   <div className={styles.metrics}>
+    {([['Published',metrics.published_count],['Signed-in views',metrics.views],['Saves',metrics.saves],['Followers',metrics.followers],['Save engagement',metrics.save_rate===null?'—':metrics.save_rate+'%']] as const).map(([label,value])=><article key={label} className={styles.card}><small>{label}</small><strong className={styles.metricValue}>{value}</strong></article>)}
    </div>
-   <p>Metrics use authenticated VibePress publication views, saves and profile follows. Anonymous reads are excluded. Minis are not included.</p>
+   <p className={styles.hint}>Metrics use authenticated VibePress publication views, saves and profile follows. Anonymous reads are excluded. Minis are not included.</p>
    <h2>Recent publication activity</h2>
-   {metrics.recent_activity.length?<div style={{display:'grid',gap:8}}>{metrics.recent_activity.map(item=><article key={item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:12}}><strong>{item.title||'Untitled publication'}</strong><p>{item.format} · {item.status} · {item.views} signed-in views · {item.saves} saves</p><small>Updated {new Date(item.updated_at).toLocaleString()}</small></article>)}</div>:<p>No publication activity yet.</p>}
+   {metrics.recent_activity.length?<div className={styles.activity}>{metrics.recent_activity.map(item=><article key={item.id} className={styles.card}><strong>{item.title||'Untitled publication'}</strong><p>{item.format} · {item.status} · {item.views} signed-in views · {item.saves} saves</p><small>Updated {new Date(item.updated_at).toLocaleString()}</small></article>)}</div>:<p className={styles.hint}>No publication activity yet.</p>}
   </section>}
-  {loading?<p role="status">Loading…</p>:tab!=='performance'&&!items.length?<p>No available publications.</p>:tab!=='performance'&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,260px),1fr))',gap:12}}>
-   {items.map(item=><article key={item.kind+':'+item.id} style={{background:'white',border:'1px solid #d8e2f1',padding:16,minWidth:0}}>
+  {loading?<div className={styles.loading} role="status">Loading publications…</div>:tab!=='performance'&&!items.length&&!error?<section className={styles.empty}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 7V5h6l2 2h10v12H3z"/></svg><strong>{tab==='mine'?'No publications yet':tab==='saved'?'No saved publications':'No available publications'}</strong><p>{tab==='mine'?'Create content to start your publication collection.':tab==='saved'?'Publications you save will appear here.':query||kind!=='all'?'Try a different search or publication type.':'Published content will appear here.'}</p></section>:tab!=='performance'&&items.length>0&&<div className={styles.items}>
+   {items.map(item=><article key={item.kind+':'+item.id} className={styles.card}>
     <small>{labels[item.kind]}{tab==='mine'?' · '+item.status:''}</small>
-    <h2 style={{overflowWrap:'anywhere'}}>{item.title}</h2><p style={{overflowWrap:'anywhere'}}>{item.description.slice(0,220)}</p>
-    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-     {item.readHref&&<><Link href={item.readHref}>Read</Link><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
+    <h2>{item.title}</h2><p>{item.description.slice(0,220)}</p>
+    <div className={styles.actions}>
+     {item.readHref&&<><Link href={item.readHref} className={styles.primary}>Read</Link><button type="button" onClick={()=>void share(item)}>Share</button>{owner&&<button disabled={busy} type="button" onClick={()=>void save(item)}>{saved.has(item.kind+':'+item.id)?'Unsave':'Save'}</button>}</>}
      {tab==='mine'&&item.editHref&&<Link href={item.editHref}>Edit draft</Link>}
      {tab==='mine'&&item.kind==='mini'&&<Link href="/onlineteacherv3/publishing/minis?view=mine">Manage Mini</Link>}
      {tab==='mine'&&item.status==='published'&&['guide','article','video'].includes(item.kind)&&<button disabled={busy} type="button" onClick={()=>void revision(item)}>Create revision</button>}
-     {tab==='mine'&&item.kind!=='mini'&&item.status==='published'&&<button disabled={busy} type="button" onClick={()=>void unpublish(item)}>Unpublish</button>}
+     {tab==='mine'&&item.kind!=='mini'&&item.status==='published'&&<button className={styles.danger} disabled={busy} type="button" onClick={()=>void unpublish(item)}>Unpublish</button>}
     </div>
    </article>)}
   </div>}
-  {tab==='discover'&&<div style={{display:'flex',gap:12,marginTop:16}}>{offset>0&&<button onClick={()=>setOffset(Math.max(0,offset-24))}>Previous</button>}{next!==null&&<button onClick={()=>setOffset(next)}>Next</button>}</div>}
+  {tab==='discover'&&(offset>0||next!==null)&&<div className={styles.pagination}>{offset>0&&<button onClick={()=>setOffset(Math.max(0,offset-24))}>Previous</button>}{next!==null&&<button onClick={()=>setOffset(next)}>Next</button>}</div>}
+  </div>
  </main>
 }

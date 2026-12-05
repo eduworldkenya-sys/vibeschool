@@ -1,0 +1,74 @@
+name: V3 Private Resource Library
+on:
+  pull_request:
+    paths:
+      - 'lib/live/private-resource-library.*'
+      - 'lib/live/private-resource-publishing.*'
+      - 'app/onlineteacherv3/resources/**'
+      - 'components/live-classroom/PrivateResourceWorkspace.tsx'
+      - 'lib/onlineteacherv3/personal-shell-binding.js'
+      - 'components/global/publish/ContentBlockEditor.tsx'
+      - 'components/global/publish/PublicationEditor.tsx'
+      - 'lib/live/private-file.*'
+      - 'app/api/onlineteacherv3/resources/**'
+      - 'app/onlineteacherv3/resources/upload/**'
+      - 'components/live-classroom/PrivateResourceUpload.tsx'
+      - 'lib/onlineteacherv3/studio-materials-shell.js'
+      - 'scripts/test-onlineteacherv3-studio.mjs'
+      - 'components/live-classroom/PrivateResourceFiles.tsx'
+      - 'components/live-classroom/LiveContentDrawer.tsx'
+      - 'components/live-classroom/LiveStudioFiles.tsx'
+      - 'supabase/migrations/*v3_private_resource_metadata.sql'
+      - 'supabase/migrations/*v3_private_resource_quota.sql'
+      - 'supabase/migrations/*v3_private_recording_resources.sql'
+      - 'scripts/test-v3-private-resource-quota.mjs'
+      - 'scripts/test-v3-private-resource-quota-concurrency.mjs'
+      - 'scripts/test-v3-private-resource-metadata.mjs'
+      - 'scripts/live-classroom-test-fixture.mjs'
+      - 'scripts/test-v3-private-resource-library.mjs'
+      - '.github/workflows/v3-private-resource-library.yml'
+permissions:
+  contents: read
+jobs:
+  private-resource-library:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/test-v3-private-resource-library.mjs
+      - run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - run: node scripts/test-v3-private-resource-metadata.mjs
+      - run: node scripts/test-v3-private-resource-quota.mjs
+      - run: node --experimental-strip-types --test scripts/test-onlineteacherv3-studio.mjs
+  private-resource-quota-concurrency:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: quota-test-only
+          POSTGRES_DB: viberesource_quota_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d viberesource_quota_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Exercise concurrent quotas against the exact disposable PostgreSQL service
+        env:
+          PGPASSWORD: quota-test-only
+          QUOTA_TEST_CONTAINER_ID: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test -n "$QUOTA_TEST_CONTAINER_ID"
+          export QUOTA_TEST_SERVER_IP="$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$QUOTA_TEST_CONTAINER_ID")"
+          test -n "$QUOTA_TEST_SERVER_IP"
+          node scripts/test-v3-private-resource-quota-concurrency.mjs

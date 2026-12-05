@@ -1,0 +1,22 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Nia and the missing lantern — storyboard",
+  "slides": [
+    {
+      "title": "Frame 1 · The dark path",
+      "body": "Nia reaches the bridge. Wind shakes the branches. The guiding lantern is missing.",
+      "notes": "Set up a wide shot and pause for the learner’s prediction."
+    },
+    {
+      "title": "Frame 2 · Clue in the reeds",
+      "body": "A small light flickers low. Nia follows it and finds the fallen lantern.",
+      "notes": "Plan a slow pan from the bridge to the reeds. This is a storyboard frame for later animation."
+    },
+    {
+      "title": "Frame 3 · Return the light",
+      "body": "Nia hangs the lantern higher. The next traveler can see the bridge.",
+      "notes": "Plan a close-up followed by a wide shot. Ask what changed because of Nia’s choice."
+    }
+  ]
+}

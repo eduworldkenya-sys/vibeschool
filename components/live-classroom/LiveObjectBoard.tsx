@@ -188,6 +188,63 @@ function moveObjects(doc:BoardDocument,objects:BoardObject[],dx:number,dy:number
  return {...doc,objects:doc.objects.map(object=>moving.has(object.id)?{...object,x:object.x+x,y:object.y+y}:object)}
 }
 const box=(points:Point[])=>{const x=Math.min(...points.map(p=>p.x)),y=Math.min(...points.map(p=>p.y)),w=Math.max(1,...points.map(p=>p.x-x)),h=Math.max(1,...points.map(p=>p.y-y));return {x,y,w,h,points:points.flatMap(p=>[clamp((p.x-x)*1000/w,0,1000),clamp((p.y-y)*1000/h,0,1000)])}}
+// A gesture is transient until the complete, compatible board document validates.
+const MAX_CAPTURED_STROKE_POINTS=16384
+const STROKE_TOLERANCE_SQUARED=.5625
+type FreehandStroke={object:BoardObject;points:Point[];path:string;overflow:boolean}
+function appendStrokePoint(stroke:FreehandStroke,point:Point){
+ const last=stroke.points.at(-1)
+ if(stroke.overflow||last&&last.x===point.x&&last.y===point.y)return
+ if(stroke.points.length>=MAX_CAPTURED_STROKE_POINTS){stroke.overflow=true;return}
+ stroke.points.push(point)
+ stroke.path+=`L${point.x} ${point.y}`
+}
+// Bounded-error simplification retains both endpoints and significant corners.
+// Abort rather than silently replacing a detailed stroke with a truncated prefix.
+function simplifyStroke(points:Point[]):Point[]|null{
+ if(points.length<=2)return points
+ const keep=new Uint8Array(points.length),stack:[number,number][]=[[0,points.length-1]]
+ keep[0]=keep[points.length-1]=1
+ let count=2
+ // Even the shortest coordinate pair takes at least four encoded characters.
+ const budget=Math.floor(BOARD_LIMIT/4)
+ while(stack.length){
+  const [start,end]=stack.pop()!,a=points[start],b=points[end]
+  const dx=b.x-a.x,dy=b.y-a.y,length=dx*dx+dy*dy
+  let farthest=-1,max=STROKE_TOLERANCE_SQUARED
+  for(let i=start+1;i<end;i++){
+   const p=points[i],t=length?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/length)):0
+   const ex=p.x-a.x-t*dx,ey=p.y-a.y-t*dy,d=ex*ex+ey*ey
+   if(d>max){max=d;farthest=i}
+  }
+  if(farthest<0)continue
+  if(++count>budget)return null
+  keep[farthest]=1
+  stack.push([start,farthest],[farthest,end])
+ }
+ return points.filter((_,i)=>keep[i])
+}
+function completedStroke(stroke:FreehandStroke,source:BoardDocument):BoardDocument|null{
+ if(stroke.overflow||!stroke.points.length||source.objects.length>=40)return null
+ const points=simplifyStroke(stroke.points)
+ if(!points)return null
+ const chunks:Point[][]=[]
+ let chunk:Point[]=[points[0]],minX=points[0].x,maxX=minX,minY=points[0].y,maxY=minY
+ for(const p of points.slice(1)){
+  if(chunk.length>=240||Math.max(maxX,p.x)-Math.min(minX,p.x)>640||Math.max(maxY,p.y)-Math.min(minY,p.y)>440){
+   if(chunk.length<2)return null
+   chunks.push(chunk)
+   const last=chunk.at(-1)!
+   chunk=[last];minX=maxX=last.x;minY=maxY=last.y
+  }
+  if(Math.max(maxX,p.x)-Math.min(minX,p.x)>640||Math.max(maxY,p.y)-Math.min(minY,p.y)>440)return null
+  chunk.push(p);minX=Math.min(minX,p.x);maxX=Math.max(maxX,p.x);minY=Math.min(minY,p.y);maxY=Math.max(maxY,p.y)
+ }
+ chunks.push(chunk)
+ if(chunks.length+source.objects.length>40)return null
+ const objects=chunks.map((part,i)=>({...stroke.object,...box(part),id:i===0?stroke.object.id:crypto.randomUUID().replaceAll('-',''),groupId:chunks.length>1?stroke.object.id:undefined}))
+ return {...source,objects:[...source.objects,...objects]}
+}
 function BoardTextEditor({value,disabled,multiline,onChange}:{value:string;disabled:boolean;multiline:boolean;onChange:(value:string)=>void}){
  const [draft,setDraft]=useState<string|null>(null)
  const composing=useRef(false)
@@ -247,10 +304,42 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
  const [photoPicker,setPhotoPicker]=useState(false)
  const [demoKind,setDemoKind]=useState<DemoKind>('ruler')
- const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string}|null>(null)
+ const gesture=useRef<{id:number;start:Point;points:Point[];source:BoardDocument;sourceValue:string;object?:BoardObject;moving:BoardObject[];transform?:'resize'|'rotate';pan?:{origin:Point;client:Point;unitsPerPixel:number};createdId?:string;freehand?:FreehandStroke}|null>(null)
  const touches=useRef(new Map<number,Point>()),pinch=useRef<Pinch|null>(null)
  const pendingTouchSelection=useRef<{pointerId:number;objectId:string}|null>(null)
+ const touchTextCandidate=useRef<{pointerId:number;objectId:string;x:number;y:number}|null>(null)
+ const lastTextTap=useRef<{objectId:string;at:number}|null>(null)
  const latest=useRef<BoardDocument|null>(null),svg=useRef<SVGSVGElement>(null)
+ const strokePreview=useRef<SVGPathElement>(null),strokeFrame=useRef<number|null>(null)
+ useEffect(()=>()=>{if(strokeFrame.current!==null)cancelAnimationFrame(strokeFrame.current)},[])
+ function clearStrokePreview(){
+  if(strokeFrame.current!==null)cancelAnimationFrame(strokeFrame.current)
+  strokeFrame.current=null;strokePreview.current?.setAttribute('d','')
+ }
+ function scheduleStrokePreview(){
+  if(strokeFrame.current!==null)return
+  strokeFrame.current=requestAnimationFrame(()=>{
+   strokeFrame.current=null
+   const stroke=gesture.current?.freehand,el=strokePreview.current
+   if(!stroke||!el)return
+   el.setAttribute('d',stroke.path)
+   el.setAttribute('stroke',stroke.object.color)
+   el.setAttribute('stroke-width',String(stroke.object.stroke))
+   el.setAttribute('opacity',stroke.object.kind==='highlighter'?'.32':'1')
+  })
+ }
+ function captureStroke(e:PointerEvent<SVGSVGElement>,stroke:FreehandStroke){
+  const inverse=e.currentTarget.getScreenCTM()?.inverse()
+  if(!inverse)return
+  const native=e.nativeEvent
+  const events=native.getCoalescedEvents?.()??[]
+  for(const event of [...events,native]){
+   const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(inverse)
+   appendStrokePoint(stroke,{x:clamp(p.x,-320,640),y:clamp(p.y,-220,440)})
+  }
+  if(stroke.overflow)setMessage('Stroke is too detailed to save. Release and draw in shorter strokes.')
+  scheduleStrokePreview()
+ }
  const photoClipboard=useRef<{token:string;objects:BoardObject[]}|null>(null)
  const [extendSelection,setExtendSelection]=useState(false)
  const directlySelected=new Set(selectionIds)
@@ -428,8 +517,9 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
      ids:[first,second],distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),zoom,
      cameraCenter:{x:160+pan.x,y:110+pan.y},anchor:midpoint(a,b).matrixTransform(screenToWorld),screenToWorld,
     }
-    pendingTouchSelection.current=null
-    gesture.current=null;latest.current=null;setPreview(null)
+    pendingTouchSelection.current=null;touchTextCandidate.current=null;lastTextTap.current=null
+    if(gesture.current?.freehand&&gesture.current.freehand.points.length>1)setMessage('Drawing cancelled for pinch zoom.')
+    gesture.current=null;latest.current=null;setPreview(null);clearStrokePreview()
     if(pinch.current){
      e.currentTarget.setPointerCapture(first)
      e.currentTarget.setPointerCapture(second)
@@ -446,6 +536,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId)
   if(!e.isPrimary||pinch.current)return
   const xy=point(e),target=(e.target as Element).closest('[data-object]')?.getAttribute('data-object'),o=doc.objects.find(a=>a.id===target)
+  if(e.pointerType==='touch'){
+   touchTextCandidate.current=tool==='select'&&labTools&&!extendSelection&&!e.shiftKey&&o?.kind==='text'&&!o.locked&&!o.groupId&&!inlineTextObject
+    ?{pointerId:e.pointerId,objectId:o.id,x:e.clientX,y:e.clientY}:null
+   if(!touchTextCandidate.current)lastTextTap.current=null
+  }
   if(tool==='erase'){if(o&&!o.locked)commit({...doc,objects:doc.objects.filter(a=>a.id!==o.id)});return}
   if(labTools&&(tool==='text'||studioMode&&tool==='select'&&!doc.objects.length&&!o)){
    // Keep the newly mounted inline field focused: the SVG's default pointer focus would otherwise blur it immediately.
@@ -478,8 +573,16 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   e.currentTarget.setPointerCapture(e.pointerId)
   const scale=e.currentTarget.getScreenCTM()?.a
   gesture.current={id:e.pointerId,start:xy,points:[xy],source:doc,sourceValue:value,object:o,moving,transform:tool==='select'?((e.target as Element).hasAttribute('data-rotate-handle')?'rotate':(e.target as Element).hasAttribute('data-resize-handle')?'resize':undefined):undefined,pan:tool==='pan'&&scale?{origin:pan,client:{x:e.clientX,y:e.clientY},unitsPerPixel:1/scale}:undefined,createdId:crypto.randomUUID().replaceAll('-','')}
+  latest.current=null
+  if(tool==='pen'||tool==='highlighter'){
+   const object=createObject(tool,xy)
+   gesture.current.freehand={object,points:[xy],path:`M${xy.x} ${xy.y}L${xy.x} ${xy.y}`,overflow:false}
+   setMessage('');scheduleStrokePreview()
+  }
  }
  function moveTouch(e:PointerEvent<SVGSVGElement>){
+  const tap=touchTextCandidate.current
+  if(tap?.pointerId===e.pointerId&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>8){touchTextCandidate.current=null;lastTextTap.current=null}
   if(e.pointerType==='touch'&&touches.current.has(e.pointerId)){
    touches.current.set(e.pointerId,{x:e.clientX,y:e.clientY})
    const active=pinch.current
@@ -502,6 +605,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  }
  function move(e:PointerEvent<SVGSVGElement>){
   const g=gesture.current;if(!g||g.id!==e.pointerId)return
+  if(g.freehand){if(!disabled)captureStroke(e,g.freehand);return}
   if(g.pan){
    const {origin,client,unitsPerPixel}=g.pan
    setPan({
@@ -537,10 +641,8 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    }
    next=g.transform?{...g.source,objects:g.source.objects.map(item=>item.id===o.id?updated:item)}:moveObjects(g.source,g.moving,dx,dy)
   }
-  else if(tool!=='select'&&tool!=='erase'&&tool!=='pan'&&tool!=='text'&&tool!=='diagram'&&tool!=='image'){
-   const free=tool==='pen'||tool==='highlighter'
-   if(free&&g.points.length<100&&Math.hypot(xy.x-g.points.at(-1)!.x,xy.y-g.points.at(-1)!.y)>1)g.points.push(xy)
-   const bounds=box(free?g.points:[g.start,xy]),o={...createObject(tool,g.start),id:g.createdId!,x:bounds.x,y:bounds.y,w:bounds.w,h:bounds.h,...(['pen','highlighter','line','arrow'].includes(tool)?{points:bounds.points}:{})}
+  else if(tool!=='select'&&tool!=='erase'&&tool!=='pan'&&tool!=='text'&&tool!=='diagram'&&tool!=='image'&&tool!=='pen'&&tool!=='highlighter'){
+   const bounds=box([g.start,xy]),o={...createObject(tool,g.start),id:g.createdId!,x:bounds.x,y:bounds.y,w:bounds.w,h:bounds.h,...(['line','arrow'].includes(tool)?{points:bounds.points}:{})}
    next={...g.source,objects:[...g.source.objects,o]}
   }else return
   if(encodeBoard(next)){latest.current=next;setPreview(next)}else setMessage('Page full. Add another page.')
@@ -558,22 +660,38 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    pendingTouchSelection.current=null
    if(!wasPinching&&!disabled&&e.type==='pointerup')setSelected(pending.objectId)
   }
+  const candidate=touchTextCandidate.current
+  if(candidate?.pointerId===e.pointerId){
+   touchTextCandidate.current=null
+   if(!disabled&&!wasPinching&&e.type==='pointerup'&&Math.hypot(e.clientX-candidate.x,e.clientY-candidate.y)<=8){
+    const now=performance.now(),previous=lastTextTap.current
+    if(previous?.objectId===candidate.objectId&&now-previous.at<=450){
+     lastTextTap.current=null
+     setSelected(candidate.objectId);setTextEditing(candidate.objectId);setCategory('text');setContextOpen(true)
+    }else lastTextTap.current={objectId:candidate.objectId,at:now}
+   }else lastTextTap.current=null
+  }
   if(wasPinching)e.stopPropagation()
  }
  function stop(e:PointerEvent<SVGSVGElement>){
   const g=gesture.current;if(g?.id!==e.pointerId)return
-  if(disabled||g.sourceValue!==value)setMessage('The board changed during this edit. Try again.')
-  else if(latest.current)commit(latest.current)
-  else if(tool==='pen'||tool==='highlighter'){const o={...createObject(tool,g.start),points:[0,0]};commit({...g.source,objects:[...g.source.objects,o]})}
-  gesture.current=null;latest.current=null;setPreview(null)
+  if(disabled||g.sourceValue!==value)setMessage('The board changed during this edit. Stroke not saved. Try again.')
+  else if(g.freehand){
+   captureStroke(e,g.freehand)
+   const next=completedStroke(g.freehand,g.source)
+   if(!next||!commit(next))setMessage('Stroke not saved. The page is full or the stroke is too detailed. Use a new page or shorter strokes.')
+  }else if(latest.current)commit(latest.current)
+  gesture.current=null;latest.current=null;setPreview(null);clearStrokePreview()
  }
  function cancel(e:PointerEvent<SVGSVGElement>){
   // A nested instrument losing capture during transfer is not a lost canvas contact.
   if(e.type==='lostpointercapture'&&e.target!==e.currentTarget)return
   if(pendingTouchSelection.current?.pointerId===e.pointerId)pendingTouchSelection.current=null
+  if(touchTextCandidate.current?.pointerId===e.pointerId){touchTextCandidate.current=null;lastTextTap.current=null}
   releaseTouch(e.pointerId)
   if(gesture.current?.id!==e.pointerId)return
-  gesture.current=null;latest.current=null;setPreview(null)
+  if(gesture.current.freehand&&gesture.current.freehand.points.length>1)setMessage('Drawing interrupted. Stroke not saved; try again.')
+  gesture.current=null;latest.current=null;setPreview(null);clearStrokePreview()
  }
  function exportCurrent(format:'svg'|'png'){
   if(!svg.current||gesture.current||inlineTextObject||doc.objects.some(object=>object.kind==='image'))return
@@ -720,7 +838,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const id=(event.target as Element).closest('[data-object]')?.getAttribute('data-object')
    const object=doc.objects.find(item=>item.id===id)
    if(object?.kind==='text'&&!object.locked){setTool('select');setSelected(object.id);setTextEditing(object.id);if(labTools){setCategory('text');setContextOpen(true)}}
-  }:undefined}><DrawObjects doc={newText?{...doc,objects:[...doc.objects,newText]}:preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable||allowRoomPhotos} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/></svg>
+  }:undefined}><DrawObjects doc={newText?{...doc,objects:[...doc.objects,newText]}:preview??doc} selected={selected} selection={selection} resizable={!disabled&&!extendSelection&&tool==='select'} roomId={roomId} ownerPreview={allowAdjustable||allowRoomPhotos} textEditor={inlineTextObject?{id:inlineTextObject.id,content:<InlineBoardText object={inlineTextObject} onFinish={finishInlineText} emphasisControl={inlineEmphasis}/>} :undefined} onDemoCommit={allowInstruments&&!disabled&&!extendSelection&&tool==='select'?demo=>patchObject({demo}):undefined}/><path ref={strokePreview} data-stroke-preview="" d="" fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none" aria-hidden="true"/></svg>
   {!floatingTools&&!labTools&&<>{context}{multiple}</>}
   {message&&<small role="status" className={floatingTools?styles.canvasOverlayStatus:undefined}>{message}</small>}
   {!floatingTools&&!labTools&&options}

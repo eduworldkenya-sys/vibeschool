@@ -1,0 +1,22 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Equivalent fractions",
+  "slides": [
+    {
+      "title": "Compare equal wholes",
+      "body": "Cut one whole into two equal parts. Cut another equal whole into four equal parts. Compare one half with two quarters.",
+      "notes": "Have learners sketch both divisions and shade the same area."
+    },
+    {
+      "title": "Explore the model",
+      "body": "VSLIDEDEMO1:{\"kind\":\"fraction-circle\",\"a\":2,\"b\":4}",
+      "notes": "Change the model and compare 1/2, 2/4 and 3/6."
+    },
+    {
+      "title": "Check understanding",
+      "body": "VSLIDEASK1:{\"kind\":\"quiz\",\"question\":\"Which fraction equals 2/3?\",\"options\":[\"3/4\",\"4/6\",\"2/6\"]}",
+      "notes": "Answer: 4/6. Multiply numerator and denominator by 2."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+name: V3 Legacy Admission
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/*v3_adult_learning_admission*'
+      - 'supabase/migrations/*v3_canonical_onboarding*'
+      - 'scripts/test-v3-legacy-admission-db.mjs'
+      - '.github/workflows/v3-legacy-admission.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*v3_adult_learning_admission*'
+      - 'supabase/migrations/*v3_canonical_onboarding*'
+      - 'scripts/test-v3-legacy-admission-db.mjs'
+      - '.github/workflows/v3-legacy-admission.yml'
+permissions:
+  contents: read
+jobs:
+  verified-legacy-admission:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - run: node scripts/test-v3-legacy-admission-db.mjs

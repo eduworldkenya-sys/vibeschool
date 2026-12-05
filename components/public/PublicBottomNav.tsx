@@ -8,8 +8,8 @@ import styles from './PublicBottomNav.module.css'
 // Keep launch navigation separate from navigation within Learn.
 // Students keep their existing student navigation; focused readers have none.
 const items = [
-  { label: 'VibeClass', href: '/onlineteacherv3', icon: 'teachers' },
-  { label: 'Sign in', href: '/onlineteacherv3', icon: 'signin' },
+  { label: 'VibeClass', href: '/', icon: 'teachers' },
+  { label: 'Sign in', href: '/', icon: 'signin' },
 ] as const
 
 const learnItems = [

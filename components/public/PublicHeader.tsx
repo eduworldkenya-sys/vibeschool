@@ -7,7 +7,7 @@ import styles from './PublicShell.module.css'
 
 type PublicHeaderProps = { product?: string; compact?: boolean; navigation?: ReadonlyArray<readonly [string, string]> }
 
-const primaryNav = [['/onlineteacherv3', 'VibeClass']] as const
+const primaryNav = [['/', 'VibeClass']] as const
 
 export function PublicHeader({ product, compact = false, navigation }: PublicHeaderProps) {
   const displayedNav: ReadonlyArray<readonly [string, string]> = navigation ?? (compact ? [['/', 'Home'], ['/pathways', 'Pathways']] : primaryNav)
@@ -26,13 +26,13 @@ export function PublicHeader({ product, compact = false, navigation }: PublicHea
         </Link>
         <nav className={styles.nav} aria-label="Public navigation">
           {displayedNav.map(([href,label]) => <Link key={href} href={href} aria-current={(compact && href === '/pathways') || product === label ? 'page' : undefined}>{label}</Link>)}
-          {!compact && <TrackedLink href="/onlineteacherv3" event="public_auth_signin" className={styles.signin}>Sign in</TrackedLink>}
+          {!compact && <TrackedLink href="/" event="public_auth_signin" className={styles.signin}>Sign in</TrackedLink>}
         </nav>
         <details className={styles.mobileMenu}>
           <summary aria-label="Open public navigation">Menu</summary>
           <nav className={styles.mobilePanel} aria-label="Mobile public navigation">
             {displayedNav.map(([href,label]) => <Link key={href} href={href} aria-current={product === label ? 'page' : undefined}>{label}</Link>)}
-            <TrackedLink href="/onlineteacherv3" event="public_auth_signin" className={styles.mobileSignin}>Sign in</TrackedLink>
+            <TrackedLink href="/" event="public_auth_signin" className={styles.mobileSignin}>Sign in</TrackedLink>
           </nav>
         </details>
       </div>

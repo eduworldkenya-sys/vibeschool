@@ -1,9 +1,11 @@
 import {decodeBoard, encodeBoard} from '../../components/live-classroom/LiveBoardProtocol.ts'
-import {decodeSlide, encodeSlide, validSlide, visualSlidePayload, visualSlideBody, hasRoomPhotoReferences, studioFile, studioResource, type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
+import {decodeSlide, encodeSlide, decodeDemo, decodeMultiDemo, validSlide, visualSlidePayload, visualSlideBody, hasRoomPhotoReferences, studioFile, studioResource, type LiveSlide} from '../../components/live-classroom/LiveSlideProtocol.ts'
 import {liveAnswerChoices} from '../live/learnerActivity.ts'
+import {preparePortableDeck,exportPortableDeck} from './studio-portable.ts'
 
 type RecordValue = Record<string, unknown>
 export type StudioInvoke = (action:string, room:string|null, version:number|null, payload:RecordValue)=>Promise<unknown>
+export type StudioStudyInvoke = (action:'create_from_room'|'revoke', assignment:string, payload:RecordValue)=>Promise<unknown>
 export class StudioCommandError extends Error {
   readonly status:number
   constructor(message:string,status=400) {super(message);this.name='StudioCommandError';this.status=status}
@@ -40,9 +42,10 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   let candidate=value
   if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate)){
     const x=candidate as RecordValue
-    if(typeof x.body==='string'&&!validSlide(candidate)){
+    if(typeof x.body==='string'&&x.body.startsWith('VSLIDE1:')){
       const decoded=decodeSlide(x.body)
-      if(decoded)candidate={...decoded,notes:typeof x.notes==='string'?x.notes:undefined}
+      if(!decoded)throw new StudioCommandError('Invalid published slide snapshot.')
+      candidate={...decoded,notes:typeof x.notes==='string'?x.notes:undefined}
     }
   }
   if(!validSlide(candidate))throw new StudioCommandError('Invalid slide.')
@@ -54,16 +57,58 @@ function publicSlide(value:unknown,number:unknown,total:unknown):string {
   if(!encoded)throw new StudioCommandError('Slide is empty or too large to share.')
   return encoded
 }
-const roomActions=new Set(['get','workspace_get','workspace_save','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
-export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<unknown>{
+// This V3 live-edit lane is deliberately limited to existing teaching models.
+function hasLiveModel(body:string):boolean {
+  const visual=visualSlidePayload(body)
+  return visual!==null?!!decodeBoard(visual)?.objects.some(o=>!!o.demo):!!(decodeDemo(body)||decodeMultiDemo(body))
+}
+const roomActions=new Set(['archive_get','archive_reflection_save','archive_followup_create','archive_followup_revoke','get','workspace_get','workspace_save','publish_slide','publish_board','board_update','slide_update','activity_start','activity_get','activity_end','presentation_cue','presentation_blank','pause','resume','end','chat_list','chat_send','chat_toggle','chat_hide','chat_report','wait_list','wait_decide'])
+export async function runStudioCommand(raw:unknown,invoke:StudioInvoke,study?:StudioStudyInvoke):Promise<unknown>{
   const b=record(raw), action=b.action
   if(typeof action!=='string')throw new StudioCommandError('Unknown studio action.')
   const call=(name:string,room:string|null=null,version:number|null=null,payload:RecordValue={})=>invoke(name,room,version,{...payload,host:true})
-  if(action==='start')return call('start',null,null,{mode:'open',groupId:null,title:title(b.title)})
+  if(action==='start'){
+    const visibility=b.discoveryVisibility===undefined?'unlisted':b.discoveryVisibility
+    if(visibility!=='public'&&visibility!=='unlisted')throw new StudioCommandError('Choose Public or Unlisted.')
+    return call('start',null,null,{mode:'open',groupId:null,title:title(b.title),discoveryVisibility:visibility})
+  }
   if(action==='list'){
     const rows=await call('list')
     if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom response.',503)
     return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.own===true)
+  }
+  if(action==='continuity'){
+    const owned=await call('list')
+    if(!Array.isArray(owned))throw new StudioCommandError('Invalid classroom response.',503)
+    let joined:unknown=[]
+    try{joined=await invoke('list',null,null,{host:false,continuityOnly:true})}
+    catch(error){if(!(error instanceof StudioCommandError)||error.status!==403)throw error}
+    if(!Array.isArray(joined))throw new StudioCommandError('Invalid classroom response.',503)
+    const active=(row:RecordValue)=>row&&typeof row==='object'&&typeof row.id==='string'&&uuidPattern.test(row.id)&&row.mode==='open'&&['active','paused'].includes(String(row.status))
+    return {rooms:[...owned.filter(row=>active(row)&&row.own===true),...joined.filter(row=>active(row)&&row.own!==true&&['admitted','pending'].includes(row.waitingStatus))]}
+  }
+  if(action==='archive_list'){
+    const payload:RecordValue={archiveMode:'open'}
+    if(b.query!==undefined){
+      if(typeof b.query!=='string'||b.query.length>120)throw new StudioCommandError('Invalid archive search.')
+      payload.archiveQuery=b.query.trim()
+    }
+    for(const [field,key] of [['from','archiveFrom'],['to','archiveTo']] as const){
+      const value=b[field]
+      if(value!==undefined){
+        if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw new StudioCommandError('Invalid archive date.')
+        payload[key]=value
+      }
+    }
+    if(typeof payload.archiveFrom==='string'&&typeof payload.archiveTo==='string'&&payload.archiveFrom>payload.archiveTo)throw new StudioCommandError('Invalid archive date range.')
+    if(b.offset!==undefined)payload.archiveOffset=integer(b.offset,0,9999)
+    const rows=await call('past_list',null,null,payload)
+    if(!Array.isArray(rows))throw new StudioCommandError('Invalid classroom history response.',503)
+    return rows.filter(row=>row&&typeof row==='object'&&row.mode==='open'&&row.status==='ended')
+  }
+  if(action==='portable_import'||action==='portable_export'){
+    try{return action==='portable_import'?preparePortableDeck(b.source):{json:exportPortableDeck(b.title,b.slides,b.includeNotes)}}
+    catch(error){throw new StudioCommandError(error instanceof Error?error.message:'Invalid portable presentation.')}
   }
   if(action==='materials_list')return call('materials_list')
   if(action==='materials_get')return call('materials_get',null,null,{id:uuid(b.materialId)})
@@ -83,6 +128,21 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
   const current=record(await call('get',room))
   // Refuse school, tuition, and non-host room mutations even if the caller has other roles.
   if(current.id!==room||current.mode!=='open'||current.teacher!==true)throw new StudioCommandError('Open classroom access required.',403)
+  if(action==='archive_get'||action==='archive_reflection_save'||action==='archive_followup_create'||action==='archive_followup_revoke'){
+    if(current.status!=='ended')throw new StudioCommandError('Classroom has not ended.',409)
+    if(!current.archive||typeof current.archive!=='object'||Array.isArray(current.archive))throw new StudioCommandError('Classroom archive is not available yet.',503)
+    if(action==='archive_get')return current.archive
+    if(action==='archive_followup_create'||action==='archive_followup_revoke'){
+      if(!study)throw new StudioCommandError('Follow-up service is temporarily unavailable.',503)
+      const assignment=uuid(b.assignmentId)
+      if(action==='archive_followup_create')return study('create_from_room',assignment,{roomId:room,materialId:uuid(b.materialId),revision:integer(b.revision,1,999999999)})
+      const entries=record(current.archive).followupAssignments
+      if(!Array.isArray(entries)||!entries.some(row=>row&&typeof row==='object'&&row.id===assignment))throw new StudioCommandError('Follow-up does not belong to this class.',403)
+      return study('revoke',assignment,{})
+    }
+    if(typeof b.reflection!=='string'||b.reflection.length>8000)throw new StudioCommandError('Invalid teacher reflection.')
+    return call('archive_reflection_save',room,null,{reflection:b.reflection,revision:integer(b.revision,0,999999999)})
+  }
   if(action==='get')return current
   if(action==='activity_get')return current
   if(action==='activity_start'){
@@ -130,6 +190,36 @@ export async function runStudioCommand(raw:unknown,invoke:StudioInvoke):Promise<
     return call('presentation_cue',room,null,{promptId:uuid(b.promptId),mode:b.mode,x:integer(b.x,0,1000),y:integer(b.y,0,1000)})
   }
   const version=integer(b.version,0,2147483647)
+  if(action==='slide_update'){
+    const promptId=uuid(b.promptId)
+    const prompt=current.prompt&&typeof current.prompt==='object'&&!Array.isArray(current.prompt)?current.prompt as RecordValue:null
+    if(current.status!=='active'||current.presentationBlank===true||current.presentedPromptId!==promptId||!prompt||prompt.id!==promptId||prompt.kind!=='teach')
+      throw new StudioCommandError('Shared model changed or classroom is not active.',409)
+    const before=typeof b.expectedBody==='string'?decodeSlide(b.expectedBody):null
+    const after=typeof b.slide==='string'?decodeSlide(b.slide):null
+    if(!before||!after||!hasLiveModel(before.body)||!hasLiveModel(after.body))throw new StudioCommandError('A valid shared teaching model is required.')
+    if(before.number!==after.number||before.total!==after.total)throw new StudioCommandError('Slide position changed. Present the selected slide first.',409)
+    const body=publicSlide(after,after.number,after.total)
+    // Re-encoding applies the existing public asset/notes projection.
+    if(body!==b.slide)throw new StudioCommandError('Invalid public model snapshot.')
+    if(prompt.body===body)return current
+    if(version!==current.version||prompt.body!==b.expectedBody)throw new StudioCommandError('Shared model changed. Refresh before retrying.',409)
+    return call('slide_update',room,version,{promptId,expectedBody:b.expectedBody,body})
+  }
+  if(action==='board_update'){
+    const promptId=uuid(b.promptId)
+    const prompt=current.prompt&&typeof current.prompt==='object'&&!Array.isArray(current.prompt)?current.prompt as RecordValue:null
+    const body=canonicalBoard(b.board,true)
+    if(typeof b.expectedBody!=='string')throw new StudioCommandError('Invalid previous board.')
+    canonicalBoard(b.expectedBody,true)
+    if(current.status!=='active'||current.presentationBlank===true||current.presentedPromptId!==promptId||!prompt||prompt.id!==promptId||prompt.kind!=='board')
+      throw new StudioCommandError('Shared board changed or classroom is not active.',409)
+    if(prompt.body===body)return current
+    if(version!==current.version||prompt.body!==b.expectedBody)throw new StudioCommandError('Shared board changed. Refresh before retrying.',409)
+    const before=decodeBoard(b.expectedBody),after=decodeBoard(body)
+    if(!before||!after||before.page!==after.page||before.total!==after.total)throw new StudioCommandError('Board page changed. Share the selected page first.',409)
+    return call('board_update',room,version,{promptId,expectedBody:b.expectedBody,body})
+  }
   if(action==='publish_slide'||action==='publish_board'){
     const body=action==='publish_slide'?publicSlide(b.slide,b.number,b.total):canonicalBoard(b.board,true)
     return call('publish',room,version,{kind:action==='publish_slide'?'teach':'board',body,answerKey:null,requestId:uuid(b.requestId)})

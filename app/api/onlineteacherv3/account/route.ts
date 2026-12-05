@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '@/app/onlineteacherv3/account'
 import { normalizeJoinDestination } from '@/lib/live/v3-join-route.mjs'
+import { readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
 
 export const dynamic = 'force-dynamic'
 function reply(body: object, status = 200) {
@@ -23,13 +24,17 @@ export async function POST(req: NextRequest) {
     if (body.action === 'login') {
       const redirect = new URL('/auth/callback', req.nextUrl.origin)
       redirect.searchParams.set('intent', 'signin')
-      const next = body.next === undefined ? '/onlineteacherv3' : normalizeJoinDestination(body.next)
+      const next = body.next === undefined || body.next === '/' || body.next === '/onlineteacherv3' ? '/' : normalizeJoinDestination(body.next)
       if (!next) return failure('Invalid classroom destination.', 400)
       redirect.searchParams.set('next', next)
       const { data, error } = await client.auth.signInWithOAuth({ provider: 'google',
         options: { redirectTo: redirect.href, skipBrowserRedirect: true } })
       if (error || !data.url) return failure('Google sign-in could not be started.', 503)
       return reply({ ok: true, url: data.url })
+    }
+    if (v3OnboardingEnabled()) {
+      const onboarding = await readV3Onboarding(client)
+      if (onboarding.enabled && (onboarding.blocked || (!onboarding.initialComplete && onboarding.newAccount))) return failure('Complete your VibeSchool account first.', 403)
     }
     if (body.action !== 'profile' && body.action !== 'claim-username' && body.action !== 'professional-profile') return failure('Unknown account action.', 400)
     const account = await readV3Account(client)

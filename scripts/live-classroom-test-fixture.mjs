@@ -165,7 +165,7 @@ export async function installClassroomChatFixture(db){
 // Shared synthetic identity setup for strict V3 participation and assurance.
 // This uses the actual person table and clearance schema; no student records.
 export async function installUniversalViberFixture(db,people,verifiedBy){
-  await db.exec('create table auth.users(id uuid primary key); insert into auth.users select id from public.profiles')
+  await db.exec("create table auth.users(id uuid primary key); insert into auth.users select id from public.profiles; create table auth.identities(user_id uuid,provider text); insert into auth.identities select id,'google' from auth.users; alter table public.students add column date_of_birth date")
   const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
   const identitySql=migration('20261123090000_unified_identity_foundation.sql')
   const start=identitySql.indexOf('create table public.vs_identities (')
@@ -181,5 +181,5 @@ export async function installUniversalViberFixture(db,people,verifiedBy){
     if(p.verified!==false)await db.query("insert into public.mini_creator_clearances(profile_id,verified_birthdate,verified_by,evidence_reference) values($1,'1990-01-01',$2,'fixture-evidence')",[p.account,verifiedBy])
   }
   await installClassroomChatFixture(db)
-  for(const name of ['20261124192341_live_classroom_mesh_pilot.sql','20261124222141_live_classroom_mesh_classroom_admission.sql','20261202104422_live_mesh_peer_restart.sql','20261202224147_live_universal_viber_admission.sql'])await db.exec(migration(name))
+  for(const name of ['20261124192341_live_classroom_mesh_pilot.sql','20261124222141_live_classroom_mesh_classroom_admission.sql','20261202104422_live_mesh_peer_restart.sql','20261202224147_live_universal_viber_admission.sql','20261203164701_v3_adult_learning_admission.sql'])await db.exec(migration(name))
 }

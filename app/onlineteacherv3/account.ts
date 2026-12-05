@@ -1,5 +1,6 @@
 import 'server-only'
 import { identityClient } from '@/lib/identity/server'
+import { readV3Onboarding, v3OnboardingEnabled } from '@/lib/onlineteacherv3/onboarding'
 
 export type V3ProfessionalProfile = {
   headline: string; qualifications: string; subjects: string; skills: string; location: string; available: boolean;
@@ -23,6 +24,10 @@ export async function readV3Account(client: Awaited<ReturnType<typeof identityCl
     access.is_anonymized !== false) return null
   const { error: identityProvisionError } = await client.rpc('vs_ensure_my_person_identity')
   if (identityProvisionError) throw new Error('identity_setup_unavailable')
+  if (v3OnboardingEnabled()) {
+    const onboarding = await readV3Onboarding(client)
+    if (onboarding.enabled && (onboarding.blocked || (onboarding.newAccount && !onboarding.initialComplete))) return null
+  }
   const [{ data: profile, error: profileError }, { data: identity, error: identityError }, { data: professional, error: professionalError }] = await Promise.all([
     client.from('profiles').select('full_name,bio').eq('id', user.id).maybeSingle(),
     client.from('vs_identities').select('username').eq('auth_user_id', user.id).maybeSingle(),

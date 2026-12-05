@@ -21,11 +21,29 @@ const compiledRouting = ts.transpileModule(readFileSync('lib/auth-routing.ts', '
 const routing = {}
 runInNewContext(compiledRouting, { exports: routing })
 
-async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false, status = 'active', anonymized = false }) {
+// Execute the actual canonical helpers with a fixture environment rather than
+// replacing the production onboarding decision with a permissive mock.
+const loadModule=(path,imports={},env={})=>{
+  const exports={}
+  const compiled=ts.transpileModule(readFileSync(path,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
+  runInNewContext(compiled,{exports,process:{env},require:name=>{
+    if(name==='server-only')return {}
+    if(Object.hasOwn(imports,name))return imports[name]
+    throw Error('Unexpected helper import: '+name)
+  }})
+  return exports
+}
+const username=loadModule('lib/identity/username.ts')
+const formModel=loadModule('components/v3-onboarding/form-model.ts',{'../../lib/identity/username':username})
+const onboardingModule=enabled=>loadModule('lib/onlineteacherv3/onboarding.ts',{'@/lib/auth-routing':routing,'@/lib/live/v3-join-route.mjs':joinRouting},{VIBE_V3_ONBOARDING_ENABLED:String(enabled)})
+const completeOnboarding={enabled:true,blocked:false,newAccount:false,initialComplete:true,complete:true,initialDisplayName:'',missing:{displayName:false,username:false,birthDate:false,policies:false},versions:{terms:'test-terms',community:'test-community',privacy:'test-privacy'}}
+
+async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', next, verifiedGoogle = false, verifiedEmail = false, status = 'active', anonymized = false, v3Enabled = false, v3State = completeOnboarding, v3Error = false }) {
   let role = actualRole
   let signedOut = 0
   let claims = 0
   let onboardingCalls = 0
+  let v3Calls = 0
   const client = {
     auth: {
       exchangeCodeForSession: async () => ({ error: null }),
@@ -35,6 +53,7 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', n
     rpc: async (name, args) => {
       if (name === 'get_my_auth_access_state') return { data: { role, account_status: status, is_anonymized: anonymized, reason_code: role ? 'OK' : reasonCode }, error: null }
       if (name === 'claim_my_initial_role') { claims++; role = args.p_role; return { data: role, error: null } }
+      if (name === 'v3_onboarding_state') { v3Calls++; return {data:v3Error?null:v3State,error:v3Error?{message:'fixture unavailable'}:null} }
       if (name === 'get_my_onboarding_state') { onboardingCalls++; return { data: { state: 'ready', destination: dashboards[role] }, error: null } }
       throw Error('Unexpected RPC: ' + name)
     },
@@ -58,6 +77,8 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', n
       '@/lib/auth-routing': routing,
       '@/lib/identity/features': { unifiedIdentityEnabled: false },
       '@/lib/live/v3-join-route.mjs': joinRouting,
+      '@/lib/onlineteacherv3/onboarding': onboardingModule(v3Enabled),
+      '@/components/v3-onboarding/form-model': formModel,
     })[name] ?? (() => { throw Error('Unexpected import: ' + name) })(),
   })
   const url = new URL('https://vibeschool.co.ke/auth/callback')
@@ -67,7 +88,7 @@ async function journey({ intent, requestedRole, actualRole, reasonCode = 'OK', n
   if (next) url.searchParams.set('next', next)
   url.searchParams.set('flow', 'test-flow')
   const response = await exports.GET({ nextUrl: url })
-  return { path: new URL(response.url).pathname + new URL(response.url).search, signedOut, claims, onboardingCalls }
+  return { path: new URL(response.url).pathname + new URL(response.url).search, signedOut, claims, onboardingCalls, v3Calls }
 }
 
 // User selects learner signup but Google authenticates an existing teacher.
@@ -99,8 +120,8 @@ assert.equal(newTeacher.claims, 1)
 
 // Standalone V3 joining continues through Google without granting a school role.
 const room='00000000-0000-4000-8000-000000000001'
-const joinPath='/onlineteacherv3/join?room='+room
-for(const next of [joinPath,'/onlineteacherv1/join?room='+room]){
+const joinPath='/vibeclass/join?room='+room
+for(const next of [joinPath,'/onlineteacherv1/join?room='+room,'/onlineteacherv2/join?room='+room,'/onlineteacherv3/join?room='+room]){
   const online=await journey({intent:'signin',actualRole:null,reasonCode:'ROLE_UNCLAIMED',next,verifiedGoogle:true})
   assert.equal(online.path,joinPath)
   assert.equal(online.signedOut,0)
@@ -130,8 +151,35 @@ assert.equal(unverified.path,joinPath)
 assert.equal(unverified.signedOut,1)
 assert.equal(unverified.claims,0)
 const foreign=await journey({intent:'signin',actualRole:'teacher',next:'https://example.invalid'+joinPath,verifiedGoogle:true})
-assert.equal(foreign.path,'/onlineteacherv3')
+assert.equal(foreign.path,'/')
 assert.equal(foreign.claims,0)
+
+// Enabled onboarding preserves the canonical invite and does not claim a school role.
+const expectedOnboarding='/v3-onboarding?next='+encodeURIComponent(joinPath)
+const v3Fixtures=[
+  [completeOnboarding,joinPath],
+  [{...completeOnboarding,complete:false,missing:{...completeOnboarding.missing,policies:true}},joinPath],
+  [{...completeOnboarding,complete:false,missing:{...completeOnboarding.missing,birthDate:true}},expectedOnboarding],
+  [{...completeOnboarding,newAccount:true,initialComplete:false,complete:false,missing:{...completeOnboarding.missing,username:true}},expectedOnboarding],
+  [{enabled:true,blocked:true},expectedOnboarding],
+  [{enabled:false},expectedOnboarding],
+]
+for(const [v3State,expected] of v3Fixtures){
+  const result=await journey({intent:'signin',actualRole:null,next:joinPath,verifiedGoogle:true,v3Enabled:true,v3State})
+  assert.equal(result.path,expected)
+  assert.equal(result.claims,0)
+  assert.equal(result.signedOut,0)
+  assert.equal(result.v3Calls,1)
+}
+const v3Unavailable=await journey({intent:'signin',actualRole:null,next:joinPath,verifiedGoogle:true,v3Enabled:true,v3Error:true})
+assert.equal(v3Unavailable.path,expectedOnboarding)
+assert.equal(v3Unavailable.v3Calls,1)
+const v3Off=await journey({intent:'signin',actualRole:null,next:joinPath,verifiedGoogle:true})
+assert.equal(v3Off.path,joinPath)
+assert.equal(v3Off.v3Calls,0)
+const v3Unverified=await journey({intent:'signin',actualRole:'teacher',next:joinPath,verifiedEmail:true,v3Enabled:true})
+assert.equal(v3Unverified.signedOut,1)
+assert.equal(v3Unverified.v3Calls,0)
 
 // The generic sign-in entry must preserve the learner/parent role for protected
 // deep links, rather than silently sending every visitor to the teacher form.
@@ -162,18 +210,20 @@ console.log('Signup role-authority and redirect regression tests passed.')
 
 // Execute the actual V3 account resolver with isolated authenticated fixtures.
 const accountCode=ts.transpileModule(readFileSync('app/onlineteacherv3/account.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
-const accountModule={}
-runInNewContext(accountCode,{exports:accountModule,require:name=>{
-  if(name==='server-only'||name==='@/lib/identity/server')return {}
-  throw new Error('Unexpected account resolver import '+name)
-}})
-async function resolveV3Fixture({role=null,provider='email',confirmed=true,status='active',anonymized=false,authenticated=true}={}){
+async function resolveV3Fixture({role=null,provider='email',confirmed=true,status='active',anonymized=false,authenticated=true,v3Enabled=false,v3State=completeOnboarding}={}){
+  const accountModule={}
+  runInNewContext(accountCode,{exports:accountModule,require:name=>{
+    if(name==='server-only'||name==='@/lib/identity/server')return {}
+    if(name==='@/lib/onlineteacherv3/onboarding')return onboardingModule(v3Enabled)
+    throw new Error('Unexpected account resolver import '+name)
+  }})
   const id='fixture-account'
   let provisioned=0
   const client={
     auth:{getUser:async()=>({data:{user:{id,email:'fixture@example.test',email_confirmed_at:confirmed?'2026-12-01T00:00:00Z':null,identities:[{provider}]}},error:null})},
     rpc:async name=>{
       if(name==='get_my_auth_access_state')return {data:{authenticated,role,account_status:status,is_anonymized:anonymized,reason_code:role?'OK':'ROLE_UNCLAIMED'},error:null}
+      if(name==='v3_onboarding_state')return {data:v3State,error:null}
       if(name==='vs_ensure_my_person_identity'){provisioned++;return {data:{identity_id:'canonical-person'},error:null}}
       throw new Error('Unexpected RPC '+name)
     },
@@ -196,4 +246,11 @@ for(const fixture of [{confirmed:false},{status:'suspended'},{anonymized:true},{
   assert.equal(account,null)
   assert.equal(provisioned,0)
 }
+for(const v3State of [{enabled:true,blocked:true},{...completeOnboarding,newAccount:true,initialComplete:false,complete:false}]){
+  const {account,provisioned}=await resolveV3Fixture({provider:'google',v3Enabled:true,v3State})
+  assert.equal(account,null)
+  assert.equal(provisioned,1)
+}
+const enrolled=await resolveV3Fixture({provider:'google',v3Enabled:true})
+assert.equal(enrolled.account?.id,'fixture-account')
 console.log('Universal V3 resolver positive and negative account fixtures passed.')

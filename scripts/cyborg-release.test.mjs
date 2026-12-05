@@ -16,14 +16,14 @@ const passed = workflows.map(workflow => ({
   updated_at: new Date(now).toISOString(),
 }));
 const evaluate = overrides => assessRelease({
-  candidate, base, now, policy, paths: ['docs/usage.md'], runs: passed.slice(0, 3),
+  candidate, base, now, policy, paths: ['docs/usage.md'], runs: passed,
   mergeable: true, ...overrides,
 });
 
 test('routine documentation and standard changes use provider evidence without an adapter', () => {
   assert.equal(evaluate().decision, 'CERTIFIED');
   assert.equal(evaluate({ paths: ['components/Button.tsx'], runs: passed }).decision, 'CERTIFIED');
-  assert.equal(evaluate({ paths: ['components/Button.tsx'] }).decision, 'BLOCKED');
+  assert.equal(evaluate({ paths: ['components/Button.tsx'], runs: passed.slice(0, 3) }).decision, 'BLOCKED');
 });
 
 test('missing, stale, foreign-head, non-PR and failed evidence all deny release', () => {
@@ -32,7 +32,7 @@ test('missing, stale, foreign-head, non-PR and failed evidence all deny release'
     { updated_at: '2026-11-30T00:00:00Z' }, { head_sha: base },
     { event: 'workflow_dispatch' }, { conclusion: 'failure' }, { status: 'in_progress' },
   ]) {
-    const runs = [{ ...passed[0], ...override }, ...passed.slice(1, 3)];
+    const runs = [{ ...passed[0], ...override }, ...passed.slice(1)];
     assert.equal(evaluate({ runs }).decision, 'BLOCKED');
   }
   assert.equal(evaluate({ mergeable: false }).decision, 'BLOCKED');
@@ -169,7 +169,7 @@ test('V3 release shadow waits on CI, rejects stale grants, and resumes after an 
     if (merged.has(number)) return merged.get(number);
     if (number === followup && current !== integratedFirst) return { decision: 'WAITING_FOR_CURRENT_BASE', phase: 'Execute' };
     const exactHead = number === first ? head : secondHead;
-    const runs = passed.slice(0, 3).map(run => ({ ...run, head_sha: exactHead }));
+    const runs = passed.map(run => ({ ...run, head_sha: exactHead }));
     if (failed) runs[0].conclusion = 'failure';
     return { ...evaluate({ candidate: exactHead, base: current, runs }), phase: failed ? 'Repair' : 'Release' };
   };
@@ -386,4 +386,12 @@ test('an explicitly authorized routine batch advances exact routine heads withou
   });
   assert.deepEqual(released, [2311, 2313]);
   assert.equal(result.chains[1].state, 'WAITING');
+});
+
+test('documentation cannot bypass the always-required Agent Governance check', () => {
+  assert.equal(evaluate({ runs: passed.slice(0, 3) }).decision, 'BLOCKED');
+  assert.equal(evaluate({ runs: passed.map(run => run.path.endsWith('agent-governance.yml')
+    ? { ...run, conclusion: 'failure' } : run) }).decision, 'BLOCKED');
+  const workflow = readFileSync('.github/workflows/agent-governance.yml', 'utf8');
+  assert.doesNotMatch(workflow.split('permissions:')[0], /paths(?:-ignore)?:/);
 });

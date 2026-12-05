@@ -1,8 +1,9 @@
 'use client'
 import {useEffect,useState} from 'react'
 import {supabase} from '@/lib/supabase'
+import {savePrivateResource} from '@/lib/live/private-resource-library.mjs'
 import {encodeLiveFileRef} from '@/lib/live/filePresentation'
-import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,privateFileSignature as signature,readPrivateFile} from '@/lib/live/private-file.mjs'
+import {PRIVATE_FILE_BUCKET,privateFilePath,privateFileDigest as digest,readPrivateFile} from '@/lib/live/private-file.mjs'
 import {studioFile,validStudioFile,STUDIO_FILE_TYPES,type StudioFileRef,type LiveSlide} from './LiveSlideProtocol'
 import {boardPreparedImages,slidePreparedImages} from './LiveBoardProtocol'
 import styles from './LiveClassFiles.module.css'
@@ -13,12 +14,12 @@ function path(ownerId:string,ref:StudioFileRef){if(!validStudioFile(ref))throw E
 async function read(ref:StudioFileRef,ownerId:string){return readPrivateFile(supabase.storage,ownerId,ref)}
 export async function uploadStudioFile(file:File,expectedOwner?:string):Promise<StudioFileRef>{
  if(!STUDIO_FILE_TYPES.some(type=>type===file.type))throw Error('Choose a PDF, JPEG, PNG or WebP.')
- const mime=file.type as StudioFileRef['mime']
- if(!(await signature(file,mime)))throw Error('Choose a valid file smaller than 8 MB.')
- const ownerId=await owner(),ref={hash:await digest(file),mime}
- if(expectedOwner&&ownerId!==expectedOwner)throw Error('Account changed. File not uploaded.')
- const saved=await supabase.storage.from(sourceBucket).upload(path(ownerId,ref),file,{contentType:mime,upsert:false,cacheControl:'0'})
- if(saved.error)await read(ref,ownerId) // only identical authorized bytes count as an existing upload
+ const ref=await savePrivateResource({
+  storage:supabase.storage,getOwner:owner,
+  quotaCall:(action,payload)=>supabase.rpc.call(supabase,'viberesource_quota_command',{p_action:action,p_payload:payload}),
+  libraryCall:(action,payload)=>supabase.rpc.call(supabase,'viberesource_library_command',{p_action:action,p_payload:payload})
+ },file,expectedOwner)
+ if(!validStudioFile(ref))throw Error('Invalid prepared file.')
  return ref
 }
 export async function validateStudioFiles(slides:readonly LiveSlide[]){

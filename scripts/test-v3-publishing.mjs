@@ -52,3 +52,41 @@ test('Pro uses role-neutral Mini drafts, owner revision and desired-state saves'
  assert.match(composer,/openProDraft/);assert.match(composer,/Save draft/);assert.match(server,/p_saved:body.saved/)
  assert.match(server,/rpc\('unpublish_publication'/)
 })
+
+// Direct/shared readers and referrer-suppressed V3 navigation recover to the
+// public product, while ordinary same-origin legacy reader history still works.
+import { publicationReturnAction } from '../lib/read/publication-navigation.mjs'
+test('publication recovery never follows an external history entry',()=>{
+ const origin='https://vibeschool.co.ke'
+ assert.equal(publicationReturnAction('',origin,3),'home')
+ assert.equal(publicationReturnAction(origin+'/vibeschool/publishing',origin,2),'back')
+ assert.equal(publicationReturnAction(origin+'/learn',origin,2),'back')
+ assert.equal(publicationReturnAction(origin+'/learn',origin,1),'home')
+ for(const ref of ['https://example.com/','https://vibeschool.co.ke.evil.test/','javascript:alert(1)','not a url'])assert.equal(publicationReturnAction(ref,origin,2),'home')
+ const reader=read('app/global/read/publication/[id]/page.tsx')
+ assert.doesNotMatch(reader,/router\.push\('\/global'\)/)
+ assert.match(reader,/onClick=\{returnToSource\}/)
+ assert.match(reader,/setRetry\(value => value \+ 1\)/)
+ assert.match(reader,/if \(pe\) throw pe/)
+ assert.match(reader,/if \(chapterError\) throw chapterError/)
+ assert.match(reader,/\.eq\('status', 'published'\)/)
+ assert.match(reader,/router\.replace\(storyLandingHref\(id\)\)/)
+})
+
+test('publication reader provides real chapter navigation and hides unavailable purchase action',()=>{
+ const reader=read('app/global/read/publication/[id]/page.tsx')
+ const css=read('app/global/read/publication/[id]/PublicationReader.module.css')
+ assert.match(reader,/aria-current=\{idx === activeIndex \? 'step'/)
+ assert.match(reader,/onClick=\{\(\) => selectChapter\(idx\)\}/)
+ assert.match(reader,/headingRef\.current\?\.focus\(\)/)
+ assert.match(reader,/index < 0 \|\| index >= chapters\.length/)
+ assert.match(reader,/canReadChapter\(activeChapter\) \?/)
+ assert.match(reader,/readOnly=\{true\}/)
+ assert.match(reader,/Purchasing is not available in this reader/)
+ assert.doesNotMatch(reader,/Unlock via M-Pesa/)
+ assert.match(reader,/router\.replace\('\/read\/textbook\//)
+ assert.match(reader,/router\.replace\(storyLandingHref\(id\)\)/)
+ assert.match(css,/min-height: 44px/)
+ assert.match(css,/--publication-accent: #0755ef/)
+ assert.match(css,/prefers-reduced-motion/)
+})

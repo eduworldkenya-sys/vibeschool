@@ -1,0 +1,22 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Predict a journey with average speed",
+  "slides": [
+    {
+      "title": "Distance and time",
+      "body": "Average speed is total distance divided by total elapsed time. Convert measurements to compatible units before dividing.",
+      "notes": "Ask for the units in a distance-in-metres, time-in-seconds example."
+    },
+    {
+      "title": "Worked problem",
+      "body": "A cyclist travels 120 metres in 20 seconds and then waits 10 seconds. For the whole interval, use 120 metres and 30 seconds.",
+      "notes": "The average is 4 m/s. Compare with the moving-only average of 6 m/s."
+    },
+    {
+      "title": "Check understanding",
+      "body": "VSLIDEASK1:{\"kind\":\"quiz\",\"question\":\"A walker covers 300 metres in 60 seconds. What is the average speed?\",\"options\":[\"5 m/s\",\"18 m/s\",\"240 m/s\"]}",
+      "notes": "Answer: 5 m/s."
+    }
+  ]
+}

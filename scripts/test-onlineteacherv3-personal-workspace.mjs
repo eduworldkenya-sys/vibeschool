@@ -66,7 +66,24 @@ test('reading history and personal resources remain scoped to the authenticated 
   assert.match(binding, /personal-continue:/)
   assert.match(binding, /function v3PersonalResourcesPage\(\)[\s\S]*?v3PersonalWorkspace\?\.resources/)
   assert.match(binding, /route==='resources'\?v3PersonalResourcesPage\(\)/)
-  assert.match(binding, /Uploaded studio files and file management are still being connected/)
+  // The old pending-upload placeholder is intentionally replaced by the
+  // canonical private resource workspace. Keep all existing isolation checks.
+  assert.doesNotMatch(binding, /Uploaded studio files and file management are still being connected/)
+  assert.match(binding, /href="\/onlineteacherv3\/resources">Manage private files/)
+  const page = read('app/onlineteacherv3/resources/page.tsx')
+  const workspace = read('components/live-classroom/PrivateResourceWorkspace.tsx')
+  const library = read('components/live-classroom/PrivateResourceFiles.tsx')
+  const resourceApi = read('app/api/onlineteacherv3/resources/route.ts')
+  assert.match(page, /readV3Account\(await identityClient\(\)\)/)
+  assert.match(page, /if\(!account\)redirect\('\/onlineteacherv3'\)/)
+  assert.match(page, /ownerId=\{account.id\}/)
+  assert.match(workspace, /<PrivateResourceUpload ownerId=\{ownerId\}/)
+  assert.match(workspace, /<PrivateResourceFiles[^>]*expectedOwner=\{ownerId\}/)
+  assert.match(workspace, /expectedOwner:ownerId/)
+  assert.match(library, /expectedOwner&&data.user.id!==expectedOwner/)
+  assert.match(resourceApi, /query.get\('expectedOwner'\)!==account.id/)
+  assert.match(resourceApi, /input.expectedOwner!==account.id/)
+  assert.doesNotMatch(workspace, /localStorage|service_role|publicUrl/)
   assert.doesNotMatch(api, /\.eq\('student_id'|learner_id|students\.id|service_role/)
   assert.doesNotMatch(binding, /records\.map/)
 })
@@ -127,4 +144,39 @@ test('V3 VibeChat push preference uses the existing authenticated notification a
   assert.match(binding, /personal-save-vibechat-push/)
   assert.match(binding, /action:'vibechat-push-preferences',enabled/)
   assert.doesNotMatch(binding, /pNotify|notifications:\$\('pNotify'\)/)
+})
+
+test('Private resource workspace entry renders for authenticated users, never guests',()=>{
+ const binding=read('lib/onlineteacherv3/personal-shell-binding.js')
+ const start=binding.indexOf('function v3PersonalResourcesPage()')
+ const end=binding.indexOf('const v3PersonalBasePage=',start)
+ assert.ok(start>=0&&end>start)
+ const code=binding.slice(start,end)
+ const context=vm.createContext({
+   user:null,v3PersonalWorkspace:{resources:[]},v3PersonalLoading:false,v3PersonalError:'',
+   title:(heading,subtitle)=>heading+' '+subtitle,B:(label)=>label,
+   E:value=>String(value),I:()=>'',empty:(heading)=>heading,
+ })
+ vm.runInContext(code,context)
+ assert.doesNotMatch(vm.runInContext('v3PersonalResourcesPage()',context),/href="\/onlineteacherv3\/resources"/)
+ context.user={id:'owner'}
+ const result=vm.runInContext('v3PersonalResourcesPage()',context)
+ assert.match(result,/href="\/onlineteacherv3\/resources"/)
+ assert.match(result,/No authored resources/)
+ assert.match(result,/Your files stay private/)
+})
+
+test('V3 resources use the universal presentation frame and retain the existing account-scoped engine',()=>{
+ const page=read('app/onlineteacherv3/resources/page.tsx')
+ const frame=read('components/onlineteacherv3/UniversalWorkspace.tsx')
+ const css=read('components/onlineteacherv3/UniversalWorkspace.module.css')
+ assert.match(page,/<UniversalWorkspace current="Resources"><PrivateResourceWorkspace key=\{account.id\} ownerId=\{account.id\}\/>/)
+ for(const href of ["'/'","'/vibestudio'","'/vibeschool/resources'","'/vibeschool/publishing'"]) assert.ok(frame.includes(href))
+ assert.doesNotMatch(frame,/\/teacher\/|\/student\/|\/tuition\/|\/global\//)
+ assert.match(frame,/aria-current=\{current === item.label/)
+ assert.match(frame,/aria-label="VibeSchool workspace"/)
+ assert.match(css,/--v3-primary: #0755ef/)
+ assert.match(css,/min-height: 44px/)
+ assert.match(css,/grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/)
+ assert.match(css,/data-workspace="resources"/)
 })

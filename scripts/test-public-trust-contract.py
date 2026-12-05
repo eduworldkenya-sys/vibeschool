@@ -46,7 +46,7 @@ if 'preventDefault' in skip_enhancement:
 header = text('components/public/PublicHeader.tsx')
 footer = text('components/public/PublicFooter.tsx')
 shell_css = text('components/public/PublicShell.module.css')
-for fragment in ['Skip to content','aria-label="Public navigation"','/onlineteacherv3','/pathways','/onlineteacherv3','PublicJourneyTracker']:
+for fragment in ['Skip to content','aria-label="Public navigation"',"['/', 'VibeClass']",'/pathways','href="/" event="public_auth_signin"','PublicJourneyTracker']:
     if fragment not in header: errors.append(f'PublicHeader missing: {fragment}')
 for fragment in ['@vibeschoolkenya','officialWhatsAppHref','/legal/privacy','/legal/terms','/legal/aup','/careers','/institutions','/trust']:
     if fragment not in footer: errors.append(f'PublicFooter missing: {fragment}')
@@ -77,7 +77,7 @@ for fragment in [':focus-visible','@media(max-width:640px)','min-height:44px','p
 # Footer clarity and mobile-public navigation must not regress to duplicated
 # contact CTAs or signed-in global activity/profile routes.
 bottom_nav = text('components/public/PublicBottomNav.tsx')
-for label, destination in [('VibeClass', '/onlineteacherv3'), ('Sign in', '/onlineteacherv3')]:
+for label, destination in [('VibeClass', '/'), ('Sign in', '/')]:
     if f"label: '{label}', href: '{destination}'" not in bottom_nav:
         errors.append(f'public mobile navigation missing {label}: {destination}')
 if "label: 'Contact', href: '/contact'" in bottom_nav:
@@ -140,7 +140,7 @@ for fragment in [
 
 home = text('app/home/page.tsx')
 landing = text('app/page.tsx')
-if "redirect('/onlineteacherv3')" not in landing:
+if 'notFound()' not in landing or "target.pathname = '/onlineteacherv3'" not in text('middleware.ts') or 'NextResponse.rewrite(target)' not in text('middleware.ts'):
     errors.append('public root must open the approved V3 experience')
 if 'href="/" aria-label="VibeSchool home"' not in header:
     errors.append('public wordmark must retain original homepage access')

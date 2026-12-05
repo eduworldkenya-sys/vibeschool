@@ -427,12 +427,12 @@
         {
           "path": "scripts/test-v3-communication-browser.mjs",
           "kind": "browser-fixture",
-          "workflow": null
+          "workflow": ".github/workflows/v3-communication-acceptance.yml"
         },
         {
           "path": "scripts/test-v3-communication-db.mjs",
           "kind": "database-fixture",
-          "workflow": null
+          "workflow": ".github/workflows/v3-communication-acceptance.yml"
         }
       ],
       "unmapped": [
@@ -559,16 +559,6 @@
     }
   ],
   "knownDefects": [
-    {
-      "id": "V3-GUEST-DESKTOP-NAV",
-      "priority": "P1",
-      "feature": "v3.guest.entry",
-      "issue": 2322,
-      "status": "FAIL",
-      "scope": "LOCAL_BOUND_SHELL_READ_ONLY_FIXTURE",
-      "evidence": "GitHub run 46987223949: desktop guest.zone click intercepted by pro-hero; 27/28 cases passed.",
-      "test": "scripts/test-v3-product-acceptance-browser.mjs"
-    },
     {
       "id": "V3-LIVE-POD-LOCAL-ONLY",
       "priority": "P1",

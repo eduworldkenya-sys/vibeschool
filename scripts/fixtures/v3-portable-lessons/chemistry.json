@@ -1,0 +1,22 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Conservation of mass",
+  "slides": [
+    {
+      "title": "Follow the atoms",
+      "body": "A chemical reaction rearranges atoms. In a closed system, the total mass remains the same.",
+      "notes": "Use coloured counters for atoms and keep all counters on the table."
+    },
+    {
+      "title": "Balance a reaction",
+      "body": "2H₂ + O₂ → 2H₂O. Count four hydrogen atoms and two oxygen atoms on each side.",
+      "notes": "Change coefficients, never subscripts, when balancing a reaction. This is a paper exercise."
+    },
+    {
+      "title": "Check understanding",
+      "body": "VSLIDEASK1:{\"kind\":\"quiz\",\"question\":\"Why can mass appear to decrease in an open container?\",\"options\":[\"Gas may escape\",\"Atoms turn into nothing\",\"The scale removes atoms\"]}",
+      "notes": "Answer: Gas may escape. Include it in the total mass."
+    }
+  ]
+}

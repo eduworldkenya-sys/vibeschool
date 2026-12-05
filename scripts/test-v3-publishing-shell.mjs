@@ -12,21 +12,24 @@ import {bindV3SchedulingShell} from '../lib/onlineteacherv3/scheduling-shell-sou
 const code=readFileSync(new URL('../lib/onlineteacherv3/publishing-shell-binding.js',import.meta.url),'utf8');
 const ID='00000000-0000-4000-8000-000000000001';
 function shell(fetcher=async()=>({ok:true,status:200,json:async()=>({ok:true,items:[]})})){
- const h={user:{id:ID},route:'me',hubState:{minis:[],pods:[]},own:()=>true,miniCard:x=>x.title,podCard:x=>x.title,
+ const styles=[];
+ const h={document:{createElement:()=>({}),head:{append:style=>styles.push(style.textContent)}},styles,user:{id:ID},route:'me',hubState:{minis:[],pods:[]},own:()=>true,miniCard:x=>x.title,podCard:x=>x.title,
   hubGrid:xs=>xs.join(''),empty:(a,b,c='')=>a+b+c,section:(a,b,c,d='')=>a+c+d,B:(a,b,c)=>a+':'+c,
   E:x=>String(x).replaceAll('<','&lt;'),I:()=>'',D:{open:false,close(){},querySelector:()=>null},
   location:{assign:href=>h.urls.push(href)},urls:[],errors:[],toast:x=>h.errors.push(x),fetch:fetcher,renderProduct:()=>{},
   hubCreate:()=>{},hubMe:()=>'<span><strong>0</strong> Posts</span>My contentNo postsCreate:hub-create',
-  openHubItem:()=>{},hubAction:()=>false,findItem:()=>null};
+  openHubItem:()=>{},hubAction:()=>false,findItem:()=>null,go:next=>{h.route=next},actor:()=>h.user?.id||'@guest',title:a=>a,URLSearchParams};
  vm.createContext(h);vm.runInContext(code,h);return h;
 }
-test('create controls route to canonical free editors and reject unknown types',()=>{
+test('pilot hides deferred creation and guards direct dispatch without removing readers',()=>{
  const h=shell();
- for(const [k,p] of Object.entries({mini:'/minis?view=create',ebook:'?create=ebook',guide:'?create=guide',article:'?create=article',video:'?create=video'})){
-  assert.equal(h.hubAction('hub-publishing','create:'+k),true);assert.equal(h.urls.at(-1),'/onlineteacherv3/publishing'+p);
+ for(const [cmd,val] of [['hub-new-mini',''],['hub-start-pod',''],['hub-new-pod',''],['hub-publish','minis'],['hub-publish','pods'],['hub-publishing','create:ebook'],['hub-publishing','create:guide'],['hub-publishing','create:article'],['hub-publishing','create:video']]){
+  assert.equal(h.hubAction(cmd,val),true);
+  assert.match(h.errors.at(-1),/temporarily unavailable/);
  }
- h.hubAction('hub-publishing','create:paid');assert.equal(h.errors.at(-1),'Publication unavailable.');
- h.hubAction('hub-publish','minis');assert.equal(h.urls.at(-1),'/onlineteacherv3/publishing/minis?view=create');
+ assert.deepEqual(h.urls,[]);
+ assert.match(h.styles[0],/hub-publishing:create:/);
+ assert.match(h.styles[0],/ad-manage/);
 });
 test('readers reject fabricated IDs and ownership is not inferred from UI',()=>{
  const h=shell();h.openHubItem('minis','demo');assert.equal(h.urls.length,0);
@@ -58,7 +61,7 @@ test('production loader composes all approved adapters in order and preserves in
  const route=readFileSync(new URL('../app/onlineteacherv3/route.ts',import.meta.url),'utf8');
  const loader=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-source.ts',import.meta.url),'utf8');
  assert.match(loader,/publishing-shell-binding\.js/);
- assert.match(loader,/const body=\[mic,inline,binding,materialModel,materialShell,publishing\]/);
+ assert.match(loader,/const body=\[mic,inline,binding,archive,materialModel,materialShell,portableShell,publishing\]/);
  assert.match(route,/if\s*\(hashes\.length\s*!==\s*5\)/);
  const anchor="if(location.hash==='#companion')uOpen('companion');";
  assert.equal(source.split(anchor).length,2);
@@ -73,7 +76,7 @@ test('production loader composes all approved adapters in order and preserves in
  const composedIndex=composedScripts.findIndex(script=>script.includes(anchor));
  assert.notEqual(composedIndex,-1,'the approved creator-tools shell script remains after composition');
  const composed=composedScripts[composedIndex];
- const adapterMarkers=['class MicController','const CREATOR_PROTOCOL=','let creatorController=null','const v3VisualPrefix=','let v3MaterialId=null','const v3PublicationKinds='];
+ const adapterMarkers=['class MicController','const CREATOR_PROTOCOL=','let creatorController=null','let v3Archive=null','const v3VisualPrefix=','let v3MaterialId=null','function v3PortableImportModal(','const v3PublicationKinds='];
  const adapterPositions=adapterMarkers.map(marker=>composed.indexOf(marker));
  assert.ok(adapterPositions.every(position=>position>=0),'every canonical adapter is present in the composed script');
  assert.deepEqual(adapterPositions,[...adapterPositions].sort((a,b)=>a-b),'canonical adapters retain their required composition order');
@@ -94,4 +97,23 @@ test('the real Me template retains the profile and removes fabricated local post
  vm.runInContext('(()=>{'+code+'})()',h);
  await new Promise(r=>setImmediate(r));const markup=h.hubMe();
  assert.match(markup,/Real account/);assert.doesNotMatch(markup,/Prototype local post|\d+<\/strong> Posts/);assert.match(markup,/Manage:hub-publishing:mine/);
+});
+
+test('creator opportunities render canonical counts, range comparisons and unavailable states',async()=>{
+ const requests=[];
+ const h=shell(async url=>{requests.push(url);return {ok:true,json:async()=>({ok:true,metrics:{snapshot:{published_minis:0,published_teaching_opportunities:2,followers:3},current:{publication_views:5},previous:{publication_views:1},series:[],top_publications:[{title:'<script>',views:5,saves:2}],top_minis:[]}})}});
+ h.go('earn');await new Promise(resolve=>setImmediate(resolve));
+ const html=h.hubEarnings();
+ assert.match(html,/My published Minis<\/small><strong>0/);
+ assert.match(html,/My episodes<\/small><strong>Unavailable/);
+ assert.match(html,/Sessions hosted<\/small><strong>Unavailable/);
+ assert.match(html,/Published opportunities<\/small><strong>2/);
+ assert.match(html,/Publication views<\/small><strong>5<\/strong><p>Previous: 1/);
+ assert.match(html,/Top publications by recorded views/);
+ assert.ok(html.includes('&lt;script>'));
+ assert.ok(!html.includes('<script>'));
+ assert.match(html,/No eligible published content yet/);
+ assert.match(requests[0],/creator-metrics\?from=/);
+ h.hubAction('hub-analytics','7');await new Promise(resolve=>setImmediate(resolve));
+ assert.match(h.hubEarnings(),/Selected: 7 days/);
 });

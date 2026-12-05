@@ -6,6 +6,8 @@ import design from './VibeResourcePanel.module.css'
 import {LiveResourcePicker,type RecentLibraryRef} from './LiveResourcePicker'
 import {SlideCanvas,validSlide,type LiveSlide} from './LiveSlideCanvas'
 import {StudioFilePreview,uploadStudioFile} from './LiveStudioFiles'
+import {PrivateResourceFiles} from './PrivateResourceFiles'
+import type {PrivateResource} from '@/lib/live/private-resource-library.mjs'
 import {resourceInsertObjects} from './LiveBoardProtocol'
 import {setStudioFile,studioFile} from './LiveSlideProtocol'
 import {importPresentationFile} from './LivePresentationImport'
@@ -57,6 +59,7 @@ export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,scheme
  async function run(job:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setFailure('');setFeedback('');try{await job()}catch(e){if(alive.current)setFailure(e instanceof Error?e.message:'Content could not be prepared.')}finally{lock.current=false;if(alive.current)setBusy(false)}}
  function open(id:string,insert=false){const target=insertTarget;const token=++request.current;void run(async()=>{const value=await command('materials_get',null,null,{id}) as {id?:string;slides?:LiveSlide[]};if(value.id!==id||!Array.isArray(value.slides)||value.slides.length===0||value.slides.length>30||!value.slides.every(validSlide))throw Error('Saved presentation is unavailable.');if(alive.current&&token===request.current){onHistory?.('deck',id,compatible(value.slides[0]));if(insert){if(!insertion.current.onInsert||target!==insertion.current.insertTarget||!compatible(value.slides![0]))throw Error('This resource or teaching target changed. Preview it again.');insertion.current.onInsert(value.slides![0]);return}setDeck(value.slides);setIndex(0)}})}
  function upload(source:File){void run(async()=>{const ref=await uploadStudioFile(originalImportFile(source));const item:LiveSlide={title:source.name.replace(/\.[^.]+$/,'').trim().slice(0,120)||'Prepared file',body:'Prepared teaching file'};const notes=setStudioFile(item,ref);if(!notes)throw Error('Could not attach this file.');if(alive.current){setUploadDeck([{...item,notes}]);setUploadIndex(0)}})}
+ function openSavedFile(file:PrivateResource){const item:LiveSlide={title:file.filename,body:'Prepared teaching file'};const notes=setStudioFile(item,{hash:file.hash,mime:file.mime});if(!notes){setFailure('Could not open saved file.');return}setUploadDeck([{...item,notes}]);setUploadIndex(0)}
  function importPresentation(source:File){
    void run(async()=>{
      const imported=await importPresentationFile(source)
@@ -111,6 +114,7 @@ export function LiveContentDrawer({tab,onTab,onClose,classId,lessonPlanId,scheme
 </>}
   {tab==='uploads'&&<>
     {compact?<><button type="button" onClick={()=>switchTab(previousTab.current)} className={design.back}><ChevronLeft size={17}/> Back to resources</button>{!selected&&!pendingPdf&&<p className={design.hint}>PDF, photos, VibeSchool JSON or PowerPoint. PowerPoint imports editable text and slide order only. Export to PDF to retain appearance.</p>}</>:<><label>Import resource<input type="file" accept={RESOURCE_IMPORT_ACCEPT} disabled={busy} onChange={e=>{const source=e.target.files?.[0];e.target.value='';if(source)chooseImport(source)}}/><small>PDF, photos, VibeSchool JSON or PowerPoint. PowerPoint imports editable text and slide order only, not original layout or media. Export to PDF first to retain appearance.</small></label></>}
+    {!selected&&!pendingPdf&&<PrivateResourceFiles disabled={busy} onOpen={openSavedFile}/>}
     {pendingPdf&&<section aria-label="Choose PDF import mode" className={styles.contentSelection}>
       <strong>{pendingPdf.name}</strong><small>Keep the original appearance (up to 8 MB), or extract editable text (up to 12 MB, 30 pages). Editable import does not preserve layout or images.</small>
       <div className={styles.contentActions}><button type="button" onClick={()=>confirmPdf('original')}>Keep original PDF</button><button type="button" onClick={()=>confirmPdf('editable')}>Extract editable text</button><button type="button" onClick={()=>setPendingPdf(null)}>Cancel</button></div>

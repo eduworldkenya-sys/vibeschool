@@ -1002,3 +1002,87 @@
 
 /* Online Viber delivery shares the flagship visual language, not teacher draft tools. */
 .immersive[data-online-viber=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;--vs-surface:#fff;--vs-text:#101c3c}.immersive[data-online-viber=true] .liveTop{background:#fff;border:1px solid #d8e2f1;border-radius:10px;padding:5px 8px;min-height:47px}.immersive[data-online-viber=true] .dock{background:#f9fbff;border-color:#d8e2f1}.immersive[data-online-viber=true] .learnerTools button[aria-pressed=true]{background:#e2edff;color:#0755ef;border-color:#c5d8ff}.live[data-online-viber-entry=true]{background:#edf3fc;color:#101c3c;--vs-accent:#0755ef;min-height:100dvh}.live[data-online-viber-entry=true] .panel{border-color:#d8e2f1;background:white}.live[data-online-viber-entry=true] .discover{border:1px solid #d8e2f1;background:#f9fbff;border-radius:10px}
+
+@media (max-width:600px) and (orientation:portrait){
+  .presentationCanvas[data-learner-view=true]{
+    width:100%;
+    min-height:min(72dvh, 132vw);
+    aspect-ratio:auto;
+    margin:0 auto;
+  }
+}
+
+/* Portrait continuity: keep the canonical stage and tool controls usable without rotation. */
+@media(max-width:600px) and (orientation:portrait){
+ .immersive,.live,.studioPage,.teachingLibrary,.studioSection,.studioCanvasArea,.presentationCanvas,.presentedBoard,.presentedBoardViewer{min-width:0;max-width:100%;box-sizing:border-box}
+ .liveTop,.studioHeader,.studioFooter,.dock{flex-wrap:wrap;gap:6px;height:auto}
+ .liveTop h1,.studioHeader h1{min-width:0;overflow-wrap:anywhere}
+ .presentationCanvas,.presentationCanvas[data-learner-view=true]{width:100%;max-width:100%;min-height:0;aspect-ratio:16/9}
+ .presentationCanvas[data-layout=portrait]{aspect-ratio:3/4}
+ .presentedBoard,.presentedBoardViewer{min-height:220px;overflow:auto}
+ .learnerTools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .learnerTools button{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+ .studioTabs,.studioHomeNav{max-width:100%;overflow-x:auto}
+ .studioPage textarea,.live textarea,.immersive textarea,.studioPage input,.live input{min-width:0;max-width:100%;box-sizing:border-box}
+ .viberActivityHistory li{overflow-wrap:anywhere}
+}
+
+/* Saved page orientation is also respected in the shared Viber renderer. */
+.presentationCanvas[data-mini=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true]{box-sizing:border-box;min-width:0;min-height:0;max-width:100%;aspect-ratio:16/9}.presentationCanvas[data-learner-view=true][data-layout=portrait]{aspect-ratio:3/4}.presentationCanvas[data-learner-view=true] .presentationBody{min-height:0;overflow:auto;justify-content:safe center}.presentationCanvas[data-learner-view=true] .slideVisualSurface{flex:1;min-height:0;overflow:hidden}.presentationCanvas[data-learner-view=true] .slideVisualSurface .board{max-width:100%;max-height:100%;height:100%;object-fit:contain}
+
+/* Direct V3 invitation: room-scoped entry, not a discovery dashboard. */
+.invitedViber{min-height:100dvh;display:grid;place-items:center;padding:16px;background:#edf3fc;color:#101c3c;box-sizing:border-box}
+.invitationCard{width:min(100%,420px);box-sizing:border-box;background:white;border:1px solid #d8e2f1;border-radius:16px;padding:clamp(16px,5vw,32px);display:flex;flex-direction:column;gap:14px;overflow-wrap:anywhere}
+.invitationCard h1,.invitationCard h2,.invitationCard p{margin:0}
+.invitationCard h1{font-size:clamp(1.25rem,5vw,1.65rem)}.invitationCard h2{font-size:1rem}
+.invitationBrand{font-size:.875rem;font-weight:700;color:#0755ef}
+.invitationCard button,.invitationCard a{min-height:44px;display:flex;justify-content:center;align-items:center;text-align:center}
+
+/* V3 Viber delivery uses the same palette as the V3 host room. The scope
+   deliberately excludes original/institutional classrooms and authored content. */
+.onlineViberTheme{composes:theme from './VibeClassOnlineTheme.module.css'}
+.immersive[data-online-viber=true]{
+ background:var(--vco-background);color:var(--vco-ink);font-family:var(--vco-font);
+ --vs-accent:var(--vco-blue);--vs-surface:#fff;--vs-text:var(--vco-ink);
+ --vs-text-primary:var(--vco-ink);--vc-shell:#fff;--vc-ink:var(--vco-ink);
+ --vc-border:var(--vco-line);--vc-muted:var(--vco-muted);
+}
+.immersive[data-online-viber=true] .liveTop,
+.immersive[data-online-viber=true] .dock{background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line);border-radius:10px;padding:6px 8px}
+.immersive[data-online-viber=true] .liveTitle small{color:var(--vco-muted);flex-wrap:wrap}
+.immersive[data-online-viber=true] .stage{background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line)}
+.immersive[data-online-viber=true] .stageContent .label,
+.immersive[data-online-viber=true] .stageContent .empty{color:var(--vco-muted)}
+.immersive[data-online-viber=true] :is(.lessonHistory,.followBar,.sheet,.answerPanel){background:#fff;color:var(--vco-ink);border:1px solid var(--vco-line);border-radius:10px}
+.immersive[data-online-viber=true] .sheet{border-radius:12px 12px 0 0;box-shadow:0 -12px 30px #102d6833}
+.immersive[data-online-viber=true] :is(.sheet,.answerPanel) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea,select){background:#fff;color:var(--vco-ink);border-color:#b6c5dc}
+.immersive[data-online-viber=true] button:not(.danger):not(.helpBanner):not([data-raised=true]){background:#fff;color:var(--vco-ink);border-color:#c4d1e5}
+.immersive[data-online-viber=true] button:is(.primary,[aria-pressed=true]):not(.danger):not([data-raised=true]){background:var(--vco-blue);color:#fff;border-color:var(--vco-blue)}
+.immersive[data-online-viber=true] :is(button,a,input,textarea,select):focus-visible{outline:2px solid var(--vco-focus);outline-offset:2px}
+.immersive[data-online-viber=true] .handStatus{background:#fff3d6;color:#754600;border-radius:8px}
+.immersive[data-online-viber=true] .liveAlert{background:#fff1f2;color:#9f1239}
+.immersive[data-online-viber=true] .solution{border-color:var(--vco-blue)}
+.immersive[data-online-viber=true] .sticker{background:#fff;color:var(--vco-ink);border-color:var(--vco-line);box-shadow:0 4px 15px #102d6826}
+.immersive[data-online-viber=true] .stickerContent{background:var(--vco-selected);color:var(--vco-ink)}
+.immersive[data-online-viber=true] .voiceSlot{color:var(--vco-ink)}
+@media(max-width:600px) and (orientation:portrait){
+ .immersive[data-online-viber=true] .learnerTools{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .immersive[data-online-viber=true] .learnerTools button{min-height:42px;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .immersive[data-online-viber=true] .liveTop,.immersive[data-online-viber=true] .dock{padding:3px 6px}
+ .immersive[data-online-viber=true] .learnerTools button{min-height:36px}
+}
+
+/* Same VibeClass frame for host and admitted participants. The participant's
+   existing content and communication panels stay within the shared canvas. */
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared]{gap:0;padding:0}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] .stage{margin:0 6px 4px}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] .dock{margin:0 6px 4px}
+.immersive[data-online-viber=true][data-vibeclass-workspace=shared] :is(.lessonHistory,.followBar,.answerPanel){margin:3px 6px}
+
+/* Participant-local zoom uses the existing shared lesson surface. It does not
+   scale classroom chrome, modify saved pages, or alter host synchronization. */
+.localZoomTools{display:flex;align-items:center;gap:3px;flex:none}.localZoomTools button{min-height:32px;min-width:32px;padding:3px 6px;font-size:12px}.immersive[data-online-viber=true] .followBar{flex-wrap:wrap;justify-content:flex-start;padding:3px 6px}.immersive[data-online-viber=true] .localZoomTools{margin-left:auto}
+.immersive[data-online-viber=true] .stageContent{touch-action:pan-x pan-y;overflow:auto;overscroll-behavior:contain}
+.immersive[data-online-viber=true] .stageContent[data-v3-zoom]>*{zoom:var(--v3-view-zoom);width:var(--v3-view-width);max-width:none;min-width:0;flex-shrink:0;align-self:flex-start;box-sizing:border-box}

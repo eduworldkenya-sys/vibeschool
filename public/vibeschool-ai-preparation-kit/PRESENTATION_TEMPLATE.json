@@ -1,0 +1,25 @@
+{
+  "format": "vibeschool-slides",
+  "version": 1,
+  "title": "Replace with your lesson title",
+  "slides": [
+    {
+      "title": "Learning outcomes",
+      "body": "By the end of this lesson, you can…",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "Replace with private teaching guidance."
+    },
+    {
+      "title": "Native model example",
+      "body": "VSLIDEDEMO1:{\"kind\":\"counter-groups\",\"a\":3,\"b\":5}",
+      "diagram": "none",
+      "theme": "paper",
+      "layout": "wide",
+      "font": "normal",
+      "notes": "Change either group and ask learners to predict the total."
+    }
+  ]
+}

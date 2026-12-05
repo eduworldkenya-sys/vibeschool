@@ -10,7 +10,8 @@ async function fixture() {
   try {
     const people=[{account:id(900),identity:id(910),role:null},{account:id(901),identity:id(911),role:'teacher'},{account:id(902),identity:id(912),role:'parent'}]
     for(const p of people)await db.query("insert into profiles(id,account_status,role,is_anonymized,date_of_birth) values($1,'active',$2,false,'1990-01-01')",[p.account,p.role])
-    await installUniversalViberFixture(db,people,parent)
+    await db.query("update profiles set date_of_birth='1990-01-01' where id=$1",[f.a])
+    await installUniversalViberFixture(db,[...people,{account:f.a,identity:id(914),verified:false}],parent)
     const cmd=(actor,action,room=null,version=null,payload={})=>rpc(actor,action,room,version,payload,null)
     const room=await cmd(parent,'start',null,null,{mode:'open',title:'Universal V3 test class'})
     async function noStudents(){
@@ -67,7 +68,7 @@ test('host admission and rejection isolate canonical account identities, includi
   }finally{await db.close()}
 })
 
-test('existing school learner admission and wrong-host denial remain intact',async()=>{
+test('eligible adult with legacy student record and wrong-host denial remain intact',async()=>{
   const {db,cmd,room,a,parent,otherTeacher,noStudents}=await fixture()
   try{
     assert.equal((await cmd(a,'wait_request',room.id)).status,'pending')
@@ -143,6 +144,8 @@ test('standalone communication: admitted canonical Vibers exchange moderated cla
   assert.ok(!(await f.cmd(q.account,'dm_list',f.room.id)).messages.some(m=>m.body==='Private fixture question'))
   await assert.rejects(f.cmd(q.account,'dm_list',f.room.id,null,{studentId:p.identity}),/live_not_authorized/)
   await f.db.query("update public.mini_creator_clearances set revoked_at=now() where profile_id=$1",[p.account])
+  assert.ok(Array.isArray((await f.cmd(p.account,'chat_list',f.room.id)).messages))
+  await f.db.query("update public.profiles set account_status='suspended' where id=$1",[p.account])
   await assert.rejects(f.cmd(p.account,'chat_list',f.room.id),/live_not_authorized|live_join_required|live_waiting_approval_required/)
 
   await f.noStudents()
@@ -168,10 +171,48 @@ test('standalone media: admitted canonical Viber joins actual VibeMesh authority
   assert.equal((await f.db.query('select person_identity_id from vibe_live.mesh_pilot_seats where room_id=$1 and student_id=$2',[f.room.id,p.identity])).rows[0].person_identity_id,p.identity)
   await assert.rejects(call(p.account,f.id(983)),/mesh_device_busy/)
   await f.db.query("update public.mini_creator_clearances set revoked_at=now() where profile_id=$1",[p.account])
+  assert.equal((await call(p.account,f.id(982))).role,'learner')
+  await f.db.query("update public.profiles set account_status='suspended' where id=$1",[p.account])
   await assert.rejects(call(p.account,f.id(982)),/mesh_denied|live_not_authorized|live_join_required|live_waiting_approval_required/)
   const host=await call(f.parent,f.id(980))
   assert.ok(!host.peers.some(peer=>peer.studentId===p.identity))
 
+  await f.noStudents()
+ }finally{await f.db.close()}
+})
+
+test('unknown age confirms once without creator clearance; known minor and restricted account cannot confirm',async()=>{
+ const f=await fixture()
+ try{
+  const [p,q,r]=f.people
+  await f.db.query("delete from public.mini_creator_clearances where profile_id=$1",[p.account])
+  await f.db.query("update public.profiles set date_of_birth=null where id=$1",[p.account])
+  await f.db.query("update public.profiles set date_of_birth='2015-01-01' where id=$1",[q.account])
+  async function age(account,confirm=false){
+   await f.db.query("select set_config('request.jwt.claim.sub',$1,false)",[account])
+   await f.db.exec('set role authenticated')
+   try{return (await f.db.query("select public.vibe_live_learning_age($1) state",[confirm])).rows[0].state}
+   finally{await f.db.exec('reset role')}
+  }
+  assert.equal(await age(p.account),'confirm')
+  await f.db.exec('set role anon')
+  try{await assert.rejects(f.db.query('select public.vibe_live_learning_age(true)'),/permission denied/)}finally{await f.db.exec('reset role')}
+  await f.db.query("update public.independent_learner_identities set account_state='guardian_review' where user_id=$1",[f.cpa])
+  await assert.rejects(f.cmd(p.account,'wait_request',f.room.id),/live_not_authorized|live_learner_required/)
+  assert.equal(await age(q.account,true),'blocked')
+  await assert.rejects(f.cmd(q.account,'wait_request',f.room.id),/live_not_authorized|live_learner_required/)
+  assert.equal(await age(p.account,true),'eligible')
+  assert.equal(await age(q.account),'blocked')
+  await f.db.query("update public.profiles set date_of_birth='2015-01-01' where id=$1",[p.account])
+  assert.equal(await age(p.account,true),'blocked')
+  await assert.rejects(f.cmd(p.account,'wait_request',f.room.id),/live_not_authorized|live_learner_required/)
+  await f.db.query("update public.profiles set date_of_birth=null where id=$1",[p.account])
+  assert.equal(await age(p.account),'eligible')
+  assert.equal((await f.db.query("select public.mini_verified_adult($1) ok",[p.account])).rows[0].ok,false)
+  await admit(f,p)
+  await f.db.query("update public.profiles set account_status='suspended' where id=$1",[r.account])
+  assert.equal(await age(r.account,true),'blocked')
+  await assert.rejects(f.cmd(r.account,'wait_request',f.room.id),/live_not_authorized|live_learner_required/)
   await f.noStudents()
  }finally{await f.db.close()}
 })

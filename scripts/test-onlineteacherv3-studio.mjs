@@ -1,3 +1,5 @@
+import './test-v3-studio-portable.mjs'
+import './test-v3-studio-portable-shell.mjs'
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {readFileSync} from 'node:fs'
@@ -179,4 +181,91 @@ test('actual canonical materials SQL retains slides, boards, private notes and o
     await assert.rejects(runStudioCommand({action:'materials_get',materialId:sid},transport(outsider)),/not_authorized|not_found|material_missing|teacher_required|access|required/)
     await assert.rejects(runStudioCommand({...save,revision:1},transport(outsider)),/not_authorized|not_found|material_missing|teacher_required|access|required/)
   }finally{await db.close()}
+})
+
+test('approved Studio attaches an immutable resource without changing private notes',async()=>{
+ const {v3SetSlideResource,v3SlideResource,v3SlideProjection}=await import('../lib/onlineteacherv3/studio-materials-model.mjs')
+ const ref={hash:'a'.repeat(64),mime:'application/pdf'}
+ const slide={title:'Lesson',body:'Content',notes:'Private teacher note',minutes:3}
+ v3SetSlideResource(slide,ref)
+ assert.deepEqual(v3SlideResource(slide),ref)
+ const stored=JSON.parse(v3SlideProjection(slide,x=>x).notes.slice(13))
+ assert.equal(stored.text,'Private teacher note');assert.equal(stored.minutes,3);assert.deepEqual(stored.file,ref)
+ assert.throws(()=>v3SetSlideResource(slide,{hash:'../bad',mime:'text/html'}),/Invalid private resource/)
+})
+
+test('Studio resource requests pin the account and duplicate retries reuse the same operation',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/studio-materials-shell.js',import.meta.url),'utf8')
+ const api=readFileSync(new URL('../app/api/onlineteacherv3/resources/route.ts',import.meta.url),'utf8')
+ assert.ok(api.includes("query.get('expectedOwner')!==account.id"))
+ assert.ok(api.includes("input.expectedOwner!==account.id"))
+ const code=source.slice(source.indexOf('function v3ResourceURL('),source.indexOf('const v3ResourcesOpen='))
+ assert.ok(code.includes('async function v3DuplicateResource'))
+ let owner='owner-a',attempt=0
+ const calls=[],file={id:'file-a',hash:'a'.repeat(64),mime:'image/png'}
+ const result={ok:true,id:'copy-a',hash:file.hash,mime:file.mime,filename:'Copy.png',archivedAt:null}
+ const fetch=async(url,options)=>{
+   calls.push({url,body:options.body?JSON.parse(options.body):null})
+   if(++attempt===1)throw Error('Lost response')
+   if(attempt===4)owner='owner-b'
+   return {ok:true,json:async()=>result}
+ }
+ const make=new Function('v3ResourceOwner','fetch','crypto','v3ResourceCopies',code+';return {v3ResourceRequest,v3DuplicateResource,v3ResourceURL}')
+ const client=make(()=>owner,fetch,{randomUUID:()=>String(attempt+1)},new Map())
+ await assert.rejects(client.v3DuplicateResource(owner,file,'Copy.png'),/Lost response/)
+ await client.v3DuplicateResource(owner,file,'Copy.png')
+ assert.equal(calls[0].body.operationId,calls[1].body.operationId)
+ assert.equal(calls[0].body.expectedOwner,'owner-a')
+ assert.equal(new URL(calls[0].url,'https://example.invalid').searchParams.get('expectedOwner'),'owner-a')
+ await client.v3DuplicateResource(owner,file,'Copy.png')
+ assert.notEqual(calls[2].body.operationId,calls[1].body.operationId)
+ await assert.rejects(client.v3ResourceRequest('?quota=true',null,'owner-a'),/Account changed/)
+ await assert.rejects(client.v3ResourceRequest('',{action:'archive',id:file.id},'owner-a'),/Account changed/)
+ assert.equal(calls.length,4)
+})
+
+test('Studio upload embeds the canonical authenticated uploader and accepts only its own completion message',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/studio-materials-shell.js',import.meta.url),'utf8')
+ const uploadPage=readFileSync(new URL('../app/onlineteacherv3/resources/upload/page.tsx',import.meta.url),'utf8')
+ const client=readFileSync(new URL('../components/live-classroom/PrivateResourceUpload.tsx',import.meta.url),'utf8')
+ assert.ok(uploadPage.includes('expectedOwner!==account.id'))
+ assert.ok(client.includes('await uploadStudioFile(file,ownerId)'))
+ assert.ok(client.includes('window.parent.postMessage'))
+ assert.ok(source.includes("frame.src='/onlineteacherv3/resources/upload?'"))
+ assert.ok(source.includes('v3ReleaseResourceUpload()'))
+ const start=source.indexOf('function v3ResourceUploadMessage('),end=source.indexOf('\nfunction v3ResourceOwner()',start)
+ assert.ok(start>=0&&end>start)
+ const accept=new Function(source.slice(start,end)+';return v3ResourceUploadMessage')()
+ const frame={contentWindow:{}},origin='https://example.invalid',owner='account-a'
+ const message={origin,source:frame.contentWindow,data:{type:'v3-private-resource-uploaded',ownerId:owner}}
+ assert.equal(accept(message,frame,owner,origin),true)
+ assert.equal(accept({...message,origin:'https://other.invalid'},frame,owner,origin),false)
+ assert.equal(accept({...message,source:{}},frame,owner,origin),false)
+ assert.equal(accept({...message,data:{...message.data,ownerId:'account-b'}},frame,owner,origin),false)
+})
+
+test('embedded resource uploader rejects cross-origin ancestors and confirms stored bytes before acknowledging metadata',()=>{
+ const source=readFileSync(new URL('../components/live-classroom/PrivateResourceUpload.tsx',import.meta.url),'utf8')
+ const studio=readFileSync(new URL('../components/live-classroom/LiveStudioFiles.tsx',import.meta.url),'utf8')
+ const start=source.indexOf('function isTrustedUploadFrame('),end=source.indexOf('\n/**',start)
+ assert.ok(start>=0&&end>start)
+ const check=new Function(source.slice(start,end).replace('frame:Window','frame')+';return isTrustedUploadFrame')()
+ const origin='https://example.invalid'
+ const same={location:{origin}}
+ same.parent=same;same.top=same
+ assert.equal(check(same),true)
+ const other={location:{origin:'https://other.invalid'}}
+ assert.equal(check({...same,parent:other,top:other}),false)
+ assert.equal(check({...same,parent:same,top:other}),false)
+ const hostile={get location(){throw Error('Cross-origin frame')}}
+ assert.equal(check({...same,parent:hostile}),false)
+ const uploader=studio.slice(studio.indexOf('export async function uploadStudioFile'),studio.indexOf('export async function validateStudioFiles'))
+ assert.ok(uploader.includes('await savePrivateResource('))
+ assert.ok(uploader.includes('validStudioFile(ref)'))
+ const shared=readFileSync(new URL('../lib/live/private-resource-library.mjs',import.meta.url),'utf8')
+ const upload=shared.slice(shared.indexOf('export async function savePrivateResource'))
+ assert.ok(upload.includes('await readPrivateResource(storage,owner,ref)'))
+ assert.ok(upload.includes("mutatePrivateResource(libraryCall,'register'"))
+ assert.ok(upload.indexOf('await readPrivateResource(storage,owner,ref)')<upload.indexOf("mutatePrivateResource(libraryCall,'register'"))
+ assert.ok(upload.includes('entry.hash!==ref.hash||entry.mime!==ref.mime'))
 })

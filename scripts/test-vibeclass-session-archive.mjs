@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+const {db,rpc,teacher,a,b,outsider,otherTeacher,cls,id}=await createLiveFixture({learning:true})
+const migration=readFileSync(new URL('../supabase/migrations/20261202193200_vibeclass_session_archive.sql',import.meta.url),'utf8')
+try {
+ if(process.env.VIBECLASS_TEST_PRESENCE==='1'){
+   for(const name of ['20261129194203_live_classroom_viber_evidence.sql','20261129200004_live_classroom_viber_presence.sql'])
+     await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
+ }
+ const legacy=await rpc(teacher,'start',null,null,{title:'Legacy'},cls)
+ await rpc(teacher,'end',legacy.id,legacy.version)
+ await db.exec(migration)
+ const old=await rpc(teacher,'get',legacy.id)
+ assert.equal(old.archive.endedAt,null)
+ assert.equal(old.archive.durationSeconds,null)
+ assert.equal(old.archive.teachingStartedAt,null)
+ await db.query("update vibe_live.sessions set created_at=created_at-interval '20 seconds' where id=$1",[legacy.id])
+ let room=await rpc(teacher,'start',null,null,{title:'Archive'},cls)
+ const sid=room.id
+ assert.ok(Number.isFinite(Date.parse(room.teachingStartedAt)))
+ await rpc(a,'join',sid)
+ await rpc(b,'join',sid)
+ room=await rpc(teacher,'get',sid)
+ room=await rpc(teacher,'publish',sid,room.version,{kind:'quiz',body:'Choose two.\nA. One\nB. Two',answerKey:'B. Two'})
+ await rpc(a,'answer',sid,room.version,{promptId:room.prompt.id,body:'B. Two'})
+ await rpc(b,'answer',sid,room.version,{promptId:room.prompt.id,body:'A. One'})
+ await assert.rejects(rpc(teacher,'end',sid,room.version-1),/live_stale_version/)
+ assert.equal((await rpc(teacher,'get',sid)).status,'active')
+ const first=await rpc(teacher,'end',sid,room.version)
+ assert.equal(first.status,'ended')
+ assert.equal(first.archive.joinedCount,2)
+ assert.equal(first.archive.publishedItems,1)
+ assert.equal(first.archive.responses.length,2)
+ assert.equal(first.archive.attendance.length,2)
+ assert.ok(first.archive.attendance.every(p=>Number.isFinite(Date.parse(p.joinedAt))&&p.leftAt===null))
+ if(process.env.VIBECLASS_TEST_PRESENCE==='1') {
+   assert.ok(first.archive.attendance.every(p=>Number.isFinite(Date.parse(p.lastSeenAt))&&p.observedAttendanceSeconds>=0))
+ } else assert.ok(first.archive.attendance.every(p=>p.lastSeenAt===null&&p.observedAttendanceSeconds===null))
+ assert.ok(Number.isFinite(Date.parse(first.archive.endedAt)))
+ assert.ok(first.archive.durationSeconds>=0)
+ const repeat=await rpc(teacher,'end',sid,room.version)
+ assert.equal(repeat.version,first.version)
+ assert.deepEqual(repeat.archive,first.archive)
+ assert.deepEqual((await rpc(teacher,'get',sid)).archive,first.archive)
+ const own=(await rpc(a,'get',sid)).archive
+ assert.equal(own.joinedCount,null)
+ assert.deepEqual(own.responses.map(x=>x.body),['B. Two'])
+ assert.deepEqual(own.attendance.map(x=>x.studentId),[id(30)])
+ await assert.rejects(rpc(a,'end',sid,room.version),/live_teacher_required|live_not_authorized/)
+ await assert.rejects(rpc(outsider,'get',sid),/live_not_authorized/)
+ await assert.rejects(rpc(otherTeacher,'end',sid,room.version),/live_teacher_required|live_not_authorized/)
+ const past=await rpc(teacher,'past_list',null,null,{host:true},cls)
+ assert.equal(past.find(r=>r.id===sid).endedAt,first.archive.endedAt)
+ console.log('VibeClass archive: authoritative timestamps, legacy unknown, retry, scope and history passed')
+}finally{await db.close()}

@@ -616,6 +616,7 @@ export function PublicationEditor({ authorId, format, publicationId, freshDraftI
                 <ContentBlockEditor
                   key={block.id}
                   block={block}
+                  privateResourceOwner={proKind?authorId:undefined}
                   format={format}
                   readOnly={publishedReadOnly || previewMode}
                   simpleMode={simpleMode}
