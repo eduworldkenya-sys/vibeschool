@@ -1,0 +1,44 @@
+name: Cyborg Routine Release
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cyborg-routine-release-main
+  cancel-in-progress: false
+
+jobs:
+  routine:
+    if: github.repository == 'eduworldkenya-sys/vibeschool' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Checkout protected main only
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify scheduler and canonical release tests without merge credentials
+        run: node --test scripts/cyborg-routine-release.test.mjs scripts/cyborg-release.test.mjs
+      - name: Observe or integrate at most one eligible routine PR
+        env:
+          GH_TOKEN: ${{ secrets.CYBORG_ROUTINE_RELEASE_TOKEN || github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          CYBORG_ROUTINE_MERGE_ENABLED: ${{ vars.CYBORG_ROUTINE_MERGE_ENABLED }}
+          CYBORG_ROUTINE_STANDARD_ENABLED: ${{ vars.CYBORG_ROUTINE_STANDARD_ENABLED }}
+        run: |
+          set -euo pipefail
+          node scripts/cyborg-routine-release.mjs 2>&1 | tee "${RUNNER_TEMP}/cyborg-routine-release.json"
+      - name: Retain release observation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cyborg-routine-release-${{ github.run_id }}
+          path: ${{ runner.temp }}/cyborg-routine-release.json
+          if-no-files-found: warn
+          retention-days: 30
