@@ -5,6 +5,7 @@ import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 import {runStudioCommand} from '../lib/onlineteacherv3/studio-commands.ts'
+import {runClassroomCommand} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {decodeSlide} from '../components/live-classroom/LiveSlideProtocol.ts'
 const require=createRequire(import.meta.url)
 const {build}=require('/tmp/v3-creator/node_modules/esbuild')
@@ -94,7 +95,7 @@ const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].ma
 const savedMaterials=new Map()
 // Disposable HTTP fixture: verifies the actual runtime adapter's UI/command boundary, not production acceptance.
 const realRoomId='00000000-0000-4000-8000-000000000009',realViberId='00000000-0000-4000-8000-000000000010',promptId='00000000-0000-4000-8000-000000000011'
-let liveFixture=null,startResult='fail',endResult='fail',roomStarts=0,roomCommands=[]
+let liveFixture=null,startResult='fail',endResult='fail',roomStarts=0,roomCommands=[],nativeActions=[],studioLifecycle=[]
 const server=createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost')
   if(url.pathname==='/api/onlineteacherv3/discovery'){
@@ -108,6 +109,42 @@ const server=createServer((req,res)=>{
   if(url.pathname==='/vibeclass/join'){
     res.setHeader('Content-Type','text/html')
     return res.end('<h1>Waiting for teacher fixture</h1>')
+  }
+
+  if(req.url==='/api/onlineteacherv3/classroom'&&req.method==='POST'){
+    let input=''
+    req.on('data',chunk=>input+=chunk)
+    req.on('end',async()=>{
+      res.setHeader('Content-Type','application/json')
+      const reply=(status,data)=>{res.statusCode=status;res.end(JSON.stringify(status===200?{ok:true,data,identity:{personId:account.id,username:'fixture'}}:{ok:false,message:data}))}
+      try{
+        const body=JSON.parse(input)
+        if(body.expectedId!==account.id)return reply(403,'Wrong owner')
+        nativeActions.push(body.action)
+        if(body.action==='start'){
+          roomStarts++
+          if(startResult==='fail')return reply(503,'Fixture start refused')
+          if(startResult==='invalid')return reply(200,{roomId:'local-demo',version:1})
+        }
+        if(body.action==='end'&&endResult==='fail')return reply(503,'Fixture end refused')
+        const data=await runClassroomCommand(body,account.id,async(action,room,version,payload)=>{
+          if(action==='start'){
+            assert.equal(room,null);assert.equal(payload.host,true)
+            liveFixture={id:realRoomId,mode:'open',teacher:true,title:payload.title,discoveryVisibility:payload.discoveryVisibility,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber',requestedAt:'2026-12-05T10:00:00Z'}]}
+            return liveFixture
+          }
+          assert.equal(room,realRoomId);assert.ok(liveFixture)
+          if(action==='get')return liveFixture
+          assert.equal(payload.host,true);roomCommands.push(action)
+          if(action==='wait_list')return {requests:liveFixture.waiting}
+          if(action==='wait_decide'){liveFixture.waiting=[];if(payload.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true}];return {decided:true}}
+          if(action==='end'){assert.equal(version,liveFixture.version);liveFixture.status='ended';liveFixture.version++;return liveFixture}
+          throw Error('Unexpected native command')
+        })
+        return reply(200,data)
+      }catch(error){return reply(error.status||400,error.message||'Invalid native request')}
+    })
+    return
   }
 
   if(req.url==='/api/onlineteacherv3/studio'&&req.method==='POST'){
@@ -128,6 +165,7 @@ const server=createServer((req,res)=>{
           const material={id:body.materialId,revision:body.revision+1,title:body.title,slides:body.slides,boardPages:body.boardPages}
           savedMaterials.set(material.id,material);return reply(200,material)
         }
+        if(['start','wait_list','wait_decide','end'].includes(body.action))studioLifecycle.push(body.action)
         if(body.action==='start'){
           roomStarts++;if(startResult==='fail')return reply(503,'Fixture start refused')
           if(startResult==='invalid')return reply(200,{id:'local-demo',version:1})
@@ -146,7 +184,7 @@ const server=createServer((req,res)=>{
               if(action==='get')return liveFixture
               assert.equal(action,'publish');assert.equal(version,liveFixture.version)
               assert.equal(payload.answerKey,null)
-              liveFixture={...liveFixture,presentedPromptId:promptId,presentationBlank:false,version:version+1,prompt:{id:promptId,kind:payload.kind,body:payload.body}}
+              liveFixture={...liveFixture,presentedPromptId:promptId,presentationBlank:false,version:version+1,prompt:{id:promptId,kind:payload.kind,body:payload.body,revealed:false,answerKey:null}}
               return liveFixture
             })
             return reply(200,published)
@@ -468,7 +506,7 @@ try{
   await ctx.close()
  }
  {
-  savedMaterials.clear();liveFixture=null;roomStarts=0;roomCommands=[];startResult='fail';endResult='fail'
+  savedMaterials.clear();liveFixture=null;roomStarts=0;roomCommands=[];nativeActions=[];studioLifecycle=[];startResult='fail';endResult='fail'
   const ctx=await browser.newContext({viewport:{width:1400,height:900}}),shell=await ctx.newPage(),errors=[]
   shell.on('pageerror',e=>errors.push(e.message))
   await shell.goto(origin+'/onlineteacherv3')
@@ -564,6 +602,9 @@ try{
   endResult='ok';await shell.locator('#confirmEnd').click()
   await shell.waitForFunction(()=>document.querySelector('#summaryScreen .modechip')?.textContent==='VibeClass ended')
   assert.equal(liveFixture.status,'ended');assert.deepEqual(errors,[])
+  assert.equal(nativeActions.filter(a=>a==='start').length,3)
+  for(const action of ['get','wait_list','wait_decide','end'])assert.ok(nativeActions.includes(action),'native lifecycle '+action)
+  assert.deepEqual(studioLifecycle,[],'no duplicate Studio lifecycle mutation')
   await ctx.close()
   console.log('PASS: composed V3 shell Go Live, failed/invalid start, real room invite and admission, canonical presentation and pointer, failed end and acknowledged end (disposable HTTP fixture).')
  }

@@ -268,3 +268,38 @@ test('wrong public slide never changes local program or binds pointer',async()=>
  assert.equal(s.context.v3CuePrompt,null)
  assert.match(s.toasts.at(-1),/not acknowledged/)
 })
+
+ 
+test('native teacher lifecycle uses one confirmed room, retries read not start, and preserves Studio content',async()=>{
+ const account='00000000-0000-4000-8000-000000000099'
+ const native={roomId,mode:'open',role:'teacher',phase:'hosting',status:'active',version:4}
+ const raw={id:roomId,mode:'open',teacher:true,status:'active',version:4,discoveryVisibility:'public'}
+ const calls=[];let unavailable=true
+ const ctx=vm.createContext({window:{__v3Account:{id:account}},user:{id:account},isRoomId:value=>typeof value==='string'&&/^[0-9a-f-]{36}$/.test(value),
+  fetch:async(url,options)=>{
+   const b=JSON.parse(options.body);calls.push([url,b.action]);assert.equal(b.expectedId,account)
+   let data,ok=true
+   if(url.endsWith('/classroom')){
+    if(b.action==='start')data=native
+    else if(b.action==='wait_list')data={roomId,requests:[]}
+    else if(b.action==='wait_decide')data={roomId,decided:true}
+    else if(b.action==='end')data={...native,phase:'ended',status:'ended',version:5}
+    else data=native
+   }else if(b.action==='get'&&unavailable){ok=false;unavailable=false}
+   else if(b.action==='get')data=raw
+   else data={version:5}
+   return {ok,json:async()=>({ok,data,identity:{personId:account}})}
+  }})
+ const from=source.indexOf('let v3PendingNativeStart=null'),to=source.indexOf('function v3TrackVersion',from)
+ assert.ok(from>=0&&to>from);vm.runInContext(source.slice(from,to),ctx)
+ const run=(action,payload)=>vm.runInContext('v3LiveCall('+JSON.stringify(action)+','+JSON.stringify(payload)+')',ctx)
+ await assert.rejects(run('start',{title:'Class',discoveryVisibility:'public'}))
+ await assert.rejects(run('start',{title:'Other',discoveryVisibility:'public'}))
+ const room=await run('start',{title:'Class',discoveryVisibility:'public'})
+ assert.equal(room.id,roomId);assert.deepEqual(calls.map(x=>x[1]),['start','get','get'])
+ await run('wait_list',{roomId});await run('wait_decide',{roomId,studentId:otherPrompt,admit:true})
+ await run('publish_slide',{roomId});const ended=await run('end',{roomId,version:4})
+ assert.equal(ended.status,'ended')
+ assert.equal(calls.find(x=>x[1]==='publish_slide')[0],'/api/onlineteacherv3/studio')
+ assert.equal(calls.filter(x=>x[0].endsWith('/classroom')&&x[1]==='start').length,1)
+})
