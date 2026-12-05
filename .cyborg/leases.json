@@ -1380,9 +1380,6 @@
     "runId": "616629cd-3bc4-4985-8cc1-72664e1e928d",
     "paths": [
       "app/onlineteacherv3/classroom-panel",
-      "app/onlineteacherv3/join/JoinPanel.tsx",
-      "app/onlineteacherv3/studio/audio",
-      "lib/live/mesh-turn.test.mjs",
       "scripts/test-v3-live-invite.mjs"
     ],
     "acquiredAt": "2026-12-03T21:00:57.634Z",
@@ -1465,6 +1462,37 @@
           "scripts/test-v3-live-invite.mjs"
         ],
         "previousRevision": "862e11686006fe5aaa09efe7655d9b276b036b23caef4990de3d215836b02ae2"
+      },
+      {
+        "at": "2026-12-05T06:51:05.162Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/audio",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "previousRevision": "e2ee5ea26b620ca646bdaab30ef429cd0b09d0ad8b7d55417f16ba06c86cfc39"
+      },
+      {
+        "at": "2026-12-05T07:13:59.752Z",
+        "previousPaths": [
+          "app/onlineteacherv3/classroom-panel",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "lib/live/mesh-turn.test.mjs",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/classroom-panel",
+          "scripts/test-v3-live-invite.mjs"
+        ],
+        "previousRevision": "e362836246d421cdeccf31641dfea5e5c2df19860cb58c7905aadbcf3c8ecd6e"
       }
     ]
   },
@@ -1938,7 +1966,6 @@
       "lib/live/workspace-fit.d.mts",
       "lib/live/workspace-fit.mjs",
       "lib/onlineteacherv3/creator-shell-source.ts",
-      "lib/onlineteacherv3/workspace-shell-binding.js",
       "scripts/test-v3-responsive-workspace-browser.mjs",
       "scripts/test-v3-responsive-workspace.mjs"
     ],
@@ -1983,6 +2010,43 @@
           "scripts/test-v3-responsive-workspace.mjs"
         ],
         "previousRevision": "0dcfddeb66af5035811f80cf6f0b4ee07c8be7466487b4b8758b6bbe52b355ab"
+      },
+      {
+        "at": "2026-12-05T07:13:59.859Z",
+        "previousPaths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "previousRevision": "b87a9568cd5c3356e410ce0b8bb5417eb1b1b5562749bdc6993c9c30dff618cc"
       }
     ]
   },
@@ -2048,13 +2112,27 @@
     "missionId": "CYBORG-20261204110557-2e8b7f",
     "runId": "c9aab0a5-fa15-42ed-b601-cacc9cefd2a2",
     "paths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
-      "lib/onlineteacherv3/studio-commands.ts",
       "scripts/test-v3-unified-teleprompter.mjs",
       "scripts/test-v3-unified-whiteboard.mjs"
     ],
     "acquiredAt": "2026-12-04T11:06:11.099Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-05T06:51:05.551Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-commands.ts",
+          "scripts/test-v3-unified-teleprompter.mjs",
+          "scripts/test-v3-unified-whiteboard.mjs"
+        ],
+        "paths": [
+          "scripts/test-v3-unified-teleprompter.mjs",
+          "scripts/test-v3-unified-whiteboard.mjs"
+        ],
+        "previousRevision": "7c0de2367be627eb49e5b9c1926d048970981043c8e976ee4a392cea76ff570d"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261204110402-ae5df1",
@@ -2143,6 +2221,65 @@
       "scripts/test-v3-native-workspace-isolation.mjs"
     ],
     "acquiredAt": "2026-12-05T06:37:35.176Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205065105-8c2232",
+    "runId": "d712b55c-3435-4fbf-ae08-eb1eb42ccdb7",
+    "paths": [
+      "app/onlineteacherv3/studio/audio"
+    ],
+    "acquiredAt": "2026-12-05T06:51:05.241Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205065105-ee34e0",
+    "runId": "cfd41a6d-47e1-482b-8834-af4dbf77d64d",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/studio-commands.ts"
+    ],
+    "acquiredAt": "2026-12-05T06:51:05.630Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071359-74afae",
+    "runId": "0b85d389-3721-4e63-9ea6-0ff357044936",
+    "paths": [
+      "supabase/migrations/20261205070500_v3_classroom_canonical_username_projection.sql"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.003Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-2a2fc1",
+    "runId": "4d6901ce-4784-42b6-98dc-4df90af4cf1f",
+    "paths": [
+      "lib/live/mesh-turn.test.mjs"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.260Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-310755",
+    "runId": "32c5f1d6-ab83-4106-a3ea-eddc32f31720",
+    "paths": [
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "lib/onlineteacherv3/workspace-shell-binding.js"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.518Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261205071400-1133d2",
+    "runId": "2127e455-6a1f-4a20-a272-96baffcbd33d",
+    "paths": [
+      ".github/workflows/cyborg-routine-release.yml",
+      "docs/engineering/cyborg-routine-release.md",
+      "scripts/cyborg-routine-release.mjs",
+      "scripts/cyborg-routine-release.test.mjs"
+    ],
+    "acquiredAt": "2026-12-05T07:14:00.785Z",
     "releasedAt": null
   }
 ]
