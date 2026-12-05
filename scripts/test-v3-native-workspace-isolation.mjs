@@ -275,7 +275,87 @@ async function layoutTest(){
  }finally{await browser.close()}
 }
 
+
+async function nativeContractTest(){
+ // Compose the actual #2382 HTTP boundary with the actual #2385 client
+ // admission function. Only the canonical SQL transport is a fixture here.
+ // Run after #2382 is present in the checkout (or in an isolated combined tree).
+ const {handleClassroomRequest}=await import('../lib/onlineteacherv3/classroom-commands.ts')
+ const {stripTypeScriptTypes}=await import('node:module')
+ const {isRoomId}=await import('../lib/live/v3-join-route.mjs')
+ const source=readFileSync('app/onlineteacherv3/join/JoinPanel.tsx','utf8')
+ const begin=source.indexOf('export async function advanceNativeAdmission')
+ const end=source.indexOf('\nfunction nativeError',begin)
+ assert.ok(begin>=0&&end>begin)
+ const advance=new Function('isRoomId',stripTypeScriptTypes(source.slice(begin,end).replace('export async function','async function'))+'\nreturn advanceNativeAdmission')(isRoomId)
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const room=id(1),teacher=id(2),viber=id(3),teacherPerson=id(4),viberPerson=id(5),device=id(6)
+ const origin='http://127.0.0.1:43183'
+ let waiting=null,registered=false,joined=0,raised=false,ended=false
+ const calls=[]
+ const canonicalRoom=host=>({id:room,mode:'open',title:'Native fixture',version:1,status:ended?'ended':'active',teacher:host,
+  participants:host&&registered?[{studentId:viberPerson,name:'viber_a',needsHelp:raised,connection:'recent'}]:[],needsHelp:raised})
+ const principal=(host)=>({
+  accountId:host?teacher:viber,personId:host?teacherPerson:viberPerson,username:host?'teacher_a':'viber_a',
+  invoke:async(action,roomArg,version,payload)=>{
+   assert.equal(roomArg,room);calls.push({host,action,payload})
+   if(action==='wait_status'){assert.equal(host,false);return {status:waiting}}
+   if(action==='wait_request'){assert.equal(host,false);waiting='pending';return {status:waiting}}
+   if(action==='wait_list'){assert.equal(host,true);return {requests:waiting==='pending'?[{studentId:viberPerson,name:'viber_a',requestedAt:'2026-12-05T08:00:00Z'}]:[]}}
+   if(action==='wait_decide'){assert.equal(host,true);assert.equal(payload.studentId,viberPerson);waiting=payload.admit?'admitted':'denied';return {decided:true}}
+   if(action==='join'){assert.equal(host,false);assert.equal(waiting,'admitted');assert.equal(payload.presenceDeviceId,device);registered=true;joined++;return canonicalRoom(false)}
+   if(action==='get'){if(!host)assert.equal(payload.presenceDeviceId,device);return canonicalRoom(host)}
+   if(action==='help'){assert.ok(registered);assert.equal(host,false);assert.equal(payload.presenceDeviceId,device);raised=true;return canonicalRoom(false)}
+   if(action==='leave'){assert.equal(host,false);assert.equal(payload.presenceDeviceId,device);registered=false;return {left:true}}
+   if(action==='end'){assert.equal(host,true);assert.equal(version,1);ended=true;return canonicalRoom(true)}
+   throw Error('Unexpected transport action: '+action)
+  }
+ })
+ const send=async(host,action,fields={},overrides={})=>{
+  const body={action,expectedId:host?teacher:viber,...fields,...overrides.body}
+  const req=new Request(origin+'/api/onlineteacherv3/classroom',{method:'POST',headers:{origin:overrides.origin??origin,'content-type':'application/json'},body:JSON.stringify(body)})
+  const response=await handleClassroomRequest(req,origin,true,async()=>principal(host))
+  return {status:response.status,body:await response.json()}
+ }
+ const ok=async(host,action,fields={})=>{
+  const response=await send(host,action,fields)
+  assert.equal(response.status,200,JSON.stringify(response.body));assert.equal(response.body.ok,true)
+  return response.body
+ }
+ const controller=new AbortController()
+ const input={roomId:room,expectedId:viber,presenceDeviceId:device,signal:controller.signal,
+  requestAllowed:true,command:async(action,fields)=>ok(false,action,fields)}
+ let checks=0
+ assert.equal((await send(false,'wait_status',{roomId:room},{body:{expectedId:teacher}})).body.code,'ACCOUNT_CHANGED')
+ assert.equal((await send(false,'wait_status',{roomId:room},{origin:'https://invalid.test'})).body.code,'INVALID_ORIGIN')
+ assert.equal(calls.length,0);checks++
+ assert.equal((await send(false,'join',{roomId:room,presenceDeviceId:device})).body.code,'ADMISSION_REQUIRED')
+ assert.equal(joined,0);checks++
+ let result=await advance(input)
+ assert.equal(result.phase,'pending');assert.equal(result.identity.username,'viber_a');assert.equal(joined,0);checks++
+ const list=await ok(true,'wait_list',{roomId:room})
+ assert.equal(list.data.requests[0].name,'viber_a');assert.equal(list.data.requests[0].studentId,viberPerson);checks++
+ await ok(true,'wait_decide',{roomId:room,studentId:viberPerson,admit:true})
+ const before=calls.length
+ result=await advance({...input,requestAllowed:false,personId:result.identity.personId})
+ assert.equal(result.phase,'registered');assert.equal(result.registration.identity.personId,viberPerson)
+ assert.equal(result.registration.presenceDeviceId,device);assert.equal(result.registration.session.role,'viber')
+ assert.equal(joined,1);assert.deepEqual(calls.slice(before).map(c=>c.action),['wait_status','wait_status','join']);checks++
+ const host=await ok(true,'get',{roomId:room,presenceDeviceId:id(7)})
+ assert.equal(host.data.participants[0].name,'viber_a')
+ assert.equal(host.data.participants[0].studentId,viberPerson);checks++
+ const help=await ok(false,'help',{roomId:room,presenceDeviceId:device})
+ assert.equal(help.data.needsHelp,true)
+ assert.equal((await ok(false,'leave',{roomId:room,presenceDeviceId:device})).data.phase,'left')
+ assert.equal(registered,false);assert.equal(joined,1);checks++
+ waiting='denied'
+ assert.equal((await advance({...input,requestAllowed:false})).phase,'denied');assert.equal(joined,1);checks++
+ assert.equal((await ok(true,'end',{roomId:room,version:1})).data.status,'ended');checks++
+ console.log('PASS: '+checks+' cross-contract cases using actual client admission + HTTP adapter; SQL transport fixture only')
+}
+
 if(process.argv.includes('--runtime')) await runtime()
+else if(process.argv.includes('--contract-test')) await nativeContractTest()
 else if(process.argv.includes('--layout-test')) await layoutTest()
 else if(process.argv.includes('--self-test')) {selfTest();await nativeBindingSelfTest()}
-else throw Error('Specify --self-test, --layout-test or --runtime; never run against production')
+else throw Error('Specify --self-test, --contract-test, --layout-test or --runtime; never run against production')
