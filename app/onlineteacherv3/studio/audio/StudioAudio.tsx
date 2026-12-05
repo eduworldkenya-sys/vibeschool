@@ -2,24 +2,31 @@
 
 import { useEffect, useState } from 'react'
 import { LiveVoice } from '@/components/live-classroom/LiveVoice'
+import { classifyAudioRoom, createAudioRoomMonitor, type AudioRoom } from './audio-room-monitor'
 
-type Room = {
-  id: string
-  teacher: boolean
-  status: 'active' | 'paused' | 'ended'
-  participants: { studentId: string; name: string; needsHelp: boolean }[]
+type Props = { accountId: string; roomId: string; enabled: boolean }
+
+export default function StudioAudio({ accountId, roomId, enabled }: Props) {
+  if (!enabled) return <p role="status">Classroom microphone is unavailable.</p>
+  // A new account or room must never inherit the previous authorized mount.
+  return <AuthorizedAudio key={accountId + ':' + roomId} accountId={accountId} roomId={roomId} />
 }
 
-export default function StudioAudio({ accountId, roomId, enabled }: { accountId: string; roomId: string; enabled: boolean }) {
-  const [room, setRoom] = useState<Room | null>(null)
+function AuthorizedAudio({ accountId, roomId }: Omit<Props, 'enabled'>) {
+  const [room, setRoom] = useState<AudioRoom | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   useEffect(() => {
-    if (!enabled) return
     let mounted = true
     let pending = false
     let controller: AbortController | undefined
+    const monitor = createAudioRoomMonitor({
+      now: () => performance.now(),
+      schedule: (callback, delay) => window.setTimeout(callback, delay),
+      cancel: timer => window.clearTimeout(timer),
+      publish: snapshot => { setRoom(snapshot.room); setUnavailable(snapshot.unavailable) },
+    })
     async function refresh() {
-      if (pending) return
+      if (!mounted || pending) return
       pending = true
       const request = new AbortController()
       controller = request
@@ -31,26 +38,34 @@ export default function StudioAudio({ accountId, roomId, enabled }: { accountId:
           body: JSON.stringify({ action: 'get', roomId, expectedId: accountId }),
           signal: request.signal,
         })
-        const result = await response.json()
-        const current: Room | undefined = result.data
-        if (!response.ok || !result.ok || current?.id !== roomId || current.teacher !== true ||
-            !['active', 'paused', 'ended'].includes(current.status) || !Array.isArray(current.participants)) {
-          throw new Error('Classroom microphone is unavailable')
-        }
-        if (mounted) { setRoom(current); setUnavailable(false) }
+        const result: unknown = await response.json().catch(() => null)
+        if (mounted) monitor.accept(classifyAudioRoom(response.status, result, roomId))
       } catch {
-        if (mounted) { setRoom(null); setUnavailable(true) }
+        if (mounted) monitor.accept({ kind: 'transient' })
       } finally {
         window.clearTimeout(timeout)
         pending = false
       }
     }
+    function onVisibility() {
+      if (document.visibilityState === 'visible') {
+        monitor.checkExpiry()
+        void refresh()
+      }
+    }
     void refresh()
     const timer = window.setInterval(() => void refresh(), 4000)
-    return () => { mounted = false; controller?.abort(); window.clearInterval(timer) }
-  }, [accountId, enabled, roomId])
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      mounted = false
+      monitor.dispose()
+      controller?.abort()
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [accountId, roomId])
 
-  if (!enabled || unavailable || room?.status === 'ended') return <p role="status">Classroom microphone is unavailable.</p>
+  if (unavailable) return <p role="status">Classroom microphone is unavailable.</p>
   if (!room) return <p role="status">Connecting classroom microphone…</p>
 
   return <LiveVoice key={roomId} roomId={roomId} classId={null} teacher enabled
