@@ -41,7 +41,65 @@ const next=host(out.supervisor.nextArgs)
 if(next.status!==0||JSON.parse(next.stdout).next.type!==out.next.type)throw new Error('Host cannot resume the same mission')
 const premature=host(['complete',out.missionId])
 if(premature.status===0)throw new Error('Host-supervisor mode must not bypass completion gates')
+const shadowPrompt='Implement VibeSchool shadow release sequence'
+const shadowEnv={CYBORG_SWIFT_SHADOW:'1',CYBORG_RUN_LOOP:'true',CYBORG_AGENT_ADAPTER:'/must-not-start'}
+const shadowFirst=json(run(shadowPrompt,shadowEnv))
+const shadowSecond=json(run(shadowPrompt,shadowEnv))
+if(shadowFirst.action!=='CYBORG_SHADOW_MISSION'||shadowFirst.resumed||shadowSecond.resumed!==true||
+   shadowFirst.missionId!==shadowSecond.missionId||shadowSecond.loopStarted)
+  throw new Error('Repeated shadow prompt must reuse the supervisor mission without activating the loop')
+const shadowEvidence=host(['evidence',shadowFirst.missionId,JSON.stringify({
+  requirementId:shadowFirst.next.requirement.id,kind:'source',result:'PASS',grade:'E1',source:'shadow fixture',
+})])
+if(shadowEvidence.status===0)throw new Error('A foreign head may not record shadow evidence')
+const shadowHost=(args,head,base)=>spawnSync(process.execPath,['scripts/cyborg-supervisor.mjs',...args],{
+  encoding:'utf8',env:{...baseEnv,CYBORG_HEAD_SHA:head,CYBORG_BASE_SHA:base},
+})
+const state=json(host(['status',shadowFirst.missionId]))
+const actualEvidence=shadowHost(['evidence',state.missionId,JSON.stringify({
+  requirementId:state.requirements[0].id,kind:'source',result:'PASS',grade:'E1',source:'shadow fixture',
+})],state.headSha,state.baseSha)
+if(actualEvidence.status!==0)throw new Error(actualEvidence.stderr)
+const moved='b'.repeat(40)
+const reconciled=shadowHost(['reconcile-shadow',state.missionId],moved,state.baseSha)
+if(reconciled.status!==0)throw new Error(reconciled.stderr)
+const updated=json(reconciled)
+if(updated.headSha!==moved||updated.evidence[0].fresh||updated.requirements[0].state!=='UNKNOWN')
+  throw new Error('Reconciliation must preserve old evidence while removing its authority for the replacement')
+if(json(shadowHost(['journal-verify',state.missionId],moved,state.baseSha)).lastHash!==updated.lastJournalHash)
+  throw new Error('Reconciliation must preserve journal continuity')
 const missions=fs.readdirSync(path.join(root,'missions')).filter(x=>x.endsWith('.json'))
 if(missions.length<3)throw new Error('Expected durable missions to be written')
 fs.rmSync(root,{recursive:true,force:true})
 console.log('Cyborg prompt-entry tests PASSED')
+
+if(process.env.CYBORG_BENCHMARK_BASE){
+  const samples=7
+  for(const [mode,cwd] of [['previous',process.env.CYBORG_BENCHMARK_BASE],['shadow',process.cwd()]]){
+    const benchmarkRoot=fs.mkdtempSync(path.join(os.tmpdir(),'cyborg-resume-benchmark-'))
+    const durations=[]
+    const missionCounts=[]
+    try{
+      for(let sample=0;sample<samples;sample++){
+        const missions=new Set()
+        const start=performance.now()
+        for(let restart=0;restart<3;restart++){
+          const result=spawnSync(process.execPath,['scripts/cyborg-prompt-entry.mjs',
+            'Implement VibeSchool release recovery fixture '+sample],{
+            cwd,encoding:'utf8',
+            env:{...process.env,CYBORG_ROOT:benchmarkRoot,CYBORG_SWIFT_SHADOW:mode==='shadow'?'1':'0',
+              CYBORG_PROMPT_MODE:'repo',CYBORG_RUN_LOOP:'false'},
+          })
+          if(result.status!==0)throw new Error(result.stderr||result.stdout)
+          missions.add(json(result).missionId)
+        }
+        durations.push(performance.now()-start)
+        missionCounts.push(missions.size)
+      }
+      const expected=mode==='shadow'?1:3
+      if(missionCounts.some(count=>count!==expected))throw new Error('Unexpected benchmark mission count')
+      console.log(JSON.stringify({mode,samples,invocationsPerSample:3,missionsPerSample:expected,
+        medianMilliseconds:Math.round(durations.sort((a,b)=>a-b)[Math.floor(samples/2)])}))
+    }finally{fs.rmSync(benchmarkRoot,{recursive:true,force:true})}
+  }
+}
