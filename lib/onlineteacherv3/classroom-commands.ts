@@ -1,0 +1,130 @@
+type Fields = Record<string, unknown>
+export type ClassroomInvoke = (action:string,room:string|null,version:number|null,payload:Fields)=>Promise<unknown>
+export class ClassroomError extends Error {
+  readonly code:string
+  readonly status:number
+  constructor(code:string,status=400) { super(code);this.name='ClassroomError';this.code=code;this.status=status }
+}
+const uuidPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function uuid(value:unknown):string {
+  if(typeof value!=='string'||!uuidPattern.test(value))throw new ClassroomError('INVALID_IDENTIFIER')
+  return value.toLowerCase()
+}
+function object(value:unknown, response=false):Fields {
+  if(!value||typeof value!=='object'||Array.isArray(value))throw new ClassroomError(response?'INVALID_RESPONSE':'INVALID_REQUEST',response?503:400)
+  return value as Fields
+}
+function version(value:unknown):number {
+  if(typeof value!=='number'||!Number.isSafeInteger(value)||value<0||value>2147483647)throw new ClassroomError('INVALID_VERSION')
+  return value
+}
+const inputFields:Readonly<Record<string,readonly string[]>>=Object.freeze({
+  start:['title','discoveryVisibility'],wait_request:['roomId'],wait_status:['roomId'],
+  join:['roomId','presenceDeviceId'],get:['roomId','presenceDeviceId'],
+  wait_list:['roomId'],wait_decide:['roomId','studentId','admit'],
+  help:['roomId','presenceDeviceId'],lower:['roomId','presenceDeviceId'],
+  ack:['roomId','studentId'],leave:['roomId','presenceDeviceId'],end:['roomId','version'],
+})
+function checkedRoom(value:unknown,roomId:string|null,teacher?:boolean) {
+  const row=object(value,true)
+  if(typeof row.id!=='string'||!uuidPattern.test(row.id)||typeof row.teacher!=='boolean'||
+      typeof row.title!=='string'||typeof row.version!=='number'||!Number.isSafeInteger(row.version)||row.version<0||
+      !['active','paused','ended'].includes(String(row.status)))throw new ClassroomError('INVALID_RESPONSE',503)
+  if(row.mode!=='open'||(roomId!==null&&row.id.toLowerCase()!==roomId))throw new ClassroomError('ROOM_MISMATCH',403)
+  if(teacher!==undefined&&row.teacher!==teacher)throw new ClassroomError('ACCESS_DENIED',403)
+  return row
+}
+function active(row:Fields) {
+  if(row.status==='ended')throw new ClassroomError('ROOM_ENDED',409)
+}
+function session(row:Fields) {
+  const ended=row.status==='ended',teacher=row.teacher===true
+  return {roomId:row.id,title:row.title,version:row.version,status:row.status,role:teacher?'teacher':'viber',
+    phase:ended?'ended':teacher?'hosting':'registered',
+    capabilities:{admit:!ended&&teacher,end:!ended&&teacher,ack:!ended&&teacher,raiseHand:!ended&&!teacher,leave:!ended&&!teacher}}
+}
+function wait(value:unknown) {
+  const status=object(value,true).status
+  if(status!==null&&status!=='pending'&&status!=='admitted'&&status!=='denied')throw new ClassroomError('INVALID_RESPONSE',503)
+  return status
+}
+export function classroomRpcError(error:{code?:string;message?:string}):ClassroomError {
+  const message=error.message??''
+  if(error.code==='42501')return new ClassroomError('ACCESS_DENIED',403)
+  if(/live_waiting_denied/.test(message))return new ClassroomError('ADMISSION_DENIED',403)
+  if(/live_waiting_approval_required/.test(message))return new ClassroomError('ADMISSION_REQUIRED',409)
+  if(/live_session_closed/.test(message))return new ClassroomError('ROOM_ENDED',409)
+  if(/live_waiting_closed|live_waiting_missing|conflict|stale|expired|live_end_previous_session|live_try_again/i.test(message))return new ClassroomError('STATE_CHANGED',409)
+  if(error.code==='22023'||/live_invalid/.test(message))return new ClassroomError('INVALID_REQUEST',400)
+  return new ClassroomError('TEMPORARILY_UNAVAILABLE',503)
+}
+// Only the authenticated account-bound RPC determines room role or membership.
+// No client role, arbitrary payload, class ID, or person identity is accepted.
+export async function runClassroomCommand(raw:unknown,accountId:string,invoke:ClassroomInvoke):Promise<unknown> {
+  const b=object(raw)
+  if(b.expectedId!==accountId)throw new ClassroomError('ACCOUNT_CHANGED',409)
+  const action=b.action
+  if(typeof action!=='string'||!Object.hasOwn(inputFields,action))throw new ClassroomError('UNKNOWN_ACTION')
+  const fields=inputFields[action]
+  if(Object.keys(b).some(key=>key!=='expectedId'&&key!=='action'&&!fields.includes(key)))throw new ClassroomError('INVALID_REQUEST')
+  if(action==='start'){
+    const title=typeof b.title==='string'?b.title.trim():''
+    if(!title||title.length>120)throw new ClassroomError('INVALID_TITLE')
+    const visibility=b.discoveryVisibility??'unlisted'
+    if(visibility!=='public'&&visibility!=='unlisted')throw new ClassroomError('INVALID_VISIBILITY')
+    const row=checkedRoom(await invoke('start',null,null,{host:true,mode:'open',groupId:null,title,discoveryVisibility:visibility}),null,true)
+    active(row);return session(row)
+  }
+  const room=uuid(b.roomId)
+  if(action==='wait_request'||action==='wait_status'){
+    return {roomId:room,phase:wait(await invoke(action,room,null,{host:false}))??'not_requested'}
+  }
+  if(action==='join'){
+    const device=uuid(b.presenceDeviceId)
+    const admission=wait(await invoke('wait_status',room,null,{host:false}))
+    if(admission==='denied')throw new ClassroomError('ADMISSION_DENIED',403)
+    if(admission!=='admitted')throw new ClassroomError('ADMISSION_REQUIRED',409)
+    const row=checkedRoom(await invoke('join',room,null,{host:false,presenceDeviceId:device}),room,false)
+    active(row);return session(row)
+  }
+  // get derives the role from the persisted room, not a browser choice.
+  // For mutations, the pre-read also excludes non-open classrooms. SQL rechecks
+  // authorization and room state on every mutation; it is the final authority.
+  const device=fields.includes('presenceDeviceId')?uuid(b.presenceDeviceId):null
+  const teacherAction=['wait_list','wait_decide','ack','end'].includes(action)
+  const payload:Fields={host:teacherAction}
+  if(device!==null)payload.presenceDeviceId=device
+  // Validate all client fields before touching the RPC.
+  const target=fields.includes('studentId')?uuid(b.studentId):null
+  if(action==='wait_decide'&&typeof b.admit!=='boolean')throw new ClassroomError('INVALID_REQUEST')
+  const requestedVersion=action==='end'?version(b.version):null
+  const row=checkedRoom(await invoke('get',room,null,payload),room,action==='get'?undefined:teacherAction)
+  if(action==='get')return session(row)
+  if(action==='end'&&row.status==='ended')return session(row)
+  active(row)
+  if(action==='wait_list'){
+    const result=object(await invoke(action,room,null,payload),true)
+    if(!Array.isArray(result.requests))throw new ClassroomError('INVALID_RESPONSE',503)
+    const requests=result.requests.map(value=>{
+      const item=object(value,true)
+      if(typeof item.studentId!=='string'||!uuidPattern.test(item.studentId)||typeof item.name!=='string'||typeof item.requestedAt!=='string')throw new ClassroomError('INVALID_RESPONSE',503)
+      return {studentId:item.studentId,name:item.name,requestedAt:item.requestedAt}
+    })
+    return {roomId:room,requests}
+  }
+  if(action==='wait_decide'){
+    const result=object(await invoke(action,room,null,{...payload,studentId:target,admit:b.admit}),true)
+    if(result.decided!==true)throw new ClassroomError('INVALID_RESPONSE',503)
+    return {roomId:room,decided:true}
+  }
+  if(action==='leave'){
+    const result=object(await invoke(action,room,null,payload),true)
+    if(result.left!==true)throw new ClassroomError('INVALID_RESPONSE',503)
+    return {roomId:room,phase:'left'}
+  }
+  if(action==='end'&&row.version!==requestedVersion)throw new ClassroomError('STATE_CHANGED',409)
+  if(action==='ack')payload.studentId=target
+  const updated=checkedRoom(await invoke(action,room,requestedVersion,payload),room,teacherAction)
+  if(action==='end'&&updated.status!=='ended')throw new ClassroomError('INVALID_RESPONSE',503)
+  return session(updated)
+}
