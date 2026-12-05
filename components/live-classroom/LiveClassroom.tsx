@@ -81,7 +81,34 @@ type Room = { bookingCreated?:boolean; teachingPhase?:TeachingPhase; mode: Class
 // public snapshot is already validated by the native entry component.
 function nativeRoom(snapshot:Record<string,unknown>,registration:NativeRegistration):Room {
   const checked=selectNativeWorkspaceSnapshot(null,snapshot,registration.roomId,'viber')
-  return {...checked,id:registration.roomId,teacher:false} as unknown as Room
+  const promptOf=(value:unknown):Prompt=>{
+    if(!value||typeof value!=='object'||Array.isArray(value))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    const p=value as Record<string,unknown>
+    const {id,kind,body,answerKey,revealed}=p
+    if(typeof id!=='string'||typeof body!=='string'||typeof revealed!=='boolean'||(answerKey!==null&&typeof answerKey!=='string')||
+      (kind!=='teach'&&kind!=='quiz'&&kind!=='exercise'&&kind!=='poll'&&kind!=='clock'&&kind!=='board'))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    return {id,kind,body,answerKey,revealed}
+  }
+  const {title,version,status,presentedSeq,presentedPromptId,presentedScrollRatio,presentationBlank}=checked
+  if(typeof title!=='string'||typeof version!=='number'||(status!=='active'&&status!=='paused'&&status!=='ended')||
+    typeof presentedSeq!=='number'||(presentedPromptId!==null&&typeof presentedPromptId!=='string')||
+    typeof presentedScrollRatio!=='number'||typeof presentationBlank!=='boolean'||!Array.isArray(checked.history))throw Error('INVALID_WORKSPACE_SNAPSHOT')
+  const history:HistoryPrompt[]=checked.history.map(value=>{
+    const prompt=promptOf(value)
+    const item=value as Record<string,unknown>
+    if(typeof item.position!=='number'||!Number.isSafeInteger(item.position)||item.position<1||typeof item.createdAt!=='string')throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    return {...prompt,position:item.position,createdAt:item.createdAt}
+  })
+  let presentationCue:PresentationCue|null=null
+  if(checked.presentationCue!==null){
+    const cue=checked.presentationCue as Record<string,unknown>
+    const {promptId,mode,x,y,remainingMs}=cue
+    if(typeof promptId!=='string'||(mode!=='pointer'&&mode!=='spotlight')||typeof x!=='number'||typeof y!=='number'||typeof remainingMs!=='number')throw Error('INVALID_WORKSPACE_SNAPSHOT')
+    presentationCue={promptId,mode,x,y,remainingMs}
+  }
+  return {id:registration.roomId,teacher:false,mode:'open',title,version,status,prompt:checked.prompt===null?null:promptOf(checked.prompt),history,
+    presentedPromptId,presentedSeq,presentedScrollRatio,presentationBlank,presentationCue,needsHelp:checked.needsHelp===true,
+    handAckAt:typeof checked.handAckAt==='string'?checked.handAckAt:null}
 }
 export function NativeInvitedClassroom({room,expectedId}:{room:string;expectedId:string}){
   return <NativeClassroomAdmission room={room} expectedId={expectedId} renderWorkspace={registered=>
