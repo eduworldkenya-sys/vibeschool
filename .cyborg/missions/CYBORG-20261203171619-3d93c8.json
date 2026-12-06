@@ -33,7 +33,6 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      ".github/workflows/v3-creator-tools.yml",
       "scripts/test-v3-classroom-continuity.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ]
@@ -374,7 +373,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:16:19.152Z",
-  "updatedAt": "2026-12-06T14:18:38.820Z",
+  "updatedAt": "2026-12-06T14:42:26.465Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171619-3d93c8.ndjson",
   "activation": {
     "runtime": false,
@@ -383,5 +382,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a222caa34cfea22f2071e7bc72b35fda81ce3eb157e682ccdf331fbe1bd5cf3a"
+  "lastJournalHash": "7e68935385319ff58e14520d1e0ef9e73a1e90ed81098a3a50666e8c9ca7ade2"
 }

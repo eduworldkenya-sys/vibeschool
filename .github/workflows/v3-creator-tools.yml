@@ -17,6 +17,7 @@ on:
       - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
       - 'lib/live/mesh-mic.mjs'
       - 'scripts/test-v3-creator-*.mjs'
+      - 'scripts/test-v3-host-continuity-shell.mjs'
       - '.github/workflows/v3-creator-tools.yml'
   push:
     branches: [main]
@@ -36,6 +37,7 @@ on:
       - 'app/onlineteacherv3/VibeSchool-Pro-Universal.html'
       - 'lib/live/mesh-mic.mjs'
       - 'scripts/test-v3-creator-*.mjs'
+      - 'scripts/test-v3-host-continuity-shell.mjs'
       - '.github/workflows/v3-creator-tools.yml'
 permissions:
   contents: read
@@ -62,3 +64,8 @@ jobs:
       - name: Verify real local browser output, media and companion
         timeout-minutes: 5
         run: node --experimental-strip-types scripts/test-v3-creator-browser.mjs
+      - name: Verify approved teacher Return to class in real browser
+        timeout-minutes: 3
+        env:
+          V3_HOST_BROWSER: /tmp/v3-creator/node_modules/playwright
+        run: node --experimental-strip-types --test scripts/test-v3-host-continuity-shell.mjs

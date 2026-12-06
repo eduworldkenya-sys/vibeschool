@@ -59,9 +59,11 @@ async function account(page, origin) {
   return page.evaluate(() => ({id:window.__v3Account.id,handle:window.__v3Account.handle}))
 }
 async function workspace(page, room, role) {
-  const surface = role==='teacher'?page.locator('#app[data-mode="live"]'):page.locator(`[data-v3-classroom-workspace][data-v3-room-id="${room}"][data-v3-session-role="${role}"]`)
+  const surface = role==='teacher'?page.locator(`#app[data-mode="live"][data-v3-room-id="${room}"][data-v3-session-role="teacher"]`):page.locator(`#product.p-classroom[data-v3-approved-shell="true"][data-v3-classroom-workspace][data-v3-room-id="${room}"][data-v3-session-role="${role}"]`)
   await surface.waitFor({state:'visible',timeout:45000})
   assert.equal(await surface.count(),1,'Exactly one active workspace per role')
+  assert.ok(await surface.getAttribute('data-v3-account-id'),'Account-bound renderer required')
+  assert.equal(await surface.getAttribute('data-vibestudio-connected'),null,'Legacy renderer substitution prohibited')
   const canvas = surface.locator(role==='teacher'?'#stage':'[data-v3-canvas]')
   await canvas.waitFor({state:'visible'})
   for (const viewport of [{width:1440,height:900},{width:768,height:1024},{width:390,height:844},{width:844,height:390}]) {
@@ -195,13 +197,13 @@ async function nativeBindingSelfTest(){
   const ctrl=new AbortController()
   if(opts.cancelBefore)ctrl.abort()
   const command=async(action,fields)=>{
-   assert.deepEqual(fields,action==='join'?{roomId:room,presenceDeviceId:device}:{roomId:room})
+   assert.deepEqual(fields,action==='join'||action==='get'?{roomId:room,presenceDeviceId:device}:{roomId:room})
    const phase=phases[calls.length]
    calls.push(action)
    if(opts.cancelAfterStatus&&action==='wait_status')ctrl.abort()
    return {identity:{personId:person,username:'viber_a'},data:{roomId:room,phase,role:'viber',status:'active',version:1,mode:'open',prompt:null,history:[],presentedPromptId:null,presentedSeq:0,presentedScrollRatio:0,presentationBlank:false,presentationCue:null,...opts.data}}
   }
-  const input={roomId:room,expectedId:account,presenceDeviceId:device,command,signal:ctrl.signal,requestAllowed:opts.requestAllowed??true,personId:opts.personId}
+  const input={roomId:room,expectedId:account,presenceDeviceId:device,command,signal:ctrl.signal,requestAllowed:opts.requestAllowed??true,personId:opts.personId,recover:opts.recover}
   if(expected.error)await assert.rejects(advance(input),expected.error)
   else{
    const result=await advance(input)
@@ -218,6 +220,7 @@ async function nativeBindingSelfTest(){
  await run(['not_requested','pending'],{phase:'pending',calls:['wait_status','wait_request']})
  await run(['pending'],{phase:'pending',calls:['wait_status']})
  await run(['admitted','registered'],{phase:'registered',calls:['wait_status','join']})
+ await run(['admitted','registered'],{phase:'registered',calls:['wait_status','get']},{recover:'registered',requestAllowed:false})
  await run(['denied'],{phase:'denied',calls:['wait_status']})
  await run(['not_requested'],{phase:'not_requested',calls:['wait_status']},{requestAllowed:false})
  await run(['admitted'],{error:/INVALID_RESPONSE/,calls:['wait_status']},{data:{roomId:account}})

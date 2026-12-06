@@ -119,18 +119,18 @@ export default function JoinPanel({room:initialRoom,signedIn,invalid=false,initi
  * workspace renderer and server-verified account binding are available. */
 type NativeIdentity={personId:string;username:string|null}
 type NativeReply={data:Record<string,unknown>;identity:NativeIdentity}
-type NativeCommand=(action:'wait_status'|'wait_request'|'join',fields:Record<string,unknown>)=>Promise<NativeReply>
+type NativeCommand=(action:'wait_status'|'wait_request'|'join'|'get',fields:Record<string,unknown>)=>Promise<NativeReply>
 export type NativeRegistration={expectedId:string;roomId:string;presenceDeviceId:string;identity:NativeIdentity;session:Record<string,unknown>}
-type NativeAdmissionInput={roomId:string;expectedId:string;presenceDeviceId:string;command:NativeCommand;signal:AbortSignal;requestAllowed:boolean;personId?:string}
+type NativeAdmissionInput={roomId:string;expectedId:string;presenceDeviceId:string;command:NativeCommand;signal:AbortSignal;requestAllowed:boolean;personId?:string;recover?:'registered'|'continuity'}
 
 // Exported for the isolation gate; no client-selected role or identity sent.
 export async function advanceNativeAdmission(input:NativeAdmissionInput){
- const {roomId,expectedId,presenceDeviceId,command,signal,requestAllowed}=input
+ const {roomId,expectedId,presenceDeviceId,command,signal,requestAllowed,recover}=input
  if(!isRoomId(roomId)||!isRoomId(expectedId)||!isRoomId(presenceDeviceId))throw Error('INVALID_IDENTIFIER')
  let personId=input.personId
- const read=async(action:'wait_status'|'wait_request'|'join')=>{
+ const read=async(action:'wait_status'|'wait_request'|'join'|'get')=>{
   signal.throwIfAborted()
-  const reply=await command(action,action==='join'?{roomId,presenceDeviceId}:{roomId})
+  const reply=await command(action,action==='join'||action==='get'?{roomId,presenceDeviceId}:{roomId})
   signal.throwIfAborted()
   const {data,identity}=reply
   if(!data||data.roomId!==roomId||!identity||!isRoomId(identity.personId)||
@@ -144,8 +144,16 @@ export async function advanceNativeAdmission(input:NativeAdmissionInput){
  const phase=waiting.data.phase
  if(phase==='pending'||phase==='denied'||phase==='not_requested')return {phase,identity:waiting.identity} as const
  if(phase!=='admitted')throw Error('INVALID_RESPONSE')
- const joined=await read('join')
+ // A registered Viber resumes by the canonical membership read, never a
+ // duplicate registration. A continuity link may also represent a just-admitted
+ // Viber not yet registered; the original join RPC rechecks admission and ACL.
+ let joined:NativeReply
+ if(recover){
+  try{joined=await read('get')}
+  catch(error){if(recover!=='continuity'||!(error instanceof Error)||error.message!=='ACCESS_DENIED')throw error;joined=await read('join')}
+ }else joined=await read('join')
  const s=joined.data
+ if(s.status==='ended'&&recover)throw Error('ROOM_ENDED')
  if(s.phase!=='registered'||s.role!=='viber'||!['active','paused'].includes(String(s.status))||
     typeof s.version!=='number'||!Number.isSafeInteger(s.version)||s.version<0)throw Error('INVALID_JOIN_RESPONSE')
  return {phase:'registered',registration:{expectedId,roomId,presenceDeviceId,identity:joined.identity,session:selectNativeWorkspaceSnapshot(null,s,roomId,'viber')}} as const
@@ -268,7 +276,9 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
  // Resume only a previously registered room in this tab and account. An
  // invitation on a fresh device still requires an explicit request gesture.
  useEffect(()=>{
-  try{if(sessionStorage.getItem(nativeResumeKey(expectedId,roomId))==='registered')setIntent(value=>value||-1)}catch{/* explicit request remains available */}
+  try{if(sessionStorage.getItem(nativeResumeKey(expectedId,roomId))==='registered'){setIntent(value=>value||-1);return}}catch{/* the URL is only a hint */}
+  const hints=new URLSearchParams(location.search).getAll('resumeRoom')
+  if(hints.length===1&&hints[0].toLowerCase()===roomId)setIntent(value=>value||-2)
  },[expectedId,roomId])
  useEffect(()=>{
   if(!intent)return
@@ -281,7 +291,7 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
    if(signal.aborted)return
    setPhase('checking')
    try{
-    const next=await advanceNativeAdmission({roomId,expectedId,presenceDeviceId:nativeDevice(expectedId,roomId),command,signal,requestAllowed,personId})
+    const next=await advanceNativeAdmission({roomId,expectedId,presenceDeviceId:nativeDevice(expectedId,roomId),command,signal,requestAllowed,personId,recover:intent===-1?'registered':intent===-2?'continuity':undefined})
     if(signal.aborted)return
     requestAllowed=false
     if(next.phase==='registered'){
