@@ -39,7 +39,6 @@
     "activeMutationPaths": [
       ".github/workflows/live-classroom-pilot.yml",
       ".github/workflows/v3-liveclass-invite.yml",
-      "app/api/onlineteacherv3/discovery/route.ts",
       "app/onlineteacherv3/join/AgeConfirmationForm.tsx",
       "lib/live/admission-error.d.mts",
       "lib/live/admission-error.mjs",
@@ -377,7 +376,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T16:34:19.259Z",
-  "updatedAt": "2026-12-05T18:39:26.613Z",
+  "updatedAt": "2026-12-06T05:19:46.956Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203163419-a50e8f.ndjson",
   "activation": {
     "runtime": false,
@@ -386,5 +385,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "6c10a3bf5f1ac48164368f5bf6e170a3a23a0846d504711f73da92415142acf0"
+  "lastJournalHash": "2b7a76097ea58dedc76704084d5402544ad8ec2253dd2d4550e9d46e3ca27b2e"
 }

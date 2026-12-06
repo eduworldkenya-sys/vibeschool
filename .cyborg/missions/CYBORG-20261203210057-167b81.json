@@ -35,9 +35,7 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "app/onlineteacherv3/classroom-panel",
-      "scripts/test-v3-join-route.mjs",
-      "scripts/test-v3-live-invite.mjs"
+      "app/onlineteacherv3/classroom-panel"
     ]
   },
   "requirements": [
@@ -375,7 +373,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T21:00:57.482Z",
-  "updatedAt": "2026-12-05T10:53:52.658Z",
+  "updatedAt": "2026-12-06T05:20:18.203Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203210057-167b81.ndjson",
   "activation": {
     "runtime": false,
@@ -384,5 +382,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "5ed2730c9249b1650323d87fef8447220525d23ff518e9f19383731a11a96f68"
+  "lastJournalHash": "22b438ee6df8cb579d57bba113341c61ca9e5e63811554771efb43a4870363a9"
 }

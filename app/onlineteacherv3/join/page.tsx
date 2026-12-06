@@ -32,16 +32,8 @@ export default async function JoinVibeClass({searchParams}:{searchParams:Promise
     try { onboarding=await readV3Onboarding(client) } catch { return <JoinPanel room={room} signedIn initialError="Could not check account eligibility. Refresh to try again."/> }
     if(requiresClassroomOnboarding(onboarding))redirect(onboardingPath(classroomJoinHref(room)))
   }
-  const age=await client.rpc('vibe_live_learning_age',{p_confirm:false})
-  if(age.error)return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
-  if(age.data==='blocked')return <JoinPanel room={room} signedIn initialError="Your current account is not eligible to join. Contact support if you believe this classification is incorrect."/>
-  if(age.data==='confirm'){
-    // Account-level pilot attestation reuses the canonical age RPC. No
-    // verification form inside the classroom and no automatic age assertion.
-    // Keep the invitation intact; admission is checked again after return.
-    redirect(`${onboardingPath(classroomJoinHref(room))}&pilot=1`)
-  }
-  if(age.data!=='eligible')return <JoinPanel room={room} signedIn initialError="Could not check classroom eligibility. Try again."/>
+  // Ordinary invited learning uses room-scoped server admission, not adult-only
+  // account attestation. The RPC must enforce account state, room ACL and admission.
   const invitation=await client.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:room,p_version:null,p_payload:{host:false}})
   if(invitation.error||!invitation.data)return <JoinPanel room={room} signedIn initialError={classroomAdmissionError(invitation.error).message}/>
   // Preserve all existing server-side eligibility and room checks. The same
