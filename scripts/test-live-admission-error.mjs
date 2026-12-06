@@ -28,12 +28,12 @@ test('both existing entry surfaces share classification; join retains the exact 
  assert.doesNotMatch(api,/unavailable, expired/)
 })
 
-test('age confirmation is an explicit self-scoped account step, not automatic or a second account',()=>{
+test('ordinary invited entry delegates to server admission; separate adult confirmation remains explicit',()=>{
  const page=readFileSync(new URL('../app/onlineteacherv3/join/page.tsx',import.meta.url),'utf8')
  const account=readFileSync(new URL('../app/v3-onboarding/page.tsx',import.meta.url),'utf8')
  const api=readFileSync(new URL('../app/api/onlineteacherv3/discovery/route.ts',import.meta.url),'utf8')
- assert.match(page,/vibe_live_learning_age[\s\S]+p_confirm:false/)
- assert.match(page,/if\(age.data==='confirm'\)\{[\s\S]+redirect\(\x60\$\{onboardingPath\(classroomJoinHref\(room\)\)\}&pilot=1\x60\)/)
+ assert.doesNotMatch(page,/vibe_live_learning_age|pilot=1/)
+ assert.match(page,/p_action:'wait_status'/)
  assert.doesNotMatch(page,/AgeConfirmationForm|confirmClassroomAdultAge|p_confirm:true/)
  assert.match(account,/!v3OnboardingEnabled\(\) && query.pilot === '1'/)
  assert.match(account,/normalizeJoinDestination\(destination\)\?\.includes\('\?room='\)/)
