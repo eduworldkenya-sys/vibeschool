@@ -1289,7 +1289,6 @@
     "runId": "461ce558-f83d-44a3-9867-4dfd88980b1c",
     "paths": [
       ".github/workflows/v3-creator-tools.yml",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-v3-classroom-continuity.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ],
@@ -1355,6 +1354,21 @@
           "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
         ],
         "previousRevision": "660018f5604faca3eba586386576f5a008e7ca1738f6e1046f0e8ecbf6f4f649"
+      },
+      {
+        "at": "2026-12-06T14:18:38.805Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "previousRevision": "991a4932141334c3a71e9aec49177114af48fa9321fed8bb02e34353130b5667"
       }
     ]
   },
@@ -2538,6 +2552,17 @@
       "supabase/migrations/20261206050438_v3_universal_classroom_access.sql"
     ],
     "acquiredAt": "2026-12-05T18:12:25.204Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261206141838-cfdefe",
+    "runId": "fe025152-cc00-411c-a61c-649f31daea89",
+    "paths": [
+      "app/onlineteacherv3/studio/page.tsx",
+      "lib/onlineteacherv3/continuity-shell-binding.js",
+      "scripts/test-v3-host-continuity-shell.mjs"
+    ],
+    "acquiredAt": "2026-12-06T14:18:38.889Z",
     "releasedAt": null
   }
 ]

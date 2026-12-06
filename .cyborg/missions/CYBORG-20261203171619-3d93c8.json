@@ -34,7 +34,6 @@
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-creator-tools.yml",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-v3-classroom-continuity.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ]
@@ -375,7 +374,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-03T17:16:19.152Z",
-  "updatedAt": "2026-12-04T07:59:57.925Z",
+  "updatedAt": "2026-12-06T14:18:38.820Z",
   "journalPath": ".cyborg/journal/CYBORG-20261203171619-3d93c8.ndjson",
   "activation": {
     "runtime": false,
@@ -384,5 +383,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "c533595c59d56bcf47d84555e99e7307f030958e3ed3e289bfc86a6db3b06a16"
+  "lastJournalHash": "a222caa34cfea22f2071e7bc72b35fda81ce3eb157e682ccdf331fbe1bd5cf3a"
 }

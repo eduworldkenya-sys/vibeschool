@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+import {test} from 'node:test'
+const source=readFileSync(new URL('../lib/onlineteacherv3/continuity-shell-binding.js',import.meta.url),'utf8')
+const studio=readFileSync(new URL('../app/onlineteacherv3/studio/page.tsx',import.meta.url),'utf8')
+const room='00000000-0000-4000-8000-000000000001',account='00000000-0000-4000-8000-000000000002',prompt='00000000-0000-4000-8000-000000000003'
+const body='VSLIDE1:'+JSON.stringify({title:'Original program',body:'Exact content',number:2,total:3,theme:'paper',font:'normal',layout:'wide',diagram:'none'})
+function setup({owned=true,status='active',teacher=true,readRoom=room,owner=account}={}){
+ const calls=[],app={dataset:{},querySelector:()=>null},storage=new Map()
+ const location={href:'https://example.test/onlineteacherv3?resumeRoom='+room,assign:p=>calls.push(['navigate',p])}
+ const P={hidden:true,querySelector:()=>null}
+ const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>calls.push(['start']),openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher,mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
+ vm.createContext(sandbox);vm.runInContext(source,sandbox)
+ return {sandbox,calls,app,location,restore:()=>vm.runInContext('v3ContinuityRestore("'+room+'")',sandbox)}
+}
+test('studio no longer mounts legacy renderer; preserves canonical canvas and invite',()=>{assert.doesNotMatch(studio,/import LiveClassroom|<LiveClassroom/);assert.match(studio,/CreatorCanvasSurface/);assert.match(studio,/classroomJoinHref/)})
+test('cold owner return restores room, version and program without start',async()=>{const t=setup();assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.roomId,room);assert.equal(t.sandbox.session.version,7);assert.equal(t.sandbox.program.v3CanvasSnapshot.body,body);assert.equal(t.sandbox.session.started,null);assert.equal(t.sandbox.liveTime(),'--:--');assert.equal(t.sandbox.studioMode,'live');assert.equal(t.app.dataset.v3RoomId,room);assert.equal(t.app.dataset.v3SessionRole,'teacher');assert.equal(t.app.dataset.v3AccountId,account);assert.deepEqual(t.calls.filter(x=>x[0]==='get').map(x=>x[1].roomId),[room]);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='navigate'),false);assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='get').length,1)})
+test('paused room stays paused',async()=>{const t=setup({status:'paused'});assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.paused,true)})
+for(const [name,options] of Object.entries({unowned:{owned:false},ended:{status:'ended'},wrongRole:{teacher:false},wrongRoom:{readRoom:prompt},accountMismatch:{owner:prompt}}))test('reject '+name,async()=>{const t=setup(options);assert.equal(await t.restore(),false);assert.equal(t.sandbox.session,null);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'),false)})
+test('Viber return uses canonical invitation and not host recovery',()=>{const t=setup();t.sandbox.v3ContinuityReturn({id:room,own:false});assert.deepEqual(t.calls,[['navigate','/vibeclass/join?room='+room]])})
