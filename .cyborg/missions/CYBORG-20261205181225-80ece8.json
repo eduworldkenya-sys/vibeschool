@@ -28,15 +28,21 @@
       "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql",
       "scripts/test-live-admission-error.mjs",
       "scripts/test-v3-onboarding-universal-access.mjs",
-      "supabase/migrations/20261206050438_v3_universal_classroom_access.sql"
+      "supabase/migrations/20261206050438_v3_universal_classroom_access.sql",
+      "app/api/onlineteacherv3/discovery/route.ts",
+      "scripts/test-v3-live-invite.mjs",
+      "scripts/test-v3-join-route.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-onboarding.yml",
+      "app/api/onlineteacherv3/discovery/route.ts",
       "app/onlineteacherv3/join/page.tsx",
       "app/v3-onboarding/page.tsx",
       "scripts/test-live-admission-error.mjs",
+      "scripts/test-v3-join-route.mjs",
+      "scripts/test-v3-live-invite.mjs",
       "scripts/test-v3-onboarding-pilot-access.mjs",
       "scripts/test-v3-onboarding-universal-access.mjs",
       "supabase/migrations/20261205181140_v3_pilot_legacy_default_access.sql",
@@ -358,7 +364,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T18:12:25.034Z",
-  "updatedAt": "2026-12-06T05:16:56.646Z",
+  "updatedAt": "2026-12-06T05:20:18.240Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205181225-80ece8.ndjson",
   "activation": {
     "runtime": false,
@@ -367,5 +373,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "0745bb0ea535e9af5b7ceb88d540ff48bc22746f37a097496c31917b12617ab6"
+  "lastJournalHash": "055b551a34da8fa00541a48a0f08be271eaa99a98c7fe4d139455294ca6b17dc"
 }

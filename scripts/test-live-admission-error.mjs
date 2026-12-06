@@ -46,7 +46,8 @@ test('ordinary invited entry delegates to server admission; separate adult confi
  assert.doesNotMatch(account,/p_confirm:true/)
  const form=readFileSync(new URL('../app/onlineteacherv3/join/AgeConfirmationForm.tsx',import.meta.url),'utf8')
  assert.match(form,/name="adult" value="yes" required/)
- assert.match(api,/vibe_live_learning_age[\s\S]+p_confirm:false/)
+ assert.doesNotMatch(api,/vibe_live_learning_age|Confirm you are 18/)
+ assert.match(api,/vs_ensure_my_person_identity[\s\S]+p_action:'wait_status'/)
  assert.doesNotMatch(api,/p_confirm:true/)
 })
 

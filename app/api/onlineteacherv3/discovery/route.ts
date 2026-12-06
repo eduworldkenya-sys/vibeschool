@@ -135,11 +135,7 @@ export async function POST(req:NextRequest){
   if(body?.action!=='validate-invitation'||typeof body.room!=='string'||!uuid.test(body.room))return fail(400,'Invalid invitation.')
   const identity=await db.rpc('vs_ensure_my_person_identity')
   if(identity.error||!identity.data||typeof identity.data.identity_id!=='string')return fail(403,'Your account identity could not be verified.')
-  const age=await db.rpc('vibe_live_learning_age',{p_confirm:false})
-  if(age.error)return fail(503,'Could not check classroom eligibility. Try again.')
-  if(age.data==='confirm')return fail(403,'Confirm you are 18 or older on the classroom join page.')
-  if(age.data==='blocked')return fail(403,'This classroom pilot is for eligible adults aged 18 and over.')
-  if(age.data!=='eligible')return fail(503,'Could not check classroom eligibility. Try again.')
+  // Invitation authority is room-scoped; do not require adult attestation for ordinary learning.
   const result=await db.rpc('vibe_live_command',{p_action:'wait_status',p_class_id:null,p_session_id:body.room,p_version:null,p_payload:{host:false}})
   if(result.error){const outcome=classroomAdmissionError(result.error);return fail(outcome.status,outcome.message)}
   if(!result.data||typeof result.data!=='object')return fail(503,'Could not verify this invitation. Try again.')
