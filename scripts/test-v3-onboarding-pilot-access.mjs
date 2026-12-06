@@ -79,8 +79,8 @@ try{
 // No simulated production account, no network or database writes.
 const room=id(700),dest=classroomJoinHref(room),pilot='/v3-onboarding?next='+encodeURIComponent(dest)+'&pilot=1'
 const sentinel=url=>{throw Object.assign(new Error('redirect'),{url})}
-let enabled=false,state='confirm',user={id:id(1)},account={id:id(1)},calls=[],rpcError=false,forceConfirm=null
-const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,payload)=>{calls.push([name,payload]);if(name==='vs_ensure_my_person_identity')return {data:{identity_id:id(101)}};if(name==='vibe_live_learning_age')return {data:payload.p_confirm?(forceConfirm??'eligible'):state,error:rpcError?{message:'error'}:null};if(name==='vibe_live_command')return {data:{phase:'waiting'}};throw Error(name)}}
+let enabled=false,state='confirm',user={id:id(1)},account={id:id(1)},calls=[],rpcError=false,forceConfirm=null,admissionError=null
+const client={auth:{getUser:async()=>({data:{user},error:null})},rpc:async(name,payload)=>{calls.push([name,payload]);if(name==='vs_ensure_my_person_identity')return {data:{identity_id:id(101)}};if(name==='vibe_live_learning_age')return {data:payload.p_confirm?(forceConfirm??'eligible'):state,error:rpcError?{message:'error'}:null};if(name==='vibe_live_command'){assert.equal(payload.p_action,'wait_status');assert.equal(payload.p_session_id,room);return admissionError?{data:null,error:admissionError}:{data:{phase:'waiting'}}};throw Error(name)}}
 const element=(type,props)=>({type,props:props||{}})
 const modules={'react/jsx-runtime':{jsx:element,jsxs:element,Fragment:'fragment'},'next/navigation':{redirect:sentinel},'next/link':{default:'Link'},'@/lib/identity/server':{identityClient:async()=>client},'@/lib/onlineteacherv3/onboarding':{v3OnboardingEnabled:()=>enabled,onboardingDestination:x=>normalizeJoinDestination(x)||'/',onboardingPath:x=>'/v3-onboarding?next='+encodeURIComponent(x),readV3Onboarding:async()=>({enabled:true,blocked:false,complete:false,newAccount:true,initialComplete:false,missing:{birthDate:true}}),onboardingPolicies:()=>({})},'@/app/onlineteacherv3/account':{readV3Account:async()=>account},'@/lib/live/v3-join-route.mjs':{normalizeJoinDestination,classroomJoinHref,resolveRoomQuery},'@/lib/live/admission-error.mjs':{confirmClassroomAdultAge,classroomAdmissionError:()=>({message:'denied'})},'@/components/v3-onboarding/form-model':{requiresClassroomOnboarding:()=>enabled},'./OnboardingClient':{default:'OnboardingClient'},'@/app/onlineteacherv3/join/AgeConfirmationForm':{default:'AgeConfirmationForm'},'./JoinPanel':{default:'JoinPanel'},'@/components/live-classroom/LiveClassroom':{NativeInvitedClassroom:'NativeInvitedClassroom'}}
 function load(path){const {code}=transformSync(readFileSync(path,'utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}),m={exports:{}};new Function('require','module','exports',code)(name=>{assert.ok(name in modules,'Unexpected dependency '+name);return {...modules[name],__esModule:true}},m,m.exports);return m.exports.default}
@@ -89,7 +89,15 @@ const run=()=>accountPage({searchParams:Promise.resolve({pilot:'1',next:dest})})
 const redirected=(p,url)=>assert.rejects(p,e=>e.url===url)
 const find=(node,type)=>{if(!node||typeof node!=='object')return null;if(node.type===type)return node;for(const child of [node.props?.children].flat(Infinity)){const x=find(child,type);if(x)return x}return null}
 process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED='true'
-await redirected(joinPage({searchParams:Promise.resolve({room})}),pilot)
+calls=[]
+assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'NativeInvitedClassroom')
+assert.ok(calls.some(([name])=>name==='vibe_live_command'))
+assert.ok(calls.every(([name])=>name!=='vibe_live_learning_age'),'Ordinary invited entry must not call adult attestation')
+for(const denied of [{message:'live_not_authorized',code:'42501'},{message:'live_session_closed'},{message:'network error'}]){
+ admissionError=denied
+ assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel')
+}
+admissionError=null
 const ui=await run(),form=find(ui,'AgeConfirmationForm');assert.ok(form)
 assert.ok(calls.every(([n,p])=>n!=='vibe_live_learning_age'||p.p_confirm===false),'Rendering must not attest')
 let data=new FormData();assert.match(await form.props.confirmAge(data),/Confirm/)
@@ -98,10 +106,11 @@ user={id:id(1)};forceConfirm='blocked';assert.match(await form.props.confirmAge(
 forceConfirm=null;await redirected(form.props.confirmAge(data),dest)
 state='eligible';await redirected(run(),dest)
 const native=await joinPage({searchParams:Promise.resolve({room})});assert.equal(native.type,'NativeInvitedClassroom');assert.equal(native.props.expectedId,user.id)
-state='blocked';assert.equal(find(await run(),'AgeConfirmationForm'),null);assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel')
+state='blocked';assert.equal(find(await run(),'AgeConfirmationForm'),null)
+admissionError={message:'live_not_authorized',code:'42501'};assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel');admissionError=null
 state='unexpected';assert.equal(find(await run(),'AgeConfirmationForm'),null)
 state='confirm';rpcError=true;assert.equal(find(await run(),'AgeConfirmationForm'),null);rpcError=false
-account=null;assert.equal(find(await run(),'AgeConfirmationForm'),null);account={id:id(1)}
-user=null;await redirected(run(),dest);user={id:id(1)}
+account=null;assert.equal(find(await run(),'AgeConfirmationForm'),null);assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel');account={id:id(2)};assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel');account={id:id(1)}
+user=null;await redirected(run(),dest);calls=[];assert.equal((await joinPage({searchParams:Promise.resolve({room})})).type,'JoinPanel');assert.equal(calls.length,0);user={id:id(1)}
 enabled=true;assert.equal(find(await run(),'AgeConfirmationForm'),null);await redirected(joinPage({searchParams:Promise.resolve({room})}),'/v3-onboarding?next='+encodeURIComponent(dest))
 console.log('PASS: actual account/join server-route decisions, invitation continuation, wrong account, failed confirmation, no silent attestation, formal onboarding preservation')
