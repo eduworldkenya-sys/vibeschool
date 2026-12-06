@@ -25,9 +25,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "scripts/test-v3-native-workspace-isolation.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -350,7 +348,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T06:37:35.072Z",
-  "updatedAt": "2026-12-05T06:37:35.179Z",
+  "updatedAt": "2026-12-06T14:42:26.374Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205063735-7ac058.ndjson",
   "activation": {
     "runtime": false,
@@ -359,5 +357,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "132db06f9c7752e163682c62ea39b94b4be66948bb3b380a468f5034090c7632"
+  "lastJournalHash": "b63bc06995565ffd861633233f6deab6fb4d33847eacc85ef6be8c1dc96ae89d"
 }

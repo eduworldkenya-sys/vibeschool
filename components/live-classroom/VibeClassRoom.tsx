@@ -5,6 +5,7 @@ import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
+import nativeStyles from './NativeV3Workspace.module.css'
 import pro from './VibeStudioPro.module.css'
 import ClassroomIconButton from './ClassroomIconButton'
 import {attachCanvasOverlay} from './CanvasOverlayController'
@@ -16,12 +17,30 @@ type Props={modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;a
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
-type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string}
-export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio,nativeRoomId}:WorkspaceProps){
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;onBrowse?:()=>void}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,onBrowse}:WorkspaceProps){
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
   const time=String(Math.floor(elapsed/60)).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
+  // Native V3 gets the approved product/learner chrome, not the older
+  // VibeStudio frame. The registered engine still supplies every control,
+  // public presentation, private notes, chat, and the single LiveVoice mount.
+  if(nativeRoomId&&nativeAccountId&&participant)return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
+    className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
+    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role="viber" data-online-viber="true" onKeyDown={onKeyDown}>
+    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeClass</span>
+      <div className="p-title"><div><span className="p-kicker">Viber view</span><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
+      <span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>
+      <span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>
+      {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{headerActions}
+    </header>
+    <section className="p-learner" aria-label="Viber classroom">
+      {toolbar}
+      <div className="p-learner-layout"><section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
+      <div className="p-learner-bar"><div className={nativeStyles.audio}>{audio}</div>{controls}</div>
+    </section>
+  </main>
   return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-v3-classroom-workspace={nativeRoomId?"true":undefined} data-v3-room-id={nativeRoomId} data-v3-session-role={nativeRoomId&&participant?"viber":undefined} data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
     <header className={styles.header}><span className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</span><span className={styles.brandDivider}/><span className={pro.liveSessionTitle} title={sessionTitle}>{sessionTitle}</span><span className={pro.liveMode}>VibeClass</span><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>{headerActions}</header>
     {toolbar}

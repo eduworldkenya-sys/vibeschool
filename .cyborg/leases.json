@@ -1288,8 +1288,6 @@
     "missionId": "CYBORG-20261203171619-3d93c8",
     "runId": "461ce558-f83d-44a3-9867-4dfd88980b1c",
     "paths": [
-      ".github/workflows/v3-creator-tools.yml",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-v3-classroom-continuity.mjs",
       "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
     ],
@@ -1355,6 +1353,34 @@
           "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
         ],
         "previousRevision": "660018f5604faca3eba586386576f5a008e7ca1738f6e1046f0e8ecbf6f4f649"
+      },
+      {
+        "at": "2026-12-06T14:18:38.805Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "paths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "previousRevision": "991a4932141334c3a71e9aec49177114af48fa9321fed8bb02e34353130b5667"
+      },
+      {
+        "at": "2026-12-06T14:42:26.461Z",
+        "previousPaths": [
+          ".github/workflows/v3-creator-tools.yml",
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "paths": [
+          "scripts/test-v3-classroom-continuity.mjs",
+          "supabase/migrations/20261203172500_v3_classroom_continuity.sql"
+        ],
+        "previousRevision": "a758720c935ccb58a15827bde3598d08254f171a631bd4185287d0be9ca90df1"
       }
     ]
   },
@@ -2291,10 +2317,7 @@
     "missionId": "CYBORG-20261204102452-376b8c",
     "runId": "f5143feb-cfb8-41d6-8b24-65f695e9776e",
     "paths": [
-      "components/live-classroom/LiveClassroom.module.css",
-      "components/live-classroom/LiveClassroom.tsx",
-      "components/live-classroom/VibeClassRoom.tsx",
-      "scripts/test-live-classroom-browser.mjs"
+      "components/live-classroom/LiveClassroom.module.css"
     ],
     "acquiredAt": "2026-12-04T10:24:52.305Z",
     "releasedAt": null,
@@ -2315,6 +2338,19 @@
           "scripts/test-live-classroom-browser.mjs"
         ],
         "previousRevision": "f4aec1e2f2ae97843d40b3976c78250842d4bdd59fb38febefb4b7b1e3dd54f7"
+      },
+      {
+        "at": "2026-12-06T14:42:26.221Z",
+        "previousPaths": [
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveClassroom.tsx",
+          "components/live-classroom/VibeClassRoom.tsx",
+          "scripts/test-live-classroom-browser.mjs"
+        ],
+        "paths": [
+          "components/live-classroom/LiveClassroom.module.css"
+        ],
+        "previousRevision": "0752ab48968ad8b6bdfa2132ee395a5a03e3406c1c51be7d0b7412ff2cebbe23"
       }
     ]
   },
@@ -2441,7 +2477,8 @@
       "scripts/test-v3-native-workspace-isolation.mjs"
     ],
     "acquiredAt": "2026-12-05T06:37:35.176Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-06T14:42:26.371Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261205065105-8c2232",
@@ -2478,17 +2515,30 @@
       "lib/live/mesh-turn.test.mjs"
     ],
     "acquiredAt": "2026-12-05T07:14:00.260Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-06T14:47:27.132Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261205071400-310755",
     "runId": "32c5f1d6-ab83-4106-a3ea-eddc32f31720",
     "paths": [
-      "app/onlineteacherv3/join/JoinPanel.tsx",
       "lib/onlineteacherv3/workspace-shell-binding.js"
     ],
     "acquiredAt": "2026-12-05T07:14:00.518Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-06T14:42:26.300Z",
+        "previousPaths": [
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "lib/onlineteacherv3/workspace-shell-binding.js"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/workspace-shell-binding.js"
+        ],
+        "previousRevision": "1ad402779918ebecba6ea1006434a51f9fac8cc4bdee96b99e9d2c34d6820f13"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261205071400-1133d2",
@@ -2538,6 +2588,63 @@
       "supabase/migrations/20261206050438_v3_universal_classroom_access.sql"
     ],
     "acquiredAt": "2026-12-05T18:12:25.204Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261206141838-cfdefe",
+    "runId": "fe025152-cc00-411c-a61c-649f31daea89",
+    "paths": [
+      "app/onlineteacherv3/studio/page.tsx"
+    ],
+    "acquiredAt": "2026-12-06T14:18:38.889Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-06T14:45:30.927Z",
+        "previousPaths": [
+          "app/onlineteacherv3/studio/page.tsx",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "scripts/test-v3-host-continuity-shell.mjs"
+        ],
+        "paths": [
+          "app/onlineteacherv3/studio/page.tsx"
+        ],
+        "previousRevision": "426049dde073ff48bac33f1a5eb6bf23037df45fd19ad1dd787ba0122c8a80be"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261206144226-f80e0d",
+    "runId": "d5357db4-3760-4520-a7be-ea999b262b61",
+    "paths": [
+      ".github/workflows/v3-creator-tools.yml",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/NativeV3Workspace.module.css",
+      "components/live-classroom/VibeClassRoom.tsx",
+      "scripts/test-live-classroom-browser.mjs",
+      "scripts/test-v3-native-workspace-isolation.mjs"
+    ],
+    "acquiredAt": "2026-12-06T14:42:26.542Z",
+    "releasedAt": "2026-12-06T14:42:45.266Z",
+    "releaseReason": "explicit-release"
+  },
+  {
+    "missionId": "CYBORG-20261206144245-14d47d",
+    "runId": "a73f54e9-2db8-4a68-927c-560717067070",
+    "paths": [
+      ".github/workflows/v3-creator-tools.yml",
+      "app/onlineteacherv3/join/JoinPanel.tsx",
+      "components/live-classroom/LiveClassroom.tsx",
+      "components/live-classroom/NativeV3Workspace.module.css",
+      "components/live-classroom/VibeClassRoom.tsx",
+      "lib/live/mesh-turn.test.mjs",
+      "lib/onlineteacherv3/continuity-shell-binding.js",
+      "scripts/test-live-classroom-browser.mjs",
+      "scripts/test-v3-host-continuity-shell.mjs",
+      "scripts/test-v3-native-workspace-isolation.mjs"
+    ],
+    "acquiredAt": "2026-12-06T14:42:45.622Z",
     "releasedAt": null
   }
 ]
