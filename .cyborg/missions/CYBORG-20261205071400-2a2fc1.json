@@ -25,9 +25,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "lib/live/mesh-turn.test.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -357,7 +355,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T07:14:00.164Z",
-  "updatedAt": "2026-12-05T07:14:00.264Z",
+  "updatedAt": "2026-12-06T14:47:27.135Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205071400-2a2fc1.ndjson",
   "activation": {
     "runtime": false,
@@ -366,5 +364,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "1d46cca3e71f52b5ef51b47502b3a90b8b69e0c9cba5aa76e65b3eaf943aec55"
+  "lastJournalHash": "f9f8becd6b896a433dc2fdd02167f904daf30699e88827ae73e47fb77b666af5"
 }

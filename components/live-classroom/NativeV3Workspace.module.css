@@ -1,0 +1,59 @@
+/* Approved VibeSchool-Pro-Universal.html product/learner chrome. Keep the
+   shared React classroom content/controls; this is presentation only.
+   The native #product root wins over inherited legacy immersive chrome. */
+.native:global(#product) {
+  position:fixed; inset:0; z-index:10000; width:100%; height:100dvh;
+  max-height:100dvh; display:grid; grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr); gap:0; padding:0;
+  background:#edf3fc; color:#101c3c; overflow:hidden;
+  font-family:Inter,Segoe UI,system-ui,sans-serif;
+  --vco-blue:#0755ef; --vco-ink:#101c3c; --vco-line:#d8e2f1;
+  --vco-muted:#64748b; --vco-focus:#0755ef;
+}
+.native :global(.p-header) {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap; min-width:0;
+  background:#fff; border-bottom:1px solid #d8e2f1;
+  padding:max(6px,env(safe-area-inset-top)) 14px 6px;
+}
+.native :global(.brand) {display:flex;gap:7px;align-items:center;font-size:19px;font-weight:800;color:#101c3c;white-space:nowrap}
+.native :global(.logo) {display:inline-block;width:23px;height:26px;border-radius:7px;background:linear-gradient(135deg,#0755ef,#48a4ff);flex:none}
+.native :global(.p-title) {display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex:1;min-width:90px;overflow:hidden}
+.native :global(.p-title)>div {min-width:0}
+.native :global(.p-title h2) {margin:0;font-size:17px;letter-spacing:-.025em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.native :global(.p-kicker) {color:#0755ef;font-size:11px;font-weight:700}
+.native :global(.p-learner) {
+  height:100%;min-height:0;min-width:0;display:grid;
+  grid-template-rows:minmax(0,1fr) auto;gap:9px;overflow:hidden;padding:8px;
+  padding-bottom:max(8px,env(safe-area-inset-bottom))
+}
+.native :global(.p-learner-layout) {display:grid;grid-template-columns:minmax(0,1fr);gap:9px;min-height:0;min-width:0}
+.native :global(.p-learner-stage) {
+  background:#dce7f6;position:relative;min-height:0;min-width:0;overflow:hidden;
+  display:flex;flex-direction:column;align-items:stretch;
+  border:1px solid #d4e0f0;border-radius:13px;padding:0;
+}
+.native :global(.p-learner-stage)>* {min-width:0}
+.native :global(.p-learner-bar) {
+  display:flex;flex-direction:column;justify-content:center;gap:6px;
+  background:#fff;border:1px solid #d8e2f1;padding:5px;border-radius:12px;min-width:0;
+}
+.native button {font:inherit;font-size:12px;min-height:36px}
+.native .live {font-weight:800;font-size:11px;color:#b52134;background:#feecee;border-radius:20px;padding:5px 8px;white-space:nowrap}
+.native .live[data-paused=true] {background:#fff5dd;color:#946416}
+.connection {display:flex;align-items:center;gap:4px;color:#64748b;font-size:11px;white-space:nowrap}
+.audio {min-width:0;display:flex;justify-content:center}
+.browse {white-space:nowrap}
+@media(max-width:700px){
+  .native :global(.p-header){padding-inline:6px;gap:6px}
+  .native :global(.brand){font-size:15px;gap:4px}
+  .native :global(.logo){width:20px;height:22px}
+  .native :global(.p-learner){padding:4px;gap:4px}
+  .native :global(.p-title h2){font-size:15px}
+  .connection span{display:none}
+  .native button{min-height:36px}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .native :global(.p-header){padding-block:3px}
+  .native :global(.p-learner){padding:3px;gap:3px}
+  .native :global(.p-learner-bar){padding:2px;gap:2px}
+}

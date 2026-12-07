@@ -199,7 +199,7 @@ function LessonNavigation({items,reviewId,onReview,ended=false}:{items:Prompt[];
     <button type="button" disabled={reviewId===null} onClick={()=>onReview(null)}>{ended?'Latest':'Return to Live'}</button>
   </nav>
 }
-function SharedPrompt({prompt,roomId,learner=false,compact=false,onQuote}:{prompt:Prompt|null|undefined;roomId?:string;learner?:boolean;compact?:boolean;onQuote?:(quote:string)=>void}){
+export function SharedPrompt({prompt,roomId,learner=false,compact=false,onQuote}:{prompt:Prompt|null|undefined;roomId?:string;learner?:boolean;compact?:boolean;onQuote?:(quote:string)=>void}){
  const sharedFile=prompt?.kind==='teach'?decodeLiveFileRef(prompt.body):null
  if(sharedFile)return roomId?<LiveFilePresentation roomId={roomId} fileId={sharedFile}/>:<p>Shared PDF or photo</p>
  const slide=prompt?.kind==='teach'?decodeSlide(prompt.body):null
@@ -1925,7 +1925,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </div>
 </>
     const stage=launchOnly&&!teacher?<VibeClassWorkspace stageRef={immersiveRef} sessionTitle={room.title} status={room.status==='paused'?'paused':'active'} online={online} error={error} onKeyDown={onStageKeyDown}
-      participant nativeRoomId={nativeRegistration?.roomId} className={styles.immersive+' '+styles.onlineViberTheme}
+      participant nativeRoomId={nativeRegistration?.roomId} nativeAccountId={nativeRegistration?.expectedId}
+      onBrowse={nativeRegistration?()=>{if(mutating.current)return;try{if(window.top&&window.top.location.origin===location.origin){window.top.location.assign(back);return}}catch{/* fall back to the same-origin route in this frame */}window.location.assign(back)}:undefined}
+      className={styles.immersive+' '+styles.onlineViberTheme}
       headerActions={<div className={styles.headerActions}><button type="button" disabled={busy} onClick={leave} aria-label="Leave classroom"><X size={19}/></button><button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={toggleFocus}>{focusMode?<Minimize size={20}/>:<Maximize size={20}/>}</button>{focusMode&&<button type="button" aria-label={focusDock?'Hide classroom controls':'Show classroom controls'} aria-pressed={focusDock} onClick={()=>setFocusDock(v=>!v)}><MoreHorizontal size={20}/></button>}</div>}
       content={stageBody} controls={stageFooter}
       audio={<LiveVoice key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={classId} teacher={teacher} status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/>}
