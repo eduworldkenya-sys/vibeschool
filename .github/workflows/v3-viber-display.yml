@@ -1,0 +1,49 @@
+name: V3 Viber Display
+on:
+  pull_request:
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'components/live-classroom/**'
+      - 'app/globals.css'
+      - 'scripts/test-v3-viber-display-browser.mjs'
+      - '.github/workflows/v3-viber-display.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/onlineteacherv3/**'
+      - 'lib/onlineteacherv3/**'
+      - 'components/live-classroom/**'
+      - 'app/globals.css'
+      - 'scripts/test-v3-viber-display-browser.mjs'
+      - '.github/workflows/v3-viber-display.yml'
+permissions:
+  contents: read
+jobs:
+  display:
+    name: Display geometry (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --prefix /tmp/v3-display --ignore-scripts --no-audit --no-fund esbuild@0.25.12 playwright@1.56.1
+      - run: /tmp/v3-display/node_modules/.bin/playwright install --with-deps ${{ matrix.browser }}
+      - name: Verify actual V3 shell, admission and classroom chrome
+        env:
+          V3_DISPLAY_ENGINE: ${{ matrix.browser }}
+          V3_DISPLAY_SCREENSHOTS: /tmp/v3-display/screenshots
+        run: node --experimental-strip-types scripts/test-v3-viber-display-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v3-viber-display-${{ matrix.browser }}
+          path: /tmp/v3-display/screenshots
+          if-no-files-found: ignore

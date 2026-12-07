@@ -26,9 +26,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "lib/onlineteacherv3/workspace-shell-binding.js"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -358,7 +356,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T07:14:00.408Z",
-  "updatedAt": "2026-12-06T14:42:26.303Z",
+  "updatedAt": "2026-12-07T08:29:38.226Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205071400-310755.ndjson",
   "activation": {
     "runtime": false,
@@ -367,5 +365,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "1134cef63c690bc611f8004e5cccfa987d099a6724b59d7f195b129891d20b73"
+  "lastJournalHash": "436c74b11c2e3bc50a58f9e24645c5b7de758a041f564cd4c9fe8a640a2b5d2f"
 }

@@ -32,11 +32,7 @@
     "excluded": [],
     "activeMutationPaths": [
       "app/onlineteacherv3/studio/page.tsx",
-      "components/live-classroom/LiveClassroom.tsx",
-      "components/onlineteacherv3/HostProgram.tsx",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
-      "lib/onlineteacherv3/host-program.ts",
-      "scripts/test-v3-host-continuity-shell.mjs"
+      "lib/onlineteacherv3/host-program.ts"
     ]
   },
   "requirements": [
@@ -384,7 +380,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T06:57:11.920Z",
-  "updatedAt": "2026-12-07T06:57:12.331Z",
+  "updatedAt": "2026-12-07T08:29:38.367Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207065711-117412.ndjson",
   "activation": {
     "runtime": false,
@@ -393,5 +389,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "4771979aae65d8ae604316ef25febb361c1c8809eac220fc4d87a70c1e2fa594"
+  "lastJournalHash": "2a2a48c199b09d3b8c9e533ee6ab3525f9cce21aa99a6d99c94a14fb5937030f"
 }
