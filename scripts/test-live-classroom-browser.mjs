@@ -505,9 +505,19 @@ try{
    assert.ok(nativeActions.filter(x=>x.observePresence===true).every(x=>x.action==='get'&&x.presenceDeviceId===recovered[0].presenceDeviceId))
    assert.equal(directObservations.length,0,'Recovery retains one native presence authority')
    assert.equal((await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)).participants.length,1)
+   // Explicit departure is a server mutation, unlike Browse.
+   await joined.getByRole('button',{name:'Leave classroom',exact:true}).click()
+   await v.waitForURL('**/onlineteacherv3')
+   assert.equal(nativeActions.filter(x=>x.action==='leave').length,1,'Explicit departure must issue exactly one leave')
+   assert.equal(await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-resume:'+account+':'+room),{account:fixture.outsider,room:hosted.id}),null,'Explicit departure must clear the registered resume marker')
+   assert.equal(await joined.count(),0,'Departure must unmount the classroom')
    const latest=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    await fixture.rpc(fixture.teacher,'end',hosted.id,latest.version,{host:true},null)
-   await v.locator('[data-v3-classroom-ended]').waitFor()
+   // A stale recovery link after termination must not mount a workspace.
+   await v.goto(origin+'/vibeclass/join?room='+hosted.id+'&resumeRoom='+hosted.id)
+   await v.getByRole('alert').waitFor()
+   assert.equal(await joined.count(),0,'Ended room cannot be restored')
+   assert.equal(nativeActions.filter(x=>x.action==='join').length,1,'Ended recovery must not register again')
    console.log('PASS: native invitation, automatic registered Viber workspace, real SQL presentation, raise hand, same-device reload and end (isolated fixture)')
  }finally{
    await entered.context.close()
