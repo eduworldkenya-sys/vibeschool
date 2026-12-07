@@ -2480,10 +2480,12 @@
     "missionId": "CYBORG-20261205063734-a670dc",
     "runId": "1277e55e-e15e-41fa-be7c-6dbf8096a227",
     "paths": [
+      ".github/workflows/v3-product-acceptance.yml",
       "app/api/onlineteacherv3/classroom/route.ts",
       "docs/engineering/v3-native-classroom-core.md",
       "lib/onlineteacherv3/classroom-commands.ts",
-      "scripts/test-v3-native-classroom-core.mjs"
+      "scripts/test-v3-native-classroom-core.mjs",
+      "supabase/migrations/20261207155000_v3_classroom_session_metrics.sql"
     ],
     "acquiredAt": "2026-12-05T06:37:34.944Z",
     "releasedAt": null
