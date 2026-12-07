@@ -14,7 +14,7 @@ import VibeClassLaunch from './VibeClassLaunch'
 import AdaptiveTeachingCue from './AdaptiveTeachingCue'
 import {useIntelligence} from '@/lib/vibe-intelligence/useIntelligence'
 import {learnedTool} from '@/lib/vibe-intelligence/closedLoop'
-import VibeClassRoom,{VibeClassWorkspace} from './VibeClassRoom'
+import VibeClassRoom,{VibeClassWorkspace,NativeSessionMetricsDisplay,type NativeSessionMetrics} from './VibeClassRoom'
 import {VibePresentationControls} from './VibePresentationControls'
 import {LiveCueSurface,type CueMode,type PresentationCue} from './LiveCueSurface'
 import {PrivateViberPreview} from './PrivateViberPreview'
@@ -76,9 +76,20 @@ type Participant = { studentId: string; name: string; needsHelp: boolean; answer
 type PresenterPosition = {roomId:string;promptId:string;currentPromptId:string;ratio:number}
 type WaitingRequest = {studentId:string;name:string;requestedAt:string}
 type LiveQuestion = {id:string;body:string;reply:string|null;name?:string}
-type Room = { bookingCreated?:boolean; teachingPhase?:TeachingPhase; mode: ClassroomMode; id: string; title: string; version: number; status: 'active' | 'paused' | 'ended'; teacher: boolean; prompt: Prompt | null; history?: HistoryPrompt[]; handAckAt?: string|null; ownNote?:string; questions?:LiveQuestion[]; participants?: Participant[]; ownAnswer?: string | null; needsHelp?: boolean; dmUnread?: number; chatUnread?:number; chatEnabled?:boolean; waitingCount?:number; presentedPromptId?:string|null; presentedScrollRatio?:number; presentedSeq?:number; presentationCue?:PresentationCue|null; presentationBlank?:boolean }
+type Room = { sessionMetrics?:NativeSessionMetrics|null; bookingCreated?:boolean; teachingPhase?:TeachingPhase; mode: ClassroomMode; id: string; title: string; version: number; status: 'active' | 'paused' | 'ended'; teacher: boolean; prompt: Prompt | null; history?: HistoryPrompt[]; handAckAt?: string|null; ownNote?:string; questions?:LiveQuestion[]; participants?: Participant[]; ownAnswer?: string | null; needsHelp?: boolean; dmUnread?: number; chatUnread?:number; chatEnabled?:boolean; waitingCount?:number; presentedPromptId?:string|null; presentedScrollRatio?:number; presentedSeq?:number; presentationCue?:PresentationCue|null; presentationBlank?:boolean }
 // Only a server-registered Viber reaches this existing renderer. The canonical
 // public snapshot is already validated by the native entry component.
+function readNativeMetrics(value:unknown,status:Room['status']):NativeSessionMetrics|null {
+  if(!value||typeof value!=='object'||Array.isArray(value))return null
+  const m=value as Record<string,unknown>
+  const date=(v:unknown):v is string|null=>v===null||typeof v==='string'&&Number.isFinite(Date.parse(v))
+  const integer=(v:unknown):v is number=>typeof v==='number'&&Number.isSafeInteger(v)&&v>=0
+  if(!date(m.teachingStartedAt)||!date(m.endedAt)||typeof m.sampledAt!=='string'||!Number.isFinite(Date.parse(m.sampledAt))||
+     !(m.elapsedSeconds===null||integer(m.elapsedSeconds))||!integer(m.registeredParticipantCount)||
+     m.teachingStartedAt===null&&m.elapsedSeconds!==null||
+     status==='ended'&&(m.registeredParticipantCount!==0||m.endedAt===null&&m.elapsedSeconds!==null))return null
+  return {teachingStartedAt:m.teachingStartedAt,endedAt:m.endedAt,sampledAt:m.sampledAt,elapsedSeconds:m.elapsedSeconds,registeredParticipantCount:m.registeredParticipantCount}
+}
 function nativeRoom(snapshot:Record<string,unknown>,registration:NativeRegistration):Room {
   const checked=selectNativeWorkspaceSnapshot(null,snapshot,registration.roomId,'viber')
   const promptOf=(value:unknown):Prompt=>{
@@ -106,7 +117,7 @@ function nativeRoom(snapshot:Record<string,unknown>,registration:NativeRegistrat
     if(typeof promptId!=='string'||(mode!=='pointer'&&mode!=='spotlight')||typeof x!=='number'||typeof y!=='number'||typeof remainingMs!=='number')throw Error('INVALID_WORKSPACE_SNAPSHOT')
     presentationCue={promptId,mode,x,y,remainingMs}
   }
-  return {id:registration.roomId,teacher:false,mode:'open',title,version,status,prompt:checked.prompt===null?null:promptOf(checked.prompt),history,
+  return {id:registration.roomId,teacher:false,mode:'open',title,version,status,sessionMetrics:readNativeMetrics(checked.sessionMetrics,status),prompt:checked.prompt===null?null:promptOf(checked.prompt),history,
     presentedPromptId,presentedSeq,presentedScrollRatio,presentationBlank,presentationCue,needsHelp:checked.needsHelp===true,
     handAckAt:typeof checked.handAckAt==='string'?checked.handAckAt:null}
 }
@@ -586,6 +597,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(old.prompt&&!next.prompt)throw new Error('Incomplete lesson sync. Retrying.')
       if(old.history && (!next.history || old.history.some(p=>!next.history!.some(q=>q.id===p.id)))) throw new Error('Incomplete lesson history. Retrying.')
     }
+    if(nativeRegistration){const metrics=readNativeMetrics(next.sessionMetrics,next.status);const previous=old?.id===next.id?old.sessionMetrics:null;next={...next,sessionMetrics:next.status!=='ended'&&next.sessionMetrics===undefined?previous:metrics}}
     active.current=next
     setRoom(next)
     setLastSync(Date.now())
@@ -1927,7 +1939,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </div>
 </>
     const stage=launchOnly&&!teacher?<VibeClassWorkspace stageRef={immersiveRef} sessionTitle={room.title} status={room.status==='paused'?'paused':'active'} online={online} error={error} onKeyDown={onStageKeyDown}
-      participant nativeRoomId={nativeRegistration?.roomId} nativeAccountId={nativeRegistration?.expectedId}
+      participant nativeRoomId={nativeRegistration?.roomId} nativeAccountId={nativeRegistration?.expectedId} sessionMetrics={room.sessionMetrics}
       onBrowse={nativeRegistration?()=>{if(mutating.current)return;try{if(window.top&&window.top.location.origin===location.origin){window.top.location.assign(back);return}}catch{/* fall back to the same-origin route in this frame */}window.location.assign(back)}:undefined}
       className={styles.immersive+' '+styles.onlineViberTheme}
       headerActions={<div className={styles.headerActions}><button type="button" disabled={busy} onClick={leave} aria-label="Leave classroom"><X size={19}/>{nativeRegistration&&<span>Leave Class</span>}</button><button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={toggleFocus}>{focusMode?<Minimize size={20}/>:<Maximize size={20}/>}</button>{focusMode&&<button type="button" aria-label={focusDock?'Hide classroom controls':'Show classroom controls'} aria-pressed={focusDock} onClick={()=>setFocusDock(v=>!v)}><MoreHorizontal size={20}/></button>}</div>}
@@ -2078,7 +2090,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     {teacher&&room?.status==='ended'&&room.mode==='school'&&
       <LiveLessonReview roomId={room.id} roomStatus={room.status}
         preparedPlanId={linkedPlan?.id??null} selectedPlanId={selectedPlanId} classId={classId??''} savedPlans={savedPlans} onSelectPlan={setSelectedPlanId}/>}
-    {room?.status==='ended'&&<section className={styles.panel} data-v3-classroom-ended={nativeRegistration?'true':undefined}><h2>{room.title}</h2><p>This session has ended.</p>{teacher&&room.mode!=='open'&&<LiveIndependentStudy key={room.id} classId={room.mode==='school'?classId:null} teacher mode={room.mode} roomId={room.id}/>} {!teacher&&history.length>0&&<button type="button" onClick={()=>setSelfPaced(v=>!v)}>{selfPaced?'Close self-paced review':'Study independently'}</button>}{!teacher&&selfPaced?<LiveSelfPacedReview key={room.id} items={history} renderPage={item=><SharedPrompt prompt={item} roomId={room.id} learner explore/>} onClose={()=>setSelfPaced(false)}/>:<><LessonNavigation items={history} reviewId={reviewId} onReview={setReviewId} ended/>
+    {room?.status==='ended'&&<section className={styles.panel} data-v3-classroom-ended={nativeRegistration?'true':undefined}><h2>{room.title}</h2><p>This session has ended.</p>{nativeRegistration&&<NativeSessionMetricsDisplay metrics={room.sessionMetrics} ended/>}{teacher&&room.mode!=='open'&&<LiveIndependentStudy key={room.id} classId={room.mode==='school'?classId:null} teacher mode={room.mode} roomId={room.id}/>} {!teacher&&history.length>0&&<button type="button" onClick={()=>setSelfPaced(v=>!v)}>{selfPaced?'Close self-paced review':'Study independently'}</button>}{!teacher&&selfPaced?<LiveSelfPacedReview key={room.id} items={history} renderPage={item=><SharedPrompt prompt={item} roomId={room.id} learner explore/>} onClose={()=>setSelfPaced(false)}/>:<><LessonNavigation items={history} reviewId={reviewId} onReview={setReviewId} ended/>
        <section aria-label="Lesson summary" className={styles.savedMaterials}><h3>Lesson summary</h3><div className={styles.metrics}><span>{lessonMaterials.length} teaching pages</span><span>{lessonActivities.length} activities</span>{teacher&&<span>{participants.length} joined</span>}</div>{lessonActivities.length>0&&<><strong>Review and practise</strong><ul className={styles.savedMaterialList}>{lessonActivities.map((item,i)=><li key={item.id}><button type="button" aria-pressed={viewedPrompt?.id===item.id} onClick={()=>setReviewId(item.id)}>{i+1}. {item.body.slice(0,100)}</button></li>)}</ul><small>Review the questions and any revealed solutions.</small></>}</section><section aria-label="Saved teaching materials" className={styles.savedMaterials}><strong>Lesson materials</strong><p>Review the pages, diagrams and board work your teacher presented. Access still follows your current class or tuition permission.</p>
        <div className={styles.savedMaterialList}>{history.filter(item=>item.kind==='teach'||item.kind==='board').map(item=><button type="button" key={item.id} aria-pressed={viewedPrompt?.id===item.id} onClick={()=>setReviewId(item.id)}>{item.kind==='board'?'Shared whiteboard':decodeLiveFileRef(item.body)?'Shared PDF or photo':decodeSlide(item.body)?.title??item.body.split('\n')[0]?.slice(0,85)??'Lesson page'}</button>)}</div>
        {!history.some(item=>item.kind==='teach'||item.kind==='board')&&<p>No teaching materials were presented in this class.</p>}</section>

@@ -114,3 +114,14 @@
  .native[data-vibeclass-workspace="shared"] :global(.p-learner-bar) footer nav button{flex:1 0 auto;min-height:36px;min-width:44px;white-space:nowrap}
  .native :global(.p-learner-stage)>*{flex:0 0 auto}
 }
+
+/* Server-sampled metrics: never infer attendance from the private roster. */
+.metrics{display:flex;align-items:center;gap:6px;flex:0 0 auto;min-width:0;font-size:11px;font-variant-numeric:tabular-nums;color:#334155}
+.metrics>span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+@media(max-width:700px) and (orientation:portrait){
+ .native .metrics{grid-column:1/-1;grid-row:3;justify-content:flex-start;font-size:10px;line-height:1.2}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .native .metrics{gap:4px;font-size:10px}
+ .native .metrics>span{gap:2px}
+}
