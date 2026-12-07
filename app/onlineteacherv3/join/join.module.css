@@ -18,3 +18,10 @@
 .rooms{display:grid;gap:10px;margin-top:8px}.room{display:flex;align-items:center;justify-content:space-between;gap:14px;border:1px solid #d8e2f1;border-radius:12px;padding:14px;min-width:0}
 .room>div{min-width:0}.room p,.room time,.hint{color:#536580;font-size:13px}.liveLabel{font-size:11px;color:#b42318;font-weight:700}.room .primary{flex-shrink:0;border-radius:8px}.empty{padding:20px;background:#f5f8fc;border-radius:10px;color:#536580}
 @media(max-width:480px){.card{width:calc(100% - 20px);padding:16px;margin:10px auto}.room{align-items:stretch;flex-direction:column}.room .primary{width:100%}.toolbar h1{font-size:22px}}
+
+/* Native admission uses a light, readable V3 surface inside either app theme. */
+.card[aria-labelledby="native-admission-title"]{color:#101c3c;color-scheme:light;width:min(calc(100% - 24px),480px);margin:12px auto;padding:16px;gap:12px;line-height:1.5;font-family:Inter,Segoe UI,system-ui,sans-serif}
+.card[aria-labelledby="native-admission-title"] h1{color:inherit;font-size:20px;line-height:1.3}
+.card[aria-labelledby="native-admission-title"] p{color:inherit;overflow-wrap:anywhere}
+.card[aria-labelledby="native-admission-title"] button{min-height:44px;border-radius:8px}
+:global(body):has(.card[aria-labelledby="native-admission-title"]){margin:0;background:#edf3fc;color:#101c3c}

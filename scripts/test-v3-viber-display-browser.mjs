@@ -1,0 +1,147 @@
+import assert from 'node:assert/strict'
+import {readFileSync,mkdirSync} from 'node:fs'
+import {createServer} from 'node:http'
+import {createRequire} from 'node:module'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+
+const require=createRequire(import.meta.url)
+const modules=process.env.V3_DISPLAY_MODULES||'/tmp/v3-display/node_modules'
+const {build}=require(modules+'/esbuild')
+const engines=require(modules+'/playwright')
+const engine=process.env.V3_DISPLAY_ENGINE||'chromium'
+assert.ok(['chromium','firefox','webkit'].includes(engine))
+const room='00000000-0000-4000-8000-000000000001'
+const account='00000000-0000-4000-8000-000000000002'
+const profile={id:account,name:'Display Fixture',email:'fixture@example.test',handle:'@displayfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
+const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+// Actual admission/discovery and native chrome; the teaching and voice slots
+// are representative fixtures. This gate measures geometry, not media or
+// authenticated production behavior.
+const bundle=await build({
+ stdin:{loader:'tsx',resolveDir:process.cwd(),contents:`
+ import React from 'react';
+ import {createRoot} from 'react-dom/client';
+ import JoinPanel,{NativeClassroomAdmission} from './app/onlineteacherv3/join/JoinPanel';
+ import {VibeClassWorkspace} from './components/live-classroom/VibeClassRoom';
+ import styles from './components/live-classroom/LiveClassroom.module.css';
+ import {Hand,MessageSquare,NotebookPen,MoreHorizontal} from 'lucide-react';
+ const room='${room}',account='${account}';
+ function Workspace(){return <VibeClassWorkspace stageRef={()=>{}} sessionTitle="Photosynthesis and plant growth" status="active" online error="" onKeyDown={()=>{}} participant nativeRoomId={room} nativeAccountId={account} onBrowse={()=>window.top.location.assign('/onlineteacherv3')} className={styles.immersive+' '+styles.onlineViberTheme}
+ headerActions={<div className={styles.headerActions}><button aria-label="Leave classroom">×</button><button aria-label="Full screen">□</button></div>}
+ content={<section className={styles.stage}><div className={styles.stageContent}><div style={{aspectRatio:'16/9',background:'#fff',width:'100%',maxWidth:800}}>Teaching slide</div></div></section>}
+ audio={<button>Enable audio</button>}
+ controls={<div className={styles.standardFooter}><footer className={styles.dock}><nav className={styles.learnerTools}><button aria-label="Raise hand"><Hand size={21}/><span>Hand</span></button><button><MessageSquare size={21}/><span>Ask</span></button><button><NotebookPen size={21}/><span>Notes</span></button><button><MessageSquare size={21}/><span>Chat</span></button><button><MoreHorizontal size={21}/><span>More</span></button></nav></footer></div>}/>};
+ createRoot(document.getElementById('root')).render(location.pathname.includes('classroom-panel')?<JoinPanel embedded signedIn/>:<NativeClassroomAdmission room={room} expectedId={account} renderWorkspace={()=> <Workspace/>}/>);
+ `},bundle:true,write:false,outdir:'out',entryNames:'panel',jsx:'automatic',platform:'browser',
+ define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"'},
+ plugins:[{name:'isolate-backend',setup(b){
+  b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
+  b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',resolveDir:process.cwd(),contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={};export const isSupabaseConfigured=false"}))
+ }}]
+})
+const js=bundle.outputFiles.find(x=>x.path.endsWith('.js')).text
+const css=bundle.outputFiles.find(x=>x.path.endsWith('.css')).text
+const global=readFileSync('app/globals.css','utf8')
+let theme='light',phase='not_requested',joins=0
+const identity={personId:account,username:'display_fixture'}
+const snapshot={roomId:room,role:'viber',mode:'open',phase:'registered',status:'active',version:2,presentedSeq:0,history:[],prompt:null,presentedPromptId:null,presentedScrollRatio:0,presentationBlank:false,presentationCue:null}
+const server=createServer(async(req,res)=>{
+ const u=new URL(req.url,'http://localhost')
+ if(req.method==='POST'&&u.pathname.startsWith('/api/')){
+  const parts=[];for await(const part of req)parts.push(part)
+  const v=JSON.parse(Buffer.concat(parts).toString())
+  res.setHeader('content-type','application/json')
+  if(u.pathname.endsWith('/studio'))return res.end(JSON.stringify({ok:true,data:v.action==='continuity'?{rooms:[{id:room,own:false,status:'active',waitingStatus:'admitted',title:'Photosynthesis'}]}:{}}))
+  if(u.pathname.endsWith('/classroom')){
+   assert.equal(v.expectedId,account);assert.equal(v.roomId,room)
+   if(v.action==='wait_request')phase='pending'
+   if(v.action==='join')joins++
+   const data=v.action==='join'||v.action==='get'?snapshot:{roomId:room,phase}
+   return res.end(JSON.stringify({ok:true,data,identity}))
+  }
+  return res.end(JSON.stringify({ok:true,items:[]}))
+ }
+ if(u.pathname==='/panel.js'){res.setHeader('content-type','application/javascript');return res.end(js)}
+ if(u.pathname.includes('/join')||u.pathname.includes('classroom-panel')){
+  res.setHeader('content-type','text/html')
+  return res.end('<!doctype html><html data-vs-theme="'+theme+'"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+global+'\n'+css+'</style></head><body><div id="root"></div><script src="/panel.js"></script></body></html>')
+ }
+ if(u.pathname.startsWith('/api/')){res.setHeader('content-type','application/json');return res.end(JSON.stringify({ok:true,items:[],rooms:[]}))}
+ res.setHeader('content-type','text/html');res.end(html)
+})
+await new Promise(r=>server.listen(0,'127.0.0.1',r))
+const origin='http://127.0.0.1:'+server.address().port
+const output=process.env.V3_DISPLAY_SCREENSHOTS
+if(output)mkdirSync(output,{recursive:true})
+function rgb(value){const m=value.match(/\d+(?:\.\d+)?/g);assert.ok(m&&m.length>=3,value);return m.slice(0,3).map(Number)}
+function luminance(color){return rgb(color).map(x=>{const y=x/255;return y<=0.04045?y/12.92:((y+0.055)/1.055)**2.4}).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0)}
+function contrast(fg,bg){const a=luminance(fg),b=luminance(bg);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)}
+async function rect(locator){const r=await locator.boundingBox();assert.ok(r,'Missing visible geometry');return r}
+function fits(r,v,what){assert.ok(r.x>=-1&&r.y>=-1&&r.width>0&&r.height>0&&r.x+r.width<=v.width+1&&r.y+r.height<=v.height+1,what+' clipped '+JSON.stringify(r)+' at '+JSON.stringify(v))}
+let browser
+try{
+ const executablePath=process.env.V3_DISPLAY_CHROMIUM
+ const launch={headless:true}
+ if(engine==='chromium'&&executablePath)Object.assign(launch,{executablePath,args:['--no-sandbox','--disable-dev-shm-usage','--single-process','--no-zygote','--disable-gpu','--disable-software-rasterizer']})
+ browser=await engines[engine].launch(launch)
+ const page=await browser.newPage({viewport:{width:1440,height:900}})
+ page.setDefaultTimeout(15000)
+ for(const mode of ['light','dark'])for(const viewport of [{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1440,height:900}]){
+  theme=mode;phase='not_requested';joins=0
+  await page.setViewportSize(viewport)
+  await page.emulateMedia({colorScheme:mode})
+  await page.goto(origin+'/onlineteacherv3')
+  await page.evaluate(t=>{sessionStorage.clear();document.querySelector('#product').dataset.appearance=t},mode)
+  const nav=page.locator('[data-v3-continuity]')
+  await nav.waitFor({state:'visible'})
+  const header=await rect(page.locator('#product>.p-header')),main=await rect(page.locator('#product>.p-main'))
+  const navRect=await rect(nav)
+  assert.ok(await nav.evaluate(n=>n.parentElement.matches('.p-main')),'Return navigation must not create a root grid track')
+  fits(header,viewport,'homepage header');fits(main,viewport,'homepage main')
+  assert.ok(header.y<=1&&header.height<=80,'Header displaced: '+JSON.stringify(header))
+  assert.ok(main.y>=header.height-1&&main.height>=viewport.height*.65,'Main collapsed: '+JSON.stringify(main))
+  assert.ok(navRect.y>=main.y-1&&navRect.width<=main.width+1)
+  const label=engine+'-'+mode+'-'+viewport.width+'x'+viewport.height
+  if(output)await page.screenshot({path:output+'/'+label+'-home.png'})
+  await page.evaluate(()=>document.querySelector('[data-do="join-code"]').click())
+  const panel=page.frameLocator('#v3JoinPanel')
+  await panel.getByRole('heading',{name:'Join Class',exact:true}).waitFor()
+  await panel.getByRole('button',{name:'Enter invitation link'}).click()
+  await panel.getByRole('textbox',{name:'Class link or room ID'}).fill(room)
+  await panel.getByRole('button',{name:'Join Class',exact:true}).click()
+  await panel.getByRole('heading',{name:'Join VibeClass',exact:true}).waitFor()
+  await page.locator('#v3JoinPanel[data-room-view="true"]').waitFor()
+  const card=panel.locator('[aria-labelledby="native-admission-title"]')
+  const colors=await card.evaluate(e=>({bg:getComputedStyle(e).backgroundColor,heading:getComputedStyle(e.querySelector('h1')).color,body:getComputedStyle(e.querySelector('p')).color}))
+  assert.ok(contrast(colors.heading,colors.bg)>=4.5&&contrast(colors.body,colors.bg)>=4.5,'Unreadable admission text '+JSON.stringify(colors))
+  const dialog=await rect(page.locator('#dialog')),frame=await rect(page.locator('#v3JoinPanel'))
+  fits(dialog,viewport,'admission dialog');fits(frame,viewport,'admission frame')
+  assert.ok(dialog.height<=Math.min(370,viewport.height-4),'Oversized admission dialog '+JSON.stringify(dialog))
+  assert.ok(frame.height<=281,'Oversized admission iframe '+JSON.stringify(frame))
+  assert.equal(await page.locator('#closeModal').isVisible(),true,'Admission needs one usable outer close')
+  if(output)await page.screenshot({path:output+'/'+label+'-admission.png'})
+  await panel.getByRole('button',{name:'Request admission'}).click()
+  await panel.getByText('Waiting for teacher approval.',{exact:false}).waitFor()
+  assert.equal(joins,0)
+  phase='admitted'
+  await page.locator('#v3JoinPanel[data-v3-expanded="true"]').waitFor()
+  await panel.locator('[data-v3-canvas]').waitFor()
+  assert.equal(joins,1,'Display transition must not register again')
+  const expanded=await rect(page.locator('#dialog')),expandedFrame=await rect(page.locator('#v3JoinPanel'))
+  fits(expanded,viewport,'expanded dialog');fits(expandedFrame,viewport,'expanded iframe')
+  assert.ok(Math.abs(expandedFrame.width-viewport.width)<=2&&Math.abs(expandedFrame.height-viewport.height)<=2,'Classroom iframe must occupy viewport '+JSON.stringify(expandedFrame))
+  assert.equal(await page.locator('#closeModal').isVisible(),false,'Redundant parent close after native expansion')
+  assert.equal(await panel.getByRole('button',{name:'Leave classroom'}).count(),1)
+  const canvas=await rect(panel.locator('[data-v3-canvas]')),chrome=await rect(panel.locator('.p-header'))
+  fits(canvas,viewport,'teaching canvas');fits(chrome,viewport,'learner header')
+  assert.ok(canvas.height>=viewport.height*.65,'Squeezed canvas '+JSON.stringify(canvas))
+  assert.ok(chrome.height<=Math.min(100,viewport.height*.25),'Oversized learner header '+JSON.stringify(chrome))
+  for(const name of ['Browse VibeSchool','Leave classroom','Full screen','Raise hand','Chat','Notes'])assert.ok(await panel.getByRole('button',{name,exact:true}).isVisible(),'Missing control '+name)
+  if(output)await page.screenshot({path:output+'/'+label+'-classroom.png'})
+  console.log(JSON.stringify({engine,theme:mode,viewport,header:header.height,main:main.height,contrast:contrast(colors.body,colors.bg).toFixed(2),admission:dialog.height,frame:expandedFrame.height,canvas:canvas.height,chrome:chrome.height,joins}))
+  await panel.getByRole('button',{name:'Browse VibeSchool'}).click()
+  await page.locator('[data-v3-continuity]').waitFor()
+  assert.equal(await page.locator('#v3JoinPanel').count(),0)
+ }
+ console.log('PASS: '+engine+' 10 viewport/theme scenarios; actual home, admission and native workspace chrome, isolated slots/backend.')
+}finally{await browser?.close();await new Promise(r=>server.close(r))}
