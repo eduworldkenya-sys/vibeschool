@@ -1161,3 +1161,8 @@
  .immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{width:auto;min-width:40px;padding:4px 6px}
  .immersive[data-v3-approved-shell=true] .learnerTools[data-v3-participant-tools=true] button{min-height:36px;flex-direction:row;padding:3px 4px}
 }
+
+/* Measured desktop/portrait layouts gave excess flex height to the mode bar.
+   All registered orientations now reserve the remaining height for teaching. */
+.immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{flex:1 1 0;min-height:0;min-width:0}
+.immersive[data-v3-approved-shell=true] .stage>.stageContent{flex:1 1 0;min-height:0;min-width:0}
