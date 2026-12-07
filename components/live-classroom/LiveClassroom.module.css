@@ -1118,3 +1118,25 @@
  .immersive[data-v3-approved-shell=true] .viberThumbnail{max-height:48px}
  .immersive[data-v3-approved-shell=true] .viberRailToggle{white-space:nowrap}
 }
+
+/* Explicit participant view modes use the existing follow/explore handlers. */
+.immersive[data-v3-approved-shell=true] .viberViewModes{display:flex;align-items:center;gap:3px;min-width:0;padding:3px;border:1px solid #d8e2f1;border-radius:9px;background:#edf3fc}
+.immersive[data-v3-approved-shell=true] .viberViewModes button{flex:1 1 auto;white-space:nowrap;border:1px solid transparent;background:transparent;color:#243b63;box-shadow:none}
+.immersive[data-v3-approved-shell=true] .viberViewModes button[aria-pressed=true]{background:#0755ef!important;color:#fff!important;border-color:#0755ef!important}
+.immersive[data-v3-approved-shell=true] .followBar{flex-wrap:wrap;justify-content:flex-start;gap:5px;padding:4px 6px;min-width:0;color:#334155}
+.immersive[data-v3-approved-shell=true] .followBar>.localZoomTools{margin-left:auto}
+.immersive[data-v3-approved-shell=true] .viberSlideRail{flex-shrink:0}
+.immersive[data-v3-approved-shell=true] .learnerTools[data-v3-participant-tools=true] button[aria-pressed=true]:not([data-raised=true]){background:#e7efff!important;color:#0755ef!important;border-color:#8db5ff!important}
+.immersive[data-v3-approved-shell=true] .learnerTools[data-v3-participant-tools=true] button:focus-visible,.immersive[data-v3-approved-shell=true] .viberSlideRail button:focus-visible,.immersive[data-v3-approved-shell=true] .viberViewModes button:focus-visible{outline:2px solid #0755ef;outline-offset:-3px}
+@media(max-width:700px){
+ .immersive[data-v3-approved-shell=true] .viberViewModes{flex:1 1 auto}
+ .immersive[data-v3-approved-shell=true] .viberViewModes button{font-size:11px;padding:4px 5px}
+ .immersive[data-v3-approved-shell=true] .followBar>[role=status]{flex:1 1 100%;font-size:10px}
+ .immersive[data-v3-approved-shell=true] .followBar>.localZoomTools{margin-left:0}
+ .immersive[data-v3-approved-shell=true] .viberSlideRail{max-height:72px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .immersive[data-v3-approved-shell=true] .viberSlideRail{max-height:54px}
+ .immersive[data-v3-approved-shell=true] .viberThumbnail{max-height:32px}
+ .immersive[data-v3-approved-shell=true] .followBar>[role=status]{flex:0 1 auto}
+}
