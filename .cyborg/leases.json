@@ -2574,8 +2574,13 @@
     "missionId": "CYBORG-20261205071400-1133d2",
     "runId": "2127e455-6a1f-4a20-a272-96baffcbd33d",
     "paths": [
+      ".github/workflows/cyborg-engineering-dispatch.yml",
       ".github/workflows/cyborg-routine-release.yml",
       "docs/engineering/cyborg-routine-release.md",
+      "scripts/cyborg-engineering-adapter.mjs",
+      "scripts/cyborg-engineering-adapter.test.mjs",
+      "scripts/cyborg-engineering-dispatch.mjs",
+      "scripts/cyborg-engineering-dispatch.test.mjs",
       "scripts/cyborg-routine-release.mjs",
       "scripts/cyborg-routine-release.test.mjs"
     ],
