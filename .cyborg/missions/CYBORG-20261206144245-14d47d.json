@@ -36,11 +36,7 @@
     "excluded": [],
     "activeMutationPaths": [
       ".github/workflows/v3-creator-tools.yml",
-      "app/onlineteacherv3/join/JoinPanel.tsx",
-      "components/live-classroom/NativeV3Workspace.module.css",
-      "components/live-classroom/VibeClassRoom.tsx",
       "lib/live/mesh-turn.test.mjs",
-      "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-native-workspace-isolation.mjs"
     ]
   },
@@ -382,7 +378,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-06T14:42:45.370Z",
-  "updatedAt": "2026-12-07T06:57:12.077Z",
+  "updatedAt": "2026-12-07T08:29:38.295Z",
   "journalPath": ".cyborg/journal/CYBORG-20261206144245-14d47d.ndjson",
   "activation": {
     "runtime": false,
@@ -391,5 +387,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "44788214f34681e38e1064a91ce39e9f388a1a981956405e4644323f751451fb"
+  "lastJournalHash": "92ace7809a667b25534bdf9db704e28b0fee26635e69ddb1176b191e67c53d36"
 }
