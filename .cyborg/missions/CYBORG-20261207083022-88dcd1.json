@@ -25,13 +25,15 @@
       "components/live-classroom/VibeClassRoom.tsx",
       "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
-      "scripts/test-v3-viber-lifecycle-browser.mjs"
+      "scripts/test-v3-viber-lifecycle-browser.mjs",
+      "lib/onlineteacherv3/continuity-shell-binding.js"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
+      "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
       "scripts/test-v3-viber-lifecycle-browser.mjs"
@@ -383,7 +385,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:22.880Z",
-  "updatedAt": "2026-12-07T08:30:22.991Z",
+  "updatedAt": "2026-12-07T09:34:33.444Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083022-88dcd1.ndjson",
   "activation": {
     "runtime": false,
@@ -394,5 +396,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "c4415510fc0df8e56d93524c1201e2dd35d0561beecbcca30658eab8a4e999ab"
+  "lastJournalHash": "2e90947d0cd6c91a7c5a20e0ad8c090615322547335c460f104c17edda1ca77d"
 }

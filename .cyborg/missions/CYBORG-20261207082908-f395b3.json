@@ -34,7 +34,6 @@
       ".github/workflows/v3-viber-display.yml",
       "app/onlineteacherv3/join/join.module.css",
       "components/live-classroom/NativeV3Workspace.module.css",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
       "lib/onlineteacherv3/workspace-shell-binding.js",
       "scripts/test-v3-viber-display-browser.mjs"
     ]
@@ -378,7 +377,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:29:08.458Z",
-  "updatedAt": "2026-12-07T08:29:38.504Z",
+  "updatedAt": "2026-12-07T09:34:33.371Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207082908-f395b3.ndjson",
   "activation": {
     "runtime": false,
@@ -387,5 +386,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "91c1cccd56cc06fe1576bb216c3811e3241b185306713bc667bac7e960be12fe"
+  "lastJournalHash": "4a3d0f81280c74ed0d2bbe195d3833682dd9441d5494026ef48c9d2e9e577bca"
 }

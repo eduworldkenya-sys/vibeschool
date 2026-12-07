@@ -2739,12 +2739,32 @@
       ".github/workflows/v3-viber-display.yml",
       "app/onlineteacherv3/join/join.module.css",
       "components/live-classroom/NativeV3Workspace.module.css",
-      "lib/onlineteacherv3/continuity-shell-binding.js",
       "lib/onlineteacherv3/workspace-shell-binding.js",
       "scripts/test-v3-viber-display-browser.mjs"
     ],
     "acquiredAt": "2026-12-07T08:29:38.502Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-07T09:34:33.358Z",
+        "previousPaths": [
+          ".github/workflows/v3-viber-display.yml",
+          "app/onlineteacherv3/join/join.module.css",
+          "components/live-classroom/NativeV3Workspace.module.css",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-viber-display-browser.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-viber-display.yml",
+          "app/onlineteacherv3/join/join.module.css",
+          "components/live-classroom/NativeV3Workspace.module.css",
+          "lib/onlineteacherv3/workspace-shell-binding.js",
+          "scripts/test-v3-viber-display-browser.mjs"
+        ],
+        "previousRevision": "e9ac20ec7751e0232f56f4399c0687afec0b23247b8237ed3a0c17f920e83e1b"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261207083022-88dcd1",
@@ -2752,6 +2772,7 @@
     "paths": [
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
+      "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
       "scripts/test-v3-viber-lifecycle-browser.mjs"
