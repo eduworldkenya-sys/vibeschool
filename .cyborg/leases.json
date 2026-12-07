@@ -2021,7 +2021,7 @@
       "scripts/test-v3-creator-tools.mjs"
     ],
     "acquiredAt": "2026-12-04T06:10:09.593Z",
-    "releasedAt": null,
+    "releasedAt": "2026-12-07T15:16:38.972Z",
     "narrowingHistory": [
       {
         "at": "2026-12-04T06:26:18.002Z",
@@ -2034,7 +2034,8 @@
         ],
         "previousRevision": "edfadf6291a5debb3bc04720442ecba57722c4dd385fd6f28291db0bf4d771c6"
       }
-    ]
+    ],
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261204062617-1aab7b",
@@ -2866,6 +2867,7 @@
     "runId": "7f8182e8-6300-4d05-a8ea-88ade9a90669",
     "paths": [
       "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-creator-tools.mjs",
       "scripts/test-v3-pointer-latency-browser.mjs"
     ],
     "acquiredAt": "2026-12-07T11:06:30.153Z",
