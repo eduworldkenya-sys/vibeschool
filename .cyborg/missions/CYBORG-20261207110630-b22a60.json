@@ -22,12 +22,14 @@
   "scope": {
     "mission": [
       "lib/onlineteacherv3/creator-shell-binding.js",
-      "scripts/test-v3-pointer-latency-browser.mjs"
+      "scripts/test-v3-pointer-latency-browser.mjs",
+      "scripts/test-v3-creator-tools.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-creator-tools.mjs",
       "scripts/test-v3-pointer-latency-browser.mjs"
     ]
   },
@@ -384,7 +386,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T11:06:30.115Z",
-  "updatedAt": "2026-12-07T11:06:30.156Z",
+  "updatedAt": "2026-12-07T15:16:39.042Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207110630-b22a60.ndjson",
   "activation": {
     "runtime": false,
@@ -395,5 +397,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "91ed904ab1e6dae802aeebc183f9d29ae4eacb85d9c2b6a71a59781d453aa266"
+  "lastJournalHash": "17bb8d7db3c80e73091311a8d46b78a42b7d264b33485e60c7a0d35fa9d10361"
 }
