@@ -29,8 +29,8 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   if(nativeRoomId&&nativeAccountId&&participant)return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
     className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
     data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role="viber" data-online-viber="true" onKeyDown={onKeyDown}>
-    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeClass</span>
-      <div className="p-title"><div><span className="p-kicker">Viber view</span><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
+    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeSchool</span>
+      <div className="p-title"><div><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
       <span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>
       <span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>
       {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{headerActions}
