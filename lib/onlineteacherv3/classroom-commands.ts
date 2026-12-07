@@ -77,10 +77,26 @@ function presentation(row:Fields,teacher:boolean) {
   }
   return {mode:'open',prompt,history,presentedPromptId,presentedSeq,presentedScrollRatio,presentationBlank,presentationCue}
 }
+// The database owns these metrics; absent pre-migration values stay unknown.
+function sessionMetrics(row:Fields) {
+  if(row.sessionMetrics==null)return null
+  const m=object(row.sessionMetrics,true)
+  const timestamp=(v:unknown):string|null=>{
+    if(v===null)return null
+    if(typeof v!=='string'||!Number.isFinite(Date.parse(v)))throw new ClassroomError('INVALID_RESPONSE',503)
+    return v
+  }
+  const teachingStartedAt=timestamp(m.teachingStartedAt),endedAt=timestamp(m.endedAt),sampledAt=timestamp(m.sampledAt)
+  const elapsedSeconds=m.elapsedSeconds,registeredParticipantCount=m.registeredParticipantCount
+  if(!sampledAt||(elapsedSeconds!==null&&(typeof elapsedSeconds!=='number'||!Number.isSafeInteger(elapsedSeconds)||elapsedSeconds<0))||
+    typeof registeredParticipantCount!=='number'||!Number.isSafeInteger(registeredParticipantCount)||registeredParticipantCount<0||
+    (teachingStartedAt===null&&elapsedSeconds!==null)||(row.status==='ended'&&(registeredParticipantCount!==0||(endedAt===null&&elapsedSeconds!==null))))throw new ClassroomError('INVALID_RESPONSE',503)
+  return {teachingStartedAt,endedAt,sampledAt,elapsedSeconds,registeredParticipantCount}
+}
 function session(row:Fields) {
   const ended=row.status==='ended',teacher=row.teacher===true
   const result={roomId:row.id,title:row.title,version:row.version,status:row.status,role:teacher?'teacher':'viber',
-    ...presentation(row,teacher),
+    ...presentation(row,teacher),sessionMetrics:sessionMetrics(row),
     phase:ended?'ended':teacher?'hosting':'registered',
     capabilities:{admit:!ended&&teacher,end:!ended&&teacher,ack:!ended&&teacher,raiseHand:!ended&&!teacher,leave:!ended&&!teacher}}
   if(!teacher)return {...result,needsHelp:!ended&&row.needsHelp===true,handAckAt:typeof row.handAckAt==='string'?row.handAckAt:null}

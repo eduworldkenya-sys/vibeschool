@@ -17,8 +17,24 @@ type Props={modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;a
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
-type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;onBrowse?:()=>void}
-export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,onBrowse}:WorkspaceProps){
+export type NativeSessionMetrics={teachingStartedAt:string|null;endedAt:string|null;sampledAt:string;elapsedSeconds:number|null;registeredParticipantCount:number}
+export function NativeSessionMetricsDisplay({metrics,ended=false,online=true}:{metrics?:NativeSessionMetrics|null;ended?:boolean;online?:boolean}){
+  const [tick,setTick]=useState(0)
+  const anchor=useRef<{sample:string;elapsed:number;received:number}|null>(null)
+  const sample=metrics?.sampledAt,seconds=metrics?.elapsedSeconds
+  useEffect(()=>{
+    anchor.current=sample&&typeof seconds==='number'?{sample,elapsed:seconds,received:performance.now()}:null
+    setTick(0)
+    if(!anchor.current||ended||!online)return
+    const id=window.setInterval(()=>{const a=anchor.current;if(a)setTick(Math.max(0,Math.floor((performance.now()-a.received)/1000)))},250)
+    return()=>window.clearInterval(id)
+  },[sample,seconds,ended,online])
+  const elapsed=typeof seconds==='number'?seconds+(!ended&&online&&anchor.current?.sample===sample&&anchor.current?.elapsed===seconds?tick:0):null
+  const time=elapsed===null?'—':String(Math.floor(elapsed/3600)).padStart(2,'0')+':'+String(Math.floor(elapsed/60)%60).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
+  return <div className={nativeStyles.metrics} aria-label="Session metrics" data-metrics-available={!!metrics}><span aria-label="Elapsed teaching time" title={elapsed===null?'Teaching start unavailable':online?'Elapsed since authoritative teaching start':'Last server sample'}>{time}</span><span aria-label="Registered Vibers" title="Registered participants, not connected devices"><Users size={14} aria-hidden="true"/>{metrics?.registeredParticipantCount??'—'} <span>registered</span></span></div>
+}
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;navigation?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;sessionMetrics?:NativeSessionMetrics|null;onBrowse?:()=>void}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,navigation,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,sessionMetrics,onBrowse}:WorkspaceProps){
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
@@ -29,15 +45,16 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   if(nativeRoomId&&nativeAccountId&&participant)return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
     className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
     data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role="viber" data-online-viber="true" onKeyDown={onKeyDown}>
-    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeClass</span>
-      <div className="p-title"><div><span className="p-kicker">Viber view</span><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
+    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeSchool</span>
+      <div className="p-title"><div><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
       <span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>
       <span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>
+      <NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error}/>
       {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{headerActions}
     </header>
     <section className="p-learner" aria-label="Viber classroom">
       {toolbar}
-      <div className="p-learner-layout"><section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
+      <div className="p-learner-layout" data-has-navigation={!!navigation}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
       <div className="p-learner-bar"><div className={nativeStyles.audio}>{audio}</div>{controls}</div>
     </section>
   </main>
