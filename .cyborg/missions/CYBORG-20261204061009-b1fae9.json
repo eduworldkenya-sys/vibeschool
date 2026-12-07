@@ -26,9 +26,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      "scripts/test-v3-creator-tools.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -358,7 +356,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T06:10:09.458Z",
-  "updatedAt": "2026-12-04T06:26:18.005Z",
+  "updatedAt": "2026-12-07T15:16:38.980Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204061009-b1fae9.ndjson",
   "activation": {
     "runtime": false,
@@ -367,5 +365,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "a0bafb08b22cd1ae2ca3d7d9c984de5a835e8d69c8d62c2eab3df39f5a47a9f1"
+  "lastJournalHash": "2a4de06a5980d45feabc4288b2676cdfd0dee73c8768979306e2679ca3c48b7a"
 }
