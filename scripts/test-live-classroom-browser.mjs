@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
 import {readFileSync,mkdirSync} from 'node:fs'
-import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 
 // Same committed SQL and React classroom as the pilot. Test-only identity
@@ -11,7 +11,7 @@ const require=createRequire(import.meta.url)
 const testModules='/tmp/live-test/node_modules'
 const {build}=require(testModules+'/esbuild')
 const {chromium}=require(testModules+'/playwright')
-const fixture=await createLiveFixture({learning:true})
+let fixture=await createLiveFixture({learning:true})
 await fixture.db.exec('alter table public.vibetutor_student_invitations add primary key(id); alter table public.vibetutor_private_groups alter column id set default gen_random_uuid()')
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261106123211_vibetutor_private_lessons.sql',import.meta.url),'utf8'))
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261128070000_live_tuition_booking.sql',import.meta.url),'utf8'))
@@ -26,7 +26,7 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026113011000
 await fixture.db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public boolean not null,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security; grant usage on schema storage to authenticated,anon; grant select,insert,delete on storage.objects to authenticated; grant select on storage.buckets to authenticated;")
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261121073938_live_private_session_assets.sql',import.meta.url),'utf8'))
 const photoFixtureId=fixture.id(978)
-const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider}
+const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider,'metrics-viber':fixture.id(99),'metrics-viber-b':fixture.id(98)}
 const canvasPartFixture = `
 import {CanvasToolPopup} from './components/live-classroom/CanvasToolPopup';
 import {ObjectBoard} from './components/live-classroom/LiveObjectBoard';
@@ -101,7 +101,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req){raw+=part;if(raw.length>8192){res.writeHead(413);return res.end()}}
     const request=queue.then(async()=>{
       const localOrigin='http://127.0.0.1:'+server.address().port
-      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32)}[viewer]
+      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32),'metrics-viber':fixture.id(199),'metrics-viber-b':fixture.id(198)}[viewer]
       return handleClassroomRequest(new Request(localOrigin+path,{method:'POST',headers:{origin:req.headers.origin??'', 'content-type':req.headers['content-type']??''},body:raw}),localOrigin,true,async()=>({
         accountId:identity[viewer],personId:person,username:viewer==='outsider'?'fixture_viber':viewer==='teacher'?'fixture_teacher':'fixture_learner',
         invoke:async(action,room,version,payload)=>{try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}catch(e){throw classroomRpcError(e)}}
@@ -2272,6 +2272,131 @@ try{
  await source.locator('[data-object]').nth(1).waitFor()
  assert.equal(await source.locator('[data-object="source-photo"]').count(),1)
  await transfer.context.close()
+
+ // Preserve every legacy fixture assertion above. A separate disposable SQL
+ // database uses the same canonical predecessor sequence as the core test.
+ // No mock metrics, new RPC, production database, or relaxed authorization.
+ for(const context of contexts)await context.close()
+ await queue
+ const legacyFixture=fixture
+ const migrated=await createLiveFixture({learning:true,publicStudio:true})
+ try{
+  fixture=migrated
+  const {db,rpc,id,parent,otherTeacher,cpa}=migrated
+  const viber=id(99),denied=id(98),minor=id(97),viberPerson=id(199),deniedPerson=id(198),minorPerson=id(197),hostPerson=id(196),otherPerson=id(195)
+  const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
+  await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
+  for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql'])await db.exec(migration(name))
+  await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01'),($3,'active',null,date '2018-01-01')",[viber,denied,minor])
+  await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
+  await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
+  for(const name of ['20261130140000_live_presentation_cue.sql','20261130140100_live_presentation_cue_blank.sql'])await db.exec(migration(name))
+  await installUniversalViberFixture(db,[{account:viber,identity:viberPerson},{account:denied,identity:deniedPerson},{account:minor,identity:minorPerson,verified:false},{account:parent,identity:hostPerson},{account:otherTeacher,identity:otherPerson}],parent)
+  const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
+  const start=globalSql.indexOf('create table if not exists public.global_public_profiles'),end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
+  assert.ok(start>=0&&end>start);await db.exec(globalSql.slice(start,end))
+  await db.exec("create view public.vibetutor_online_public_tutors as select profile_id,display_name from public.vibetutor_tutors where status='published'")
+  const schedule=migration('20261202072856_online_scheduling_appointments.sql')
+  const eventStart=schedule.indexOf('create table if not exists vibe_live.online_class_events'),eventEnd=schedule.indexOf('-- Candidate: private appointment agreement',eventStart)
+  assert.ok(eventStart>=0&&eventEnd>eventStart);await db.exec(schedule.slice(eventStart,eventEnd))
+  await db.exec(migration('20261203130814_v3_classroom_discovery_visibility.sql'))
+  for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql','20261203133700_vibeclass_archive_person_followup.sql'])await db.exec(migration(name))
+  // The shared fixture installs the identity table but not its self-read RLS section.
+  const identity=migration('20261123090000_unified_identity_foundation.sql')
+  const policy=identity.match(/create policy vs_identity_self_read on public\.vs_identities[\s\S]*?;/i)?.[0]
+  assert.ok(policy)
+  await db.exec('alter table public.vs_identities enable row level security; revoke all on public.vs_identities from anon,authenticated; grant select on public.vs_identities to authenticated;'+policy)
+  await db.query("update public.vs_identities set username='host_actual',display_name='Host Display' where id=$1",[hostPerson])
+  await db.query("update public.vs_identities set username='viber_actual',display_name='Viber Display' where id=$1",[viberPerson])
+  await db.query("update public.vs_identities set username=null,display_name='Unclaimed Display' where id=$1",[deniedPerson])
+  // Apply the actual reserved migration; never patch the fixture view inline.
+  await db.exec(migration('20261205070500_v3_classroom_canonical_username_projection.sql'))
+  await db.exec(migration('20261207155000_v3_classroom_session_metrics.sql'))
+
+  const hosted=await rpc(parent,'start',null,null,{host:true,mode:'open',title:'Native metrics classroom'},null)
+  const roomId=hosted.id
+  assert.equal(hosted.sessionMetrics.registeredParticipantCount,0)
+  assert.ok(hosted.sessionMetrics.teachingStartedAt)
+  const first='VSLIDE1:'+JSON.stringify({title:'Metrics slide one',body:'Actual migrated classroom',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:1,total:2})
+  await rpc(parent,'publish',roomId,hosted.version,{host:true,kind:'teach',body:first},null)
+  const entered=await open('metrics-viber',1440,900,'?native=1&room='+roomId)
+  const v=entered.page
+  const observed=[]
+  v.on('response',async response=>{if(new URL(response.url()).pathname==='/api/onlineteacherv3/classroom'&&response.ok()){try{const body=await response.json();if(body.data?.sessionMetrics)observed.push(body.data)}catch{}}})
+  const joined=v.locator('#product[data-v3-session-role="viber"]')
+  const count=joined.locator('[aria-label="Registered Vibers"]')
+  const timer=joined.locator('[aria-label="Elapsed teaching time"]')
+  const expectCount=async(n)=>{await v.waitForFunction(n=>document.querySelector('[aria-label="Registered Vibers"]')?.textContent?.trim()===n+' registered',n);assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,n)}
+  const seconds=async()=>{const t=(await timer.innerText()).trim();assert.match(t,/^\d{2,}:\d{2}:\d{2}$/);return t.split(':').reduce((sum,x)=>sum*60+Number(x),0)}
+  try{
+   await v.locator('[data-v3-action="request-admission"]').click()
+   await v.getByText('Waiting for teacher approval. You will enter automatically when admitted.',{exact:true}).waitFor()
+   assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,0)
+   await rpc(parent,'wait_decide',roomId,null,{host:true,studentId:viberPerson,admit:true},null)
+   await joined.waitFor()
+   await expectCount(1)
+   await v.waitForFunction(()=>{const t=document.querySelector('[aria-label="Elapsed teaching time"]')?.textContent?.trim();return /^\d{2,}:\d{2}:\d{2}$/.test(t||'')&&t!=='00:00:00'})
+   const actual=await rpc(viber,'get',roomId,null,{host:false},null)
+   assert.ok(actual.sessionMetrics.elapsedSeconds>0)
+   assert.ok(Math.abs(await seconds()-actual.sessionMetrics.elapsedSeconds)<=3,'Displayed elapsed must track actual server sample')
+   const current=await rpc(parent,'get',roomId,null,{host:true},null)
+   const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
+   await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body:second},null)
+   const shared=joined.getByRole('region',{name:'Shared lesson',exact:true})
+   await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+   const duplicate=id(903)
+   await rpc(viber,'join',roomId,null,{host:false,presenceDeviceId:duplicate},null)
+   await expectCount(1)
+   await rpc(viber,'leave',roomId,null,{host:false,presenceDeviceId:duplicate},null)
+   await expectCount(1)
+   await rpc(denied,'wait_request',roomId,null,{host:false},null)
+   await expectCount(1)
+   await rpc(parent,'wait_decide',roomId,null,{host:true,studentId:deniedPerson,admit:true},null)
+   const lateDevice=id(904)
+   await rpc(denied,'join',roomId,null,{host:false,presenceDeviceId:lateDevice},null)
+   await expectCount(2)
+   await rpc(denied,'leave',roomId,null,{host:false,presenceDeviceId:lateDevice},null)
+   await expectCount(1)
+   await rpc(denied,'join',roomId,null,{host:false,presenceDeviceId:lateDevice},null)
+   await expectCount(2)
+   await v.reload();await joined.waitFor();await expectCount(2)
+   await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+   assert.ok(observed.length>0)
+   for(const row of observed){assert.equal('participants' in row,false);assert.deepEqual(Object.keys(row.sessionMetrics).sort(),['elapsedSeconds','endedAt','registeredParticipantCount','sampledAt','teachingStartedAt'])}
+   const rail=joined.getByRole('navigation',{name:'Lesson progress'})
+   const modes=joined.getByRole('group',{name:'Presentation mode'})
+   const directory='/tmp/live-test/v3-populated-screenshots';mkdirSync(directory,{recursive:true})
+   for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+    await v.setViewportSize({width,height})
+    await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
+    await shared.getByText('Metrics slide one',{exact:true}).waitFor()
+    assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).getAttribute('aria-current'),'page')
+    await rail.getByRole('button',{name:'Return to Live',exact:true}).click()
+    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+    assert.equal(await modes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
+    await expectCount(2)
+    const bounds=await shared.boundingBox()
+    assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Migrated populated stage must fit viewport')
+    await noPageOverflow(v)
+    await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+   }
+   const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
+   const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
+   const endPanel=v.locator('[data-v3-classroom-ended]')
+   await endPanel.waitFor()
+   const endTimer=endPanel.locator('[aria-label="Elapsed teaching time"]')
+   const finalSeconds=ended.sessionMetrics.elapsedSeconds
+   assert.ok(ended.sessionMetrics.endedAt&&finalSeconds>=0)
+   const formatted=String(Math.floor(finalSeconds/3600)).padStart(2,'0')+':'+String(Math.floor(finalSeconds/60)%60).padStart(2,'0')+':'+String(finalSeconds%60).padStart(2,'0')
+   assert.equal(await endTimer.innerText(),formatted)
+   assert.match(await endPanel.locator('[aria-label="Registered Vibers"]').innerText(),/^0\s+registered$/)
+   await new Promise(resolve=>setTimeout(resolve,1200))
+   assert.equal(await endTimer.innerText(),formatted,'Confirmed end must freeze elapsed')
+   console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
+  }finally{await entered.context.close();await queue}
+ }finally{fixture=legacyFixture;await migrated.db.close()}
+
  assert.deepEqual(errors,[],'Browser runtime errors')
  console.log('PASS: actual responsive classroom UI with synthetic authenticated RPC transport, separate learner views, library reuse, draft recovery, slide navigation, board, private workpad, one-tap polls, hand acknowledgement, quiz reveal, offline/reconnect, outsider denial and ended history')
 }catch(e){
