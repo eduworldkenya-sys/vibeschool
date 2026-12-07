@@ -25,11 +25,13 @@
       "docs/engineering/v3-native-classroom-core.md",
       "lib/onlineteacherv3/classroom-commands.ts",
       "scripts/test-v3-native-classroom-core.mjs",
-      "supabase/migrations/20261207155000_v3_classroom_session_metrics.sql"
+      "supabase/migrations/20261207155000_v3_classroom_session_metrics.sql",
+      ".github/workflows/v3-product-acceptance.yml"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      ".github/workflows/v3-product-acceptance.yml",
       "app/api/onlineteacherv3/classroom/route.ts",
       "docs/engineering/v3-native-classroom-core.md",
       "lib/onlineteacherv3/classroom-commands.ts",
@@ -352,7 +354,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-05T06:37:34.842Z",
-  "updatedAt": "2026-12-07T15:48:29.732Z",
+  "updatedAt": "2026-12-07T15:50:44.229Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205063734-a670dc.ndjson",
   "activation": {
     "runtime": false,
@@ -361,5 +363,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "050b4c1d45af2089b79f30e85d126be7a214aed0b12a3140a046678e9f18fa6e"
+  "lastJournalHash": "477bfa083f8cf047a4f26c7a3e42ea0f42afabe6fd9afc08521a1f0b22856b40"
 }
