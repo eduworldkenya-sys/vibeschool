@@ -30,7 +30,6 @@
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
-      "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveSlideCanvas.tsx",
       "components/onlineteacherv3/HostProgram.tsx",
       "scripts/test-v3-presentation-parity-browser.mjs"
@@ -396,7 +395,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:23.027Z",
-  "updatedAt": "2026-12-07T11:06:30.037Z",
+  "updatedAt": "2026-12-07T14:12:09.999Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083023-fd18d5.ndjson",
   "activation": {
     "runtime": false,
@@ -407,5 +406,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "0ba02c6a4bb21da47b236e1cb036d3e914de0401e134aefb4fe6235b5606f3aa"
+  "lastJournalHash": "0ef0490667eb9b6e95989e0739193db6428f83398a454f4e1772a06e9d477efc"
 }
