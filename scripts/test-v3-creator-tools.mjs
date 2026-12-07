@@ -294,6 +294,7 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.equal(styles.get('--px'), '75%')
   assert.equal(styles.get('--py'), '75%')
   assert.equal(requests.length, 1)
+  now += 30 // Time already spent in flight counts toward the 75 ms interval.
   completeRequest()
   await first
   assert.equal(styles.get('--px'), '75%', 'A late acknowledgement cannot move the local cue backward')
@@ -301,7 +302,7 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   await host.onpointermove({ clientX: 370, clientY: 185 })
   assert.equal(timers.size, 1)
   const [id, next] = timers.entries().next().value
-  assert.equal(next.delay, 250)
+  assert.equal(next.delay, 45, 'Only the remaining start-to-start interval is scheduled')
   timers.delete(id)
   now += next.delay
   const dispatch = next.callback()
@@ -357,6 +358,30 @@ test('Studio cues move locally while a room cue request is in flight', async () 
   assert.match(styles.get('background'), /circle 56px at var\(--sx/)
   assert.equal(styles.get('--sx'),'75%')
   assert.equal(styles.get('--sy'),'25%')
+  // A slow request consumes the whole scheduling interval. A pending update
+  // must dispatch immediately after completion, never overlap the request.
+  context.studioMode='live'
+  context.view='program'
+  context.session.paused=false
+  context.programCue='pointer'
+  context.v3CueAt=0
+  context.showProgram()
+  const slow=host.onpointermove({clientX:150,clientY:75})
+  await host.onpointermove({clientX:350,clientY:175})
+  assert.equal(requests.length,4)
+  now+=75
+  completeRequest()
+  await slow
+  assert.equal(timers.size,0)
+  assert.equal(requests.length,5)
+  assert.equal(requests[4].x,750)
+  assert.equal(requests[4].y,750)
+  completeRequest()
+  await Promise.resolve()
+})
+
+test('V3 sender cadence, transport delay and coalescing regression', async () => {
+  await import('./test-v3-pointer-latency-browser.mjs')
 })
 
 
