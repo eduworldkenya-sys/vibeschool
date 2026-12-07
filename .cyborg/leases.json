@@ -2868,7 +2868,10 @@
     "missionId": "CYBORG-20261207110630-b22a60",
     "runId": "7f8182e8-6300-4d05-a8ea-88ade9a90669",
     "paths": [
+      "app/onlineteacherv3/studio/participants/StudioParticipants.tsx",
+      "app/onlineteacherv3/studio/participants/page.tsx",
       "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/participant-panel.ts",
       "scripts/test-v3-creator-tools.mjs",
       "scripts/test-v3-pointer-latency-browser.mjs"
     ],
