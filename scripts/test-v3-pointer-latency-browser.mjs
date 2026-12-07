@@ -8,11 +8,11 @@ const source = readFileSync(new URL('../lib/onlineteacherv3/creator-shell-bindin
 const sender = source.slice(source.indexOf('let v3PendingCue = null'), source.indexOf('// A single normalized cue geometry'))
 assert.ok(sender.includes('async function v3FlushCue()'))
 
-async function scenario(network, baseline=false) {
+async function scenario(network, baseline=false, hasPerformance=true) {
   let now=0, seq=0, active=0, maxActive=0
   const timers=new Map(), sent=[]
   const context=vm.createContext({
-    performance:{now:()=>now}, Date:{now:()=>now},
+    ...(hasPerformance ? {performance:{now:()=>now}} : {}), Date:{now:()=>now},
     setTimeout(fn,delay){const id=++seq; timers.set(id,{at:now+delay,fn});return id},
     studioMode:'live',view:'program',session:{paused:false},programBlank:false,
     v3RoomId:()=> 'room',v3CuePrompt:'prompt',programCue:'pointer',
@@ -24,7 +24,7 @@ async function scenario(network, baseline=false) {
       active--
     }
   })
-  const code=baseline?sender.replace('75 - (performance.now() - v3CueAt)','250 - (performance.now() - v3CueAt)').replace('    v3CueBusy = false','    v3CueAt = performance.now()\n    v3CueBusy = false'):sender
+  const code=baseline?sender.replace('75 - (v3CueNow() - v3CueAt)','250 - (v3CueNow() - v3CueAt)').replace('    v3CueBusy = false','    v3CueAt = v3CueNow()\n    v3CueBusy = false'):sender
   vm.runInContext(code,context)
   const enqueue=(x,mode='pointer')=>{context.programCue=mode;context.next={roomId:'room',promptId:'prompt',mode,x,y:500};vm.runInContext('v3PendingCue=next;void v3FlushCue()',context)}
   async function advance(target){
@@ -56,3 +56,6 @@ for(const network of [5,100]){
   assert.ok(after<before)
   assert.ok(after<=150)
 }
+
+// Exercise the same isolated clock shape used by Creator Tools.
+assert.equal(await scenario(5,false,false),await scenario(5))
