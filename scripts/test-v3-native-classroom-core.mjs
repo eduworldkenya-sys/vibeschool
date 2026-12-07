@@ -282,10 +282,6 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   const legacy=(await ok(viber,'get',deviceScope)).data.sessionMetrics
   assert.equal(legacy.teachingStartedAt,null);assert.equal(legacy.elapsedSeconds,null)
   await db.query('update vibe_live.sessions set teaching_started_at=$2::timestamptz where id=$1',[roomId,learnerMetrics.teachingStartedAt])
-  const secondDevice={...scope,presenceDeviceId:id(902)}
-  assert.equal((await ok(viber,'join',secondDevice)).data.sessionMetrics.registeredParticipantCount,1)
-  await ok(viber,'leave',secondDevice)
-  assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,1)
   assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).needsHelp,true)
   assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).name,'viber_actual')
   await db.query("update public.vs_identities set username='viber_renamed' where id=$1",[viberPerson])
@@ -329,6 +325,10 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   const freshSeen=await seen()
   assert.ok(new Date(freshSeen.presence_last_seen_at)>new Date(oldSeen.presence_last_seen_at))
   assert.deepEqual(Object.keys(freshSeen.presence_devices),[presence])
+  const secondDevice={...scope,presenceDeviceId:id(902)}
+  assert.equal((await ok(viber,'join',secondDevice)).data.sessionMetrics.registeredParticipantCount,1)
+  await ok(viber,'leave',secondDevice)
+  assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,1)
   assert.equal((await ok(viber,'leave',deviceScope)).data.phase,'left')
   assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,0)
   const departed=(await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0]
