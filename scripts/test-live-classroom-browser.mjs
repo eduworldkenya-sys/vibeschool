@@ -3,6 +3,7 @@ import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
 import {readFileSync} from 'node:fs'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 
 // Same committed SQL and React classroom as the pilot. Test-only identity
@@ -75,6 +76,34 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  if(path==='/onlineteacherv3'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const profile={id:identity[viewer],name:'Lifecycle Fixture',email:'fixture@example.test',handle:'@lifecyclefixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
+    const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+    res.writeHead(200,{'Content-Type':'text/html'});return res.end(html)
+  }
+  if(path==='/api/onlineteacherv3/studio'&&req.method==='POST'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    let raw='';for await(const part of req)raw+=part
+    const input=JSON.parse(raw)
+    const job=queue.then(async()=>{
+      if(input.action!=='continuity')return {}
+      const rows=await fixture.rpc(identity[viewer],'list',null,null,{host:false,continuityOnly:true},null)
+      return {rooms:rows.filter(row=>['active','paused'].includes(row.status)&&['admitted','pending'].includes(row.waitingStatus))}
+    })
+    queue=job.then(()=>undefined,()=>undefined)
+    try{res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:true,data:await job}))}catch{res.end(JSON.stringify({ok:false}))}
+  }
+  if(path==='/vibeclass/join'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const search=new URL(req.url,'http://127.0.0.1').searchParams
+    assert.equal(search.get('room'),search.get('resumeRoom'))
+    search.set('native','1')
+    res.writeHead(302,{Location:'/'+viewer+'?'+search.toString()});return res.end()
   }
   if(path==='/fixture-photo'){
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -468,7 +497,8 @@ try{
    await see(v,'Native synchronized presentation')
    await joined.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
    await v.waitForURL('**/onlineteacherv3')
-   await v.goto(origin+'/outsider?native=1&room='+hosted.id+'&resumeRoom='+hosted.id)
+   await v.getByRole('navigation',{name:'Current classrooms'}).getByRole('button',{name:'Return to class',exact:true}).click()
+   await v.waitForURL(url=>url.searchParams.get('resumeRoom')===hosted.id)
    await joined.waitFor()
    await see(v,'Native synchronized presentation')
    assert.equal(nativeActions.filter(x=>x.action==='join').length,1,'Browse and Return cannot register twice')
