@@ -1733,7 +1733,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     {teacher&&linkedPlanError&&<div role="alert" className={styles.liveAlert}>{linkedPlanError}</div>}
     {teacher&&currentWorkspaceStatus&&<span className={styles.srOnly} role="status">{currentWorkspaceStatus}</span>}
     {teacher&&workspaceStatus&&(workspaceRevision===null||!!conflictDraft)&&<div className={styles.workspaceStatus} role="alert">{workspaceStatus}{workspaceRevision===null&&draftBinding&&<button type="button" onClick={()=>{setDraftBinding(null);setWorkspaceRetry(n=>n+1)}}>Retry draft sync</button>}{conflictDraft&&<><button type="button" onClick={()=>{restoreDraft(conflictDraft);setConflictDraft(null)}}>Restore local copy</button><button type="button" onClick={()=>setConflictDraft(null)}>Keep server copy</button></>}</div>}
-    {(history.length>1||reviewId!==null||!!nativeRegistration&&!teacher&&history.length>0)&&<LessonNavigation items={history} reviewId={reviewId} thumbnails={!!nativeRegistration&&!teacher} onReview={id=>{
+    {((history.length>1||reviewId!==null)||(!!nativeRegistration&&!teacher&&history.length>0))&&<LessonNavigation items={history} reviewId={reviewId} thumbnails={!!nativeRegistration&&!teacher} onReview={id=>{
       pendingTeacherViewport.current=null;setEditingBoard(false);setPanel(null);setReviewId(id)
       if(stageScrollRef.current)stageScrollRef.current.scrollTop=0
       if(teacher){if(room.status==='active'&&(id??prompt?.id))queuePresenter(id??prompt!.id,0,true)}
