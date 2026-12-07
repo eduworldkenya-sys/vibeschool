@@ -97,3 +97,20 @@
 @media(max-width:900px),(max-height:480px){
  .native :global(.p-learner-layout)[data-has-navigation=true]{grid-template-rows:auto minmax(0,1fr)}
 }
+
+/* Only the actual content stage receives surplus height. The navigation,
+   mode bar, alerts and answer controls retain their intrinsic size. */
+@media(max-height:480px) and (orientation:landscape){
+ .native :global(.p-header){flex-wrap:nowrap;min-height:0;gap:4px;padding:2px 6px}
+ .native :global(.brand){font-size:15px}
+ .native :global(.p-title){min-width:0}
+ .native :global(.p-title h2){font-size:14px}
+ .native .connection span{display:none}
+ .native :global(.p-learner-layout)[data-has-navigation=true]{grid-template-columns:124px minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:4px}
+ .native :global(.p-learner-layout):has(>nav[data-expanded=false]){grid-template-columns:84px minmax(0,1fr)}
+ .native :global(.p-learner-bar){flex-wrap:nowrap;min-height:0;gap:3px;padding:2px;overflow-x:auto}
+ .native :global(.p-learner-bar) footer{flex:1 1 0;min-width:0;width:auto;margin:0;padding:2px}
+ .native[data-vibeclass-workspace="shared"] :global(.p-learner-bar) footer nav{display:flex;flex-wrap:nowrap;min-width:0;overflow-x:auto;gap:3px}
+ .native[data-vibeclass-workspace="shared"] :global(.p-learner-bar) footer nav button{flex:1 0 auto;min-height:36px;min-width:44px;white-space:nowrap}
+ .native :global(.p-learner-stage)>*{flex:0 0 auto}
+}

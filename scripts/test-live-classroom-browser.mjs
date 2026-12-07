@@ -470,6 +470,7 @@ try{
      await shared.getByText('Native populated slide',{exact:true}).waitFor()
      assert.equal(await modes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
      const bounds=await shared.boundingBox()
+     console.log('Native populated viewport geometry '+width+'x'+height+' '+JSON.stringify(await shared.evaluate(el=>{const nodes=[el,el.parentElement,el.parentElement?.parentElement,el.closest('.p-learner-layout'),el.closest('.p-learner'),el.closest('#product'),document.querySelector('#product .p-header'),document.querySelector('#product .p-learner-bar')];return nodes.filter(Boolean).map(node=>{const rect=node.getBoundingClientRect(),style=getComputedStyle(node);return {label:node.getAttribute('aria-label')||node.className,x:rect.x,y:rect.y,width:rect.width,height:rect.height,scrollWidth:node.scrollWidth,scrollHeight:node.scrollHeight,display:style.display,flex:style.flex,gridTemplateRows:style.gridTemplateRows}})})))
      assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Populated native stage must fit viewport')
      await noPageOverflow(v)
      await captureNative(width,height,'follow-live')

@@ -1144,3 +1144,20 @@
 @media(max-width:700px) and (orientation:portrait){
  .immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas:not([data-mini=true]){width:100%;max-height:none;min-height:0}
 }
+
+/* Landscape: side rail rather than an extra horizontal strip; constrain
+   chrome to its intrinsic size and allocate all remaining height to lesson. */
+@media(max-height:480px) and (orientation:landscape){
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{flex:1 1 0;min-height:0;min-width:0;margin:0 3px 3px}
+ .immersive[data-v3-approved-shell=true] .stageContent{flex:1 1 0;min-height:0;padding:4px;gap:4px}
+ .immersive[data-v3-approved-shell=true] .viberSlideRail{flex-direction:column;align-items:stretch;max-height:none;min-height:0;overflow:hidden;padding:4px}
+ .immersive[data-v3-approved-shell=true] .viberSlideList{flex:1 1 0;flex-direction:column;overflow:auto;min-height:0}
+ .immersive[data-v3-approved-shell=true] .viberSlideList>button{flex:0 0 auto;width:100%;min-height:36px}
+ .immersive[data-v3-approved-shell=true] .viberThumbnail{max-height:48px}
+ .immersive[data-v3-approved-shell=true] .followBar{flex:0 0 auto;margin:2px 3px;min-height:0;padding:2px 3px;gap:3px}
+ .immersive[data-v3-approved-shell=true] .viberViewModes{padding:1px;gap:2px;flex:0 1 auto}
+ .immersive[data-v3-approved-shell=true] .followBar button{min-height:32px;font-size:11px;padding:3px 5px}
+ .immersive[data-v3-approved-shell=true] .localZoomTools{margin-left:auto}
+ .immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{width:auto;min-width:40px;padding:4px 6px}
+ .immersive[data-v3-approved-shell=true] .learnerTools[data-v3-participant-tools=true] button{min-height:36px;flex-direction:row;padding:3px 4px}
+}
