@@ -1139,8 +1139,8 @@
 /* Registered learner stage: fit the actual presentation to the available
    content box without affecting independent magnification or reading scroll. */
 .immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]){container-type:size}
-.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true]:not([data-mini=true]){width:min(100cqw,177.7778cqh);max-width:100%;min-height:0;max-height:100cqh;aspect-ratio:16/9}
-.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true][data-layout=portrait]:not([data-mini=true]){width:min(100cqw,75cqh);aspect-ratio:3/4}
+.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas:not([data-mini=true]){width:min(100cqw,177.7778cqh);max-width:100%;min-height:0;max-height:100cqh;aspect-ratio:16/9}
+.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-layout=portrait]:not([data-mini=true]){width:min(100cqw,75cqh);aspect-ratio:3/4}
 @media(max-width:700px) and (orientation:portrait){
- .immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true]:not([data-mini=true]){width:100%;max-height:none;min-height:0}
+ .immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas:not([data-mini=true]){width:100%;max-height:none;min-height:0}
 }

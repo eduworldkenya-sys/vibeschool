@@ -450,7 +450,7 @@ try{
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).waitFor()
    const original=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
-   const nativeSlide='VSLIDE1:'+JSON.stringify({title:'Native populated slide',body:'Actual shared classroom slide',diagram:'none',theme:'paper',layout:'landscape',font:'normal',number:2,total:2})
+   const nativeSlide='VSLIDE1:'+JSON.stringify({title:'Native populated slide',body:'Actual shared classroom slide',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
    await fixture.rpc(fixture.teacher,'publish',hosted.id,original.version,{host:true,kind:'teach',body:nativeSlide},null)
    const shared=joined.getByRole('region',{name:'Shared lesson',exact:true})
    await shared.getByText('Native populated slide',{exact:true}).waitFor()
