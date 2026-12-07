@@ -8,6 +8,7 @@ on:
       - 'scripts/test-v3-product-acceptance-browser.mjs'
       - 'scripts/test-v3-feature-registry.mjs'
       - 'scripts/test-v3-universal-viber-db.mjs'
+      - 'scripts/test-v3-native-classroom-core.mjs'
       - 'scripts/live-classroom-test-fixture.mjs'
       - 'supabase/migrations/**'
       - 'docs/engineering/v3-feature-registry.json'
@@ -22,6 +23,7 @@ on:
       - 'scripts/test-v3-product-acceptance-browser.mjs'
       - 'scripts/test-v3-feature-registry.mjs'
       - 'scripts/test-v3-universal-viber-db.mjs'
+      - 'scripts/test-v3-native-classroom-core.mjs'
       - 'scripts/live-classroom-test-fixture.mjs'
       - 'supabase/migrations/**'
       - 'docs/engineering/v3-feature-registry.json'
@@ -66,6 +68,8 @@ jobs:
           node-version: '22'
       - name: Install existing pinned disposable SQL engine
         run: npm install --prefix /tmp/live-test --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+      - name: Verify native classroom metrics and access through actual SQL
+        run: node --experimental-strip-types --test scripts/test-v3-native-classroom-core.mjs
       - name: Record actual universal admission results (known P0 tracked in registry; not a release certificate)
         run: node scripts/test-v3-universal-viber-db.mjs
       - name: Preserve universal SQL diagnostic evidence

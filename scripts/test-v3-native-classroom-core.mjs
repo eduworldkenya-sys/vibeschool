@@ -166,6 +166,20 @@ test('HTTP success returns self-only canonical identity, never account UUID as p
  const body=await res.json();assert.deepEqual(body.identity,{personId:student,username:'actual_viber'});assert.equal(body.data.role,'teacher')
 })
 
+test('metrics are allowlisted, nullable before migration, and malformed values fail closed',async()=>{
+ const sample={teachingStartedAt:'2026-12-07T12:00:00Z',endedAt:null,sampledAt:'2026-12-07T12:01:00Z',elapsedSeconds:60,registeredParticipantCount:2}
+ for(const teacher of [true,false]){
+   const f=fixture([state({teacher,sessionMetrics:{...sample,roster:['private']}})])
+   const x=await f.run('get',{roomId:room,presenceDeviceId:device})
+   assert.deepEqual(x.sessionMetrics,sample)
+   if(!teacher)assert.equal('participants' in x,false)
+ }
+ assert.equal((await fixture([state()]).run('get',{roomId:room,presenceDeviceId:device})).sessionMetrics,null)
+ for(const patch of [{registeredParticipantCount:-1},{elapsedSeconds:-1},{sampledAt:'bad'},{teachingStartedAt:null}]){
+   await reject(fixture([state({sessionMetrics:{...sample,...patch}})]).run('get',{roomId:room,presenceDeviceId:device}),'INVALID_RESPONSE')
+ }
+})
+
 test('HTTP handler with actual migrated SQL: separate account/person IDs, admission, membership, hand, leave, return and authorization',async()=>{
  const {createLiveFixture,installUniversalViberFixture}=await import('./live-classroom-test-fixture.mjs')
  const {db,rpc,id,parent,otherTeacher,cpa}=await createLiveFixture({learning:true,publicStudio:true})
@@ -199,6 +213,7 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await db.query("update public.vs_identities set username=null,display_name='Unclaimed Display' where id=$1",[deniedPerson])
   // Apply the actual reserved migration; never patch the fixture view inline.
   await db.exec(migration('20261205070500_v3_classroom_canonical_username_projection.sql'))
+  await db.exec(migration('20261207155000_v3_classroom_session_metrics.sql'))
   const grants=(await db.query("select has_table_privilege('authenticated','vibe_live.participant_directory','SELECT') as authenticated,has_table_privilege('anon','vibe_live.participant_directory','SELECT') as anon")).rows[0]
   assert.deepEqual(grants,{authenticated:false,anon:false})
   assert.equal((await db.query("select reloptions from pg_class where oid='vibe_live.participant_directory'::regclass")).rows[0].reloptions.includes('security_invoker=true'),true)
@@ -225,6 +240,8 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   const no=async(status,code,...args)=>{const x=await call(...args);assert.equal(x.status,status,JSON.stringify(x.body));assert.equal(x.body.code,code)}
   const started=await ok(parent,'start',{title:'SQL cross-account test'})
   assert.equal(started.data.role,'teacher');assert.deepEqual(started.identity,{personId:hostPerson,username:'host_actual'})
+  assert.equal(started.data.sessionMetrics.registeredParticipantCount,0)
+  assert.ok(started.data.sessionMetrics.teachingStartedAt)
   const roomId=started.data.roomId
   const scope={roomId},deviceScope={roomId,presenceDeviceId:presence}
   assert.equal((await db.query('select discovery_visibility from vibe_live.sessions where id=$1',[roomId])).rows[0].discovery_visibility,'unlisted')
@@ -245,7 +262,8 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await ok(parent,'wait_decide',{...scope,studentId:viberPerson,admit:true})
   assert.equal((await ok(viber,'wait_status',scope)).data.phase,'admitted')
   assert.equal((await db.query('select count(*)::int n from vibe_live.participants where session_id=$1',[roomId])).rows[0].n,0)
-  for(let i=0;i<2;i++){const x=await ok(viber,'join',deviceScope);assert.equal(x.data.role,'viber');assert.equal(x.data.phase,'registered');assert.deepEqual(x.identity,{personId:viberPerson,username:'viber_actual'})}
+  assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,0)
+  for(let i=0;i<2;i++){const x=await ok(viber,'join',deviceScope);assert.equal(x.data.sessionMetrics.registeredParticipantCount,1);assert.equal('participants' in x.data,false);assert.equal(x.data.role,'viber');assert.equal(x.data.phase,'registered');assert.deepEqual(x.identity,{personId:viberPerson,username:'viber_actual'})}
   assert.deepEqual((await db.query('select student_id,person_identity_id,legacy_student_id from vibe_live.participants where session_id=$1',[roomId])).rows,[{student_id:viberPerson,person_identity_id:viberPerson,legacy_student_id:null}])
   assert.equal((await db.query('select count(*)::int n from public.students where profile_id=$1',[viber])).rows[0].n,0)
   await no(403,'ACCESS_DENIED',viber,'wait_list',scope)
@@ -253,6 +271,21 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await no(403,'ACCESS_DENIED',viber,'end',{...scope,version:0})
   assert.equal((await ok(viber,'help',deviceScope)).data.needsHelp,true)
   const hostRoom=(await ok(parent,'get',deviceScope)).data
+  assert.equal(hostRoom.sessionMetrics.registeredParticipantCount,1)
+  assert.equal(hostRoom.sessionMetrics.teachingStartedAt,started.data.sessionMetrics.teachingStartedAt)
+  const learnerMetrics=(await ok(viber,'get',deviceScope)).data.sessionMetrics
+  assert.equal(learnerMetrics.registeredParticipantCount,1)
+  assert.equal(learnerMetrics.teachingStartedAt,hostRoom.sessionMetrics.teachingStartedAt)
+  const preciseElapsed=(await db.query('select floor(extract(epoch from $1::timestamptz-$2::timestamptz))::int as seconds',[learnerMetrics.sampledAt,learnerMetrics.teachingStartedAt])).rows[0].seconds
+  assert.equal(learnerMetrics.elapsedSeconds,preciseElapsed)
+  await db.query('update vibe_live.sessions set teaching_started_at=null where id=$1',[roomId])
+  const legacy=(await ok(viber,'get',deviceScope)).data.sessionMetrics
+  assert.equal(legacy.teachingStartedAt,null);assert.equal(legacy.elapsedSeconds,null)
+  await db.query('update vibe_live.sessions set teaching_started_at=$2::timestamptz where id=$1',[roomId,learnerMetrics.teachingStartedAt])
+  const secondDevice={...scope,presenceDeviceId:id(902)}
+  assert.equal((await ok(viber,'join',secondDevice)).data.sessionMetrics.registeredParticipantCount,1)
+  await ok(viber,'leave',secondDevice)
+  assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,1)
   assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).needsHelp,true)
   assert.equal(hostRoom.participants.find(x=>x.studentId===viberPerson).name,'viber_actual')
   await db.query("update public.vs_identities set username='viber_renamed' where id=$1",[viberPerson])
@@ -297,6 +330,7 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   assert.ok(new Date(freshSeen.presence_last_seen_at)>new Date(oldSeen.presence_last_seen_at))
   assert.deepEqual(Object.keys(freshSeen.presence_devices),[presence])
   assert.equal((await ok(viber,'leave',deviceScope)).data.phase,'left')
+  assert.equal((await ok(parent,'get',deviceScope)).data.sessionMetrics.registeredParticipantCount,0)
   const departed=(await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0]
   assert.ok(departed.presence_departed_at)
   await ok(viber,'get',{...deviceScope,observePresence:true})
@@ -304,9 +338,14 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   await ok(viber,'join',deviceScope)
   assert.equal((await db.query('select presence_departed_at from vibe_live.participants where session_id=$1',[roomId])).rows[0].presence_departed_at,null)
   const current=(await ok(parent,'get',deviceScope)).data
+  assert.equal(current.sessionMetrics.registeredParticipantCount,1)
   await no(409,'STATE_CHANGED',parent,'end',{...scope,version:Math.max(0,current.version-1)})
-  assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
-  assert.equal((await ok(parent,'end',{...scope,version:current.version})).data.phase,'ended')
+  const ended=(await ok(parent,'end',{...scope,version:current.version})).data
+  assert.equal(ended.phase,'ended');assert.equal(ended.sessionMetrics.registeredParticipantCount,0)
+  assert.ok(ended.sessionMetrics.endedAt)
+  const replay=(await ok(parent,'end',{...scope,version:current.version})).data
+  assert.equal(replay.phase,'ended');assert.equal(replay.sessionMetrics.endedAt,ended.sessionMetrics.endedAt)
+  assert.equal(replay.sessionMetrics.elapsedSeconds,ended.sessionMetrics.elapsedSeconds)
   await no(409,'ROOM_ENDED',viber,'join',deviceScope)
   // Canonical start throttles repeat creation for the same host for ten seconds.
   await no(409,'STATE_CHANGED',parent,'start',{title:'Immediate restart',discoveryVisibility:'public'})
