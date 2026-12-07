@@ -506,7 +506,12 @@ try{
    assert.equal(directObservations.length,0,'Recovery retains one native presence authority')
    assert.equal((await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)).participants.length,1)
    // Explicit departure is a server mutation, unlike Browse.
+   const departure=v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='leave')
    await joined.getByRole('button',{name:'Leave classroom',exact:true}).click()
+   const departed=await departure
+   const departureBody=await departed.json()
+   assert.equal(departed.status(),200,'Departure command response: '+JSON.stringify(departureBody))
+   assert.equal(departureBody.data?.phase,'left','Departure must be confirmed by the canonical command')
    await v.waitForURL('**/onlineteacherv3')
    assert.equal(nativeActions.filter(x=>x.action==='leave').length,1,'Explicit departure must issue exactly one leave')
    assert.equal(await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-resume:'+account+':'+room),{account:fixture.outsider,room:hosted.id}),null,'Explicit departure must clear the registered resume marker')
