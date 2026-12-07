@@ -1086,3 +1086,35 @@
 .localZoomTools{display:flex;align-items:center;gap:3px;flex:none}.localZoomTools button{min-height:32px;min-width:32px;padding:3px 6px;font-size:12px}.immersive[data-online-viber=true] .followBar{flex-wrap:wrap;justify-content:flex-start;padding:3px 6px}.immersive[data-online-viber=true] .localZoomTools{margin-left:auto}
 .immersive[data-online-viber=true] .stageContent{touch-action:pan-x pan-y;overflow:auto;overscroll-behavior:contain}
 .immersive[data-online-viber=true] .stageContent[data-v3-zoom]>*{zoom:var(--v3-view-zoom);width:var(--v3-view-width);max-width:none;min-width:0;flex-shrink:0;align-self:flex-start;box-sizing:border-box}
+
+/* Native V3 participant workspace: presentation-only changes, existing state
+   and authenticated command bindings remain in LiveClassroom. */
+.viberSlideRail{display:flex;flex-direction:column;gap:8px;min-width:0;min-height:0;padding:10px;background:#fff;border:1px solid #d8e2f1;border-radius:12px;color:#101c3c}
+.viberSlideList{display:flex;flex-direction:column;gap:8px;min-height:0;overflow:auto}
+.viberSlideList>button{display:flex;align-items:flex-start;gap:6px;width:100%;min-width:0;padding:5px;text-align:left}
+.viberSlideList>button[aria-current=page]{border:2px solid #2563eb!important;background:#eaf2ff!important;color:#174caa!important}
+.viberThumbnail{display:block;flex:1;min-width:0;aspect-ratio:16/9;overflow:hidden;background:#f3f7fd;border:1px solid #e0e8f5;border-radius:5px;pointer-events:none}
+.viberThumbnail>*{width:100%;height:100%;max-height:100%;margin:0}
+.immersive[data-v3-approved-shell=true] .viberRailToggle{font-weight:700;justify-content:space-between}
+.immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important;white-space:nowrap}
+.immersive[data-v3-approved-shell=true] .stageContent{padding:clamp(6px,1.25vw,18px);gap:8px;background:#f1f6fe}
+.immersive[data-v3-approved-shell=true] .stageContent .presentationCanvas[data-learner-view=true]{max-width:100%;margin:auto;box-shadow:0 3px 16px #183a6812;border-radius:12px}
+.immersive[data-v3-approved-shell=true] .followBar{background:#fff;border:1px solid #d8e2f1;border-radius:10px}
+.immersive[data-v3-approved-shell=true] .learnerTools button{min-height:44px}
+@media(min-width:901px) and (min-height:481px){
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage){display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px}
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage):not(:has(>.viberSlideRail)){grid-template-columns:minmax(0,1fr)}
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.viberSlideRail{grid-column:1;grid-row:1/-1}
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage):has(>.viberSlideRail[data-expanded=false]){grid-template-columns:92px minmax(0,1fr)}
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>:not(.viberSlideRail){grid-column:-2/-1}
+ .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{min-height:0;display:flex;align-items:stretch}
+ .immersive[data-v3-approved-shell=true] .stage:has(>.sheet)>.stageContent{flex:1 1 0}
+ .immersive[data-v3-approved-shell=true] .stage>.sheet{position:relative;inset:auto;flex:0 0 clamp(240px,24vw,340px);width:clamp(240px,24vw,340px);height:100%;max-height:100%;margin:0;border-radius:10px;box-shadow:none;align-self:stretch;overflow:auto}
+}
+@media(max-width:900px),(max-height:480px){
+ .immersive[data-v3-approved-shell=true] .viberSlideRail{flex:0 0 auto;padding:4px;gap:4px;flex-direction:row;align-items:center;max-height:88px}
+ .immersive[data-v3-approved-shell=true] .viberSlideList{flex:1;flex-direction:row;overflow-x:auto}
+ .immersive[data-v3-approved-shell=true] .viberSlideList>button{flex:0 0 82px}
+ .immersive[data-v3-approved-shell=true] .viberThumbnail{max-height:48px}
+ .immersive[data-v3-approved-shell=true] .viberRailToggle{white-space:nowrap}
+}
