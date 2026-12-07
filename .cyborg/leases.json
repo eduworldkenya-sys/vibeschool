@@ -2510,11 +2510,23 @@
     "missionId": "CYBORG-20261205065105-ee34e0",
     "runId": "cfd41a6d-47e1-482b-8834-af4dbf77d64d",
     "paths": [
-      "lib/onlineteacherv3/creator-shell-binding.js",
       "lib/onlineteacherv3/studio-commands.ts"
     ],
     "acquiredAt": "2026-12-05T06:51:05.630Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-07T11:06:29.985Z",
+        "previousPaths": [
+          "lib/onlineteacherv3/creator-shell-binding.js",
+          "lib/onlineteacherv3/studio-commands.ts"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/studio-commands.ts"
+        ],
+        "previousRevision": "decfb602d692e04d58751b2bd3bbcfbc54db724cecddbfe22909d61cc5d550ec"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261205071359-74afae",
@@ -2771,6 +2783,7 @@
     "runId": "d54f25db-057e-43f6-a5a9-d309e535ecd6",
     "paths": [
       "app/onlineteacherv3/join/JoinPanel.tsx",
+      "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/VibeClassRoom.tsx",
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-live-classroom-browser.mjs",
@@ -2785,12 +2798,40 @@
     "runId": "e887dfd2-5dc8-44cd-96d6-9cddbc380f38",
     "paths": [
       "components/live-classroom/LiveClassroom.module.css",
-      "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/LiveSlideCanvas.tsx",
       "components/onlineteacherv3/HostProgram.tsx",
       "scripts/test-v3-presentation-parity-browser.mjs"
     ],
     "acquiredAt": "2026-12-07T08:30:23.128Z",
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-07T11:06:30.034Z",
+        "previousPaths": [
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveClassroom.tsx",
+          "components/live-classroom/LiveSlideCanvas.tsx",
+          "components/onlineteacherv3/HostProgram.tsx",
+          "scripts/test-v3-presentation-parity-browser.mjs"
+        ],
+        "paths": [
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveSlideCanvas.tsx",
+          "components/onlineteacherv3/HostProgram.tsx",
+          "scripts/test-v3-presentation-parity-browser.mjs"
+        ],
+        "previousRevision": "554cf83b73c93ed9e8584f79887e4ca33a67168d4b97b997e7c55e7d796882d4"
+      }
+    ]
+  },
+  {
+    "missionId": "CYBORG-20261207110630-b22a60",
+    "runId": "7f8182e8-6300-4d05-a8ea-88ade9a90669",
+    "paths": [
+      "lib/onlineteacherv3/creator-shell-binding.js",
+      "scripts/test-v3-pointer-latency-browser.mjs"
+    ],
+    "acquiredAt": "2026-12-07T11:06:30.153Z",
     "releasedAt": null
   }
 ]
