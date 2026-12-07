@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync} from 'node:fs'
+import {readFileSync,mkdirSync} from 'node:fs'
 import {createLiveFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 
@@ -456,11 +456,15 @@ try{
    await shared.getByText('Native populated slide',{exact:true}).waitFor()
    await rail.getByRole('button',{name:'Lesson page 2',exact:true}).waitFor()
    const modes=joined.getByRole('group',{name:'Presentation mode'})
+   const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
+   mkdirSync(screenshotDir,{recursive:true})
+   const captureNative=async(width,height,state)=>v.screenshot({path:screenshotDir+'/native-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'-'+state+'.png',animations:'disabled'})
    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
      await v.setViewportSize({width,height})
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
      await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
      await shared.getByText('Native synchronized presentation',{exact:true}).waitFor()
+     await captureNative(width,height,'explore')
      assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).getAttribute('aria-current'),'page')
      await rail.getByRole('button',{name:'Return to Live',exact:true}).click()
      await shared.getByText('Native populated slide',{exact:true}).waitFor()
@@ -468,12 +472,24 @@ try{
      const bounds=await shared.boundingBox()
      assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Populated native stage must fit viewport')
      await noPageOverflow(v)
+     await captureNative(width,height,'follow-live')
      await joined.getByRole('button',{name:'Questions',exact:true}).click()
      await joined.getByRole('region',{name:'Ask teacher',exact:true}).waitFor()
+     await captureNative(width,height,'questions')
      await joined.getByRole('region',{name:'Ask teacher',exact:true}).getByRole('button',{name:'Close',exact:true}).click()
      await joined.getByRole('button',{name:'My Notes',exact:true}).click()
      await joined.getByRole('region',{name:'My notes',exact:true}).waitFor()
+     await captureNative(width,height,'notes')
      await joined.getByRole('region',{name:'My notes',exact:true}).getByRole('button',{name:'Close',exact:true}).click()
+     const chatButton=joined.getByRole('navigation',{name:'Learner tools'}).getByRole('button',{name:/^Chat(?: · .*)?$/})
+     await chatButton.click()
+     const chatPanel=joined.getByRole('dialog',{name:'Class chat',exact:true})
+     await chatPanel.waitFor()
+     await chatPanel.getByRole('navigation',{name:'Chat channels'}).waitFor()
+     await captureNative(width,height,'chat')
+     await chatPanel.getByRole('button',{name:'Close class chat',exact:true}).click()
+     await chatPanel.waitFor({state:'hidden'})
+     await noPageOverflow(v)
      console.log('PASS: populated native Viber slide navigation and private communication at '+width+'x'+height)
    }
    // Restore the original published page for the existing recovery assertions.
