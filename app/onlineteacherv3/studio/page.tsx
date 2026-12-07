@@ -3,12 +3,31 @@ import { identityClient } from '@/lib/identity/server'
 import { readV3Account } from '../account'
 import { redirect } from 'next/navigation'
 import { classroomJoinHref, isRoomId } from '@/lib/live/v3-join-route.mjs'
+import {runStudioCommand} from '@/lib/onlineteacherv3/studio-commands'
+import {hostProgram} from '@/lib/onlineteacherv3/host-program'
+import HostProgram from '@/components/onlineteacherv3/HostProgram'
 
 export const dynamic = 'force-dynamic'
 export const metadata = { title: 'VibeSchool Pro Studio', robots: { index: false, follow: false } }
 
-export default async function V3StudioPage({searchParams}: {searchParams: Promise<{room?:string; join?:string; canvas?:string; resumeRoom?:string}>}) {
-  const {room, join, canvas, resumeRoom}=await searchParams
+export default async function V3StudioPage({searchParams}: {searchParams: Promise<{room?:string; join?:string; canvas?:string; resumeRoom?:string; programRoom?:string; programPrompt?:string; programRevision?:string}>}) {
+  const {room, join, canvas, resumeRoom,programRoom,programPrompt,programRevision}=await searchParams
+  if(programRoom!==undefined||programPrompt!==undefined||programRevision!==undefined){
+    const unavailable=<p role="status">Shared program is unavailable. Return to the classroom and retry.</p>
+    if(process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED!=='true'||room!==undefined||join!==undefined||canvas!==undefined||resumeRoom!==undefined||
+      !isRoomId(programRoom)||!isRoomId(programPrompt)||typeof programRevision!=='string'||!/^\d{1,10}$/.test(programRevision))return unavailable
+    try{
+      const client=await identityClient(),account=await readV3Account(client)
+      if(!account)return unavailable
+      const state=await runStudioCommand({action:'get',roomId:programRoom},async(action,id,version,payload)=>{
+        const {data,error}=await client.rpc('vibe_live_command',{p_action:action,p_session_id:id,p_version:version,p_payload:payload,p_class_id:null})
+        if(error)throw error
+        return data
+      })
+      const prompt=hostProgram(state,programRoom,programPrompt)
+      return prompt?<HostProgram roomId={programRoom} prompt={prompt}/>:unavailable
+    }catch{return unavailable}
+  }
   if(canvas==='1'&&room===undefined&&join===undefined&&resumeRoom===undefined){
     const account=await readV3Account(await identityClient())
     if(!account)redirect('/onlineteacherv3')

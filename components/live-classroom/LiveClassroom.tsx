@@ -199,7 +199,7 @@ function LessonNavigation({items,reviewId,onReview,ended=false}:{items:Prompt[];
     <button type="button" disabled={reviewId===null} onClick={()=>onReview(null)}>{ended?'Latest':'Return to Live'}</button>
   </nav>
 }
-function SharedPrompt({prompt,roomId,learner=false,compact=false,onQuote}:{prompt:Prompt|null|undefined;roomId?:string;learner?:boolean;compact?:boolean;onQuote?:(quote:string)=>void}){
+export function SharedPrompt({prompt,roomId,learner=false,compact=false,onQuote}:{prompt:Prompt|null|undefined;roomId?:string;learner?:boolean;compact?:boolean;onQuote?:(quote:string)=>void}){
  const sharedFile=prompt?.kind==='teach'?decodeLiveFileRef(prompt.body):null
  if(sharedFile)return roomId?<LiveFilePresentation roomId={roomId} fileId={sharedFile}/>:<p>Shared PDF or photo</p>
  const slide=prompt?.kind==='teach'?decodeSlide(prompt.body):null
