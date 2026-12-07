@@ -1102,11 +1102,6 @@
 .immersive[data-v3-approved-shell=true] .followBar{background:#fff;border:1px solid #d8e2f1;border-radius:10px}
 .immersive[data-v3-approved-shell=true] .learnerTools button{min-height:44px}
 @media(min-width:901px) and (min-height:481px){
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage){display:grid;grid-template-columns:176px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:8px;padding:8px}
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage):not(:has(>.viberSlideRail)){grid-template-columns:minmax(0,1fr)}
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.viberSlideRail{grid-column:1;grid-row:1/-1}
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage):has(>.viberSlideRail[data-expanded=false]){grid-template-columns:92px minmax(0,1fr)}
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>:not(.viberSlideRail){grid-column:-2/-1}
  .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{min-height:0;display:flex;align-items:stretch}
  .immersive[data-v3-approved-shell=true] .stage:has(>.sheet)>.stageContent{flex:1 1 0}
  .immersive[data-v3-approved-shell=true] .stage>.sheet{position:relative;inset:auto;flex:0 0 clamp(240px,24vw,340px);width:clamp(240px,24vw,340px);height:100%;max-height:100%;margin:0;border-radius:10px;box-shadow:none;align-self:stretch;overflow:auto}
@@ -1139,4 +1134,13 @@
  .immersive[data-v3-approved-shell=true] .viberSlideRail{max-height:54px}
  .immersive[data-v3-approved-shell=true] .viberThumbnail{max-height:32px}
  .immersive[data-v3-approved-shell=true] .followBar>[role=status]{flex:0 1 auto}
+}
+
+/* Registered learner stage: fit the actual presentation to the available
+   content box without affecting independent magnification or reading scroll. */
+.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]){container-type:size}
+.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true]:not([data-mini=true]){width:min(100cqw,177.7778cqh);max-width:100%;min-height:0;max-height:100cqh;aspect-ratio:16/9}
+.immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true][data-layout=portrait]:not([data-mini=true]){width:min(100cqw,75cqh);aspect-ratio:3/4}
+@media(max-width:700px) and (orientation:portrait){
+ .immersive[data-v3-approved-shell=true] .stageContent:not([data-v3-zoom]) .presentationCanvas[data-learner-view=true]:not([data-mini=true]){width:100%;max-height:none;min-height:0}
 }

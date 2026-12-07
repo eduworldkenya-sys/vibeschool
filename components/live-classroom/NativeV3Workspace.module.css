@@ -86,3 +86,14 @@
   .native :global(.p-learner-bar){gap:3px;padding:2px}
   .native :global(.p-learner-bar) footer{flex:1 1 240px;overflow-x:auto}
 }
+
+/* The rail is a sibling of the canvas, not a competing implicit grid row. */
+.native :global(.p-learner-layout){grid-template-rows:minmax(0,1fr);align-items:stretch}
+.native :global(.p-learner-stage){min-height:0;min-width:0;display:flex;flex-direction:column}
+@media(min-width:901px) and (min-height:481px){
+ .native :global(.p-learner-layout)[data-has-navigation=true]{grid-template-columns:176px minmax(0,1fr)}
+ .native :global(.p-learner-layout):has(>nav[data-expanded=false]){grid-template-columns:92px minmax(0,1fr)}
+}
+@media(max-width:900px),(max-height:480px){
+ .native :global(.p-learner-layout)[data-has-navigation=true]{grid-template-rows:auto minmax(0,1fr)}
+}

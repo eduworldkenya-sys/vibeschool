@@ -17,8 +17,8 @@ type Props={modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;a
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
-type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;onBrowse?:()=>void}
-export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,onBrowse}:WorkspaceProps){
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;navigation?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;onBrowse?:()=>void}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,navigation,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,onBrowse}:WorkspaceProps){
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
@@ -37,7 +37,7 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
     </header>
     <section className="p-learner" aria-label="Viber classroom">
       {toolbar}
-      <div className="p-learner-layout"><section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
+      <div className="p-learner-layout" data-has-navigation={!!navigation}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
       <div className="p-learner-bar"><div className={nativeStyles.audio}>{audio}</div>{controls}</div>
     </section>
   </main>
