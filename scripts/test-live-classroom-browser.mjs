@@ -444,6 +444,17 @@ try{
    assert.ok(observed.length>0,'Mounted visible Viber refresh must observe native presence')
    assert.ok(observed.every(x=>x.roomId===hosted.id&&x.presenceDeviceId===joins[0].presenceDeviceId),'Presence uses exactly the registered device')
    assert.equal(directObservations.length,0,'Canonical private reads must not duplicate native heartbeat')
+   const metricsPanel=joined.locator('[aria-label="Session metrics"]')
+   await metricsPanel.waitFor()
+   const serverSnapshot=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
+   if(serverSnapshot.sessionMetrics==null){
+     assert.equal(await metricsPanel.getAttribute('data-metrics-available'),'false','Pre-migration metrics must remain unknown')
+     assert.equal(await metricsPanel.locator('[aria-label="Elapsed teaching time"]').innerText(),'—')
+     assert.match(await metricsPanel.locator('[aria-label="Registered Vibers"]').innerText(),/^—\s+registered$/)
+   }else{
+     await metricsPanel.locator('[aria-label="Registered Vibers"]').getByText(String(serverSnapshot.sessionMetrics.registeredParticipantCount),{exact:false}).waitFor()
+     assert.equal(await metricsPanel.getAttribute('data-metrics-available'),'true')
+   }
    const current=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
    await see(v,'Native synchronized presentation')
