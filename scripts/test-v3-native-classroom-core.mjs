@@ -352,6 +352,35 @@ test('HTTP handler with actual migrated SQL: separate account/person IDs, admiss
   const publicRoom=await ok(otherTeacher,'start',{title:'Public classroom',discoveryVisibility:'public'})
   assert.notEqual(publicRoom.data.roomId,roomId)
   assert.equal((await db.query('select discovery_visibility from vibe_live.sessions where id=$1',[publicRoom.data.roomId])).rows[0].discovery_visibility,'public')
-  await ok(otherTeacher,'end',{roomId:publicRoom.data.roomId,version:publicRoom.data.version})
+  // Expiry is terminal for the authorized projection even without an explicit end.
+  const publicScope={roomId:publicRoom.data.roomId}
+  const publicDevice={...publicScope,presenceDeviceId:presence}
+  await ok(viber,'wait_request',publicScope)
+  await ok(otherTeacher,'wait_decide',{...publicScope,studentId:viberPerson,admit:true})
+  const publicJoin=(await ok(viber,'join',publicDevice)).data
+  assert.equal(publicJoin.sessionMetrics.registeredParticipantCount,1)
+  const livePublic=(await ok(otherTeacher,'get',publicDevice)).data
+  await rpc(otherTeacher,'pause',publicScope.roomId,livePublic.version,{host:true},null)
+  const paused=(await ok(viber,'get',publicDevice)).data
+  assert.equal(paused.status,'paused')
+  assert.equal(paused.sessionMetrics.teachingStartedAt,publicJoin.sessionMetrics.teachingStartedAt)
+  assert.ok(paused.sessionMetrics.elapsedSeconds>=publicJoin.sessionMetrics.elapsedSeconds)
+  assert.equal(paused.sessionMetrics.registeredParticipantCount,1)
+  await rpc(otherTeacher,'resume',publicScope.roomId,paused.version,{host:true},null)
+  // Age only the isolated fixture's expiry timestamp, preserving the original start.
+  const originalExpiry=(await db.query('select expires_at from vibe_live.sessions where id=$1',[publicScope.roomId])).rows[0].expires_at
+  await db.query("update vibe_live.sessions set expires_at=clock_timestamp()-interval '1 second' where id=$1",[publicScope.roomId])
+  for(const who of [otherTeacher,viber]){
+    const expired=(await ok(who,'get',publicDevice)).data
+    assert.equal(expired.status,'ended')
+    assert.equal(expired.sessionMetrics.registeredParticipantCount,0)
+    assert.equal(expired.sessionMetrics.endedAt,null)
+    assert.equal(expired.sessionMetrics.elapsedSeconds,null)
+    if(who===viber)assert.equal('participants' in expired,false)
+  }
+  await no(409,'ROOM_ENDED',viber,'join',publicDevice)
+  await db.query('update vibe_live.sessions set expires_at=$2 where id=$1',[publicScope.roomId,originalExpiry])
+  const finalPublic=(await ok(otherTeacher,'get',publicDevice)).data
+  await ok(otherTeacher,'end',{roomId:publicRoom.data.roomId,version:finalPublic.version})
  }finally{await db.close()}
 })
