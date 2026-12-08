@@ -132,8 +132,16 @@ try{
  await page.locator('[data-do="start"]:visible').first().click()
  await page.locator('#readyName').fill('Real archive fixture')
  await page.locator('#roomVisibility').selectOption('unlisted')
+ const startAck=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/onlineteacherv3/classroom'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='start')
  await page.locator('#startDemo').click()
- try{await page.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)}
+ const acknowledged=await startAck
+ assert.equal(acknowledged.status(),200)
+ // The fixture sets roomId only after the actual native SQL start returns.
+ // Read the serialized response before interpolating the expected URL.
+ const started=(await acknowledged.json()).data
+ assert.match(started.roomId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+ assert.equal(started.roomId,roomId)
+ try{await page.waitForURL('**/onlineteacherv3/studio?hostRoom='+started.roomId)}
  catch(error){throw new Error('Archive start did not reach shared classroom; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
  const host=page.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
  try{await host.waitFor()}catch(error){throw Error('Shared archive host not mounted: '+errors.join('; ')+'; '+(await page.locator('body').innerText()).slice(0,1500),{cause:error})}

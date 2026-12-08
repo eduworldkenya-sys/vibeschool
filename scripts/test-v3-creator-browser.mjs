@@ -625,7 +625,16 @@ try{
   await panel.getByRole('button',{name:'Close popup'}).click()
   await panel.waitFor({state:'detached'})
   await host.getByRole('button',{name:'Open slides workspace',exact:true}).click()
-  await host.getByRole('group',{name:'Presentation controls',exact:true}).getByRole('button',{name:'Present',exact:true}).click()
+  const delivery=host.getByRole('group',{name:'Presentation controls',exact:true})
+  const beforePreview=hostCommands.filter(action=>action==='publish').length
+  const beforePrompt=liveFixture.prompt
+  await delivery.getByRole('button',{name:'Preview privately',exact:true}).click()
+  const preview=host.getByRole('region',{name:'Private presentation preview',exact:true})
+  await preview.waitFor()
+  await preview.getByText('A real classroom fixture',{exact:true}).waitFor()
+  assert.equal(hostCommands.filter(action=>action==='publish').length,beforePreview,'Private preview must not publish')
+  assert.equal(liveFixture.prompt,beforePrompt,'Private preview must not change the public prompt')
+  await delivery.getByRole('button',{name:'Present',exact:true}).click()
   await host.getByRole('region',{name:'Public program',exact:true}).waitFor()
   assert.ok(hostCommands.includes('publish'))
   assert.equal(liveFixture.prompt.id,liveFixture.presentedPromptId)
