@@ -13,20 +13,20 @@ type Snapshot=ReturnType<typeof hostParticipantSnapshot>
 type Waiting=ReturnType<typeof hostWaitingSnapshot>
 const revoked=(error:unknown)=>error instanceof Error&&['LIVE_ACCESS_REVOKED','ACCESS_DENIED','ACCOUNT_CHANGED','IDENTITY_CHANGED','SIGN_IN_REQUIRED','ROOM_ENDED'].includes(error.message)
 
-export default function StudioParticipants({accountId,roomId}:{accountId:string;roomId:string}){
+export default function StudioParticipants({accountId,roomId,initialView='heatmap'}:{accountId:string;roomId:string;initialView?:'roster'|'heatmap'}){
   const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[waiting,setWaiting]=useState<Waiting>([])
-  const [view,setView]=useState<'roster'|'waiting'|'heatmap'>('heatmap')
+  const [view,setView]=useState<'roster'|'waiting'|'heatmap'>(initialView)
   const [stale,setStale]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [recipient,setRecipient]=useState<ClassroomViber|null>(null),[invite,setInvite]=useState(false)
   const lifetime=useRef<AbortController|null>(null),refreshing=useRef(false),acting=useRef(false),terminal=useRef(false),epoch=useRef(0),person=useRef<string|undefined>(undefined)
-  const clear=useCallback(()=>{terminal.current=true;epoch.current++;setSnapshot(null);setWaiting([]);setRecipient(null);setInvite(false);setStale(true);setNotice('');setError('Classroom access is no longer available.')},[])
+  const clear=useCallback(()=>{terminal.current=true;epoch.current++;lifetime.current?.abort();setSnapshot(null);setWaiting([]);setRecipient(null);setInvite(false);setStale(true);setNotice('');setError('Classroom access is no longer available.')},[])
   const signal=useCallback(()=>{const s=lifetime.current?.signal;if(!s||s.aborted||terminal.current)throw Error('LIVE_ACCESS_REVOKED');return s},[])
   const ensureAccount=useCallback(async()=>{const s=signal();const {data,error}=await supabase.auth.getSession();s.throwIfAborted();if(error||data.session?.user.id!==accountId||terminal.current)throw Error('LIVE_ACCESS_REVOKED')},[accountId,signal])
   const native=useCallback(async(action:'wait_list'|'wait_decide'|'ack',fields:Record<string,unknown>={})=>{
     await ensureAccount()
     const response=await requestNativeClassroom({expectedId:accountId,action,fields:{...fields,roomId},signal:signal(),personId:person.current})
     await ensureAccount();person.current=response.identity.personId
-    if(response.data.roomId!==roomId)throw Error('INVALID_RESPONSE')
+    if(response.data.roomId!==roomId)throw Error('LIVE_ACCESS_REVOKED')
     return response.data
   },[accountId,roomId,signal,ensureAccount])
   const read=useCallback(async()=>{

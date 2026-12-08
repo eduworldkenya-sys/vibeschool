@@ -459,17 +459,20 @@ test('canonical host heatmap projection retains only authorized evidence and rej
 })
 test('host heatmap opens only the confirmed account and room and disposes on close',()=>{
  const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
- const start=source.indexOf('function v3OpenHostHeatmap('),end=source.indexOf('chatModal=async function(){',start)
+ const start=source.indexOf('peopleModal=async function(){'),end=source.indexOf('chatModal=async function(){',start)
  assert.ok(start>=0&&end>start)
  const room='00000000-0000-4000-8000-000000000009',session={roomId:room},overlay={hidden:false},frame={isConnected:true,remove(){this.isConnected=false}}
  const account={id:'host'},events=[]
  let tick
- const context={session,studioMode:'live',window:{__v3Account:account},user:account,isRoomId:id=>id===room,v3RoomId:()=>context.session.roomId,modal:(title,body)=>events.push({title,body}),$:id=>id==='v3HostHeatmap'?frame:id==='overlay'?overlay:null,MutationObserver:class{observe(){}disconnect(){events.push('disconnected')}},setInterval:fn=>{tick=fn;return 1},clearInterval:()=>events.push('cleared')}
+ const context={peopleModal:null,session,studioMode:'live',window:{__v3Account:account},user:account,isRoomId:id=>id===room,v3RoomId:()=>context.session.roomId,modal:(title,body)=>events.push({title,body}),$:id=>id==='v3HostHeatmap'?frame:id==='overlay'?overlay:null,MutationObserver:class{observe(){}disconnect(){events.push('disconnected')}},setInterval:fn=>{tick=fn;return 1},clearInterval:()=>events.push('cleared')}
  runInNewContext(source.slice(start,end),context)
  assert.equal(context.v3OpenHostHeatmap(room,{}),false)
  assert.equal(context.v3OpenHostHeatmap('wrong',session),false)
- assert.equal(context.v3OpenHostHeatmap(room,session),true)
+ void context.peopleModal()
  assert.match(events[0].body,/studio\/participants\?room=/)
+ assert.match(events[0].body,/view=roster/)
+ assert.match(events[0].body,/Open microphone controls/)
+ assert.doesNotMatch(events[0].body,/v3WaitingRows|v3ClassHeatmap/)
  overlay.hidden=true;tick()
  assert.equal(frame.isConnected,false)
  assert.ok(events.includes('cleared'))
