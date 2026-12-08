@@ -29,12 +29,14 @@
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/LiveClassroom.module.css",
-      "components/live-classroom/NativeV3Workspace.module.css"
+      "components/live-classroom/NativeV3Workspace.module.css",
+      "app/onlineteacherv3/studio/page.tsx"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
       "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/studio/page.tsx",
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/NativeV3Workspace.module.css",
@@ -391,7 +393,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:22.880Z",
-  "updatedAt": "2026-12-07T14:12:10.085Z",
+  "updatedAt": "2026-12-08T06:40:36.481Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083022-88dcd1.ndjson",
   "activation": {
     "runtime": false,
@@ -402,5 +404,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "24aca5829db5ec8c2d0f46aafa3fdf873f056dd254d28259b8e3169f348d8200"
+  "lastJournalHash": "21a35ab1646ecd43f29fd9b0cca3053daef7a367d0d99dfeafa973395987fb17"
 }
