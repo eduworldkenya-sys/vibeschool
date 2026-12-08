@@ -1289,3 +1289,9 @@
  :global([data-v3-reference-layout=true]) .inkRail label{white-space:nowrap}
  :global([data-v3-reference-layout=true]) .inkRail small{white-space:nowrap;overflow-wrap:normal}
 }
+
+/* Annotation controls remain mounted and retain their selection/state.
+   Only their compact viewport visibility follows the shared tools toggle. */
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ :global([data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false]) [data-v3-fit-slide=true] .inkRail{display:none!important}
+}
