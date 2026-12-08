@@ -70,19 +70,21 @@ test('approved browser shell restores the same host room across viewport and nav
  const {runClassroomCommand}=await import('../lib/onlineteacherv3/classroom-commands.ts')
  const require=createRequire(import.meta.url)
  const {chromium}=require(process.env.V3_HOST_BROWSER)
- const {build}=require(process.env.V3_HOST_BROWSER.replace(/playwright$/,'esbuild'))
+ const {build,transformSync}=require(process.env.V3_HOST_BROWSER.replace(/playwright$/,'esbuild'))
+ const {isRoomId,classroomJoinHref}=await import('../lib/live/v3-join-route.mjs')
+ const hostRouteCode=transformSync(studio,{loader:'tsx',format:'cjs',jsx:'automatic'}).code
  const bundle=await build({
-   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:"import React from 'react';import {createRoot} from 'react-dom/client';import HostProgram from './components/onlineteacherv3/HostProgram';createRoot(document.getElementById('root')).render(<HostProgram roomId={window.programRoom} prompt={window.programPrompt}/>);"},
+   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:"import React from 'react';import {createRoot} from 'react-dom/client';import {NativeHostedClassroom} from './components/live-classroom/LiveClassroom';createRoot(document.getElementById('root')).render(<NativeHostedClassroom {...window.__hostEntry}/>);"},
    bundle:true,write:false,outdir:'out',entryNames:'program',jsx:'automatic',platform:'browser',
-   define:{'process.env':'{}','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"'},
-   plugins:[{name:'isolated-program',setup(b){
+   define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':'"false"','process.env':JSON.stringify({NODE_ENV:'production',NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED:'false',NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED:'false'})},
+   plugins:[{name:'isolated-shared-host',setup(b){
      b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
-     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"export const supabase={};export const getSupabaseClient=()=>supabase;"}))
+     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":"const owner="+JSON.stringify(account)+";export const supabase={auth:{getUser:async()=>({data:{user:{id:owner}},error:null}),getSession:async()=>({data:{session:window.__accountLost?null:{user:{id:owner}}},error:null}),onAuthStateChange:callback=>{const lost=()=>callback('SIGNED_OUT',null);window.addEventListener('fixture-account-lost',lost);return {data:{subscription:{unsubscribe(){window.removeEventListener('fixture-account-lost',lost)}}}}}},rpc:async(name,params)=>fetch('/fixture-host-rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json())};export const getSupabaseClient=()=>supabase;"}))
    }}]
  })
  const js=bundle.outputFiles.find(x=>x.path.endsWith('.js')).text,css=bundle.outputFiles.find(x=>x.path.endsWith('.css'))?.text||''
- const {encodeBoard,emptyBoard}=await import('../components/live-classroom/LiveBoardProtocol.ts')
- const {encodeSlide,visualSlideBody}=await import('../components/live-classroom/LiveSlideProtocol.ts')
+ const {encodeBoard,emptyBoard,decodeBoard}=await import('../components/live-classroom/LiveBoardProtocol.ts')
+ const {encodeSlide,visualSlideBody,visualSlidePayload}=await import('../components/live-classroom/LiveSlideProtocol.ts')
  const richBoard=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'text',x:30,y:30,w:130,h:40,angle:0,color:'#182b3a',stroke:1,text:'Restored rich slide'}]})
  const richSlide=encodeSlide({title:'Canonical rich program',body:visualSlideBody(richBoard),theme:'paper',layout:'wide',font:'normal',diagram:'none'},2,3)
  assert.ok(richSlide)
@@ -96,7 +98,7 @@ test('approved browser shell restores the same host room across viewport and nav
  const rpc=async(action,id,version,payload)=>{
   commands.push({action,id,host:payload.host})
   if(action==='list')return owned&&payload.host&&status!=='ended'?[{id:room,mode:'open',own:true,status,title:'Original class'}]:[]
-  if(id!==room||!owned)throw Error('denied')
+  if(id!==room||!owned)throw Object.assign(Error('denied'),{code:'42501'})
   if(action==='get')return snapshot()
   if(action==='wait_list')return {requests:[]}
   if(action==='workspace_get')return structuredClone(workspaceState)
@@ -118,14 +120,36 @@ test('approved browser shell restores the same host room across viewport and nav
     res.setHeader('content-type','application/json');return res.end(JSON.stringify({ok:true,data,identity:{personId:account,username:'fixture'}}))
    }catch(error){res.statusCode=403;res.setHeader('content-type','application/json');return res.end(JSON.stringify({ok:false,message:error.message}))}
   }
-  if(req.method==='GET'&&url.pathname==='/onlineteacherv3/studio'&&url.searchParams.has('programRoom')){
-   let selected=null
-   try{selected=hostProgram(await runStudioCommand({action:'get',roomId:url.searchParams.get('programRoom')},rpc),url.searchParams.get('programRoom'),url.searchParams.get('programPrompt'))}catch{}
-   if(!selected){res.statusCode=403;return res.end('Program unavailable')}
-   res.setHeader('content-type','text/html')
-   return res.end('<style>'+css+'</style><div id="root"></div><script>window.programRoom='+JSON.stringify(room)+';window.programPrompt='+JSON.stringify(selected).replace(/</g,'\\u003c')+'</script><script src="/fixture-program.js"></script>')
+  if(req.method==='POST'&&url.pathname==='/fixture-host-rpc'){
+   res.setHeader('content-type','application/json')
+   try{
+    const parts=[];for await(const part of req)parts.push(part)
+    const {name,params:p}=JSON.parse(Buffer.concat(parts).toString())
+    assert.equal(name,'vibe_live_command')
+    assert.equal(p.p_payload.host,true)
+    assert.equal(p.p_session_id,room)
+    return res.end(JSON.stringify({data:await rpc(p.p_action,p.p_session_id,p.p_version,p.p_payload),error:null}))
+   }catch(error){return res.end(JSON.stringify({data:null,error:{code:error.code,message:error.message}}))}
   }
-  if(url.pathname==='/fixture-program.js'){res.setHeader('content-type','application/javascript');return res.end(js)}
+  if(req.method==='GET'&&url.pathname==='/onlineteacherv3/studio'){
+   // Run the production server page, replacing only identity transport and
+   // client component boundary. Do not synthesize successful host authorization.
+   const module={exports:{}}
+   const NativeHostedClassroom=()=>null
+   const identityClient=async()=>({rpc:async(_name,p)=>{try{return {data:await rpc(p.p_action,p.p_session_id,p.p_version,p.p_payload),error:null}}catch(error){return {data:null,error}}}})
+   const imports={'react/jsx-runtime':require('react/jsx-runtime'),'@/components/onlineteacherv3/CreatorCanvasSurface':()=>null,'@/lib/identity/server':{identityClient},'../account':{readV3Account:async()=>({id:account,handle:profile.handle})},'next/navigation':{redirect:href=>{throw Error('Unexpected host redirect '+href)}},'@/lib/live/v3-join-route.mjs':{isRoomId,classroomJoinHref},'@/lib/onlineteacherv3/studio-commands':{runStudioCommand},'@/lib/onlineteacherv3/host-program':{hostProgram},'@/components/onlineteacherv3/HostProgram':()=>null,'@/components/live-classroom/LiveClassroom':{NativeHostedClassroom}}
+   try{
+    const resolve=name=>{if(!Object.hasOwn(imports,name))throw Error('Unmapped host route import '+name);return imports[name]}
+    new Function('require','module','exports','process',hostRouteCode)(resolve,module,module.exports,{env:{...process.env,NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true'}})
+    const query={};for(const key of new Set(url.searchParams.keys())){const values=url.searchParams.getAll(key);query[key]=values.length===1?values[0]:values}
+    const result=await module.exports.default({searchParams:Promise.resolve(query)})
+    if(result?.type!==NativeHostedClassroom){res.statusCode=403;return res.end('<p role="alert">Classroom access is unavailable.</p>')}
+    res.setHeader('content-type','text/html');res.setHeader('cache-control','no-store')
+    return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/fixture-host.css"></head><body style="margin:0"><div id="root"></div><script>window.__hostEntry='+JSON.stringify(result.props).replace(/</g,'\\u003c')+'</script><script src="/fixture-host.js"></script></body></html>')
+   }catch(error){res.statusCode=500;return res.end(String(error))}
+  }
+  if(url.pathname==='/fixture-host.js'){res.setHeader('content-type','application/javascript');return res.end(js)}
+  if(url.pathname==='/fixture-host.css'){res.setHeader('content-type','text/css');return res.end(css)}
   if(req.method==='GET'&&url.pathname==='/onlineteacherv3'){
    res.setHeader('content-type','text/html');return res.end(html)
   }
@@ -139,70 +163,90 @@ test('approved browser shell restores the same host room across viewport and nav
   const context=await browser.newContext({viewport:{width:1440,height:900}})
   const page=await context.newPage()
   page.on('pageerror',error=>errors.push(error.message))
-  const workspace=page.locator('#app[data-mode="live"][data-v3-room-id="'+room+'"][data-v3-session-role="teacher"][data-v3-account-id="'+account+'"]')
+  const workspace=page.locator('#product[data-v3-room-id="'+room+'"][data-v3-session-role="teacher"][data-v3-account-id="'+account+'"][data-v3-reference-layout="true"]')
   const ready=async()=>{
+   await page.waitForURL('**'+hostDestination)
    await workspace.waitFor({state:'visible',timeout:15000})
-   await page.locator('#stage').waitFor({state:'visible'})
    assert.equal(await workspace.count(),1)
-   assert.equal(new URL(page.url()).pathname,'/onlineteacherv3')
-   assert.equal(new URL(page.url()).searchParams.get('resumeRoom'),room)
+   assert.equal(await workspace.getAttribute('data-vibeclass-workspace'),'shared')
+   await workspace.getByRole('region',{name:'Teaching canvas',exact:true}).waitFor()
+   assert.equal(await workspace.getByRole('region',{name:'Classroom audio',exact:true}).count(),1)
+   assert.equal(await page.locator('#app,iframe[data-v3-host-program],#v3InlineAudio').count(),0)
+   assert.equal(new URL(page.url()).searchParams.get('hostRoom'),room)
+  }
+  const program=workspace.getByRole('region',{name:'Public program',exact:true})
+  const draft=workspace.getByRole('region',{name:'Slide canvas',exact:true})
+  const showProgram=async()=>{
+   await workspace.getByRole('button',{name:'Live program',exact:true}).click()
+   await program.getByText('Restored rich slide',{exact:true}).first().waitFor()
+   assert.equal(await program.getByText('PRIVATE DRAFT ONLY',{exact:true}).count(),0)
+   assert.equal(await program.getByText('Updated private draft',{exact:true}).count(),0)
+  }
+  const showDraft=async()=>{
+   await workspace.getByRole('button',{name:'Open slides workspace',exact:true}).click()
+   await draft.waitFor()
+   assert.equal(await draft.getByLabel('Title',{exact:true}).inputValue(),'Private classroom draft')
+  }
+  const returnFromHome=async()=>{
+   await page.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+   await ready()
   }
   await page.goto(origin+'/onlineteacherv3')
-  await page.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
-  await ready()
-  const programFrame=page.frameLocator('iframe[data-v3-host-program]')
-  await programFrame.locator('[data-v3-host-program="'+room+'"]').waitFor({timeout:5000}).catch(async error=>{
-    console.log('stage', (await page.locator('#programStage').evaluate(el=>el.outerHTML)).slice(0,1800))
-    console.log('frames',await Promise.all(page.frames().map(async f=>({url:f.url(),body:(await f.locator('body').innerText().catch(()=>'' )).slice(0,500)}))))
-    console.log('errors',errors,commands.slice(-12))
-    throw error
-  })
-  await programFrame.getByText('Restored rich slide',{exact:true}).first().waitFor()
-  assert.equal(await programFrame.getByText('PRIVATE DRAFT ONLY').count(),0)
-  await page.locator('#liveDraft').click()
-  assert.equal(await page.locator('#slideTitle').innerText(),'Private classroom draft')
-  assert.equal(await page.locator('#slideBody').innerText(),'PRIVATE DRAFT ONLY')
-  await page.locator('#slideBody').fill('Updated private draft')
-  await page.locator('#save').click()
-  await page.waitForFunction(()=>document.getElementById('saveText').textContent==='Private classroom draft saved')
-  assert.equal(workspaceState.draft.slides[0].body,'Updated private draft')
+  await returnFromHome()
+  await showProgram()
+  await showDraft()
+  const drawing=draft.getByRole('img',{name:'Editable drawing board'})
+  await drawing.getByText('PRIVATE DRAFT ONLY',{exact:true}).first().waitFor()
+  await drawing.locator('[data-object]').first().dblclick()
+  const text=drawing.getByLabel('Edit text on canvas',{exact:true})
+  await text.waitFor()
+  assert.equal(await text.inputValue(),'PRIVATE DRAFT ONLY')
+  await text.fill('Updated private draft')
+  const saved=page.waitForResponse(response=>response.url().endsWith('/fixture-host-rpc')&&response.request().postDataJSON()?.params?.p_action==='workspace_save')
+  await text.press('Control+Enter')
+  assert.equal((await (await saved).json()).error,null)
+  await workspace.getByText(/Private draft · Draft saved$/).waitFor()
+  assert.ok(decodeBoard(visualSlidePayload(workspaceState.draft.slides[0].body))?.objects.some(object=>object.kind==='text'&&object.text==='Updated private draft'))
   assert.equal(workspaceState.draft.slides[0].notes,privateSlide.notes)
-  await page.locator('#liveProgram').click()
-  await programFrame.getByText('Restored rich slide',{exact:true}).first().waitFor()
+  await showProgram()
   for(const viewport of [{width:390,height:844},{width:844,height:390},{width:1440,height:900}]){
    await page.setViewportSize(viewport)
-   const box=await page.locator('#stage').boundingBox()
-   assert.ok(box&&box.width>0&&box.height>0&&box.x>=-1&&box.x+box.width<=viewport.width+1,'stage clipped '+JSON.stringify(viewport))
+   const box=await workspace.getByRole('region',{name:'Teaching canvas',exact:true}).boundingBox()
+   assert.ok(box&&box.width>0&&box.height>0&&box.x>=-1&&box.y>=-1&&box.x+box.width<=viewport.width+1&&box.y+box.height<=viewport.height+1,'stage clipped '+JSON.stringify(viewport))
   }
-  await page.locator('#v3BrowseLive').click()
-  await page.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
-  await ready()
-  await page.reload();await ready()
-  await programFrame.getByText('Restored rich slide',{exact:true}).first().waitFor()
-  await page.locator('#liveDraft').click()
-  assert.equal(await page.locator('#slideBody').innerText(),'Updated private draft')
-  await page.locator('#liveProgram').click()
+  await workspace.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
+  await page.waitForURL('**/onlineteacherv3')
+  await returnFromHome()
+  await page.reload();await ready();await showProgram()
+  await showDraft()
+  await draft.getByText('Updated private draft',{exact:true}).first().waitFor()
+  await showProgram()
   sharedKind='board';sharedBody=richBoard
-  await page.reload();await ready()
-  await programFrame.getByText('Restored rich slide',{exact:true}).first().waitFor()
+  await page.reload();await ready();await showProgram()
   sharedKind='teach';sharedBody=richSlide
   await context.setOffline(true)
   await context.setOffline(false)
   await ready()
   const another=await context.newPage()
   await another.goto(origin+'/onlineteacherv3?resumeRoom='+room)
-  await another.locator('#app[data-mode="live"][data-v3-room-id="'+room+'"]').waitFor({state:'visible'})
+  await another.waitForURL('**'+hostDestination)
+  await another.locator('#product[data-v3-room-id="'+room+'"][data-v3-session-role="teacher"][data-v3-account-id="'+account+'"]').waitFor({state:'visible'})
   await another.close()
   await page.goto(origin+'/onlineteacherv3')
   await page.goBack();await ready()
-  await page.goForward()
-  await page.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
-  await ready()
+  await page.goForward();await returnFromHome()
+  // In-place sign-out must detach the bound workspace rather than expose
+  // a new Go Live launcher; the server separately denies a revoked reload.
+  await page.evaluate(()=>{window.__accountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
+  await workspace.waitFor({state:'detached'})
+  await page.getByText('Classroom access is no longer available.',{exact:true}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'Go Live',exact:true}).count(),0)
   owned=false
   await page.reload()
-  await page.getByText('This classroom is not available for your account.').waitFor({state:'visible'})
+  await page.getByText('Classroom access is unavailable.',{exact:true}).waitFor()
   assert.equal(await workspace.count(),0)
   assert.equal(commands.some(c=>c.action==='start'||c.action==='join'||c.action==='publish'),false)
   assert.deepEqual(errors,[])
+  console.log('PASS: actual public owner Return, shared host identity, one audio, rich slide and board, private draft persistence, viewport and navigation recovery, fail-closed revocation')
  }finally{await browser?.close();await new Promise(resolve=>server.close(resolve))}
 })
