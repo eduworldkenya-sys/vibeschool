@@ -2794,6 +2794,25 @@ try{
       assert.ok(box&&box.width>0&&box.height>0&&Math.abs(box.width/box.height-ratio)<.06,'Actual thumbnail aspect '+label+' '+layout+' '+JSON.stringify(box))
      }
     }
+    // Sweep every role/viewport chrome signature before the deeper feature
+    // scenarios, so a single mismatch cannot hide the other seven results.
+    const chromeMatrix=[]
+    const neutralChrome=JSON.parse(readFileSync(layoutContractPath,'utf8'))
+    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
+     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+     await collapse(hostWorkspace);await collapse(joined)
+     for(const [root,role] of [[hostWorkspace,'teacher'],[joined,'viber']]){
+      const expected=neutralChrome[width+'x'+height]
+      const actual=await root.evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
+      const differences=[]
+      for(const [part,fields] of Object.entries(expected))for(const [key,value] of Object.entries(fields))if(actual[part]?.[key]!==value)differences.push({part,key,expected:value,actual:actual[part]?.[key]})
+      const result={role,width,height,differences,actual}
+      chromeMatrix.push(result)
+      console.log('CANONICAL CHROME MATRIX '+JSON.stringify(result))
+     }
+    }
+    assert.equal(chromeMatrix.length,8,'All actual role/viewport chrome signatures collected')
+    assert.deepEqual(chromeMatrix.flatMap(row=>row.differences.map(diff=>({role:row.role,width:row.width,height:row.height,...diff}))),[],'All eight actual session chrome signatures must equal neutral')
     for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await host.setViewportSize({width,height});await v.setViewportSize({width,height})
      await collapse(hostWorkspace);await collapse(joined)

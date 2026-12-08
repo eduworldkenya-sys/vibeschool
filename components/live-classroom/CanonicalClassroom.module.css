@@ -523,3 +523,11 @@
  .shell[data-studio-workspace][data-adaptive-navigation] .workspace[data-rail-open=true]>.rail[data-classroom-part=rail],
  .shell[data-studio-workspace][data-adaptive-navigation] .workspace[data-communication-open=true]>.communication[data-classroom-part=communication]{display:flex}
 }
+
+/* Shared Studio chrome owns dock padding regardless of bundle stylesheet order.
+   Use the incumbent Studio footer's desktop 5px and the existing compact
+   3px safe-area spacing; leave role-specific child controls and grid intact. */
+.shell[data-canonical-classroom][data-studio-workspace] .dock[data-classroom-part=dock]{padding:5px}
+@media(max-width:900px),(max-height:540px){
+ .shell[data-canonical-classroom][data-studio-workspace] .dock[data-classroom-part=dock]{padding:3px;padding-bottom:max(3px,env(safe-area-inset-bottom))}
+}
