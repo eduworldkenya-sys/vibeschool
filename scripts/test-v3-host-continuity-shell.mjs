@@ -196,13 +196,22 @@ test('approved browser shell restores the same host room across viewport and nav
   await showProgram()
   await showDraft()
   const drawing=draft.getByRole('img',{name:'Editable drawing board'})
-  await drawing.getByText('PRIVATE DRAFT ONLY',{exact:true}).first().waitFor()
-  await drawing.locator('[data-object]').first().dblclick()
+  // Select the actual text glyph, not the centre of the broad SVG object
+  // bounding box (which may be empty canvas). Use the existing edit action.
+  await draft.getByLabel('Title',{exact:true}).waitFor()
+  await draft.getByRole('group',{name:'VibeCanvas tools',exact:true}).getByRole('button',{name:'Select',exact:true}).click()
+  const original=drawing.getByText('PRIVATE DRAFT ONLY',{exact:true}).first()
+  await original.click()
+  await draft.getByRole('button',{name:'Edit text on canvas',exact:true}).click()
   const text=drawing.getByLabel('Edit text on canvas',{exact:true})
   await text.waitFor()
   assert.equal(await text.inputValue(),'PRIVATE DRAFT ONLY')
   await text.fill('Updated private draft')
-  const saved=page.waitForResponse(response=>response.url().endsWith('/fixture-host-rpc')&&response.request().postDataJSON()?.params?.p_action==='workspace_save')
+  const saved=page.waitForResponse(response=>{
+   if(!response.url().endsWith('/fixture-host-rpc'))return false
+   const p=response.request().postDataJSON()?.params
+   return p?.p_action==='workspace_save'&&decodeBoard(visualSlidePayload(p.p_payload?.draft?.slides?.[0]?.body??''))?.objects.some(object=>object.kind==='text'&&object.text==='Updated private draft')
+  })
   await text.press('Control+Enter')
   assert.equal((await (await saved).json()).error,null)
   await workspace.getByText(/Private draft · Draft saved$/).waitFor()

@@ -203,3 +203,10 @@ jobs:
         run: |
           node scripts/test-live-mesh-browser.mjs
           MESH_OPEN_CLASSROOMS=1 node scripts/test-live-mesh-browser.mjs
+      - name: Retain populated standard and slide-sync teacher/Viber screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-populated-screenshots-${{ github.run_id }}-${{ github.run_attempt }}
+          path: /tmp/live-test/v3-populated-screenshots/reference-*.png
+          if-no-files-found: error
+          retention-days: 14
