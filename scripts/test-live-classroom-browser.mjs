@@ -27,6 +27,8 @@ const routeModule=async(viewer,query)=>{
  return result?.type===NativeHostedClassroom?result.props:null
 }
 const {chromium}=require(testModules+'/playwright')
+// Exercise permanent canonical presentation and server owner gate before the existing pilot.
+if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1')await import('./test-classroom-preview-browser.mjs')
 let fixture=await createLiveFixture({learning:true})
 await fixture.db.exec('alter table public.vibetutor_student_invitations add primary key(id); alter table public.vibetutor_private_groups alter column id set default gen_random_uuid()')
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261106123211_vibetutor_private_lessons.sql',import.meta.url),'utf8'))
