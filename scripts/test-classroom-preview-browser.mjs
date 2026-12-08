@@ -1,5 +1,5 @@
 // The existing pilot runs this against the committed page and client components.
-// Only the identity transport and Next notFound boundary are replaced in the
+// Only the identity transport is replaced in the
 // loopback harness; no production credentials, session actions or live writes.
 // Set CLASSROOM_PREVIEW_BASE_URL + both storage-state paths for actual-host verification.
 import assert from 'node:assert/strict'
@@ -21,31 +21,47 @@ if(hosted){
  const {build,transformSync}=require(testModules+'/esbuild')
  const routeCode=transformSync(readFileSync('app/classroom-preview/page.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code
  const fixtureComponent=()=>null
- const notFoundError=Symbol('not-found')
+ const {renderToStaticMarkup}=require(testModules+'/react-dom/server')
  async function route(role){
    const module={exports:{}}
-   const user=role==='anonymous'?null:{id:'fixture-account',email_confirmed_at:role==='unverified'?null:'2026-12-01'}
-   const identityClient=async()=>({auth:{getUser:async()=>({data:{user},error:role==='auth-error'?Error('Unavailable'):null})},rpc:async name=>{
-     if(name==='is_platform_owner')return {data:role!=='nonowner',error:role==='rpc-error'?Error('Unavailable'):null}
-     if(name==='get_my_auth_access_state')return {data:{authenticated:true,account_status:role==='restricted'?'restricted':'active',is_anonymized:role==='anonymized'},error:null}
-     throw Error('Unexpected RPC: '+name)
-   }})
-   const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'next/navigation':{notFound:()=>{throw notFoundError}},'@/lib/identity/server':{identityClient},'./PreviewFixture':fixtureComponent}
+   const user=['anonymous','missing-session','auth-error'].includes(role)?null:{id:'fixture-account',email_confirmed_at:role==='unverified'?null:'2026-12-01'}
+   const identityClient=async()=>{
+     if(role==='transport-error')throw Error('Private transport detail')
+     return {auth:{getUser:async()=>({data:{user},error:role==='auth-error'?Error('Private auth detail'):role==='missing-session'?Object.assign(Error('Private missing-session detail'),{name:'AuthSessionMissingError'}):null})},rpc:async name=>{
+       if(name==='is_platform_owner')return {data:role==='invalid-owner'?null:role!=='nonowner',error:role==='rpc-error'?Error('Private RPC detail'):null}
+       if(name==='get_my_auth_access_state')return {data:role==='invalid-state'?null:{authenticated:role!=='unauthenticated-state',account_status:role==='restricted'?'restricted':'active',is_anonymized:role==='anonymized'},error:role==='access-error'?Error('Private access detail'):null}
+       throw Error('Unexpected RPC: '+name)
+     }}
+   }
+   const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/lib/identity/server':{identityClient},'./PreviewFixture':fixtureComponent}
    new Function('require','module','exports',routeCode)(name=>{if(!Object.hasOwn(imports,name))throw Error('Unexpected import '+name);return imports[name]},module,module.exports)
-   try{const result=await module.exports.default();assert.equal(result?.type,fixtureComponent);return true}catch(error){if(error===notFoundError)return false;throw error}
+   const result=await module.exports.default()
+   if(result?.type===fixtureComponent)return {allowed:true}
+   const html=renderToStaticMarkup(result)
+   assert.ok(!html.includes('Private '),'internal failure details must never be rendered')
+   assert.ok(!html.includes('data-canonical-classroom'),'denied state must not render classroom')
+   return {allowed:false,html}
  }
- for(const role of ['anonymous','nonowner','restricted','anonymized','unverified','auth-error','rpc-error'])assert.equal(await route(role),false,role+' must be denied')
- assert.equal(await route('owner'),true)
- console.log('PASS: actual server page with injected identity transport, seven denial states and founder access')
+ const accessCases={anonymous:'signin','missing-session':'signin',nonowner:'denied',restricted:'denied',anonymized:'denied',unverified:'denied','unauthenticated-state':'denied','auth-error':'unavailable','rpc-error':'unavailable','access-error':'unavailable','invalid-owner':'unavailable','invalid-state':'unavailable','transport-error':'unavailable'}
+ for(const [role,state] of Object.entries(accessCases)){
+   const result=await route(role)
+   assert.equal(result.allowed,false,role+' must be denied')
+   assert.ok(result.html.includes('data-preview-access="'+state+'"'),role+' should render '+state)
+   assert.ok(result.html.includes('href="/classroom-preview"'),role+' must retain exact retry route')
+ }
+ assert.equal((await route('owner')).allowed,true)
+ console.log('PASS: actual server page with injected identity transport — owner allowed; 13 recoverable/denied states; no identity details; exact retry path')
  const bundled=await build({stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import PreviewFixture from './app/classroom-preview/PreviewFixture'; createRoot(document.getElementById('root')).render(<PreviewFixture/>);",loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'preview',jsx:'automatic',platform:'browser',nodePaths:[testModules],define:{'process.env.NODE_ENV':'"production"'}})
  const assets=new Map(bundled.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
  assert.ok(assets.has('/preview.js')&&assets.has('/preview.css'))
  server=createServer(async(req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname
    if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
+   if(path==='/'){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'});return res.end('<!doctype html><h1>V3 sign-in destination fixture</h1>')}
    if(path!=='/classroom-preview'){res.writeHead(404);return res.end()}
    const role=(req.headers.cookie||'').match(/(?:^|; *)preview-test=([a-z-]+)/)?.[1]||'anonymous'
-   if(!await route(role)){res.writeHead(404,{'Cache-Control':'private, no-store'});return res.end('Not found')}
+   const result=await route(role)
+   if(!result.allowed){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"></head><body>'+result.html+'</body></html>')}
    res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'})
    res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/preview.css"><style>body{margin:0}</style></head><body><div id="root"></div><script src="/preview.js"></script></body></html>')
  })
@@ -58,13 +74,33 @@ const browser=await chromium.launch({headless:true})
 try{
  const denied=await browser.newPage()
  const anonymousResponse=await denied.goto(new URL('/classroom-preview',base).href)
+ assert.equal(anonymousResponse.status(),200,'anonymous route must offer sign-in recovery, not generic 404')
  assert.equal(await denied.locator('[data-canonical-classroom]').count(),0,'anonymous visitor must not see preview')
- if(!hosted)assert.equal(anonymousResponse.status(),404)
+ assert.equal(await denied.locator('[data-preview-access]').getAttribute('data-preview-access'),'signin')
+ const signin=denied.locator('[data-preview-signin]')
+ assert.equal(await signin.getAttribute('href'),'/')
+ assert.equal(await signin.getAttribute('target'),'_blank')
+ assert.equal(await denied.locator('[data-preview-retry]').getAttribute('href'),'/classroom-preview')
+ if(!hosted){
+   const popupPromise=denied.context().waitForEvent('page')
+   await signin.click()
+   const popup=await popupPromise
+   await popup.waitForLoadState('domcontentloaded')
+   assert.equal(new URL(popup.url()).pathname,'/')
+   await popup.close()
+   // Simulate an established canonical session in the original tab's browser context.
+   // This does not claim to execute Google's real OAuth provider.
+   await denied.context().addCookies([{name:'preview-test',value:'owner',url:base}])
+   await denied.locator('[data-preview-retry]').click()
+   await denied.locator('[data-canonical-classroom]').waitFor()
+   assert.equal(new URL(denied.url()).pathname,'/classroom-preview')
+ }
  await denied.close()
  const other=await browser.newContext({storageState:nonownerState})
  const deniedUser=await other.newPage()
  await deniedUser.goto(new URL('/classroom-preview',base).href)
  assert.equal(await deniedUser.locator('[data-canonical-classroom]').count(),0,'authenticated nonowner must not see preview')
+ assert.equal(await deniedUser.locator('[data-preview-access]').getAttribute('data-preview-access'),'denied')
  await other.close()
  for(const [width,height] of [[1440,900],[390,844],[844,390]]){
   const context=await browser.newContext({storageState:ownerState,viewport:{width,height}})
