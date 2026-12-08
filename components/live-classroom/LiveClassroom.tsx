@@ -1042,6 +1042,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   }
   function leave() {
     if(mutating.current)return
+    if(nativeHost){
+      // The bound host route is not a classroom launcher. Once the canonical
+      // room is ended, return to the existing public home/owner archive.
+      if(active.current?.id!==nativeHost.roomId||active.current.status!=='ended')return
+      generation.current++;lock.current=false;nativeAbort.current?.abort()
+      window.location.assign(back);return
+    }
     if(nativeRegistration){
       const stamp=++generation.current;mutating.current=true;lock.current=true;setBusy(true)
       void call('leave',nativeRegistration.roomId).then(value=>{
