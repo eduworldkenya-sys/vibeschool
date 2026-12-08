@@ -555,6 +555,8 @@ try{
    await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
    await see(v,'Native synchronized presentation')
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
+   assert.equal(await rail.getAttribute('data-expanded'),'false','Canvas-first native classroom starts with slides collapsed')
+   await rail.getByRole('button',{name:/^Slides/}).click()
    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).waitFor()
    const original=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    const nativeSlide='VSLIDE1:'+JSON.stringify({title:'Native populated slide',body:'Actual shared classroom slide',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
@@ -639,6 +641,7 @@ try{
      await chatPanel.getByRole('navigation',{name:'Chat channels'}).waitFor()
      const comm=joined.getByRole('complementary',{name:'Classroom communication panel'})
      await comm.getByRole('tab',{name:'Chat',exact:true}).waitFor()
+     if(width<=900||height<=540)assert.equal(await comm.evaluate(e=>getComputedStyle(e).position),'absolute','Compact chat uses a sheet or drawer without consuming canvas tracks')
      assert.equal(await comm.getByRole('tab',{name:'Chat',exact:true}).getAttribute('aria-selected'),'true')
      if(width>=1100){const p=await comm.boundingBox(),s=await shared.boundingBox();assert.ok(p&&s&&p.x>=s.x+s.width-1,'Reference communication must occupy the right column')}
      await captureNative(width,height,'chat')
@@ -2564,6 +2567,7 @@ try{
     const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-learner-bar').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
     assert.ok(fit.ok,'Leave Class label must fit actual reference dock: '+JSON.stringify(fit))
     await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    if(await rail.getAttribute('data-expanded')==='false')await rail.getByRole('button',{name:/^Slides/}).click()
     await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
     await shared.getByText('Metrics slide one',{exact:true}).waitFor()
     const wide=shared.locator('[data-layout="wide"][data-mini="false"]')
@@ -2710,7 +2714,7 @@ try{
       assert.ok(box&&box.width>0&&box.height>0&&Math.abs(box.width/box.height-ratio)<.06,'Actual thumbnail aspect '+label+' '+layout+' '+JSON.stringify(box))
      }
     }
-    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await host.setViewportSize({width,height});await v.setViewportSize({width,height})
      await collapse(hostWorkspace);await collapse(joined)
      for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){

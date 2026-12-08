@@ -75,7 +75,7 @@ try{
    }
  }
  console.log('PASS: direct neutral design review; no account requirement or redirect; noindex; '+(hosted?(signedInState?'signed-out and supplied signed-in browser':'signed-out hosted browser'):'signed-out and four inert account-cookie cases'))
- for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+ for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
   const context=await browser.newContext({viewport:{width,height}})
   const errors=[],liveRequests=[]
   // Detect microphone/RTC and other privileged actions without granting any permission.
@@ -115,6 +115,14 @@ try{
    if(mode==='neutral')layoutBaseline[key]=signature
    else assert.deepEqual(signature,layoutBaseline[key],'Preview roles use the same rendered canonical geometry and palette')
    await toggle(chat,true)
+   if(width<=900||height<=540){
+    const sheet=page.locator('[data-classroom-part="communication"]')
+    assert.equal(await sheet.evaluate(e=>getComputedStyle(e).position),'absolute','Compact communication uses a transient panel')
+    await page.getByRole('button',{name:'Close communication',exact:true}).focus()
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({state:'detached'})
+    await toggle(chat,true)
+   }
    assert.equal(await page.locator('[data-private-preparation]').count(),mode==='teacher'?1:0)
    await checkGeometry(mode+' communication');await screenshot(mode,'-communication')
    await toggle(chat,false)
