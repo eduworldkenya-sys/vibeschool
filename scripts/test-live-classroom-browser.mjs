@@ -2600,6 +2600,21 @@ try{
       return {chain,rect:rect.toJSON(),visible,ratio:rect.width/rect.height,ok:rect.width>=44&&rect.height>=44&&rect.left>=visible.left-2&&rect.top>=visible.top-2&&rect.right<=visible.right+2&&rect.bottom<=visible.bottom+2}
      })
      assert.ok(geometry.ok&&Math.abs(geometry.ratio-ratio)<.035,'Whole proportional slide must fit '+label+' '+JSON.stringify(geometry))
+     // The authored fixture is short enough to fit at its original composition.
+     // Check actual text ink, not just the enclosing proportional frame.
+     const content=await slide.evaluate(el=>{
+      const frame=el.getBoundingClientRect(),body=el.querySelector('h2')?.parentElement
+      const nodes=Array.from(el.querySelectorAll('h2,p')).filter(n=>n.textContent?.trim())
+      const text=nodes.map(n=>{
+       const range=document.createRange();range.selectNodeContents(n)
+       const bounds=Array.from(range.getClientRects()).filter(r=>r.width&&r.height).map(r=>r.toJSON())
+       const clip=body?.getBoundingClientRect()??frame
+       return {text:n.textContent,font:parseFloat(getComputedStyle(n).fontSize),bounds,ok:bounds.length>0&&bounds.every(r=>r.left>=Math.max(frame.left,clip.left)-1&&r.right<=Math.min(frame.right,clip.right)+1&&r.top>=Math.max(frame.top,clip.top)-1&&r.bottom<=Math.min(frame.bottom,clip.bottom)+1)}
+      })
+      return {text,frame:frame.toJSON(),overflow:body?{x:body.scrollWidth-body.clientWidth,y:body.scrollHeight-body.clientHeight}:null}
+     })
+     assert.ok(content.text.length>=2&&content.text.every(n=>n.ok),'Authored slide title and body must remain fully visible '+label+' '+JSON.stringify(content))
+     assert.ok(content.overflow&&content.overflow.x<=2&&content.overflow.y<=2,'Short authored slide must not acquire viewport-induced scrolling '+label+' '+JSON.stringify(content))
     }
     const contrast=async locator=>{
      const result=await locator.evaluate(el=>{

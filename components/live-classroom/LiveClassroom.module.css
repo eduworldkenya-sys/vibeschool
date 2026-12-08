@@ -1301,3 +1301,37 @@
  :global([data-v3-reference-layout=true][data-v3-session-role=teacher][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=presentation])) .presentControls{display:none!important}
  :global([data-v3-reference-layout=true][data-v3-session-role=teacher][data-v3-mobile-tools-expanded=false]) .presentControls{display:none!important}
 }
+
+/* Fit the incumbent slide composition against its own frame, not the browser
+   viewport. The frame remains the normalized cue/annotation coordinate surface.
+   Keep authored overflow scrollable rather than dropping content. */
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]{
+ container-type:size; padding:0;gap:0;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationKicker{
+ margin:2cqw 3cqw 0;gap:1cqw;font-size:1.8cqw;line-height:1.2;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody{
+ margin:1cqw 3cqw 2cqw;gap:1.5cqw;font-size:2.8cqw;line-height:1.35;
+ min-height:0;min-width:0;overflow:auto;justify-content:safe center;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody h2{
+ font-size:5cqw;line-height:1.15;flex:0 0 auto;max-width:100%;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody p{
+ font-size:3cqw;line-height:1.45;flex:0 0 auto;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-font=large] .presentationBody p{font-size:3.8cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationKicker{font-size:3cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody{font-size:4.6cqw;gap:2cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody h2{font-size:8cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody p{font-size:5cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait][data-font=large] .presentationBody p{font-size:6.2cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .slideDiagram{
+ width:auto;max-width:100%;max-height:44cqh;flex:0 1 auto;min-height:0;border-radius:1cqw;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .photoSlideSurface{max-height:48cqh;width:min(100%,85cqh);flex:0 1 auto}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .multiDemoGrid{
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,25cqw),1fr));gap:1cqw;
+}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .multiDemoGrid svg{max-height:38cqh;object-fit:contain}
