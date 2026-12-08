@@ -360,3 +360,30 @@
  .shell[data-adaptive-navigation][data-v3-session-role=teacher] .dock[data-compact-controls-open=false]{grid-template-rows:auto auto}
  .shell[data-adaptive-navigation][data-v3-session-role=teacher] .dock[data-compact-controls-open=false] .dockActions [role=group][aria-label="Teaching tools"]{display:none}
 }
+
+/* Contextual tools use the same mounted engine widgets in a floating tray.
+   The collapsed Viber chat entry shares the compact tool-control line. */
+@media(max-width:700px) and (orientation:portrait),(max-height:480px) and (orientation:landscape){
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .center:not(:has(.toolbar [role=alert])){grid-template-rows:auto 0 minmax(0,1fr)}
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .center:not(:has(.toolbar [role=alert])) .toolRow{min-height:36px;justify-content:flex-start}
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .center:not(:has(.toolbar [role=alert])) .toolRow>div{justify-content:flex-start}
+ .shell[data-adaptive-navigation][data-v3-session-role=viber][data-v3-mobile-tools-expanded=false] .toolRow{padding-right:84px}
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .center:not(:has(.toolbar [role=alert])) .toolbar{
+  position:absolute;inset:0 0 auto auto;z-index:7;grid-row:auto;justify-self:auto;width:auto;max-width:min(100%,320px);max-height:100%;overflow:auto;overscroll-behavior:contain
+ }
+ .shell[data-adaptive-navigation][data-v3-session-role=teacher][data-v3-mobile-tools-expanded=false] .center:not(:has(.toolbar [role=alert])) .toolbar{border-color:transparent;background:transparent;box-shadow:none;padding:0;pointer-events:none}
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] .center:not(:has(.toolbar [role=alert])) .toolbar{
+  top:40px;max-height:calc(100% - 40px);background:#f9fbff;border:1px solid var(--edge);box-shadow:0 8px 28px #10204430;padding:5px;max-width:100%
+ }
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .center:not(:has(.toolbar [role=alert])) .toolbar>nav{min-width:0;max-width:100%;overflow-x:auto}
+ .shell[data-adaptive-navigation][data-v3-session-role=viber][data-v3-mobile-tools-expanded=false] .toolbar>nav{width:auto;min-width:0}
+}
+@media(max-width:700px) and (orientation:portrait){
+ .shell[data-adaptive-navigation] .workspace>.communication[data-classroom-part=communication]{height:min(310px,72%,max(96px,calc(100% - 88px)))}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .shell[data-adaptive-navigation][data-v3-reference-layout=true] .workspace[data-communication-open=true] .center:not(:has(.toolbar [role=alert])) .toolbar{
+  left:0;right:auto;max-width:calc(100% - min(350px,48vw));width:auto
+ }
+ .shell[data-adaptive-navigation][data-v3-session-role=viber][data-v3-mobile-tools-expanded=false] .workspace[data-communication-open=true] .center:not(:has(.toolbar [role=alert])) .toolbar{left:auto;right:min(350px,48vw)}
+}

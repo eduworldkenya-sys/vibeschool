@@ -2741,7 +2741,8 @@ try{
        await setMobileTools(root,true)
        await fitSlide(root,3/4,role+' expanded '+suffix+' '+width+'x'+height)
        const expanded=await frame.boundingBox()
-       assert.ok(before&&expanded&&before.height>=expanded.height-1,'Collapsed tools must reserve presentation space')
+       assert.ok(before&&expanded&&expanded.height>=before.height-2,'Floating contextual tools must not shrink the proportional slide')
+       assert.equal(await root.locator('[data-classroom-part="toolbar"]').evaluate(e=>getComputedStyle(e).position),'absolute','Contextual controls are a floating tray')
        await page.screenshot({path:filename+'-'+suffix+'-expanded.png',animations:'disabled'})
        if(role==='teacher'){
         const selector=root.getByRole('combobox',{name:'Teaching tool group'})
@@ -2758,7 +2759,11 @@ try{
          await page.screenshot({path:filename+'-'+suffix+'-expanded-'+group+'.png',animations:'disabled'})
         }
        }
-       await setMobileTools(root,false)
+       if(suffix==='closed'){
+        await mobileToggle(root).focus()
+        await page.keyboard.press('Escape')
+        assert.equal(await mobileToggle(root).getAttribute('aria-expanded'),'false','Escape dismisses contextual controls')
+       }else await setMobileTools(root,false)
        await fitSlide(root,3/4,role+' recollapsed '+suffix+' '+width+'x'+height)
        const restored=await frame.boundingBox()
        assert.ok(restored&&before&&Math.abs(restored.height-before.height)<=2,'Collapsing tools restores original canvas height')

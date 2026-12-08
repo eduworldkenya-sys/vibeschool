@@ -49,7 +49,7 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
     kind="session" title={sessionTitle} statusLabel={status==='paused'?'PAUSED':'LIVE'}
     roomId={nativeRoomId} accountId={nativeAccountId} role={participant?'viber':'teacher'}
     stageRef={stageRef} onKeyDown={onKeyDown} className={nativeStyles.native+' p-classroom '+className}
-    referenceLayout={!!referenceHeader} mobileToolsExpanded={mobileToolsExpanded} mobileToolGroup={mobileToolGroup}
+    referenceLayout={!!referenceHeader} mobileToolsExpanded={mobileToolsExpanded} mobileToolGroup={mobileToolGroup} onDismissTools={()=>setMobileToolsExpanded(false)}
     connection={<span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>}
     metrics={<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part={referenceHeader?'count':'both'}/>}
     clock={referenceHeader&&<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part="clock"/>}

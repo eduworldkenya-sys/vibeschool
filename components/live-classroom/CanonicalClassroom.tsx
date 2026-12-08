@@ -18,7 +18,7 @@ export type ClassroomSessionPresentationProps={
   roomId:string;accountId?:string;role:'teacher'|'viber';
   stageRef:Ref<HTMLElement>;onKeyDown:KeyboardEventHandler<HTMLElement>;
   className:string;referenceLayout:boolean;mobileToolsExpanded:boolean;
-  mobileToolGroup:'canvas'|'studio'|'presentation'|'annotation';
+  mobileToolGroup:'canvas'|'studio'|'presentation'|'annotation';onDismissTools?:()=>void;
   connection:ReactNode;
   metrics:ReactNode;clock?:ReactNode;modes?:ReactNode;avatar?:ReactNode;
   browse?:ReactNode;headerActions?:ReactNode;navigation?:ReactNode;
@@ -70,6 +70,10 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
    if(e.key==='Escape'&&!e.defaultPrevented&&showCommunication&&!(e.target as HTMLElement).closest('dialog[aria-modal="true"]')){
      e.preventDefault();e.stopPropagation();dismissCommunication();return
    }
+   if(e.key==='Escape'&&!e.defaultPrevented&&compact&&session?.mobileToolsExpanded&&!(e.target as HTMLElement).closest('dialog,[data-panel]')){
+     e.preventDefault();e.stopPropagation();session.onDismissTools?.();
+     e.currentTarget.querySelector<HTMLButtonElement>('[data-classroom-part="tool-controls"] button')?.focus({preventScroll:true});return
+   }
    session?.onKeyDown(e)
  }
  return <main ref={session?session.stageRef:shell} id={session?'product':undefined} className={styles.shell+(session?' '+session.className:'')}
@@ -100,7 +104,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
     </aside>}
     <section className={styles.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">
      <div className={styles.toolRow} data-classroom-part="tool-controls">{session?session.toolControls:<><button type="button" aria-expanded={railOpen} onClick={toggleRail}>Slides</button><button type="button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>Tools</button><button type="button" aria-expanded={communicationOpen} onClick={toggleCommunication}>Chat & notes</button></>}</div>
-     <div className={styles.toolbar} data-classroom-part="toolbar" aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
+     <div className={styles.toolbar} data-classroom-part="toolbar" data-contextual-tools={session?.mobileToolsExpanded??toolsOpen} aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
      <div className={styles.stage} data-classroom-part="stage" data-classroom-stage="true">
       {session?p.presentation:<article className={styles.slide} data-classroom-slide="true" data-aspect={slide?.aspect??'wide'}>{p.presentation}</article>}
      </div>
