@@ -125,6 +125,12 @@ export function NativeInvitedClassroom({room,expectedId}:{room:string;expectedId
   return <NativeClassroomAdmission room={room} expectedId={expectedId} renderWorkspace={registered=>
     <LiveClassroom key={registered.expectedId+':'+registered.roomId+':'+registered.presenceDeviceId} classId={null} teacher={false} back="/onlineteacherv3" launchOnly nativeRegistration={registered}/>}/>
 }
+// The public teacher route supplies a verified account and room. This is an
+// entry contract, not a second classroom renderer or authority.
+type NativeHostEntry={roomId:string;expectedId:string;username?:string|null}
+export function NativeHostedClassroom({room,expectedId,username}:{room:string;expectedId:string;username?:string|null}){
+  return <LiveClassroom key={expectedId+':'+room} classId={null} teacher back="/onlineteacherv3" launchOnly instantEntry nativeHost={{roomId:room,expectedId,username}}/>
+}
 type ComposerDraft = { body: string; key: string }
 type DraftState = { serverRevision?:number; board: string; boardPages?: string[]; boardPage?: number; slides: LiveSlide[]; slideIndex: number; mode: Mode; body: string; key: string; clock: string; composers: Partial<Record<Mode,ComposerDraft>> }
 const validModes = ['teach','quiz','exercise','poll','clock','board'] as const
@@ -297,7 +303,7 @@ function TeacherSticker({prompt,hidden,onHide}:{prompt:Prompt|null|undefined;hid
  </div>
 }
 
-export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking,nativeRegistration}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext;nativeRegistration?:NativeRegistration}) {
+export default function LiveClassroom({classId,teacher,back,hostModes=['tuition','open'],initialStudio=false,instantEntry=false,launchOnly=false,scheduledBooking,nativeRegistration,nativeHost}:{classId:string|null;teacher:boolean;back:string;hostModes?:ClassroomMode[];initialStudio?:boolean;instantEntry?:boolean;launchOnly?:boolean;scheduledBooking?:ScheduledBookingContext;nativeRegistration?:NativeRegistration;nativeHost?:NativeHostEntry}) {
   const onlineIntelligence=useIntelligence(launchOnly&&teacher&&!classId)
   const scheduledId=scheduledBooking?.id
   const bookedRoomRef=useRef<string|null>(scheduledBooking?.roomId??null)
@@ -485,10 +491,10 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   },[nativeRegistration])
   useEffect(()=>{
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{
-      if(event==='SIGNED_OUT'||(nativeRegistration&&session?.user?.id!==nativeRegistration.expectedId)){generation.current++;lock.current=false;mutating.current=false;setBusy(false);setLoading(false);revoke()}
+      if(event==='SIGNED_OUT'||(nativeRegistration&&session?.user?.id!==nativeRegistration.expectedId)||(nativeHost&&session?.user?.id!==nativeHost.expectedId)){generation.current++;lock.current=false;mutating.current=false;setBusy(false);setLoading(false);revoke()}
     })
     return ()=>subscription.unsubscribe()
-  },[revoke,nativeRegistration])
+  },[revoke,nativeRegistration,nativeHost])
   const call=useCallback(async (action:string,id:string|null=null,version:number|null=null,payload:Record<string,unknown>={})=>{
     if(scheduledId&&action==='past_list')return []
     if(scheduledId&&action==='get'&&id!==bookedRoomRef.current)throw Error('This is not the room for this booking.')
@@ -543,6 +549,24 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(data===null||typeof data!=='object')throw Error('Invalid classroom response.')
       return data
     }
+    if(nativeHost){
+      // The existing SQL host ACL is final authority. Bind every call to the
+      // verified account, deny room substitution and never start another room.
+      const signal=nativeAbort.current?.signal
+      const ensureAccount=async()=>{
+        const {data,error}=await supabase.auth.getSession()
+        if(!signal||signal.aborted||error||data.session?.user.id!==nativeHost.expectedId)throw Error('LIVE_ACCESS_REVOKED')
+      }
+      await ensureAccount()
+      if(!teacher||classId!==null||action==='start'||action==='join'||action==='leave'||id!==null&&id!==nativeHost.roomId)throw Error('LIVE_ACCESS_REVOKED')
+      if(action==='list'||action==='past_list')return []
+      const {data,error}=await supabase.rpc('vibe_live_command',{p_action:action,p_class_id:null,p_session_id:id,p_version:version,p_payload:{...payload,host:true}})
+      await ensureAccount()
+      if(error)throw Object.assign(Error(error.code==='42501'?'LIVE_ACCESS_REVOKED':error.message||'Could not sync the classroom.'),{code:error.code,details:error.details})
+      if(data===null||typeof data!=='object')throw Error('Invalid classroom response.')
+      if(action==='get'&&(data.id!==nativeHost.roomId||data.teacher!==true||data.mode!=='open'))throw Error('LIVE_ACCESS_REVOKED')
+      return data
+    }
     const bookingStart=!!scheduledId&&action==='start'
     const {data,error:failure}=bookingStart
       ?await supabase.rpc('vibe_live_tuition_booking',{p_booking:scheduledId,p_action:'start'})
@@ -554,7 +578,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     if(bookingStart){if(typeof data.id!=='string'||data.teacher!==true)throw Error('Invalid scheduled room.');bookedRoomRef.current=data.id}
     if(scheduledId&&action==='list')return Array.isArray(data)?data.filter((item:Summary)=>item.id===bookedRoomRef.current):[]
     return data
-  },[classId,teacher,scheduledId,nativeRegistration])
+  },[classId,teacher,scheduledId,nativeRegistration,nativeHost])
   // Position metadata follows the existing authorized RPC; never broadcast
   // document contents or grant browsers write access to the Realtime topic.
   const queuePresenter=useCallback((promptId:string,ratio:number,immediate=false)=>{
@@ -588,7 +612,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
   },[teacher,call])
   const accept=useCallback((next:Room)=>{
     if(next.teacher!==teacher) throw new Error('Choose the correct classroom account.')
-    if(nativeRegistration&&next.id!==nativeRegistration.roomId)throw Error('LIVE_ACCESS_REVOKED')
+    if(nativeRegistration&&next.id!==nativeRegistration.roomId||nativeHost&&(next.id!==nativeHost.roomId||next.mode!=='open'))throw Error('LIVE_ACCESS_REVOKED')
     const old=active.current
     if(old?.id===next.id){
       if(old.status==='ended'&&next.status!=='ended')return
@@ -598,13 +622,13 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       if(old.prompt&&!next.prompt)throw new Error('Incomplete lesson sync. Retrying.')
       if(old.history && (!next.history || old.history.some(p=>!next.history!.some(q=>q.id===p.id)))) throw new Error('Incomplete lesson history. Retrying.')
     }
-    if(nativeRegistration){const metrics=readNativeMetrics(next.sessionMetrics,next.status);const previous=old?.id===next.id?old.sessionMetrics:null;next={...next,sessionMetrics:next.status!=='ended'&&next.sessionMetrics===undefined?previous:metrics}}
+    if(nativeRegistration||nativeHost){const metrics=readNativeMetrics(next.sessionMetrics,next.status);const previous=old?.id===next.id?old.sessionMetrics:null;next={...next,sessionMetrics:next.status!=='ended'&&next.sessionMetrics===undefined?previous:metrics}}
     active.current=next
     setRoom(next)
     setLastSync(Date.now())
     roomUrl(next.id)
     if(next.status==='ended'){if(nativeRegistration)clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);setError('')}
-  },[teacher,nativeRegistration])
+  },[teacher,nativeRegistration,nativeHost])
   const refresh=useCallback(async():Promise<boolean|null>=>{
     if(lock.current||!mounted.current||document.visibilityState==='hidden'||!navigator.onLine) return null
     lock.current=true
@@ -616,7 +640,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         if(mounted.current&&generation.current===stamp) accept(next)
       } else if(!current) {
         if(nativeRegistration)return null
-        const resumeId=recoverRoomId()
+        const resumeId=nativeHost?.roomId??recoverRoomId()
         if(resumeId&&scheduledId&&resumeId!==bookedRoomRef.current)roomUrl(null)
         if(resumeId&&(!scheduledId||resumeId===bookedRoomRef.current)){
           const next=await call('get',resumeId,null,teacher?{}:{observePresence:true}) as Room
@@ -637,7 +661,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     } finally {
       if(generation.current===stamp) {lock.current=false;if(mounted.current)setLoading(false)}
     }
-  },[call,accept,teacher,classId,hostModeKey,revoke,scheduledId,nativeRegistration])
+  },[call,accept,teacher,classId,hostModeKey,revoke,scheduledId,nativeRegistration,nativeHost])
   // Backend capability probing keeps the archive control hidden until the
   // compatible, independently verified read-only RPC has been commissioned.
   useEffect(()=>{
@@ -654,7 +678,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     generation.current++
     lock.current=false
     mutating.current=false
-    if(nativeRegistration)nativeAbort.current=new AbortController()
+    if(nativeRegistration||nativeHost)nativeAbort.current=new AbortController()
     active.current=initialNativeRoom.current
     setRoom(initialNativeRoom.current); setRooms([]); setLoading(!nativeRegistration);setBusy(false);setError('')
     let timer:number|undefined
@@ -1633,7 +1657,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     const programTitle=liveSlide?.title||(prompt?.kind==='board'?'Whiteboard':prompt?labels[prompt.kind]:'Nothing is being presented')
     const canLiveEdit=!blank&&!!prompt&&!!liveSlide&&canEditCurrentSlide(prompt.body)&&!locked&&online&&room.status==='active'&&process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED==='true'
     return createPortal(<VibeClassRoom key={room.id} sessionTitle={room.title}
-      referenceHost={room.mode==='open'?{roomId:room.id,metrics:readNativeMetrics(room.sessionMetrics,room.status),navigation:<nav className={styles.viberSlideRail} aria-label="Slide thumbnails" data-expanded={vibeSlideRailOpen!==false}><button type="button" className={styles.viberRailToggle} aria-expanded={vibeSlideRailOpen!==false} onClick={()=>setVibeSlideRailOpen(!vibeSlideRailOpen)}>Slides · {slides.length}</button>{vibeSlideRailOpen!==false&&<div className={styles.viberSlideList}>{slides.map((item,i)=><button key={i} type="button" aria-current={i===slideIndex?'page':undefined} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);if(view!=='draft'||editingBoard)openDraft('slides');if(!wideStudio)setVibeSlideRailOpen(false)}}><span>{i+1}</span><span className={styles.viberThumbnail} data-layout={item.layout??'wide'} aria-hidden="true"><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></span></button>)}</div>}</nav>,tools:<nav className={styles.referenceCanvasTools} aria-label="Canvas tools"><button type="button" disabled={!canCue} aria-pressed={cueMode==='pointer'} onClick={()=>setCueSelection(cueMode==='pointer'||!prompt?null:{promptId:prompt.id,mode:'pointer'})}><MousePointer2 size={17}/>Pointer</button><button type="button" disabled={!canCue} aria-pressed={cueMode==='spotlight'} onClick={()=>setCueSelection(cueMode==='spotlight'||!prompt?null:{promptId:prompt.id,mode:'spotlight'})}><CircleDot size={17}/>Spotlight</button><button type="button" disabled={locked} onClick={()=>openDraft('board')}><Pencil size={17}/>Draw</button><button type="button" disabled={locked} onClick={()=>openDraft('slides')}><PanelTop size={17}/>Canvas</button></nav>,questions:<section aria-label="Private questions">{!(room.questions??[]).length&&<p>No private questions yet.</p>}{(room.questions??[]).map(q=><form key={q.id} onSubmit={e=>{e.preventDefault();void act('reply',null,{questionId:q.id,body:replyDrafts[q.id]??''})}}><div className={styles.messageExchange}><div className={styles.messageBubble}><small>{q.name??'Viber'} → You</small><span>{q.body}</span></div>{q.reply&&<div className={styles.messageBubble} data-own="true"><small>You → {q.name??'Viber'}</small><span>{q.reply}</span></div>}</div>{!q.reply&&<><label>Reply privately<textarea maxLength={1000} value={replyDrafts[q.id]??''} disabled={busy} onChange={e=>setReplyDrafts(items=>({...items,[q.id]:e.target.value}))}/></label><button disabled={busy||!online||!(replyDrafts[q.id]??'').trim()}>Send reply</button></>}</form>)}</section>}:undefined} workspace={editingBoard?'board':'slides'} presentationView={view} editingLive={!!editingLive} programTitle={programTitle} hasReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} onReturnToSlide={()=>void returnToPreparedSlide()} onProgram={()=>{setFrozenProgram(null);setPanel(null);setVibePresentationView('program')}} onPreparedActivity={currentAssessment&&canNavigateSlides&&!locked?startPreparedActivity:undefined} preparedActivityLabel={currentAssessment?.kind} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
+      referenceHost={room.mode==='open'?{roomId:room.id,accountId:nativeHost?.expectedId,username:nativeHost?.username,metrics:readNativeMetrics(room.sessionMetrics,room.status),navigation:<nav className={styles.viberSlideRail} aria-label="Slide thumbnails" data-expanded={vibeSlideRailOpen!==false}><button type="button" className={styles.viberRailToggle} aria-expanded={vibeSlideRailOpen!==false} onClick={()=>setVibeSlideRailOpen(!vibeSlideRailOpen)}>Slides · {slides.length}</button>{vibeSlideRailOpen!==false&&<div className={styles.viberSlideList}>{slides.map((item,i)=><button key={i} type="button" aria-current={i===slideIndex?'page':undefined} aria-label={'Slide '+(i+1)} aria-pressed={i===slideIndex} disabled={locked||!!editingLive} onClick={()=>{setSlideIndex(i);if(view!=='draft'||editingBoard)openDraft('slides');if(!wideStudio)setVibeSlideRailOpen(false)}}><span>{i+1}</span><span className={styles.viberThumbnail} data-layout={item.layout??'wide'} aria-hidden="true"><SlideCanvas slide={item} number={i+1} total={slides.length} mini roomId={room.id} ownerPhotoPreview/></span></button>)}</div>}</nav>,tools:<nav className={styles.referenceCanvasTools} aria-label="Canvas tools"><button type="button" disabled={!canCue} aria-pressed={cueMode==='pointer'} onClick={()=>setCueSelection(cueMode==='pointer'||!prompt?null:{promptId:prompt.id,mode:'pointer'})}><MousePointer2 size={17}/>Pointer</button><button type="button" disabled={!canCue} aria-pressed={cueMode==='spotlight'} onClick={()=>setCueSelection(cueMode==='spotlight'||!prompt?null:{promptId:prompt.id,mode:'spotlight'})}><CircleDot size={17}/>Spotlight</button><button type="button" disabled={locked} onClick={()=>openDraft('board')}><Pencil size={17}/>Draw</button><button type="button" disabled={locked} onClick={()=>openDraft('slides')}><PanelTop size={17}/>Canvas</button></nav>,questions:<section aria-label="Private questions">{!(room.questions??[]).length&&<p>No private questions yet.</p>}{(room.questions??[]).map(q=><form key={q.id} onSubmit={e=>{e.preventDefault();void act('reply',null,{questionId:q.id,body:replyDrafts[q.id]??''})}}><div className={styles.messageExchange}><div className={styles.messageBubble}><small>{q.name??'Viber'} → You</small><span>{q.body}</span></div>{q.reply&&<div className={styles.messageBubble} data-own="true"><small>You → {q.name??'Viber'}</small><span>{q.reply}</span></div>}</div>{!q.reply&&<><label>Reply privately<textarea maxLength={1000} value={replyDrafts[q.id]??''} disabled={busy} onChange={e=>setReplyDrafts(items=>({...items,[q.id]:e.target.value}))}/></label><button disabled={busy||!online||!(replyDrafts[q.id]??'').trim()}>Send reply</button></>}</form>)}</section>}:undefined} workspace={editingBoard?'board':'slides'} presentationView={view} editingLive={!!editingLive} programTitle={programTitle} hasReturn={!!returnPrompt&&!locked&&!!canNavigateSlides} onReturnToSlide={()=>void returnToPreparedSlide()} onProgram={()=>{setFrozenProgram(null);setPanel(null);setVibePresentationView('program')}} onPreparedActivity={currentAssessment&&canNavigateSlides&&!locked?startPreparedActivity:undefined} preparedActivityLabel={currentAssessment?.kind} stageRef={immersiveRef} status={room.status==='paused'?'paused':'active'}
       online={online} busy={busy} error={error} focusMode={focusMode}
       participants={participants} activityActive={!!prompt&&['quiz','exercise','poll'].includes(prompt.kind)} currentPrompt={prompt??null} history={history} loadEvidence={loadViberEvidence} pendingQuestions={(room.questions??[]).filter(q=>!q.reply).length} privateChat={(recipient,onClose)=><LivePrivateChat key={room.id+':'+recipient.studentId} roomId={room.id} teacher recipient={recipient} status={room.status} command={call} onClose={onClose}/>} waiting={room.mode==='open'?waitingRequests:[]} waitingError={room.mode==='open'?waitingError:''}
       onAdmission={(studentId,admit)=>void decideAdmission(studentId,admit)}
@@ -2008,6 +2032,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       </section>
     </main>
   }
+  if(nativeHost&&!room)return <main aria-label="Classroom entry"><p role={error?'alert':'status'}>{error||'Opening your classroom…'}</p>{error&&!invitationRevoked&&<button type="button" onClick={()=>void refresh()}>Retry</button>}<a href={back}>Back to VibeSchool</a></main>
   if(instantEntry&&teacher&&!classId&&!room&&!loading){
     const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
     return <OnlineTeacherWorkspace back={back} onOpenStudio={()=>setBeforeLibrary(true)}>
