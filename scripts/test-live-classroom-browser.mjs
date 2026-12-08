@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
@@ -28,7 +28,8 @@ const routeModule=async(viewer,query)=>{
 }
 const {chromium}=require(testModules+'/playwright')
 // Exercise public sample-only design review before the existing protected live pilot.
-if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1'){
+const layoutContractPath=(process.env.CLASSROOM_PREVIEW_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots')+'/canonical-layout-contract.json'
+if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1'||!existsSync(layoutContractPath)){
  if(process.env.CLASSROOM_PREVIEW_BASE_URL)throw Error('The classroom pilot must use the isolated design fixture, never a hosted deployment')
  console.log('Running direct public design review and responsive browser isolation regression')
  await import('./test-classroom-preview-browser.mjs')
@@ -390,6 +391,9 @@ try{
      const hostRoom=dialog(h)
      await hostRoom.waitFor()
      assert.equal(await hostRoom.getAttribute('data-v3-approved-shell'),'true','Open host must mount the approved shared V3 renderer')
+     assert.equal(await hostRoom.getAttribute('data-canonical-classroom'),'true')
+     assert.equal(await hostRoom.getAttribute('data-classroom-kind'),'session')
+     assert.equal(await h.locator('[data-canonical-classroom]').count(),1,'Host must have one canonical classroom')
      assert.equal(await hostRoom.getAttribute('data-v3-session-role'),'teacher')
      assert.equal(await hostRoom.getAttribute('data-v3-room-id'),invitedRoom.id)
      assert.equal(await hostRoom.locator('.p-learner-stage[data-v3-canvas]').count(),1)
@@ -520,9 +524,12 @@ try{
    const joined=v.locator('#product.p-classroom[data-v3-approved-shell="true"][data-v3-classroom-workspace][data-v3-session-role="viber"][data-v3-room-id="'+hosted.id+'"][data-v3-account-id="'+fixture.outsider+'"]')
    await joined.waitFor()
    assert.equal(await joined.count(),1)
+   assert.equal(await joined.getAttribute('data-canonical-classroom'),'true')
+   assert.equal(await joined.getAttribute('data-classroom-kind'),'session')
+   assert.equal(await v.locator('[data-canonical-classroom]').count(),1,'Registered Viber must have one canonical classroom')
    assert.equal(await joined.locator('.p-learner-stage[data-v3-canvas]').count(),1)
    assert.equal(await joined.getAttribute('data-vibestudio-connected'),null,'No legacy renderer substitution')
-   assert.equal(await joined.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 243, 252)')
+   assert.match(await joined.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient.*241, 246, 255.*219, 232, 249/,'Actual live Viber must use approved canonical gradient')
    assert.equal(await joined.locator('.p-header').count(),1)
    assert.equal(await joined.locator('.p-learner-bar').count(),1)
    assert.equal(await button(v,'End class').count(),0)
@@ -559,9 +566,23 @@ try{
    const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
    mkdirSync(screenshotDir,{recursive:true})
    const captureNative=async(width,height,state)=>v.screenshot({path:screenshotDir+'/native-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'-'+state+'.png',animations:'disabled'})
-   for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+   for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await v.setViewportSize({width,height})
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+     // Verify real collapse/reopen and independent hit targets before selecting a slide.
+     const railToggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+     await railToggle.click()
+     assert.equal(await railToggle.getAttribute('aria-expanded'),'false')
+     assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).count(),0)
+     assert.ok(await rail.getByRole('button',{name:'Return to Live',exact:true}).isVisible(),'Collapsed rail retains Return to Live')
+     await railToggle.click()
+     assert.equal(await railToggle.getAttribute('aria-expanded'),'true')
+     const railBoxes=await rail.evaluate(n=>Array.from(n.children).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}))
+     assert.equal(railBoxes.length,3,'Expanded rail must retain toggle, list and return')
+     for(let i=0;i<railBoxes.length;i++)for(let j=i+1;j<railBoxes.length;j++){
+       const a=railBoxes[i],b=railBoxes[j]
+       assert.ok(a.width>0&&a.height>0&&b.width>0&&b.height>0&&(a.x+a.width<=b.x+1||b.x+b.width<=a.x+1||a.y+a.height<=b.y+1||b.y+b.height<=a.y+1),'Expanded canonical rail tracks must not overlap '+JSON.stringify({width,height,a,b}))
+     }
      await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
      await shared.getByText('Native synchronized presentation',{exact:true}).waitFor()
      await captureNative(width,height,'explore')
@@ -574,6 +595,35 @@ try{
      assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Populated native stage must fit viewport')
      await noPageOverflow(v)
      await captureNative(width,height,'follow-live')
+     if(width===320){
+       const head=joined.locator('[data-classroom-part="header"]'),dock=joined.locator('[data-classroom-part="dock"]')
+       const headerToggle=joined.getByRole('button',{name:'Toggle classroom header controls',exact:true})
+       const dockToggle=joined.getByRole('button',{name:'Toggle classroom session controls',exact:true})
+       const headBox=await head.boundingBox(),dockBox=await dock.boundingBox()
+       assert.ok(headBox&&headBox.height<=100,'Compact populated header must stay bounded '+JSON.stringify(headBox))
+       assert.ok(dockBox&&dockBox.height<=116,'Compact populated dock must stay bounded '+JSON.stringify(dockBox))
+       await headerToggle.click()
+       assert.equal(await headerToggle.getAttribute('aria-expanded'),'false')
+       assert.equal(await joined.locator('[data-classroom-header-controls]').isVisible(),false)
+       await dockToggle.click()
+       assert.equal(await dockToggle.getAttribute('aria-expanded'),'false')
+       assert.equal(await joined.locator('[data-classroom-dock-controls]').isVisible(),false)
+       assert.ok(await joined.getByRole('button',{name:'Leave classroom',exact:true}).isVisible(),'Exit stays accessible with collapsed session controls')
+       const expandedCanvas=await shared.boundingBox()
+       assert.ok(expandedCanvas&&expandedCanvas.height>bounds.height,'Collapsing secondary controls must return space to the populated lesson')
+       await captureNative(width,height,'controls-collapsed')
+       await headerToggle.click()
+       await dockToggle.click()
+       assert.equal(await headerToggle.getAttribute('aria-expanded'),'true')
+       assert.equal(await dockToggle.getAttribute('aria-expanded'),'true')
+       assert.ok(await modes.getByRole('button',{name:'Follow Live',exact:true}).isVisible())
+       await captureNative(width,height,'controls-reopened')
+     }
+     // Actual hit-testing, not merely visibility: the exit/fullscreen group
+     // must occupy a separate box from the incumbent communication strip.
+     const dockBounds=await joined.locator('[data-classroom-dock-controls]').boundingBox()
+     const exitBounds=await joined.locator('[data-classroom-dock-exit]').boundingBox()
+     assert.ok(dockBounds&&exitBounds&&(dockBounds.x+dockBounds.width<=exitBounds.x+1||exitBounds.x+exitBounds.width<=dockBounds.x+1||dockBounds.y+dockBounds.height<=exitBounds.y+1||exitBounds.y+exitBounds.height<=dockBounds.y+1),'Canonical dock control and exit slots must not overlap '+JSON.stringify({dockBounds,exitBounds,width,height}))
      await joined.getByRole('button',{name:'Questions',exact:true}).click()
      await joined.getByRole('region',{name:'Ask teacher',exact:true}).waitFor()
      await captureNative(width,height,'questions')
@@ -2548,6 +2598,24 @@ try{
     assert.equal(await hostWorkspace.getAttribute('data-v3-room-id'),roomId)
     assert.equal(await hostWorkspace.getAttribute('data-v3-account-id'),parent)
     assert.equal(await joined.getAttribute('data-v3-room-id'),roomId)
+    for(const root of [hostWorkspace,joined]){
+     assert.equal(await root.getAttribute('data-canonical-classroom'),'true','Both real session roles mount the shared component')
+     assert.equal(await root.getAttribute('data-classroom-kind'),'session')
+     assert.equal(await root.locator('.p-header').count(),1)
+     assert.equal(await root.locator('.p-learner-layout').count(),1)
+     assert.equal(await root.locator('.p-learner-stage[data-v3-canvas]').count(),1)
+     assert.equal(await root.locator('.p-learner-bar').count(),1)
+     for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await root.locator('[data-classroom-part="'+part+'"]').count(),1,'One canonical '+part)
+     const structural=await root.evaluate(el=>{const parts=['header','context','workspace','center','stage','dock'];return {background:getComputedStyle(el).backgroundImage,display:getComputedStyle(el).display,parts:parts.map(name=>{const node=el.querySelector('[data-classroom-part="'+name+'"]');return [name,node.className.split(' ')[0],getComputedStyle(node).display]})}})
+     assert.match(structural.background,/linear-gradient.*241, 246, 255.*219, 232, 249/,'Approved neutral palette is actual live chrome')
+     assert.equal(structural.display,'grid')
+     assert.equal(structural.parts.find(x=>x[0]==='workspace')[2],'grid')
+     assert.equal(structural.parts.find(x=>x[0]==='center')[2],'grid')
+     assert.equal(await root.getByRole('region',{name:'Classroom audio'}).count(),1,'Exactly one audio instance per role')
+    }
+    assert.equal(await joined.getAttribute('data-v3-account-id'),viber)
+    assert.equal(await host.locator('[data-canonical-classroom]').count(),1)
+    assert.equal(await v.locator('[data-canonical-classroom]').count(),1)
     assert.equal(await host.locator('#app,iframe[data-v3-host-program],#v3HostHeatmap').count(),0,'No legacy host workspace mounted')
     assert.equal(await hostWorkspace.getByRole('region',{name:'Classroom audio'}).count(),1,'Only one incumbent host audio control')
     assert.equal(await hostWorkspace.getByRole('button',{name:'Browse VibeSchool'}).count(),1,'Host can return to discovery without ending the class')
@@ -2653,6 +2721,9 @@ try{
       await setMobileTools(root,false)
       const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
       await contrast(selected)
+      const approved=JSON.parse(readFileSync(layoutContractPath,'utf8'))[width+'x'+height]
+      const actual=await root.evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
+      assert.deepEqual(actual,approved,'Actual '+role+' canonical chrome must match rendered neutral foundation at '+width+'x'+height)
       const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
       assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
       await fitSlide(root,3/4,role+' closed '+width+'x'+height)
@@ -2752,6 +2823,7 @@ try{
    assert.equal(lifecycleRequests.filter(x=>x.action==='leave').length,1,'Explicit departure must issue exactly one leave')
    assert.equal(await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-resume:'+account+':'+room),{account:viber,room:roomId}),null,'Explicit departure must clear the registered resume marker')
    assert.equal(await joined.count(),0,'Departure must unmount the classroom')
+   assert.equal(await v.locator('[data-canonical-classroom]').count(),0,'Departure must also unmount canonical frame')
    assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,1,'Final device departure must decrement server registration count')
    const returnable=await rpc(viber,'list',null,null,{host:false,continuityOnly:true},null)
    assert.ok(returnable.some(row=>row.id===roomId&&row.waitingStatus==='admitted'),'Canonical continuity must retain admitted unlisted room after departure')
@@ -2837,6 +2909,7 @@ try{
     await shell.evaluate(()=>{window.__fixtureAccountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
     await panel.waitFor({state:'detached'})
     await workspace.waitFor({state:'detached'})
+    assert.equal(await shell.locator('[data-canonical-classroom]').count(),0,'Account revocation unmounts the canonical frame')
    }finally{await shellFixture.context.close();await queue}
    for(const role of ['metrics-viber','metrics-outsider']){
     const unauthorized=await open(role,390,844)

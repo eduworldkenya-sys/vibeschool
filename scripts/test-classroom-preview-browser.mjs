@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,mkdirSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 const require=createRequire(import.meta.url)
 const testModules=process.env.LIVE_TEST_MODULES||'/tmp/live-test/node_modules'
@@ -43,6 +43,7 @@ if(!hosted){
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
  base='http://127.0.0.1:'+server.address().port
 }
+const layoutBaseline={}
 const browser=await chromium.launch({headless:true})
 try{
  const reviewUrl=new URL('/classroom-preview',base).href
@@ -54,6 +55,10 @@ try{
    assert.equal(response.request().redirectedFrom(),null,'review must open without a redirect')
    await page.locator('[data-canonical-classroom]').waitFor()
    assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
+   assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-classroom-kind'),'review')
+   for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await page.locator('[data-classroom-part="'+part+'"]').count(),1,'One shared canonical '+part)
+   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient.*241, 246, 255.*219, 232, 249/)
+   assert.equal(await page.locator('[data-v3-room-id],[data-v3-account-id],[data-v3-session-role]').count(),0,'Sample review never receives actual session identity')
    assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
    assert.match(await page.locator('meta[name="robots"]').getAttribute('content'),/noindex/)
    return page
@@ -92,7 +97,7 @@ try{
   await page.locator('[data-canonical-classroom]').waitFor()
   assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
   const checkGeometry=async(label)=>{
-   const geometry=await page.evaluate(()=>{const stage=document.querySelector('[data-classroom-stage]').getBoundingClientRect(),slide=document.querySelector('[data-classroom-slide]').getBoundingClientRect(),shell=document.querySelector('[data-canonical-classroom]').getBoundingClientRect(),footer=document.querySelector('[data-canonical-classroom] footer').getBoundingClientRect();return {horizontal:document.documentElement.scrollWidth<=innerWidth+1,slide:slide.width>0&&slide.height>0&&slide.left>=stage.left-1&&slide.right<=stage.right+1&&slide.top>=stage.top-1&&slide.bottom<=stage.bottom+1,footer:footer.bottom<=shell.bottom+1&&footer.right<=innerWidth+1}})
+   const geometry=await page.evaluate(()=>{const stage=document.querySelector('[data-classroom-stage]').getBoundingClientRect(),slide=document.querySelector('[data-classroom-slide]').getBoundingClientRect(),shell=document.querySelector('[data-canonical-classroom]').getBoundingClientRect(),footer=document.querySelector('[data-classroom-part="dock"]').getBoundingClientRect();return {horizontal:document.documentElement.scrollWidth<=innerWidth+1,slide:slide.width>0&&slide.height>0&&slide.left>=stage.left-1&&slide.right<=stage.right+1&&slide.top>=stage.top-1&&slide.bottom<=stage.bottom+1,footer:footer.bottom<=shell.bottom+1&&footer.right<=innerWidth+1}})
    assert.deepEqual(geometry,{horizontal:true,slide:true,footer:true},label+' '+width+'x'+height)
   }
   const screenshot=(mode,suffix='')=>page.screenshot({path:output+'/reference-canonical-preview-'+mode+'-'+width+'x'+height+suffix+'.png'})
@@ -105,6 +110,10 @@ try{
    assert.equal(await page.locator('[data-action="leave"]').count(),mode==='viber'?1:0)
    await toggle(rail,false);await toggle(chat,false);await toggle(tools,false)
    await checkGeometry(mode+' collapsed');await screenshot(mode)
+   const signature=await page.locator('[data-canonical-classroom]').evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
+   const key=width+'x'+height
+   if(mode==='neutral')layoutBaseline[key]=signature
+   else assert.deepEqual(signature,layoutBaseline[key],'Preview roles use the same rendered canonical geometry and palette')
    await toggle(chat,true)
    assert.equal(await page.locator('[data-private-preparation]').count(),mode==='teacher'?1:0)
    await checkGeometry(mode+' communication');await screenshot(mode,'-communication')
@@ -126,5 +135,7 @@ try{
   assert.deepEqual(errors,[]);assert.deepEqual(liveRequests,[]);assert.deepEqual(await page.evaluate(()=>window.__previewPrivilegedCalls),[])
   await context.close()
  }
+ writeFileSync(output+'/canonical-layout-contract.json',JSON.stringify(layoutBaseline,null,2))
+ console.log('PASS: rendered canonical layout signature captured across all three viewports')
  console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 9 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
 }finally{await browser.close();if(server)await new Promise(ok=>server.close(ok))}
