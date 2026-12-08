@@ -409,3 +409,32 @@ test('all direct classroom joins use the existing compact modal; both discovery 
   assert.match(frame.src,/classroom-panel\?room=/)
   assert.equal(events.at(-1),'modal')
 })
+
+test('host roster actions use canonical admission and hand RPC, suppress duplicates and stale room results',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('const v3RosterActions=new Set()'),end=source.indexOf('peopleModal=async function(){',start)
+ assert.ok(start>=0&&end>start)
+ const room='room',student='student',session={roomId:room},calls=[]
+ let finish,fail
+ const context={session,studioMode:'live',v3RoomId:()=>context.session.roomId,v3NativeHostCall(action,payload){calls.push({action,...payload});return new Promise((resolve,reject)=>{finish=resolve;fail=reject})}}
+ runInNewContext(source.slice(start,end),context)
+ const pending=context.v3RosterAction('wait_decide',student,true,room,session)
+ assert.equal(await context.v3RosterAction('wait_decide',student,false,room,session),false)
+ assert.equal(calls.length,1)
+ assert.equal(calls[0].admit,true)
+ finish({decided:true})
+ assert.equal(await pending,true)
+ const ack=context.v3RosterAction('ack',student,undefined,room,session)
+ assert.deepEqual(calls[1],{action:'ack',roomId:room,studentId:student})
+ context.session={roomId:'other'}
+ finish({})
+ assert.equal(await ack,false)
+ assert.equal(await context.v3RosterAction('ack',student,undefined,room,session),false)
+ context.session=session
+ const rejected=context.v3RosterAction('ack',student,undefined,room,session)
+ fail(Error('refused'))
+ await assert.rejects(rejected,/refused/)
+ const retry=context.v3RosterAction('ack',student,undefined,room,session)
+ finish({})
+ assert.equal(await retry,true)
+})
