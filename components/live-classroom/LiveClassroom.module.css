@@ -1195,7 +1195,7 @@
 .referenceTabs{display:flex;flex:0 0 auto;gap:3px;align-items:center;border-radius:14px;background:#e8f0fd;padding:3px}
 .referenceTabs button{flex:1 1 auto;min-width:0;padding:4px;font-size:12px;white-space:nowrap}
 .referenceTabs button[aria-selected=true]{color:#0755ef!important;border-color:#9ec3ff!important;background:#e4efff!important}
-.immersive[data-v3-reference-layout=true] aside[aria-label="Classroom communication panel"] .sheet{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;border-radius:12px!important;overflow:auto}
+.immersive[data-v3-reference-layout=true] aside[aria-label="Classroom communication panel"] :global([data-classroom-content=communication])>.sheet{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;border-radius:12px!important;overflow:auto}
 .immersive[data-v3-reference-layout=true] .viberSlideRail{border-radius:18px;background:#f5f8ff}
 .immersive[data-v3-reference-layout=true] .viberSlideRail button[aria-current=page]{outline:2px solid #0755ef;outline-offset:-2px}
 .immersive[data-v3-reference-layout=true] .stage{background:transparent;border:0;box-shadow:none}
@@ -1335,3 +1335,7 @@
  grid-template-columns:repeat(auto-fit,minmax(min(100%,25cqw),1fr));gap:1cqw;
 }
 :global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .multiDemoGrid svg{max-height:38cqh;object-fit:contain}
+
+@media(max-width:900px),(max-height:540px){
+ .immersive[data-v3-reference-layout=true] :global([data-classroom-content=communication])>.sheet{flex:0 0 auto!important;min-height:180px!important;height:auto!important;max-height:none!important}
+}

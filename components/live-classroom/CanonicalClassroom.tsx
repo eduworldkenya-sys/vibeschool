@@ -60,7 +60,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
    <div className={styles.brand}><span className={styles.mark} aria-hidden="true">V</span><b>VibeSchool</b></div>
    <div className={styles.heading+' p-title'}><span className={styles.status}>{p.statusLabel}</span><h1 title={p.title}>{p.title}</h1></div>
    <div className={styles.headerActions}>
-    <span className={styles.count} aria-label={review?'Participants':undefined}>{session?session.metrics:review?.participantCount??'—'}</span>
+    <div className={styles.count} aria-label={review?'Participants':undefined}>{session?session.metrics:review?.participantCount??'—'}</div>
     {session?session.modes:review?.headerActions.map(a=><Action key={a.id} action={a}/>)}
     {session?session.avatar:<span className={styles.avatar} aria-label={review?.identityLabel}>{review?.identityLabel.slice(0,1)}</span>}
     {session&&!session.referenceLayout&&session.headerActions}
@@ -82,7 +82,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
     </section>
     {showCommunication&&<aside className={styles.communication+(session?' '+session.communicationClassName:'')} data-classroom-part="communication" aria-label={session?'Classroom communication panel':'Communication'}>
      <div className={styles.panelTitle}><b>Communication</b>{review&&<button type="button" aria-label="Close communication" onClick={toggleCommunication}>×</button>}</div>
-     <div className={styles.communicateBody}>{p.communication}{review?.privatePreparation&&<section className={styles.private} data-private-preparation="true" aria-label="Private preparation">{review.privatePreparation}</section>}</div>
+     <div className={styles.communicateBody} data-classroom-content="communication">{p.communication}{review?.privatePreparation&&<section className={styles.private} data-private-preparation="true" aria-label="Private preparation">{review.privatePreparation}</section>}</div>
     </aside>}
    </div>
    <div className={styles.dock+' p-learner-bar'} data-classroom-part="dock" role="group" aria-label="Session dock">

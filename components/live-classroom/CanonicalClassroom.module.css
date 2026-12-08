@@ -149,3 +149,14 @@
 @media(max-width:900px),(max-height:540px){
  .shell[data-canonical-classroom] :is(.header,.review) button{font-size:10px;padding:4px 6px}
 }
+
+/* Keep the embedded communication widget in the actual panel. On a short
+   viewport scroll the panel content, rather than compressing its header,
+   tabs and close button into an unclickable area. */
+.communicateBody[data-classroom-content=communication]{min-height:0;position:relative;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+.communicateBody>[role=tablist]{flex:0 0 auto;position:relative;min-height:0}
+@media(max-width:900px),(max-height:540px){
+ .communicateBody:has(>[role=tablist]){padding:4px}
+ .communicateBody>section[role=dialog],.communicateBody>div:has(>section[role=dialog]){flex:0 0 auto!important;min-height:180px!important;height:auto!important;max-height:none!important}
+ .communicateBody>section[role=dialog]>header{flex-shrink:0}
+}
