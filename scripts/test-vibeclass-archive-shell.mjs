@@ -34,7 +34,7 @@ try{
  const bundle=await build({
    stdin:{loader:'tsx',resolveDir:process.cwd(),contents:"import React from 'react';import {createRoot} from 'react-dom/client';import {NativeHostedClassroom} from './components/live-classroom/LiveClassroom';createRoot(document.getElementById('root')).render(<NativeHostedClassroom room={new URLSearchParams(location.search).get('hostRoom')} expectedId="+JSON.stringify(teacher)+" username='teacherfixture'/>);"},
    bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
-   define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"'},
+   define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':'"false"','process.env':JSON.stringify({NODE_ENV:'production',NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED:'false',NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED:'false'})},
    plugins:[{name:'archive-authority-fixture',setup(b){
      b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
      b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',resolveDir:process.cwd(),contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":
@@ -127,7 +127,7 @@ try{
  browser=await chromium.launch({args:['--no-sandbox']})
  const ctx=await browser.newContext({viewport:{width:1100,height:720}})
  const page=await ctx.newPage(),errors=[]
- page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(12000);page.on('pageerror',e=>{errors.push(e.message);console.error('Archive host browser runtime:',e.message)})
  await page.goto(origin+'/onlineteacherv3')
  await page.locator('[data-do="start"]:visible').first().click()
  await page.locator('#readyName').fill('Real archive fixture')
@@ -136,7 +136,7 @@ try{
  try{await page.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)}
  catch(error){throw new Error('Archive start did not reach shared classroom; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
  const host=page.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
- await host.waitFor()
+ try{await host.waitFor()}catch(error){throw Error('Shared archive host not mounted: '+errors.join('; ')+'; '+(await page.locator('body').innerText()).slice(0,1500),{cause:error})}
  assert.equal(await host.getAttribute('data-vibeclass-workspace'),'shared')
  assert.equal(calls.filter(action=>action==='workspace_save').length,1,'One acknowledged preparation handoff')
  // Suspend browser polling while the fixture adds the real admitted participant
