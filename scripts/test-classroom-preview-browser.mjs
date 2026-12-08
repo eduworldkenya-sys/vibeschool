@@ -82,7 +82,7 @@ try{
  assert.equal(await signin.getAttribute('target'),'_blank')
  assert.equal(await denied.locator('[data-preview-retry]').getAttribute('href'),'/classroom-preview')
  if(!hosted){
-   const popupPromise=denied.waitForEvent('popup')
+   const popupPromise=denied.context().waitForEvent('page')
    await signin.click()
    const popup=await popupPromise
    await popup.waitForLoadState('domcontentloaded')
