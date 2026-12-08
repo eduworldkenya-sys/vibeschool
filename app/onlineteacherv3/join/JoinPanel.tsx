@@ -263,6 +263,13 @@ function nativeResumeKey(expectedId:string,roomId:string){return 'v3:native-resu
 export function clearNativeClassroomResume(expectedId:string,roomId:string){
  try{sessionStorage.removeItem(nativeResumeKey(expectedId,roomId))}catch{/* storage unavailable */}
 }
+// A confirmed explicit leave differs from browsing. This marker is only a
+// device-local recovery hint; the next join still rechecks server admission.
+function nativeDepartureKey(expectedId:string,roomId:string){return 'v3:native-departed:'+expectedId+':'+roomId}
+export function markNativeClassroomDeparted(expectedId:string,roomId:string){
+ clearNativeClassroomResume(expectedId,roomId)
+ try{sessionStorage.setItem(nativeDepartureKey(expectedId,roomId),'left')}catch{/* storage unavailable */}
+}
 type NativeAdmissionProps={room:string;expectedId:string;renderWorkspace:(registered:NativeRegistration)=>ReactNode}
 export function NativeClassroomAdmission(props:NativeAdmissionProps){
  return <NativeAdmissionInner key={props.expectedId+':'+props.room.toLowerCase()} {...props}/>
@@ -278,7 +285,11 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
  useEffect(()=>{
   try{if(sessionStorage.getItem(nativeResumeKey(expectedId,roomId))==='registered'){setIntent(value=>value||-1);return}}catch{/* the URL is only a hint */}
   const hints=new URLSearchParams(location.search).getAll('resumeRoom')
-  if(hints.length===1&&hints[0].toLowerCase()===roomId)setIntent(value=>value||-2)
+  if(hints.length===1&&hints[0].toLowerCase()===roomId){
+   let departed=false
+   try{departed=sessionStorage.getItem(nativeDepartureKey(expectedId,roomId))==='left'}catch{/* storage unavailable */}
+   setIntent(value=>value||(departed?-3:-2))
+  }
  },[expectedId,roomId])
  useEffect(()=>{
   if(!intent)return
@@ -295,7 +306,7 @@ function NativeAdmissionInner({room,expectedId,renderWorkspace}:NativeAdmissionP
     if(signal.aborted)return
     requestAllowed=false
     if(next.phase==='registered'){
-     try{sessionStorage.setItem(nativeResumeKey(expectedId,roomId),'registered')}catch{/* do not block confirmed entry */}
+     try{sessionStorage.setItem(nativeResumeKey(expectedId,roomId),'registered');sessionStorage.removeItem(nativeDepartureKey(expectedId,roomId))}catch{/* do not block confirmed entry */}
      setRegistration(next.registration);return
     }
     personId=next.identity.personId

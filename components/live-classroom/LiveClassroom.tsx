@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type KeyboardEventHandler, type CSSProperties } from 'react'
 import Link from 'next/link'
-import {NativeClassroomAdmission,requestNativeClassroom,selectNativeWorkspaceSnapshot,clearNativeClassroomResume,type NativeRegistration} from '@/app/onlineteacherv3/join/JoinPanel'
+import {NativeClassroomAdmission,requestNativeClassroom,selectNativeWorkspaceSnapshot,clearNativeClassroomResume,markNativeClassroomDeparted,type NativeRegistration} from '@/app/onlineteacherv3/join/JoinPanel'
 import { classroomJoinHref } from '@/lib/live/v3-join-route.mjs'
 import { createPortal } from 'react-dom'
 import { Search, ChevronDown, Settings, Link2, Pause, Play, Maximize, Minimize, Users, PanelTop, Pencil, HelpCircle, ClipboardList, BarChart3, MoreHorizontal, X, Video, Move, GripHorizontal, Hand, MessageSquare, NotebookPen, History, Wifi, WifiOff, BookOpen } from 'lucide-react'
@@ -198,12 +198,12 @@ function ClockExplorer({value}:{value:string}){
     <small>Personal practice only — it will not change the teacher's clock or submit a graded answer.</small>
   </div>
 }
-function LessonNavigation({items,reviewId,onReview,ended=false,thumbnails=false}:{items:Prompt[];reviewId:string|null;onReview:(id:string|null)=>void;ended?:boolean;thumbnails?:boolean}) {
+function LessonNavigation({items,reviewId,onReview,ended=false,thumbnails=false,followingLive=true}:{items:Prompt[];reviewId:string|null;onReview:(id:string|null)=>void;ended?:boolean;thumbnails?:boolean;followingLive?:boolean}) {
   const [expanded,setExpanded]=useState(true)
   if (!items.length) return null
   const selected = reviewId ? items.findIndex(p=>p.id===reviewId) : items.length-1
   const index = selected < 0 ? items.length-1 : selected
-  if(thumbnails)return <nav className={styles.viberSlideRail} aria-label="Lesson progress" data-expanded={expanded}><button type="button" className={styles.viberRailToggle} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Slides · "+items.length:"Slides"}</button>{expanded&&<div className={styles.viberSlideList}>{items.map((item,i)=>{const slide=item.kind==="teach"?decodeSlide(item.body):null;return <button key={item.id} type="button" aria-label={`Lesson page ${i+1}`} aria-current={i===index?"page":undefined} onClick={()=>onReview(item.id)}><span>{i+1}</span><span className={styles.viberThumbnail} aria-hidden="true">{slide?<SlideCanvas slide={slide} number={slide.number} total={slide.total} mini/>:<span>{labels[item.kind]}</span>}</span></button>})}</div>}<button type="button" disabled={reviewId===null} onClick={()=>onReview(null)}>Return to Live</button></nav>
+  if(thumbnails)return <nav className={styles.viberSlideRail} aria-label="Lesson progress" data-expanded={expanded}><button type="button" className={styles.viberRailToggle} aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)}>{expanded?"Slides · "+items.length:"Slides"}</button>{expanded&&<div className={styles.viberSlideList}>{items.map((item,i)=>{const slide=item.kind==="teach"?decodeSlide(item.body):null;return <button key={item.id} type="button" aria-label={`Lesson page ${i+1}`} aria-current={i===index?"page":undefined} onClick={()=>onReview(item.id)}><span>{i+1}</span><span className={styles.viberThumbnail} data-layout={slide?.layout??'wide'} aria-hidden="true">{slide?<SlideCanvas slide={slide} number={slide.number} total={slide.total} mini/>:<span>{labels[item.kind]}</span>}</span></button>})}</div>}<button type="button" disabled={followingLive&&reviewId===null} onClick={()=>onReview(null)}>Return to Live</button></nav>
   return <nav className={styles.lessonHistory} aria-label="Lesson progress">
     <button type="button" disabled={index===0} onClick={()=>onReview(items[0].id)} aria-label="First lesson page">First</button>
     <button type="button" disabled={index===0} onClick={()=>onReview(items[index-1].id)} aria-label="Previous lesson page">‹</button>
@@ -1019,7 +1019,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       const stamp=++generation.current;mutating.current=true;lock.current=true;setBusy(true)
       void call('leave',nativeRegistration.roomId).then(value=>{
         if((value as {phase?:string})?.phase!=='left')throw Error('Could not confirm leaving.')
-        if(mounted.current&&generation.current===stamp){clearNativeClassroomResume(nativeRegistration.expectedId,nativeRegistration.roomId);nativeAbort.current?.abort();active.current=null;setRoom(null);roomUrl(null);window.location.assign(back)}
+        if(mounted.current&&generation.current===stamp){markNativeClassroomDeparted(nativeRegistration.expectedId,nativeRegistration.roomId);nativeAbort.current?.abort();active.current=null;setRoom(null);roomUrl(null);try{if(window.top&&window.top.location.origin===location.origin){window.top.location.assign(back);return}}catch{/* same-origin navigation unavailable */}window.location.assign(back)}
       }).catch(e=>{if(mounted.current&&generation.current===stamp){if(e instanceof Error&&e.message==='LIVE_ACCESS_REVOKED')revoke();else setError('Could not leave the classroom. Retry.')}}).finally(()=>{if(mounted.current&&generation.current===stamp){mutating.current=false;lock.current=false;setBusy(false)}})
       return
     }
@@ -1738,7 +1738,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     </nav>}
       {instantEntry&&teacher&&(!focusMode||focusDock)&&<div className={styles.compactTiming}><TeachingElapsed firstSharedAt={room.history?.[0]?.createdAt}/>{panel===null&&!contentTab&&!editingBoard&&!rehearsalOpen&&reviewId===null&&<button type="button" disabled={busy||draftLoading||photoPreparing||!!conflictDraft||!slides.some((item,i)=>!!encodeSlide(item,i+1,slides.length))} onClick={()=>{setStudioReturn(false);setStudioMonitor('next');if(nextLiveSlide!==null)setSlideIndex(nextLiveSlide);setDockHidden(true);setPremiumMenu(null);setPanel('production')}}>Preview slides</button>}</div>}
       <div className={styles.headerActions}>{instantEntry&&teacher&&<button type="button" className={styles.executiveSearchButton} title="Find a teaching action (Ctrl+K)" aria-label="Find a teaching action" onClick={()=>{setPremiumMenu(null);setCommandOpen(true)}}><Search size={18}/><span>Find</span><kbd>Ctrl K</kbd></button>}<button type="button" aria-label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={toggleFocus}>{focusMode?<Minimize size={20}/>:<Maximize size={20}/>}</button>{focusMode&&<button type="button" aria-label={focusDock?'Hide classroom controls':'Show classroom controls'} aria-pressed={focusDock} onClick={()=>setFocusDock(v=>!v)}><MoreHorizontal size={20}/></button>}</div>{!instantEntry&&<div className={styles.voiceSlot}><LiveVoice key={room.id} enabled={process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED==='true'} roomId={room.id} classId={classId} teacher={teacher} status={room.status} learners={participants} onAcknowledge={async studentId=>{const next=await call('ack',room.id,null,{studentId}) as Room;accept(next)}}/></div>}{instantEntry&&teacher&&<button type="button" className={styles.danger} onClick={()=>{setEndConfirm(true);setPremiumMenu(null)}}>End class</button>}</header></>
-    const lessonNavigation=((history.length>1||reviewId!==null)||(!!nativeRegistration&&!teacher&&history.length>0))&&<LessonNavigation items={history} reviewId={reviewId} thumbnails={!!nativeRegistration&&!teacher} onReview={id=>{
+    const lessonNavigation=((history.length>1||reviewId!==null)||(!!nativeRegistration&&!teacher&&history.length>0))&&<LessonNavigation items={history} reviewId={reviewId} thumbnails={!!nativeRegistration&&!teacher} followingLive={followingTeacher} onReview={id=>{
       pendingTeacherViewport.current=null;setEditingBoard(false);setPanel(null);setReviewId(id)
       if(stageScrollRef.current)stageScrollRef.current.scrollTop=0
       if(teacher){if(room.status==='active'&&(id??prompt?.id))queuePresenter(id??prompt!.id,0,true)}

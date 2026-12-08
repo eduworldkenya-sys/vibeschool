@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import {readFileSync,mkdirSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
+import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 
 // Same committed SQL and React classroom as the pilot. Test-only identity
 // transport is restricted to loopback; no real Supabase project or credentials.
@@ -68,6 +69,11 @@ const scheduleFixture={id:'00000000-0000-4000-8000-000000000099',invitation_id:'
 const bookingRows=[scheduleFixture]
 let bookingPayload
 let queue=Promise.resolve()
+// Record exact HTTP adapter responses at the loopback transport boundary.
+// A successful leave immediately navigates away, so Chromium may discard its
+// response body before Playwright's Network.getResponseBody can retrieve it.
+// Keep the actual serialized response, not a fabricated acknowledgement.
+const nativeHttpEvidence=[]
 const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
   if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
@@ -75,6 +81,34 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  if(path==='/onlineteacherv3'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const profile={id:identity[viewer],name:'Lifecycle Fixture',email:'fixture@example.test',handle:'@lifecyclefixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
+    const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+    res.writeHead(200,{'Content-Type':'text/html'});return res.end(html)
+  }
+  if(path==='/api/onlineteacherv3/studio'&&req.method==='POST'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    let raw='';for await(const part of req)raw+=part
+    const input=JSON.parse(raw)
+    const job=queue.then(async()=>{
+      if(input.action!=='continuity')return {}
+      const rows=await fixture.rpc(identity[viewer],'list',null,null,{host:false,continuityOnly:true},null)
+      return {rooms:rows.filter(row=>['active','paused'].includes(row.status)&&['admitted','pending'].includes(row.waitingStatus))}
+    })
+    queue=job.then(()=>undefined,()=>undefined)
+    try{res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:true,data:await job}))}catch{res.end(JSON.stringify({ok:false}))}
+  }
+  if(path==='/vibeclass/join'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const search=new URL(req.url,'http://127.0.0.1').searchParams
+    assert.equal(search.get('room'),search.get('resumeRoom'))
+    search.set('native','1')
+    res.writeHead(302,{Location:'/'+viewer+'?'+search.toString()});return res.end()
   }
   if(path==='/fixture-photo'){
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -109,7 +143,10 @@ const server=createServer(async(req,res)=>{
     })
     queue=request.then(()=>undefined,()=>undefined)
     const reply=await request
-    res.writeHead(reply.status,Object.fromEntries(reply.headers));return res.end(await reply.text())
+    const wireBody=await reply.text()
+    const requestBody=JSON.parse(raw)
+    nativeHttpEvidence.push({viewer,request:requestBody,status:reply.status,body:JSON.parse(wireBody)})
+    res.writeHead(reply.status,Object.fromEntries(reply.headers));return res.end(wireBody)
   }
   if(path!=='/rpc'||req.method!=='POST'){res.writeHead(404);return res.end()}
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -529,7 +566,8 @@ try{
    await see(v,'Native synchronized presentation')
    await joined.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
    await v.waitForURL('**/onlineteacherv3')
-   await v.goto(origin+'/outsider?native=1&room='+hosted.id+'&resumeRoom='+hosted.id)
+   await v.getByRole('navigation',{name:'Current classrooms'}).getByRole('button',{name:'Return to class',exact:true}).click()
+   await v.waitForURL(url=>url.searchParams.get('resumeRoom')===hosted.id)
    await joined.waitFor()
    await see(v,'Native synchronized presentation')
    assert.equal(nativeActions.filter(x=>x.action==='join').length,1,'Browse and Return cannot register twice')
@@ -2312,6 +2350,8 @@ try{
   // Apply the actual reserved migration; never patch the fixture view inline.
   await db.exec(migration('20261205070500_v3_classroom_canonical_username_projection.sql'))
   await db.exec(migration('20261207155000_v3_classroom_session_metrics.sql'))
+  // Production continuity authorizes rediscovery of admitted unlisted rooms.
+  await db.exec(migration('20261203172500_v3_classroom_continuity.sql'))
 
   const hosted=await rpc(parent,'start',null,null,{host:true,mode:'open',title:'Native metrics classroom'},null)
   const roomId=hosted.id
@@ -2321,8 +2361,13 @@ try{
   await rpc(parent,'publish',roomId,hosted.version,{host:true,kind:'teach',body:first},null)
   const entered=await open('metrics-viber',1440,900,'?native=1&room='+roomId)
   const v=entered.page
-  const observed=[]
-  v.on('response',async response=>{if(new URL(response.url()).pathname==='/api/onlineteacherv3/classroom'&&response.ok()){try{const body=await response.json();if(body.data?.sessionMetrics)observed.push(body.data)}catch{}}})
+  const evidenceStart=nativeHttpEvidence.length
+  const actualResponses=()=>nativeHttpEvidence.slice(evidenceStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId)
+  const assertPrivateMetrics=()=>{
+   const observed=actualResponses().filter(x=>x.status===200&&x.body.data?.sessionMetrics).map(x=>x.body.data)
+   assert.ok(observed.length>0,'Actual browser HTTP responses must include metrics')
+   for(const row of observed){assert.equal('participants' in row,false);assert.deepEqual(Object.keys(row.sessionMetrics).sort(),['elapsedSeconds','endedAt','registeredParticipantCount','sampledAt','teachingStartedAt'])}
+  }
   const joined=v.locator('#product[data-v3-session-role="viber"]')
   const count=joined.locator('[aria-label="Registered Vibers"]')
   const timer=joined.locator('[aria-label="Elapsed teaching time"]')
@@ -2339,8 +2384,15 @@ try{
    const actual=await rpc(viber,'get',roomId,null,{host:false},null)
    assert.ok(actual.sessionMetrics.elapsedSeconds>0)
    assert.ok(Math.abs(await seconds()-actual.sessionMetrics.elapsedSeconds)<=3,'Displayed elapsed must track actual server sample')
+   const soleRail=joined.getByRole('navigation',{name:'Lesson progress'})
+   const soleModes=joined.getByRole('group',{name:'Presentation mode'})
+   await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+   assert.equal(await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
+   assert.equal(await soleRail.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
+   await soleRail.getByRole('button',{name:'Return to Live',exact:true}).click()
+   assert.equal(await soleModes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
-   const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
+   const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:2,total:2})
    await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body:second},null)
    const shared=joined.getByRole('region',{name:'Shared lesson',exact:true})
    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
@@ -2361,19 +2413,31 @@ try{
    await expectCount(2)
    await v.reload();await joined.waitFor();await expectCount(2)
    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
-   assert.ok(observed.length>0)
-   for(const row of observed){assert.equal('participants' in row,false);assert.deepEqual(Object.keys(row.sessionMetrics).sort(),['elapsedSeconds','endedAt','registeredParticipantCount','sampledAt','teachingStartedAt'])}
+   assertPrivateMetrics()
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
    const modes=joined.getByRole('group',{name:'Presentation mode'})
    const directory='/tmp/live-test/v3-populated-screenshots';mkdirSync(directory,{recursive:true})
-   for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+   for(const [width,height] of [[1440,900],[1366,768],[1366,641],[390,844],[844,390]]){
     await v.setViewportSize({width,height})
+    const leave=joined.getByRole('button',{name:'Leave classroom',exact:true})
+    const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-header').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
+    assert.ok(fit.ok,'Leave Class label must fit actual header: '+JSON.stringify(fit))
     await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
     await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
     await shared.getByText('Metrics slide one',{exact:true}).waitFor()
+    const wide=shared.locator('[data-layout="wide"][data-mini="false"]')
+    assert.equal(await wide.count(),1)
+    assert.equal(await wide.evaluate(el=>getComputedStyle(el).aspectRatio),'16 / 9')
+    assert.equal(await rail.locator('[data-mini="true"][data-layout="wide"]').count(),1)
     assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).getAttribute('aria-current'),'page')
     await rail.getByRole('button',{name:'Return to Live',exact:true}).click()
     await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+    const portrait=shared.locator('[data-layout="portrait"][data-mini="false"]')
+    assert.equal(await portrait.count(),1)
+    assert.equal(await portrait.evaluate(el=>getComputedStyle(el).aspectRatio),'3 / 4')
+    const portraitMini=rail.locator('[data-mini="true"][data-layout="portrait"]')
+    assert.equal(await portraitMini.count(),1)
+    assert.equal(await portraitMini.evaluate(el=>getComputedStyle(el).aspectRatio),'3 / 4')
     assert.equal(await modes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
     await expectCount(2)
     const bounds=await shared.boundingBox()
@@ -2381,6 +2445,48 @@ try{
     await noPageOverflow(v)
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
    }
+   // The old fixture omitted archive attendance/leave. Run the original
+   // departure regression against the actual migrated SQL authority instead.
+   const lifecycleRequests=[]
+   v.on('request',req=>{if(req.method()==='POST'&&new URL(req.url()).pathname==='/api/onlineteacherv3/classroom')lifecycleRequests.push(req.postDataJSON())})
+   const originalDevice=await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-device:'+account+':'+room),{account:viber,room:roomId})
+   const departureStart=nativeHttpEvidence.length
+   // Observe the real browser response status before the navigation. Read
+   // its exact JSON from the server's serialized transport evidence instead
+   // of trying to retrieve an evicted CDP resource after clicking Leave.
+   const departure=v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='leave'&&res.request().postDataJSON()?.roomId===roomId)
+   const [departed]=await Promise.all([departure,joined.getByRole('button',{name:'Leave classroom',exact:true}).click()])
+   await v.waitForURL('**/onlineteacherv3')
+   const departureEvidence=nativeHttpEvidence.slice(departureStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId&&x.request.action==='leave')
+   assert.equal(departureEvidence.length,1,'Exactly one actual HTTP departure response')
+   const departureBody=departureEvidence[0].body
+   assert.deepEqual(departureEvidence[0].request,departed.request().postDataJSON(),'Evidence belongs to the observed browser request')
+   assert.equal(departed.status(),200,'Departure command response: '+JSON.stringify(departureBody))
+   assert.equal(departureEvidence[0].status,departed.status(),'Wire status matches browser status')
+   assert.equal(departureBody.data?.phase,'left','Departure must be confirmed by the canonical command')
+   assert.equal('participants' in departureBody.data,false,'Departure response must not expose roster')
+   assert.equal(lifecycleRequests.filter(x=>x.action==='leave').length,1,'Explicit departure must issue exactly one leave')
+   assert.equal(await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-resume:'+account+':'+room),{account:viber,room:roomId}),null,'Explicit departure must clear the registered resume marker')
+   assert.equal(await joined.count(),0,'Departure must unmount the classroom')
+   assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,1,'Final device departure must decrement server registration count')
+   const returnable=await rpc(viber,'list',null,null,{host:false,continuityOnly:true},null)
+   assert.ok(returnable.some(row=>row.id===roomId&&row.waitingStatus==='admitted'),'Canonical continuity must retain admitted unlisted room after departure')
+   await v.getByRole('navigation',{name:'Current classrooms'}).getByRole('button',{name:'Return to class',exact:true}).click()
+   await joined.waitFor()
+   await expectCount(2)
+   await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+   assert.equal(lifecycleRequests.filter(x=>x.action==='join').length,1,'Explicit re-entry must register exactly once')
+   const rejoined=lifecycleRequests.find(x=>x.action==='join')
+   const left=lifecycleRequests.find(x=>x.action==='leave')
+   assert.equal(rejoined.presenceDeviceId,left.presenceDeviceId,'Re-entry uses the same tab device')
+   if(originalDevice!==null)assert.equal(rejoined.presenceDeviceId,originalDevice)
+   const joinEvidence=nativeHttpEvidence.slice(departureStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId&&x.request.action==='join')
+   assert.equal(joinEvidence.length,1,'Exactly one actual HTTP re-entry response')
+   assert.equal(joinEvidence[0].status,200)
+   assert.equal(joinEvidence[0].body.data?.phase,'registered')
+   assert.deepEqual(joinEvidence[0].request,rejoined)
+   assert.equal(joinEvidence[0].body.data?.sessionMetrics?.registeredParticipantCount,2)
+   assertPrivateMetrics()
    const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
    const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
    const endPanel=v.locator('[data-v3-classroom-ended]')
@@ -2393,7 +2499,13 @@ try{
    assert.match(await endPanel.locator('[aria-label="Registered Vibers"]').innerText(),/^0\s+registered$/)
    await new Promise(resolve=>setTimeout(resolve,1200))
    assert.equal(await endTimer.innerText(),formatted,'Confirmed end must freeze elapsed')
+   await v.goto(origin+'/vibeclass/join?room='+roomId+'&resumeRoom='+roomId)
+   await v.getByRole('alert').waitFor()
+   assert.equal(await joined.count(),0,'Ended room cannot be restored')
+   assert.equal(lifecycleRequests.filter(x=>x.action==='join').length,1,'Ended recovery must not register again')
+   assertPrivateMetrics()
    console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
+   console.log('PASS: actual home Return to class, explicit confirmed departure, same-device re-entry and ended recovery denial')
   }finally{await entered.context.close();await queue}
  }finally{fixture=legacyFixture;await migrated.db.close()}
 
