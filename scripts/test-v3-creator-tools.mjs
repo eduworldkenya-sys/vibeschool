@@ -609,3 +609,98 @@ test('Package 01: independent principals retain canonical roles, admission, pres
  assert.equal(calls.filter(c=>c[1]==='start').length,1)
  assert.equal(calls.filter(c=>c[1]==='join').length,2,'initial registration and explicit return only')
 })
+
+
+/*
+CLASSROOM CAPABILITY CONSERVATION REGISTER — Master 7524899747 / 7524900798
+Baseline main 7b6fb107ad00a73f3049ada69aadf9e0eab04736; adaptive candidate #2436.
+V1 entry app/onlineteacherv1/page.tsx mounts LiveClassroom; old join redirects
+to canonical /vibeclass/join. V2 app/onlineteacherv2/route.ts serves standalone
+VibeClass-Pro.html with connect-src none; its demo controls are references,
+NOT live authority or evidence of real service operation. V3 HTML preparation
+is bound by lib/onlineteacherv3/creator-shell-binding.js and other incumbent
+bindings; actual native host and admitted Viber use LiveClassroom -> VibeClassRoom
+-> CanonicalClassroom. VIBER.md sections 3–6 are normative. No role is inferred
+from account type or UI. SQL/RPC/permission contracts remain final authority.
+
+Fields: ID | capability (reference surface) | existing canonical source/access |
+roles (T=host, V=registered Viber, G=guest; scoped means existing permission)
+| adaptive destination | evidence status | cumulative positive / negative test.
+B = historical #2433 exact-head migrated browser/SQL evidence (not adaptive pass);
+S = source-present; actual native reachability/behavior still requires proof;
+P = preparation-only, verify outside live if applicable;
+D = demo-only/unavailable/deferred, do not enable or silently delete;
+I = institution-specific compatibility, outside standalone navigation.
+Prior #2433 Pilot run 48103010597, Creator Tools 48103010642. #2436 prior
+78ddba22 Pilot 48116227091 fails actual Slides toggle hit target; EVERY applicable
+row is pending fresh adaptive acceptance. Register records audit, not certification.
+
+C01 | Start, title, visibility (V1 launch; V2 beginLive demo; V3 Go Live) | classroom-commands.ts, creator-shell-binding.js, continuity-shell-binding.js | T scoped | existing pre-class launch | B | actual start once, unlisted/public, deny forged host and wrong account.
+C02 | Discovery/invitation/join (V1 redirect; V2 join demo; V3 Join Class) | JoinPanel.tsx, live-feed.mjs, discovery-shell-binding.js, v3-join-route.mjs | G discover, authenticated eligible V | existing Join/Invite sheet | B | signed-out continuation, exact room, denied/private/ended path.
+C03 | Admission request/wait/admit/deny (V2 peopleModal demo) | NativeClassroomAdmission, runClassroomCommand, vibe_live_command, ClassroomManager | T decide; V request | Vibers/Waiting sheet and V waiting screen | B | pending != registered, approval auto-entry, deny/revocation; no duplicate membership.
+C04 | Identity/roles/access | readV3Account, classroom-commands.ts, room_participant_key, native entries | T/V verified | header + existing entry | B | two accounts/person IDs, forged role, wrong room/account, no school-role dependency.
+C05 | Presence/count/timer/connection | LiveClassroom, NativeSessionMetricsDisplay, SQL sessionMetrics/presence | T/V count, T scoped roster | compact header/dock | B | count before/after join, duplicate device, visible observation, elapsed/freeze; no attendance inference or private roster for V.
+C06 | Browse/return/reload/reconnect/leave | continuity-shell-binding.js, NativeClassroomAdmission, LiveClassroom | T/V own session | header Browse and dock Leave/Return | B | one start/join, explicit leave same-device return, account change cleanup, ended/expired denial.
+C07 | End/pause/resume | LiveClassroom act, VibeClassRoom decision dialog, vibe_live_command | T scoped, V receives state | dock + confirmation/More | B end; S pause/resume adaptive reachability | real pause/resume/end, reject V/stale/offline actions.
+C08 | Roster/search/sort/invite/waiting/hand ack | ClassroomManager compact via VibeClassRoom Vibers popup | T only | single Vibers panel | B | actual populated roster, wait decision and ack, search/sort, no V/outsider roster.
+C09 | Class heatmap connection/response/assessment | ClassroomManager compact Heatmap, same participants/currentPrompt, learnerActivity.ts | T only | Vibers > Heatmap | B baseline native click and tiles; adaptive pending | connection/response/assessment correct denominator, stale neutral, no unrelated data, unchanged canvas.
+C10 | Individual heatmap/history/attendance/evidence | ClassroomManager Selected Viber, LiveClassroom loadViberEvidence, StudioParticipants | T own authorized room+participant | Vibers > tile > Selected Viber > Back to Vibers | B baseline individual evidence; adaptive path pending | choose actual tile in live host panel, evidence scoped, one-step back, message in place; deny V/outsider/wrong room/participant.
+C11 | Private messaging from roster/heatmap | LivePrivateChat via VibeClassRoom privateViber, VibeChat authority | T/V authorized conversation | Vibers detail Message or communication | B legacy fixture and source; live adaptive reachability pending | send/reply/back in place, no cross-room/private leakage.
+C12 | Mic/mute/speaking permission/raise/lower/ack | LiveVoice, MeshLiveVoice, ViberVoicePanel, ClassroomManager, vibe_live_mesh/command | T grant/revoke; V permitted capture/hand | persistent mic/hand dock; Vibers roster permission | B | two browser audio, mute/revoke/network/end cleanup; no automatic capture/ungranted speech.
+C13 | Class chat/moderation/group discussion | LiveClassChat, LiveBreakoutDiscussion, VibeChat | T/V scoped, T moderation | Chat communication sheet | B chat; S breakout reachability | real message/send/hide/toggle/report, group scope; no unauthorized group or private content.
+C14 | Private question/reply | LiveClassroom learnerTool ask, referenceCommunication questions | V ask own, T scoped answer | Questions tab | B | actual question and reply; other V cannot read.
+C15 | Private notes/scratchpad/workbook | LiveClassroom notes/work, LiveWorkbook | T private presenter notes; V own notes/work | Notes tab and Canvas/More workpad | B | save/reopen own notes, workbook submission; no draft/answer leakage.
+C16 | Prepared slides/create/duplicate/delete/reorder/undo | LiveClassroom slide editor, VibeCanvasSlide, approved HTML slideMenu | T private | preparation Slides drawer | S/B draft and slides | actual edit/save/reopen, undo/delete; V cannot alter draft or receive unpublished slide.
+C17 | Slide formatting/theme/layout/text size | VibeCanvasSlide, LiveSlideBodyEditor, LiveSlideProtocol, EditableSlideCanvas compatibility | T private | contextual Tools/design | S; #2427 conversion/theme defect deferred | lossless rich text/layout/theme, no unsupported conversion or private publication.
+C18 | Preview/rehearsal/mic test/teacher vs Viber preview | LiveStudioRehearsal, PrivateViberPreview, VibePresentationControls, HTML enterRehearsal | T private | preparation/More Preview | B private preview; S complete rehearsal parity | no session publication/capture after rehearsal, preview public projection only, #2427 assessment projection unresolved.
+C19 | Present/previous/next/reveal/blank/return prepared | VibePresentationControls, LiveClassroom presentSlide, LiveSlideProtocol | T publish; V read | canvas delivery controls/Slides | B | ACK before public update, blank/restore, stale/wrong role denial, private notes/key excluded.
+C20 | Follow Live/Explore/Return to Live/slide history | LiveClassroom LessonNavigation, LiveReadingSurface, referenceModes | V own view; T public navigation | compact canvas modes + slides drawer | B | follow/independent/return actual sync; V cannot move public program.
+C21 | Fullscreen/fit/zoom/pan/scroll/orientation | LiveClassroom focus/localZoom, CanonicalClassroom stage | T/V own view | canvas/contextual Tools and dock | B baseline geometry; adaptive failure open | click all actual hit targets 320x640/390x844/844x390/desktop, restore fit, no stage resize by panels, keyboard/Escape.
+C22 | Whiteboard pages/create/share/update/undo/redo | LiveObjectBoard, LiveBoardProtocol, LiveClassroom publishBoard, LivePresentedBoard | T private/edit/share; V read | Slides/Whiteboard drawer + contextual board tools | B | actual board edit/ACK/public update, no private draft leak, no stale overwrite.
+C23 | Pointer/spotlight/blank cue | LiveCueSurface, presentation_cue, creator-shell-binding.js | T publish; V view | floating/contextual canvas tools | B cue; S adaptive latency | actual pointer/spotlight coordinate+clear, pause/blank/ended/no wrong prompt, V cannot publish.
+C24 | Handwriting/drawing/object collaboration | LiveStageInk, LiveObjectBoard, canonical ink revision/grant | T grant/review; V only authorized contribution or private draft | contextual Draw/Canvas | B ink; S all collaboration paths | actual grant/revoke, proposal/review, private work, no unauthorized shared write.
+C25 | Instruments/interactive models/diagrams/science | TeachingModelPicker, TeachingToolModels.mjs, LiveAdjustableDiagram, LiveScienceSimulation, LiveMultiDiagram | T share/edit; V permitted explore | contextual Tools/Models | B selected models; S full catalog | actual model insert/update and remote projection, deny wrong prompt/write.
+C26 | Activities/quiz/poll/exercise/answer/reveal | LiveSlideAssessmentEditor, LivePreparedAssessment, LiveClassroom activity callbacks, vibe_live_command | T launch/reveal/finish; V answer | Tools/Activity and canvas activity | B | actual answer, heatmap/evidence, no unrevealed key, invalid/late answer denial.
+C27 | Lesson flow/private teaching guidance/activity clock | LiveDeliveryTimers, LiveClassroom flowPanel, AdaptiveTeachingCue, studioMinutes | T private settings; V published clock | More/Lesson flow and shared clock | S/B selected timers; #2427 duration mapping deferred | real planned timing/phase, preserve clock, exclude private flow/notes from V.
+C28 | Class files/PDF/photos/resources | LiveClassFiles, LiveFilePresentation, LiveResourcePicker, LiveStudioFiles, LiveSlidePhotos, private storage authority | T share; V authorized read | Resources drawer/More | B selected uploads/sharing; S complete native access | authorized share/reopen, private/unshared/wrong room denied, no cross-account signed URL.
+C29 | Reusable library/import/export/print/material save | LiveTeachingLibrary, LivePresentationImport, LiveSlidePowerPoint/PdfImport/PrintPreview, studio-portable.ts, studio-materials-shell.js | T owner | private preparation library | P/B saved material; S full import/export | existing format roundtrip, revision ACK, invalid files fail closed, no parallel material storage.
+C30 | Teleprompter/private script | creator-shell-binding.js v3Prompt*, approved HTML promptPanel | T private | private preparation/authorized live contextual tool only if supported | S; #2427 privacy/reachability unresolved | prove actual host entry, sentence/slide behavior, no V script disclosure; do not silently assert live availability.
+C31 | Creator output/companion/recording | CreatorOutput, creator-tools.mjs, creator-shell-binding.js, Studio resources | T consent/scoped | existing private creator Tools/More if supported | P/B isolated creator browser; S actual live reachability | pair exact window/account, media cleanup, explicit consent, private preview; no automatic stream/record.
+C32 | Camera/teacher sticker | LiveClassroom TeacherSticker local capture; V2/V3 media demo reference | T local only as supported | contextual More if authorized | S; remote video not proven | permission denial/cleanup, no camera by default, never infer remote broadcast.
+C33 | Session summary/archive/reflection/follow-up | EndedTeacherWorkspace, archive-shell-binding.js, studio-commands.ts, canonical archive SQL | T owner; V own ended lesson | confirmed End -> existing summary/Past classes | B archive baseline; fresh adaptive end path pending | end once, archived attendance/delivery, owner-only reflection/assignment, V own history.
+C34 | Institutional plan/tuition/school/homeschool/independent study | LiveLessonReview, LiveIndependentStudy, ScheduledBookingContext, V1 learners/schedule | existing institutional authority only | preserve existing scoped routes, not standalone role grant | I | institutional regression unchanged, no cross-mode authority.
+C35 | Prototype-only admit-all, fake demo Vibers/role switches/local simulated responses | V2/V3 raw peopleModal/activityModal/learner demo branches | none in real room | no live placement unless canonical approved implementation exists | D | no synthetic attendance, fake response or role-switch authority in live classroom.
+C36 | Unsupported or unconfirmed remote media/narration/reactions/third-party streaming | HTML resource/media tools and existing creator output are evidence of subset only | no new permission | record separately, preserve supported existing paths | D/S | owner decision and actual service proof required before feature claim; no new feature expansion.
+C37 | V1 marketplace/scheduled bookings, V3 discovery/publishing/social | OnlineMarketplace, scheduling-shell-binding.js and existing product routes | existing product permissions | Browse outside classroom | I/P outside relocation scope | retain route continuity; no embedding whole platform in live shell.
+
+Cumulative acceptance: A identity/lifecycle/audio; B slides/fit/whiteboard/cues;
+C communication/roster/class and individual heatmap; D activities/resources/private
+notes; E preparation/creator/archive. Every completed group retains previous
+real browser assertions at exact head. Status only changes to verified on actual
+public entry / SQL-backed role interaction evidence at corrected candidate, not
+on source marker, fabricated fixture values, or historical workflow green.
+*/
+
+// Preserve the actual host roster projection used by the heatmap. This is a
+// contract regression, not a replacement for the actual browser tile/detail,
+// private-message and authorized evidence RPC checks.
+test('capability C09/C10: heatmap roster retains separate canonical identities and fails closed across rooms',async()=>{
+ const {hostParticipantSnapshot,hostWaitingSnapshot}=await import('../lib/onlineteacherv3/participant-panel.ts')
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const room=id(10),first=id(11),second=id(12),foreign=id(13),promptId=id(14)
+ const prompt={id:promptId,kind:'quiz',body:'One question',answerKey:'A',revealed:true}
+ const base={id:room,teacher:true,mode:'open',status:'active',version:4,prompt,history:[prompt],participants:[
+  {studentId:first,name:'Same name',needsHelp:true,answer:'A',connection:'recent',observedAttendanceSeconds:12,privateNote:'private first'},
+  {studentId:second,name:'Same name',needsHelp:false,answer:null,connection:'interrupted',observedAttendanceSeconds:3,privateNote:'private second'}
+ ]}
+ const result=hostParticipantSnapshot(base,room)
+ assert.deepEqual(result.participants.map(p=>[p.studentId,p.needsHelp,p.answer,p.connection,p.observedAttendanceSeconds]),[
+  [first,true,'A','recent',12],[second,false,null,'interrupted',3]
+ ])
+ assert.equal(result.participants.some(p=>'privateNote' in p),false)
+ assert.equal(result.activityActive,true)
+ assert.throws(()=>hostParticipantSnapshot(base,foreign),/LIVE_ACCESS_REVOKED/)
+ assert.throws(()=>hostParticipantSnapshot({...base,teacher:false},room),/LIVE_ACCESS_REVOKED/)
+ assert.throws(()=>hostParticipantSnapshot({...base,participants:[base.participants[0],base.participants[0]]},room),/INVALID_RESPONSE/)
+ assert.throws(()=>hostWaitingSnapshot({roomId:foreign,requests:[]},room),/INVALID_RESPONSE/)
+})
