@@ -72,3 +72,11 @@
  .headerActions{flex:0 1 auto}.headerActions button{font-size:10px;padding:4px 6px}.header{flex-wrap:nowrap}
  .dockActions{flex-wrap:nowrap}.dock{flex-wrap:nowrap}
 }
+
+/* Explicit grid placement keeps the canvas flexible when optional slots are absent. */
+.header{grid-row:1}.review{grid-row:2}.workspace{grid-row:3}.dock{grid-row:4}
+.toolRow{grid-row:1}.toolbar{grid-row:2}.stage{grid-row:3;grid-template-rows:minmax(0,1fr)}
+.slide{padding:clamp(8px,5cqh,48px)}
+@media(max-width:520px){
+ .workspace[data-rail-open=true][data-communication-open=false],.workspace[data-rail-open=false][data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,33%)}
+}
