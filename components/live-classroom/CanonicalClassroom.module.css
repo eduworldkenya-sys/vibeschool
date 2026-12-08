@@ -515,3 +515,11 @@
   max-height:min(64px,calc(30% - 16px));overflow:auto;
  }
 }
+
+/* The borrowed Studio classes hide preparation panels below 760px. The
+   canonical classroom mounts its own open panels, so restore their display
+   here only; compact communication still owns rail visibility and inert. */
+@media(max-width:760px){
+ .shell[data-studio-workspace][data-adaptive-navigation] .workspace[data-rail-open=true]>.rail[data-classroom-part=rail],
+ .shell[data-studio-workspace][data-adaptive-navigation] .workspace[data-communication-open=true]>.communication[data-classroom-part=communication]{display:flex}
+}
