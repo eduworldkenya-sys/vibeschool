@@ -408,7 +408,7 @@
    Direct reference declarations and incumbent VibeStudioPro visual classes; original preparation styles remain untouched.
    Adaptive navigation below/above continues to own hit regions, inert, canvas fit and panel positioning. */
 .shell[data-studio-workspace]{--blue:#0755ef;--ink:#101c3c;--muted:#667796;--line:#d8e2f1;--surface:#f7faff;--bg:#edf3fc;--shadow:0 7px 20px #1a3b7510;--slide:#fff;--accent:#438ffa;--navy:var(--ink);--edge:var(--line);--panel:#f9fbff;--studio-blue:var(--blue);--studio-ink:var(--ink);--studio-line:var(--line);--studio-muted:var(--muted)}
-.shell.shell[data-canonical-classroom][data-studio-workspace]{background:radial-gradient(ellipse at 50% 0,#fff 0,transparent 70%),var(--bg);color:var(--ink);font:14px/1.4 Inter,Segoe UI,system-ui,sans-serif}
+.shell.shell[data-canonical-classroom][data-studio-workspace]{background-color:var(--bg);background-image:radial-gradient(ellipse at 50% 0,#fff 0,transparent 70%);color:var(--ink);font:14px/1.4 Inter,Segoe UI,system-ui,sans-serif}
 .shell[data-studio-workspace] .header{gap:12px;padding:0 12px}
 .shell[data-studio-workspace] .brand{gap:8px;font-size:22px;font-weight:750;letter-spacing:-1px;white-space:nowrap}
 .shell[data-studio-workspace] .rail,.shell[data-studio-workspace] .communication[data-classroom-part=communication]{border:1px solid var(--line);border-radius:15px;background:#f9fbffbd;box-shadow:var(--shadow);min-height:0;min-width:0}
@@ -500,3 +500,18 @@
    existing native buttons remain legible and the original contrast test stays unchanged. */
 .shell[data-studio-workspace] .headerActions>[role=group]>button[aria-pressed=true]{background-color:#0644ec}
 .shell[data-studio-workspace] .headerActions>[role=group]>button:focus-visible{outline:2px solid #347dff;outline-offset:2px}
+
+/* Keep default contextual controls and actual board glyphs in disjoint desktop
+   tracks. The incumbent drag/keyboard controller still owns intentional moves;
+   compact adaptive navigation and preparation Studio are not changed. */
+@media(min-width:901px) and (min-height:541px){
+ .shell[data-studio-workspace][data-classroom-kind=session][data-v3-session-role=teacher] .stage [data-lab-canvas]:has(>[aria-label="Contextual canvas controls"],>[aria-label="Text controls"]){
+  display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:min(80px,30%) minmax(0,1fr);
+ }
+ .shell[data-studio-workspace][data-classroom-kind=session][data-v3-session-role=teacher] .stage [data-lab-canvas]:has(>[aria-label="Contextual canvas controls"],>[aria-label="Text controls"])>svg[aria-label="Editable drawing board"]{
+  grid-column:1;grid-row:2;min-height:0;min-width:0;
+ }
+ .shell[data-studio-workspace][data-classroom-kind=session][data-v3-session-role=teacher] .stage [data-lab-canvas]>:is([aria-label="Contextual canvas controls"],[aria-label="Text controls"]){
+  max-height:min(64px,calc(30% - 16px));overflow:auto;
+ }
+}
