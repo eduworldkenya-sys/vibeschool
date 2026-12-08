@@ -88,8 +88,8 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
    <div className={styles.dock+' p-learner-bar'} data-classroom-part="dock" role="group" aria-label="Session dock">
     <div className={styles.timer} aria-label={review?'Elapsed time':undefined}>{session?session.clock:review?.elapsedLabel}</div>
     {session?.audio}
-    <div className={styles.dockActions}>{session?session.controls:review?.sessionActions.map(a=><Action key={a.id} action={a}/>)}</div>
-    {session?session.referenceLayout&&session.headerActions:<button type="button" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen?.().catch(()=>{});else void shell.current?.requestFullscreen?.().catch(()=>{})}}>Fullscreen</button>}
+    <div className={styles.dockActions} data-classroom-dock-controls="true">{session?session.controls:review?.sessionActions.map(a=><Action key={a.id} action={a}/>)}</div>
+    {session?session.referenceLayout&&session.headerActions&&<div className={styles.dockExit} data-classroom-dock-exit="true">{session.headerActions}</div>:<button type="button" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen?.().catch(()=>{});else void shell.current?.requestFullscreen?.().catch(()=>{})}}>Fullscreen</button>}
    </div>
   </section>
  </main>

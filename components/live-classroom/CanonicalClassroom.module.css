@@ -160,3 +160,38 @@
  .communicateBody>section[role=dialog],.communicateBody>div:has(>section[role=dialog]){flex:0 0 auto!important;min-height:180px!important;height:auto!important;max-height:none!important}
  .communicateBody>section[role=dialog]>header{flex-shrink:0}
 }
+
+/* One canonical dock: the exit actions and the incumbent control group
+   must never compete for the same pixels. Only the internal tool strip
+   scrolls; the canvas and exit controls remain in separate layout slots. */
+.dockExit{flex:0 0 auto;min-width:0;max-width:100%;display:flex;align-items:center}
+.dockExit>div{min-width:0;max-width:100%;display:flex;flex-wrap:nowrap;gap:4px}
+.dockActions[data-classroom-dock-controls]{min-width:0;max-width:100%}
+.dockActions[data-classroom-dock-controls]>div:not([data-docked=true]){min-width:0;max-width:100%}
+.shell[data-classroom-kind=session] .dockActions{flex:1 1 0;min-width:0;max-width:100%}
+.shell[data-classroom-kind=session] .dockActions footer{box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:0}
+.shell[data-classroom-kind=session] .dockActions footer nav[aria-label="Learner tools"]{min-width:0;max-width:100%;width:100%;overflow-x:auto;overscroll-behavior-inline:contain;scroll-padding-inline:4px}
+@media(max-width:520px){
+ .shell[data-classroom-kind=session] .dock{flex-wrap:wrap;align-content:center;justify-content:flex-start}
+ .shell[data-classroom-kind=session] .dockActions{flex:0 0 100%;width:100%;order:3}
+ .dockExit{margin-left:auto;order:2}
+ .shell[data-classroom-kind=session] .dockActions footer{padding:2px;gap:0}
+}
+/* Compact landscape retains the identical grid/palette, but removes wasted
+   vertical padding. One bounded dock row leaves the stage >=65% of height
+   when secondary panels are closed, without hiding any session actions. */
+@media(max-height:540px) and (min-width:521px){
+ .shell.shell[data-canonical-classroom][data-classroom-kind]{gap:3px;padding:4px}
+ .header{padding:3px 6px;gap:4px;min-height:0}
+ .headerActions{flex-wrap:nowrap;gap:3px}
+ .review{padding:1px 6px;min-height:0;gap:4px;line-height:1.1}
+ .shell[data-canonical-classroom] .review button{min-height:0;padding:3px 6px;font-size:10px;line-height:1.15}
+ .dock{padding:3px 5px;gap:3px;min-height:0;flex-wrap:nowrap}
+ .timer{padding:3px 5px;line-height:1.2}
+ .dockActions[data-classroom-dock-controls]{flex:1 1 0}
+ .dockExit{flex:0 0 auto}
+ .shell[data-classroom-kind=session] .dockActions footer{padding:2px;gap:2px}
+ .shell[data-classroom-kind=session] .dockActions footer nav[aria-label="Learner tools"]{flex-wrap:nowrap;gap:3px}
+ .shell[data-classroom-kind=session] .dockActions footer nav[aria-label="Learner tools"]>button{min-height:34px;padding:3px 4px}
+ .shell[data-classroom-kind=session] .dockExit button{min-height:34px;padding:3px 5px}
+}

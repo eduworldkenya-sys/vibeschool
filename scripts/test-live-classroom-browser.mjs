@@ -581,6 +581,11 @@ try{
      assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Populated native stage must fit viewport')
      await noPageOverflow(v)
      await captureNative(width,height,'follow-live')
+     // Actual hit-testing, not merely visibility: the exit/fullscreen group
+     // must occupy a separate box from the incumbent communication strip.
+     const dockBounds=await joined.locator('[data-classroom-dock-controls]').boundingBox()
+     const exitBounds=await joined.locator('[data-classroom-dock-exit]').boundingBox()
+     assert.ok(dockBounds&&exitBounds&&(dockBounds.x+dockBounds.width<=exitBounds.x+1||exitBounds.x+exitBounds.width<=dockBounds.x+1||dockBounds.y+dockBounds.height<=exitBounds.y+1||exitBounds.y+exitBounds.height<=dockBounds.y+1),'Canonical dock control and exit slots must not overlap '+JSON.stringify({dockBounds,exitBounds,width,height}))
      await joined.getByRole('button',{name:'Questions',exact:true}).click()
      await joined.getByRole('region',{name:'Ask teacher',exact:true}).waitFor()
      await captureNative(width,height,'questions')

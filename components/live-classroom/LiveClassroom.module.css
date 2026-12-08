@@ -1339,3 +1339,22 @@
 @media(max-width:900px),(max-height:540px){
  .immersive[data-v3-reference-layout=true] :global([data-classroom-content=communication])>.sheet{flex:0 0 auto!important;min-height:180px!important;height:auto!important;max-height:none!important}
 }
+
+/* Native learner widgets occupy the canonical dock's bounded slot. The
+   prior full-width footer plus outer margin overflowed into Exit/Fullscreen
+   on portrait phones, intercepting real Questions and Notes clicks. */
+.immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .dock{
+ width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box;
+ padding:2px;gap:2px;background:transparent;border:0;box-shadow:none;
+}
+.immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]{
+ flex:1 1 0;width:100%;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;
+}
+.immersive[data-v3-reference-layout=true] :global([data-classroom-dock-exit]) .headerActions{min-width:0;flex:0 0 auto;grid-column:auto;grid-row:auto}
+@media(max-width:520px){
+ .immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]>button{flex:0 0 auto;min-width:44px;min-height:44px}
+}
+@media(max-height:540px) and (min-width:521px){
+ .immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]>button{min-height:34px;flex-direction:row;gap:3px;font-size:10px;padding:3px 4px}
+ .immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]>button>svg{width:16px;height:16px}
+}
