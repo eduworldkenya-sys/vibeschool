@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync,existsSync} from 'node:fs'
+import {readFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
@@ -237,6 +237,33 @@ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0
 const origin='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({headless:true,executablePath:process.env.LIVE_TEST_CHROMIUM||undefined})
 const contexts=[],errors=[]
+const evidenceDirectory=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
+const evidenceVariant=liveUpdateEnabled?'sync':'standard'
+let failureSequence=0
+// Capture only isolated fixture browser state, never real user sessions.
+// Call before nested finally blocks close the corresponding contexts.
+async function captureClassroomFailure(page,label,error){
+ if(page.isClosed())return
+ const prefix=evidenceDirectory+'/failure-'+evidenceVariant+'-'+String(++failureSequence).padStart(2,'0')+'-'+label.replace(/[^a-zA-Z0-9_-]/g,'-')
+ mkdirSync(evidenceDirectory,{recursive:true})
+ const diagnostic=await page.evaluate(()=>{
+  const rect=e=>e.getBoundingClientRect().toJSON()
+  const inspect=e=>{const c=getComputedStyle(e);return {part:e.getAttribute('data-classroom-part'),label:e.getAttribute('aria-label'),rect:rect(e),position:c.position,visibility:c.visibility,overflowX:c.overflowX,overflowY:c.overflowY,transform:c.transform,animation:c.animation,scroll:[e.scrollWidth,e.scrollHeight],client:[e.clientWidth,e.clientHeight],inert:e.inert,animations:e.getAnimations().map(a=>({state:a.playState,time:a.currentTime}))}}
+  const root=document.querySelector('[data-canonical-classroom]')
+  return {viewport:{width:innerWidth,height:innerHeight,visual:visualViewport?{width:visualViewport.width,height:visualViewport.height,offsetLeft:visualViewport.offsetLeft,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}:null},role:root?.getAttribute('data-v3-session-role'),compact:root?.getAttribute('data-adaptive-compact'),parts:root?[inspect(root),...Array.from(root.querySelectorAll('[data-classroom-part]')).map(inspect)]:[],activeElement:document.activeElement?.getAttribute('aria-label')}
+ }).catch(e=>({captureError:String(e)}))
+ const record={label,error:String(error),diagnostic}
+ console.error('CLASSROOM FAILURE GEOMETRY '+JSON.stringify(record))
+ writeFileSync(prefix+'.json',JSON.stringify(record,null,2))
+ await page.screenshot({path:prefix+'.png',animations:'allow',timeout:4000}).catch(e=>console.error('Failure screenshot unavailable '+String(e)))
+}
+async function communicationGeometry(panel){
+ return panel.evaluate(el=>{
+  const rect=e=>e.getBoundingClientRect().toJSON()
+  const c=getComputedStyle(el),workspace=el.closest('[data-classroom-part="workspace"]')
+  return {rect:rect(el),workspace:workspace?rect(workspace):null,viewport:{width:innerWidth,height:innerHeight,visual:visualViewport?{width:visualViewport.width,height:visualViewport.height,offsetLeft:visualViewport.offsetLeft,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}:null},position:c.position,transform:c.transform,animation:c.animation,boxSizing:c.boxSizing,inset:{top:c.top,right:c.right,bottom:c.bottom,left:c.left},animations:el.getAnimations().map(a=>({state:a.playState,time:a.currentTime,endTime:a.effect?.getComputedTiming().endTime}))}
+ })
+}
 const measureCanvas=process.env.CANVAS_MEASURE==='1'
 const publicationTimes=[]
 function percentiles(samples){
@@ -2824,21 +2851,39 @@ try{
       await page.bringToFront()
       const chatRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/rpc'&&response.request().postDataJSON()?.params?.p_action==='chat_list')
       await trigger.click()
+      const panel=panelOf(root)
+      await panel.waitFor({state:'visible'})
+      const opening=await communicationGeometry(panel)
+      console.log('COMMUNICATION OPENING '+JSON.stringify({role,width,height,opening}))
       const observedChat=await (await chatRead).json()
       assert.equal(observedChat.error,null,'Actual role chat read must succeed: '+JSON.stringify(observedChat.error))
       assert.equal(observedChat.data.enabled,false)
       assert.notEqual(observedChat.data.scopeDenied,true)
-      const panel=panelOf(root)
-      await panel.waitFor()
       await panel.getByText('Class messaging is paused.',{exact:true}).waitFor()
       assert.equal(await panel.getByText('Your class access has changed.',{exact:true}).count(),0)
+      // Opening CSS translates the drawer/sheet by 12px for 180ms. Keep
+      // both opening and final measurements; assert bounds only after real
+      // animations finish, with a bounded wait (no forced finish or sleep).
+      await panel.evaluate(async el=>{
+       const animations=el.getAnimations().filter(a=>a.playState==='running'||a.playState==='pending')
+       if(animations.length){
+        let timer
+        try{await Promise.race([Promise.all(animations.map(a=>a.finished)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Communication opening animation did not settle')),1200)})])}
+        finally{clearTimeout(timer)}
+       }
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      })
+      const settled=await communicationGeometry(panel)
       const pb=await panel.boundingBox(),sb=await stage.boundingBox()
-      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65,'Open communication and canvas must keep existing minimum geometry '+JSON.stringify({pb,sb,role,width,height}))
+      const geometry={role,width,height,opening,settled,pb,sb,closed:box}
+      console.log('COMMUNICATION SETTLED '+JSON.stringify(geometry))
+      assert.ok(!settled.animations.some(a=>a.state==='running'||a.state==='pending'),'Opening animation must finish '+JSON.stringify(geometry))
+      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65,'Open communication and canvas must keep existing minimum geometry '+JSON.stringify(geometry))
       if(width<=900||height<=540){
        assert.equal(await panel.evaluate(el=>getComputedStyle(el).position),'absolute','Compact panel is a transient sheet/drawer')
        assert.ok(Math.abs(sb.width-box.width)<=2&&Math.abs(sb.height-box.height)<=2,'Transient panel must not shrink the teaching canvas '+JSON.stringify({closed:box,open:sb,role,width,height}))
-       assert.ok(pb.x>=-1&&pb.y>=-1&&pb.x+pb.width<=width+1&&pb.y+pb.height<=height+1,'Transient panel must remain inside viewport')
-       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),true,'Only one major compact panel may be interactive')
+       assert.ok(pb.x>=-1&&pb.y>=-1&&pb.x+pb.width<=width+1&&pb.y+pb.height<=height+1,'Transient panel must remain inside viewport '+JSON.stringify(geometry))
+       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),true,'Only one major compact panel may be interactive '+JSON.stringify(geometry))
       }else assert.ok(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2,'Desktop communication must not cover teaching canvas')
       await fitSlide(root,3/4,role+' open '+width+'x'+height)
       await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
@@ -2871,6 +2916,10 @@ try{
     await publishForFit(first,'Metrics slide one',16/9)
     await publishForFit(second,'Metrics slide two',3/4)
     console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed four viewport screenshots')
+   }catch(error){
+    await captureClassroomFailure(host,'reference-teacher',error)
+    await captureClassroomFailure(v,'reference-viber',error)
+    throw error
    }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
@@ -3025,6 +3074,9 @@ try{
     await panel.waitFor({state:'detached'})
     await workspace.waitFor({state:'detached'})
     assert.equal(await shell.locator('[data-canonical-classroom]').count(),0,'Account revocation unmounts the canonical frame')
+   }catch(error){
+    await captureClassroomFailure(shell,'public-host-heatmap',error)
+    throw error
    }finally{await shellFixture.context.close();await queue}
    for(const role of ['metrics-viber','metrics-outsider']){
     const unauthorized=await open(role,390,844)
@@ -3060,13 +3112,19 @@ try{
    assertPrivateMetrics()
    console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
    console.log('PASS: actual home Return to class, explicit confirmed departure, same-device re-entry and ended recovery denial')
+  }catch(error){
+   await captureClassroomFailure(v,'migrated-viber',error)
+   throw error
   }finally{await entered.context.close();await queue}
  }finally{fixture=legacyFixture;await migrated.db.close()}
 
  assert.deepEqual(errors,[],'Browser runtime errors')
  console.log('PASS: actual responsive classroom UI with synthetic authenticated RPC transport, separate learner views, library reuse, draft recovery, slide navigation, board, private workpad, one-tap polls, hand acknowledgement, quiz reveal, offline/reconnect, outsider denial and ended history')
 }catch(e){
- for(const c of contexts)for(const p of c.pages())console.error(p.url(),(await p.locator('body').innerText().catch(()=>'' )).slice(0,3500))
+ for(const c of contexts)for(const p of c.pages()){
+  await captureClassroomFailure(p,'remaining-browser',e)
+  console.error(p.url(),(await p.locator('body').innerText().catch(()=>'' )).slice(0,3500))
+ }
  throw e
 }finally{
  await browser.close();await new Promise(ok=>server.close(ok));await fixture.db.close()
