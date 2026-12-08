@@ -55,6 +55,8 @@ try{
    await page.locator('[data-canonical-classroom]').waitFor()
    assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
    assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-classroom-kind'),'review')
+   for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await page.locator('[data-classroom-part="'+part+'"]').count(),1,'One shared canonical '+part)
+   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient.*241, 246, 255.*219, 232, 249/)
    assert.equal(await page.locator('[data-v3-room-id],[data-v3-account-id],[data-v3-session-role]').count(),0,'Sample review never receives actual session identity')
    assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
    assert.match(await page.locator('meta[name="robots"]').getAttribute('content'),/noindex/)
@@ -94,7 +96,7 @@ try{
   await page.locator('[data-canonical-classroom]').waitFor()
   assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
   const checkGeometry=async(label)=>{
-   const geometry=await page.evaluate(()=>{const stage=document.querySelector('[data-classroom-stage]').getBoundingClientRect(),slide=document.querySelector('[data-classroom-slide]').getBoundingClientRect(),shell=document.querySelector('[data-canonical-classroom]').getBoundingClientRect(),footer=document.querySelector('[data-canonical-classroom] footer').getBoundingClientRect();return {horizontal:document.documentElement.scrollWidth<=innerWidth+1,slide:slide.width>0&&slide.height>0&&slide.left>=stage.left-1&&slide.right<=stage.right+1&&slide.top>=stage.top-1&&slide.bottom<=stage.bottom+1,footer:footer.bottom<=shell.bottom+1&&footer.right<=innerWidth+1}})
+   const geometry=await page.evaluate(()=>{const stage=document.querySelector('[data-classroom-stage]').getBoundingClientRect(),slide=document.querySelector('[data-classroom-slide]').getBoundingClientRect(),shell=document.querySelector('[data-canonical-classroom]').getBoundingClientRect(),footer=document.querySelector('[data-classroom-part="dock"]').getBoundingClientRect();return {horizontal:document.documentElement.scrollWidth<=innerWidth+1,slide:slide.width>0&&slide.height>0&&slide.left>=stage.left-1&&slide.right<=stage.right+1&&slide.top>=stage.top-1&&slide.bottom<=stage.bottom+1,footer:footer.bottom<=shell.bottom+1&&footer.right<=innerWidth+1}})
    assert.deepEqual(geometry,{horizontal:true,slide:true,footer:true},label+' '+width+'x'+height)
   }
   const screenshot=(mode,suffix='')=>page.screenshot({path:output+'/reference-canonical-preview-'+mode+'-'+width+'x'+height+suffix+'.png'})

@@ -34,8 +34,8 @@
 .toolbar{background:#f3f8ff;border:1px solid var(--edge);border-radius:20px;padding:5px;justify-self:center}
 .toolbar button{border-color:transparent;box-shadow:none;background:transparent;font-size:12px;padding:6px 11px}
 .symbol{display:inline-block;font-size:16px;line-height:1;margin-right:5px}
-.stage{min-height:0;min-width:0;overflow:hidden;display:grid;place-items:center;container-type:size;padding:4px}
-.slide{position:relative;display:flex;flex-direction:column;justify-content:center;width:min(100cqw,calc(100cqh * 16 / 9));aspect-ratio:16/9;max-height:100%;max-width:100%;overflow:auto;background:#fff;border:1px solid #cadcf5;border-radius:clamp(8px,2cqw,20px);box-shadow:0 6px 20px #244b8a20;padding:6%;isolation:isolate;container-type:size}
+.stage{min-height:0;min-width:0;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;container-type:size;padding:4px}
+.slide{margin:auto;flex:0 0 auto;position:relative;display:flex;flex-direction:column;justify-content:center;width:min(100cqw,calc(100cqh * 16 / 9));aspect-ratio:16/9;max-height:100%;max-width:100%;overflow:auto;background:#fff;border:1px solid #cadcf5;border-radius:clamp(8px,2cqw,20px);box-shadow:0 6px 20px #244b8a20;padding:6%;isolation:isolate;container-type:size}
 .slide[data-aspect=portrait]{width:min(100cqw,calc(100cqh * 3 / 4));aspect-ratio:3/4}
 .slide:before,.slide:after{content:"";position:absolute;width:50%;height:24%;background:linear-gradient(135deg,#86c9ff,#3296f7);z-index:-1;pointer-events:none}
 .slide:before{left:0;top:0;clip-path:ellipse(100% 100% at 0 0)}
@@ -83,3 +83,57 @@
 
 /* Preserve the accepted review grid within the shared structural body. */
 .reviewBody{display:contents}
+
+/* The same approved grid and chrome are authoritative for review and live.
+   The session overlay is positioning only; no alternative theme or grid. */
+.shell[data-canonical-classroom][data-classroom-kind]{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;gap:10px;padding:10px;width:100%;height:100dvh;max-height:100dvh;background:#f1f6ff;background-image:linear-gradient(145deg,#f1f6ff,#dbe8f9);color:var(--navy);font:14px/1.4 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow:hidden}
+.shell[data-classroom-kind=session]{position:fixed;inset:0;z-index:10000;isolation:isolate;outline:none}
+.header,.workspace,.center,.dock{min-width:0}
+.headerActions{min-width:0;max-width:100%}
+.headerActions>div{min-width:0}
+.review>span{display:flex;align-items:center;gap:8px}
+.workspace{grid-template-rows:minmax(0,1fr);align-items:stretch}
+.rail>nav{flex:1 1 0;min-height:0;min-width:0;max-height:none;border:0;box-shadow:none}
+.center{overflow:hidden;position:relative}
+.toolRow:empty,.toolbar:empty{display:none}
+.toolbar{min-width:0;max-width:100%;max-height:100%;justify-self:stretch;flex-direction:column;gap:3px}
+.toolbar>nav,.toolbar>div{max-width:100%;min-width:0}
+.stage>*{min-width:0;min-height:0}
+.stage:has(>[data-v3-fit-slide=true])>[data-v3-fit-slide=true]{flex:1 1 0}
+.communicateBody{flex:1 1 0;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.communication[data-classroom-part=communication]{position:relative;inset:auto;width:auto;height:auto;max-height:none;z-index:auto;padding:0;gap:0;background:var(--panel);border:1px solid var(--edge);border-radius:18px;box-shadow:0 5px 14px #20366e0c}
+.dock{min-height:0;position:relative}
+.dockActions{flex:1 1 auto;min-width:0}
+.dockActions>div,.dockActions>footer{width:100%;min-width:0;max-width:100%;margin:0}
+.dockActions footer{margin:0;min-width:0;max-width:100%}
+.dockActions [aria-label="Live classroom controls"]{background:transparent;border:0;box-shadow:none}
+.shell[data-classroom-kind=session] .toolbar:has(>nav:only-child){align-items:center}
+.shell[data-classroom-kind=session] .stage{padding:0}
+.shell[data-classroom-kind=session] .stage>*{flex:0 0 auto}
+.shell[data-classroom-kind=session] .stage>div:last-child,.shell[data-classroom-kind=session] .stage>section:last-child{flex:1 1 0;min-height:0;min-width:0}
+.shell[data-classroom-kind=session] .stage>[role=alert]{flex:0 0 auto}
+@media(max-width:900px),(max-height:540px){
+ .shell[data-canonical-classroom][data-classroom-kind]{gap:5px;padding:5px}
+ .workspace[data-rail-open=true][data-communication-open=true]{grid-template-columns:minmax(90px,18%) minmax(0,1fr) minmax(130px,30%)}
+ .headerActions>div[role=group]{max-width:100%;overflow-x:auto;flex-wrap:nowrap}
+ .headerActions button{white-space:nowrap}
+ .toolRow,.toolbar{gap:2px}
+ .toolbar{padding:2px;flex-wrap:nowrap}
+ .dockActions{flex:1 1 0}
+}
+@media(max-width:520px){
+ .workspace[data-rail-open=true],.workspace[data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,33%)}
+ .workspace[data-rail-open=true][data-communication-open=true]>.rail{display:none}
+ .workspace[data-rail-open=true]>.rail:has(>nav[data-expanded=false]){min-height:36px}
+ .workspace[data-rail-open=true][data-communication-open=false]:has(>.rail>nav[data-expanded=false]){grid-template-rows:minmax(0,1fr) auto}
+ .rail>nav{max-height:100%;overflow:auto}
+ .dockActions{flex:1 1 100%;order:3}
+ .dock{justify-content:space-between}
+}
+@media(max-height:540px) and (min-width:521px){
+ .headerActions{flex:0 1 auto}
+ .heading{min-width:85px}
+ .dockActions{flex:1 1 0}
+ .dock{flex-wrap:nowrap}
+ .review{min-height:0}
+}

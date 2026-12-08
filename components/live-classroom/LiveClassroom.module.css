@@ -1102,7 +1102,7 @@
 .immersive[data-v3-approved-shell=true] .followBar{background:#fff;border:1px solid #d8e2f1;border-radius:10px}
 .immersive[data-v3-approved-shell=true] .learnerTools button{min-height:44px}
 @media(min-width:901px) and (min-height:481px){
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{min-height:0;display:flex;align-items:stretch}
+ .immersive[data-v3-approved-shell=true] :global([data-classroom-stage])>.stage{min-height:0;display:flex;align-items:stretch}
  .immersive[data-v3-approved-shell=true] .stage:has(>.sheet)>.stageContent{flex:1 1 0}
  .immersive[data-v3-approved-shell=true] .stage>.sheet{position:relative;inset:auto;flex:0 0 clamp(240px,24vw,340px);width:clamp(240px,24vw,340px);height:100%;max-height:100%;margin:0;border-radius:10px;box-shadow:none;align-self:stretch;overflow:auto}
 }
@@ -1148,7 +1148,7 @@
 /* Landscape: side rail rather than an extra horizontal strip; constrain
    chrome to its intrinsic size and allocate all remaining height to lesson. */
 @media(max-height:480px) and (orientation:landscape){
- .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{flex:1 1 0;min-height:0;min-width:0;margin:0 3px 3px}
+ .immersive[data-v3-approved-shell=true] :global([data-classroom-stage])>.stage{flex:1 1 0;min-height:0;min-width:0;margin:0 3px 3px}
  .immersive[data-v3-approved-shell=true] .stageContent{flex:1 1 0;min-height:0;padding:4px;gap:4px}
  .immersive[data-v3-approved-shell=true] .viberSlideRail{flex-direction:column;align-items:stretch;max-height:none;min-height:0;overflow:hidden;padding:4px}
  .immersive[data-v3-approved-shell=true] .viberSlideList{flex:1 1 0;flex-direction:column;overflow:auto;min-height:0}
@@ -1164,7 +1164,7 @@
 
 /* Measured desktop/portrait layouts gave excess flex height to the mode bar.
    All registered orientations now reserve the remaining height for teaching. */
-.immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{flex:1 1 0;min-height:0;min-width:0}
+.immersive[data-v3-approved-shell=true] :global([data-classroom-stage])>.stage{flex:1 1 0;min-height:0;min-width:0}
 .immersive[data-v3-approved-shell=true] .stage>.stageContent{flex:1 1 0;min-height:0;min-width:0}
 
 /* Keep the native header action label fully readable, independent of legacy
@@ -1195,7 +1195,7 @@
 .referenceTabs{display:flex;flex:0 0 auto;gap:3px;align-items:center;border-radius:14px;background:#e8f0fd;padding:3px}
 .referenceTabs button{flex:1 1 auto;min-width:0;padding:4px;font-size:12px;white-space:nowrap}
 .referenceTabs button[aria-selected=true]{color:#0755ef!important;border-color:#9ec3ff!important;background:#e4efff!important}
-.immersive[data-v3-reference-layout=true] aside[aria-label="Classroom communication panel"]>.sheet{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;border-radius:12px!important;overflow:auto}
+.immersive[data-v3-reference-layout=true] aside[aria-label="Classroom communication panel"] .sheet{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;border-radius:12px!important;overflow:auto}
 .immersive[data-v3-reference-layout=true] .viberSlideRail{border-radius:18px;background:#f5f8ff}
 .immersive[data-v3-reference-layout=true] .viberSlideRail button[aria-current=page]{outline:2px solid #0755ef;outline-offset:-2px}
 .immersive[data-v3-reference-layout=true] .stage{background:transparent;border:0;box-shadow:none}
