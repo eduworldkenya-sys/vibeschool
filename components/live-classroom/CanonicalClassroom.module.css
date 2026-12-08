@@ -491,3 +491,12 @@
  .shell[data-studio-workspace] .brand>b{font-size:0}
  .shell[data-studio-workspace] .headerActions>[role=group]{width:max-content;max-width:none}
 }
+
+/* Preserve the same workspace spacing even when panels are closed. */
+@media(min-width:1101px) and (min-height:701px){
+ .shell[data-studio-workspace] .workspace{gap:12px}
+}
+/* Selected session modes use the approved solid-blue contrast floor;
+   existing native buttons remain legible and the original contrast test stays unchanged. */
+.shell[data-studio-workspace] .headerActions>[role=group]>button[aria-pressed=true]{background-color:#0644ec}
+.shell[data-studio-workspace] .headerActions>[role=group]>button:focus-visible{outline:2px solid #347dff;outline-offset:2px}

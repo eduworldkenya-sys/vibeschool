@@ -58,7 +58,7 @@ try{
    assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-classroom-kind'),'review')
    for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await page.locator('[data-classroom-part="'+part+'"]').count(),1,'One shared canonical '+part)
    assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-studio-workspace'),'true','Review uses approved Studio workspace primitives')
-   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/radial-gradient.*ellipse at 50% 0%.*255, 255, 255.*transparent/,'Exact approved Studio radial backdrop')
+   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/^radial-gradient\((?:ellipse )?at 50% 0(?:px|%), rgb\(255, 255, 255\) 0(?:px|%), rgba\(0, 0, 0, 0\) 70%\)$/,'Exact approved Studio radial backdrop')
    assert.equal(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 243, 252)','Approved Studio background color')
    assert.equal(await page.locator('[data-v3-room-id],[data-v3-account-id],[data-v3-session-role]').count(),0,'Sample review never receives actual session identity')
    assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
