@@ -82,7 +82,7 @@ const bundle=await build({
             return {data:new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})};
           }
         })}
-      };`}))
+      }; export const getSupabaseClient=()=>supabase;`}))
   }}]
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
