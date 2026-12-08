@@ -2917,7 +2917,7 @@ try{
     await publishForFit(second,'Metrics slide two',3/4)
     console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed four viewport screenshots')
    }catch(error){
-    await captureClassroomFailure(host,'reference-teacher',error)
+    await captureClassroomFailure(hostReference.page,'reference-teacher',error)
     await captureClassroomFailure(v,'reference-viber',error)
     throw error
    }finally{await hostReference.context.close();await queue}
