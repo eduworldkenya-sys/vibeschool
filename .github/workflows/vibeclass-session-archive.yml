@@ -30,6 +30,7 @@ jobs:
       - run: node scripts/test-vibeclass-archive-attendance.mjs
       - run: node scripts/test-live-viber-evidence.mjs
       - run: node scripts/test-vibeclass-archive-transport.mjs
-      - run: npm install --prefix /tmp/archive-browser --ignore-scripts --no-audit --no-fund playwright@1.56.1
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm install --prefix /tmp/archive-browser --ignore-scripts --no-audit --no-fund playwright@1.56.1 esbuild@0.25.12
       - run: /tmp/archive-browser/node_modules/.bin/playwright install --with-deps chromium
       - run: node scripts/test-vibeclass-archive-shell.mjs

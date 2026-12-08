@@ -13,28 +13,30 @@ import panel from './VibersPanel.module.css'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
-type Props={modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;activityEditor?:ReactNode;editingLive:boolean;sessionTitle:string;workspace:'slides'|'board';presentationView:'draft'|'preview'|'program';programTitle:string;hasReturn:boolean;onReturnToSlide:()=>void;onProgram:()=>void;onPreparedActivity?:()=>void;preparedActivityLabel?:'quiz'|'poll';stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;notesPanel?:ReactNode;flowPanel?:ReactNode;previewPanel?:ReactNode;preferredWorkspace?:'slides'|'board';onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={onBrowse?:()=>void;referenceHost?:{roomId:string;accountId?:string;username?:string|null;metrics?:NativeSessionMetrics|null;navigation:ReactNode;tools:ReactNode;questions:ReactNode};modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;activityEditor?:ReactNode;editingLive:boolean;sessionTitle:string;workspace:'slides'|'board';presentationView:'draft'|'preview'|'program';programTitle:string;hasReturn:boolean;onReturnToSlide:()=>void;onProgram:()=>void;onPreparedActivity?:()=>void;preparedActivityLabel?:'quiz'|'poll';stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;notesPanel?:ReactNode;flowPanel?:ReactNode;previewPanel?:ReactNode;preferredWorkspace?:'slides'|'board';onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
 export type NativeSessionMetrics={teachingStartedAt:string|null;endedAt:string|null;sampledAt:string;elapsedSeconds:number|null;registeredParticipantCount:number}
-export function NativeSessionMetricsDisplay({metrics,ended=false,online=true}:{metrics?:NativeSessionMetrics|null;ended?:boolean;online?:boolean}){
+export function NativeSessionMetricsDisplay({metrics,ended=false,online=true,part='both'}:{metrics?:NativeSessionMetrics|null;ended?:boolean;online?:boolean;part?:'both'|'clock'|'count'}){
   const [tick,setTick]=useState(0)
   const anchor=useRef<{sample:string;elapsed:number;received:number}|null>(null)
   const sample=metrics?.sampledAt,seconds=metrics?.elapsedSeconds
   useEffect(()=>{
     anchor.current=sample&&typeof seconds==='number'?{sample,elapsed:seconds,received:performance.now()}:null
     setTick(0)
-    if(!anchor.current||ended||!online)return
+    if(part==='count'||!anchor.current||ended||!online)return
     const id=window.setInterval(()=>{const a=anchor.current;if(a)setTick(Math.max(0,Math.floor((performance.now()-a.received)/1000)))},250)
     return()=>window.clearInterval(id)
-  },[sample,seconds,ended,online])
+  },[sample,seconds,ended,online,part])
   const elapsed=typeof seconds==='number'?seconds+(!ended&&online&&anchor.current?.sample===sample&&anchor.current?.elapsed===seconds?tick:0):null
   const time=elapsed===null?'—':String(Math.floor(elapsed/3600)).padStart(2,'0')+':'+String(Math.floor(elapsed/60)%60).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
-  return <div className={nativeStyles.metrics} aria-label="Session metrics" data-metrics-available={!!metrics}><span aria-label="Elapsed teaching time" title={elapsed===null?'Teaching start unavailable':online?'Elapsed since authoritative teaching start':'Last server sample'}>{time}</span><span aria-label="Registered Vibers" title="Registered participants, not connected devices"><Users size={14} aria-hidden="true"/>{metrics?.registeredParticipantCount??'—'} <span>registered</span></span></div>
+  return <div className={nativeStyles.metrics} aria-label={part==='clock'?"Classroom clock":"Session metrics"} data-metrics-available={!!metrics}>{part!=='count'&&<span aria-label="Elapsed teaching time" title={elapsed===null?'Teaching start unavailable':online?'Elapsed since authoritative teaching start':'Last server sample'}>{time}</span>}{part!=='clock'&&<span aria-label="Registered Vibers" title="Registered participants, not connected devices"><Users size={14} aria-hidden="true"/>{metrics?.registeredParticipantCount??'—'} <span>registered</span></span>}</div>
 }
-type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;navigation?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;sessionMetrics?:NativeSessionMetrics|null;onBrowse?:()=>void}
-export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,navigation,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,sessionMetrics,onBrowse}:WorkspaceProps){
+type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;navigation?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;sessionMetrics?:NativeSessionMetrics|null;onBrowse?:()=>void;referenceHeader?:ReactNode;referenceTools?:ReactNode;referenceCommunication?:ReactNode;accountName?:string|null;referenceHost?:boolean}
+export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,navigation,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,sessionMetrics,onBrowse,referenceHeader,referenceTools,referenceCommunication,accountName,referenceHost=false}:WorkspaceProps){
+  const [mobileToolsExpanded,setMobileToolsExpanded]=useState(false)
+  const [mobileToolGroup,setMobileToolGroup]=useState<'canvas'|'studio'|'presentation'|'annotation'>('canvas')
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
@@ -42,20 +44,22 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   // Native V3 gets the approved product/learner chrome, not the older
   // VibeStudio frame. The registered engine still supplies every control,
   // public presentation, private notes, chat, and the single LiveVoice mount.
-  if(nativeRoomId&&nativeAccountId&&participant)return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
+  if(nativeRoomId&&((nativeAccountId&&participant)||referenceHost))return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
     className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
-    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role="viber" data-online-viber="true" onKeyDown={onKeyDown}>
-    <header className="p-header"><span className="brand"><span className="logo" aria-hidden="true"/>VibeSchool</span>
+    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role={participant?'viber':'teacher'} data-online-viber={participant?true:undefined} data-v3-reference-layout={referenceHeader?true:undefined} data-v3-mobile-tools-expanded={mobileToolsExpanded} data-v3-mobile-tool-group={mobileToolGroup} onKeyDown={onKeyDown}>
+    <header className="p-header"><span className="brand">{referenceHeader?<svg className={nativeStyles.referenceLogo} viewBox="0 0 40 40" aria-hidden="true"><path d="M7 10L20 31 33 10" fill="none" stroke="#1261ff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 31L33 10" fill="none" stroke="#0053ea" strokeWidth="11" strokeLinecap="round"/></svg>:<span className="logo" aria-hidden="true"/>}VibeSchool</span>
+      {referenceHeader&&<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
       <div className="p-title"><div><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
-      <span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>
+      {!referenceHeader&&<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
       <span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>
-      <NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error}/>
-      {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{headerActions}
+      <NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part={referenceHeader?'count':'both'}/>
+      {referenceHeader}{referenceHeader&&<span className={nativeStyles.referenceAvatar} aria-label={accountName?`Signed in as ${accountName}`:participant?"Signed-in Viber":"Class host"} title={accountName??(participant?"Signed-in Viber":"Class host")}>{accountName?.replace(/^@/,'').slice(0,1).toUpperCase()||(participant?"V":"T")}</span>}
+      {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{!referenceHeader&&headerActions}
     </header>
-    <section className="p-learner" aria-label="Viber classroom">
-      {toolbar}
-      <div className="p-learner-layout" data-has-navigation={!!navigation}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{content}</section></div>
-      <div className="p-learner-bar"><div className={nativeStyles.audio}>{audio}</div>{controls}</div>
+    <section className="p-learner" aria-label={participant?"Viber classroom":"Teacher classroom"}>
+      {!referenceHost&&toolbar}
+      <div className="p-learner-layout" data-has-navigation={!!navigation} data-communication-open={!!referenceCommunication}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{referenceHeader&&<div className={nativeStyles.mobileToolsBar}><button type="button" className={nativeStyles.mobileToolsToggle} aria-expanded={mobileToolsExpanded} onClick={()=>{setMobileToolsExpanded(v=>!v);setMobileToolGroup('canvas')}}>{mobileToolsExpanded?'Collapse teaching tools':'Expand teaching tools'}</button>{mobileToolsExpanded&&referenceHost&&<select aria-label="Teaching tool group" value={mobileToolGroup} onChange={e=>setMobileToolGroup(e.target.value as typeof mobileToolGroup)}><option value="canvas">Canvas</option><option value="studio">Studio</option><option value="presentation">Presentation</option><option value="annotation">Annotation</option></select>}</div>}{referenceHost&&toolbar}{referenceTools}{content}</section>{referenceCommunication&&<aside className={nativeStyles.referenceCommunication} aria-label="Classroom communication panel">{referenceCommunication}</aside>}</div>
+      <div className="p-learner-bar">{referenceHeader&&<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part="clock"/>}{audio&&<div className={nativeStyles.audio}>{audio}</div>}{controls}{referenceHeader&&headerActions}</div>
     </section>
   </main>
   return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-v3-classroom-workspace={nativeRoomId?"true":undefined} data-v3-room-id={nativeRoomId} data-v3-session-role={nativeRoomId&&participant?"viber":undefined} data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
@@ -68,8 +72,8 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   </main>
 }
 
-export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,editingLive,sessionTitle,workspace,presentationView,programTitle,hasReturn,onReturnToSlide,onProgram,onPreparedActivity,preparedActivityLabel,stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,notesPanel,flowPanel,previewPanel,preferredWorkspace='slides',onOpenWorkspace}:Props){
-  const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'more'|'notes'|'flow'|'preview'|'models'|null>(null)
+export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSettings,activityEditor,editingLive,sessionTitle,workspace,presentationView,programTitle,hasReturn,onReturnToSlide,onProgram,onPreparedActivity,preparedActivityLabel,stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,notesPanel,flowPanel,previewPanel,preferredWorkspace='slides',onOpenWorkspace}:Props){
+  const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'questions'|'more'|'notes'|'flow'|'preview'|'models'|null>(()=>referenceHost&&typeof window!=='undefined'&&window.matchMedia('(min-width:1100px) and (min-height:481px)').matches?'chat':null)
   const [voicePanel,setVoicePanel]=useState<ViberVoicePanel|null>(null)
   const [viberView,setViberView]=useState<'roster'|'waiting'|'heatmap'>('roster')
   const [privateId,setPrivateId]=useState<string|null>(null)
@@ -78,17 +82,29 @@ export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,e
   const [inspectorOpen,setInspectorOpen]=useState(true)
   const dockRef=useRef<HTMLDivElement>(null)
   const popupRef=useRef<HTMLDivElement>(null)
+  // Consume the Go Live mic intent once, scoped to the verified host and room.
+  // Focus the incumbent muted control; never click or request media automatically.
+  useEffect(()=>{
+    if(!referenceHost?.accountId)return
+    const key='vibe-v3:'+referenceHost.accountId+':host-audio:'+referenceHost.roomId
+    try{
+      const preference=sessionStorage.getItem(key)
+      if(preference===null)return
+      sessionStorage.removeItem(key)
+      if(preference==='open')dockRef.current?.querySelector<HTMLButtonElement>('[aria-label="Classroom audio"] button[aria-label="Unmute microphone"]:not(:disabled)')?.focus({preventScroll:true})
+    }catch{/* Storage is optional; microphone remains muted. */}
+  },[referenceHost?.accountId,referenceHost?.roomId])
   const activeTrigger=useRef<HTMLButtonElement|null>(null)
   const [popupLeft,setPopupLeft]=useState(0)
   const closePopup=()=>{setPrivateId(null);setDialog(null);activeTrigger.current?.focus()}
-  function toggle(next:'learners'|'invite'|'hands'|'chat'|'more'|'notes'|'flow'|'preview'|'models',trigger?:HTMLButtonElement){
+  function toggle(next:'learners'|'invite'|'hands'|'chat'|'questions'|'more'|'notes'|'flow'|'preview'|'models',trigger?:HTMLButtonElement){
     if(trigger)activeTrigger.current=trigger
     if(dialog===next){closePopup();return}
     if(next==='invite'){setLink(getInviteLink());setFeedback('')}
     setPrivateId(null);setDialog(next)
   }
   useEffect(()=>{
-    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='notes'||dialog==='flow'||dialog==='preview'||window.matchMedia('(min-width: 601px) and (pointer: fine)').matches)return
+    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='questions'||dialog==='notes'||dialog==='flow'||dialog==='preview'||window.matchMedia('(min-width: 601px) and (pointer: fine)').matches)return
     const position=()=>{
       const dock=dockRef.current,popup=popupRef.current,trigger=activeTrigger.current
       if(!dock||!popup)return
@@ -104,7 +120,7 @@ export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,e
     return()=>{window.removeEventListener('resize',position);observer.disconnect()}
   },[dialog])
   useEffect(()=>{
-    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='notes'||dialog==='flow'||dialog==='preview')return
+    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='questions'||dialog==='notes'||dialog==='flow'||dialog==='preview')return
     const outside=(event:PointerEvent)=>{
       if(event.target instanceof Node&&!dockRef.current?.contains(event.target)){setPrivateId(null);setDialog(null)}
     }
@@ -138,7 +154,17 @@ export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,e
     try{await navigator.clipboard.writeText(url);setFeedback('Invite link copied.')}
     catch{setFeedback('Copy the link from the field above.');setDialog('invite')}
   }
-  return <VibeClassWorkspace stageRef={stageRef} sessionTitle={sessionTitle} status={status} online={online} error={error} onKeyDown={e=>{
+  const referenceCommunication=referenceHost&&['chat','questions','notes'].includes(dialog??'')?<><div className={nativeStyles.hostTabs} role="tablist" aria-label="Classroom communication tabs">
+      <button type="button" role="tab" aria-selected={dialog==='chat'} onClick={()=>setDialog('chat')}>Chat</button>
+      <button type="button" role="tab" aria-selected={dialog==='questions'} onClick={()=>setDialog('questions')}>Questions</button>
+      {notesPanel&&<button type="button" role="tab" aria-selected={dialog==='notes'} onClick={()=>setDialog('notes')}>Notes</button>}
+      <button type="button" aria-label="Collapse communication panel" onClick={closePopup}><X size={17}/></button>
+    </div><div className={nativeStyles.hostCommunicationBody}>{dialog==='chat'?chat(closePopup):dialog==='questions'?referenceHost.questions:notesPanel}</div></>:undefined
+  return <VibeClassWorkspace stageRef={stageRef} sessionTitle={sessionTitle} status={status} online={online} error={error}
+    onBrowse={onBrowse} referenceHost={!!referenceHost} nativeRoomId={referenceHost?.roomId} nativeAccountId={referenceHost?.accountId} accountName={referenceHost?.username} sessionMetrics={referenceHost?.metrics}
+    className={referenceHost?styles.room+' '+pro.connectedRoom:''}
+    referenceHeader={referenceHost?<div className={nativeStyles.hostMode} role="group" aria-label="Host presentation mode"><button type="button" aria-pressed={presentationView==='program'} onClick={onProgram}>Live program</button><button type="button" aria-pressed={presentationView==='draft'} onClick={()=>onOpenWorkspace(workspace)}>Prepare privately</button>{previewPanel&&<button type="button" onClick={()=>toggle('preview')}>Viber preview</button>}</div>:undefined}
+    referenceTools={referenceHost?.tools} navigation={referenceHost?.navigation} referenceCommunication={referenceCommunication} onKeyDown={e=>{
     if((e.target as HTMLElement).closest('dialog'))return
     if(e.key==='Escape'){if(dialog&&dialog!=='end'){e.stopPropagation();closePopup();return}if(hideDock){setHideDock(false);return}if(focusMode)onFullscreen()}
     if(e.key==='Tab'){const controls=Array.from(e.currentTarget.querySelectorAll<HTMLElement>('button:not(:disabled),a[href],input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[tabindex="0"]')).filter(el=>el.offsetParent!==null);const first=controls[0],last=controls.at(-1);if(first&&last){if(e.shiftKey&&(document.activeElement===first||document.activeElement===e.currentTarget)){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
@@ -163,7 +189,7 @@ export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,e
         <div className={styles.audio}>{audio(setVoicePanel)}</div>
         <ClassroomIconButton type="button" label={`Vibers (${participants.length})`} aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20} aria-hidden="true"/><span aria-hidden="true">{participants.length}</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</ClassroomIconButton>
         <ClassroomIconButton type="button" className={styles.invite} label={'Invite'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>
-        <ClassroomIconButton type="button" label={'Chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>
+        <ClassroomIconButton type="button" label={'Chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>{referenceHost&&<ClassroomIconButton type="button" label="Questions" aria-expanded={dialog==='questions'} onClick={e=>toggle('questions',e.currentTarget)}><MessageSquare size={20}/></ClassroomIconButton>}
         <ClassroomIconButton type="button" label={participants.some(p=>p.needsHelp)?`Hands (${participants.filter(p=>p.needsHelp).length})`:'Hands'} aria-expanded={dialog==='hands'} onClick={e=>toggle('hands',e.currentTarget)}><Hand size={20} aria-hidden="true"/>{participants.some(p=>p.needsHelp)&&<span aria-hidden="true">{participants.filter(p=>p.needsHelp).length}</span>}</ClassroomIconButton>
         <ClassroomIconButton type="button" label={'More'} aria-expanded={dialog==='more'} onClick={e=>toggle('more',e.currentTarget)}><MoreHorizontal size={20} aria-hidden="true"/></ClassroomIconButton>
         </div>
@@ -175,7 +201,7 @@ export default function VibeClassRoom({modelPanel,slideSettings,activityEditor,e
         </div>
       </footer>
       {hideDock&&<button className={styles.retrieve} type="button" onClick={()=>setHideDock(false)}><ChevronUp size={18}/> Show controls</button>}
-      {dialog&&dialog!=='end'&&<div key={dialog} ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={dialog==='notes'||dialog==='flow'||dialog==='preview'?undefined:{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog==='models'?'Interactive models':dialog}>
+      {dialog&&dialog!=='end'&&!(referenceHost&&['chat','questions','notes'].includes(dialog))&&<div key={dialog} ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={dialog==='notes'||dialog==='flow'||dialog==='preview'?undefined:{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog==='models'?'Interactive models':dialog}>
         {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><ClassroomIconButton type="button" className={styles.dragHandle} label="Move panel with pointer or arrow keys" data-studio-drag-handle><GripVertical size={18}/></ClassroomIconButton><strong className={dialog==='learners'?panel.heading:undefined}>{dialog==='learners'?<><span className={panel.headingIcon}><Users size={19}/></span><span className={panel.headingText}>Vibers<small>{online&&!error?participants.filter(p=>p.connection==='recent').length+' recently synced':'Connection unknown'}{waiting.length?' · '+waiting.length+' waiting':''}</small></span></>:dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':dialog==='notes'?'Private notes':dialog==='flow'?'Lesson flow':dialog==='preview'?'Viber preview':dialog==='models'?'Interactive models':'More tools'}</strong>{dialog==='learners'&&<div className={panel.headerActions}><ClassroomIconButton type="button" label="Open heatmap" onClick={()=>{setPrivateId(null);setViberView('heatmap')}}><BarChart3 size={18}/></ClassroomIconButton><ClassroomIconButton type="button" label="Minimize Vibers" onClick={closePopup}><Minus size={18}/></ClassroomIconButton></div>}<button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
         {dialog==='learners'&&<>{privateViber?privateChat(privateViber,()=>setPrivateId(null)):<>
           <ClassroomManager compact={{view:viberView,onView:setViberView,waiting,waitingError,onAdmission,onInvite:()=>toggle('invite'),voice:voicePanel}} participants={participants} activityActive={activityActive} currentPrompt={currentPrompt} history={history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={pendingQuestions} busy={busy} stale={!online||!!error} onMessage={p=>setPrivateId(p.studentId)} onAcknowledge={onAcknowledge}/>

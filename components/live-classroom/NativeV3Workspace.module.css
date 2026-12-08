@@ -125,3 +125,172 @@
  .native .metrics{gap:4px;font-size:10px}
  .native .metrics>span{gap:2px}
 }
+
+/* December 7 approved reference: pale blue shared workspace, header modes,
+   left slides, central canvas, right communication and bottom session dock.
+   Only actual registered workspace supplies these slots. */
+.referenceLogo{width:30px;height:30px;flex:none}
+.referenceAvatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0755ef;color:white;font-weight:800;flex:none}
+.referenceCommunication{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid #ccdcf4;border-radius:18px;background:#f5f8ff;padding:8px;gap:6px}
+.native[data-v3-reference-layout=true] :global(.p-header){gap:8px;padding:8px 12px;background:#f3f7ff}
+.native[data-v3-reference-layout=true] :global(.p-header) :global(.brand){font-size:19px}
+.native[data-v3-reference-layout=true] :global(.p-title){flex:1 1 150px;min-width:0}
+.native[data-v3-reference-layout=true] :global(.p-learner){gap:8px;padding:8px}
+.native[data-v3-reference-layout=true] :global(.p-learner-stage){background:transparent;border:0;border-radius:16px}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar){border-radius:20px;background:#f3f7ff;padding:8px;gap:8px}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{background:#fff;border:1px solid #d4e2f6;border-radius:12px;padding:7px 10px;font-size:15px;font-weight:800}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar) footer{flex:1 1 auto;min-width:0}
+@media(min-width:1100px) and (min-height:481px){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-has-navigation=true][data-communication-open=true]{grid-template-columns:clamp(150px,16vw,270px) minmax(0,1fr) clamp(250px,23vw,380px)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]:has(>nav[data-expanded=false]){grid-template-columns:84px minmax(0,1fr) clamp(250px,23vw,380px)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-has-navigation=false][data-communication-open=true]{grid-template-columns:minmax(0,1fr) clamp(250px,23vw,380px)}
+}
+@media(max-width:1099px),(max-height:480px){
+ .native[data-v3-reference-layout=true] .referenceCommunication{position:absolute;z-index:10002;right:8px;bottom:80px;width:min(370px,calc(100% - 16px));height:min(520px,calc(100% - 180px));box-shadow:0 10px 40px #15346540}
+}
+@media(max-width:700px){
+ .native[data-v3-reference-layout=true] :global(.p-header){display:flex;flex-wrap:wrap;gap:4px;padding:4px 6px}
+ .native[data-v3-reference-layout=true] :global(.p-header) :global(.brand){font-size:14px}
+ .native[data-v3-reference-layout=true] :global(.p-title){flex:1 1 90px}
+ .native[data-v3-reference-layout=true] :global(.p-header)>.metrics{font-size:10px}
+ .native[data-v3-reference-layout=true] :global(.p-header)>.browse{font-size:10px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar){gap:4px;padding:4px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{font-size:11px;padding:4px}
+ .native[data-v3-reference-layout=true] .referenceLogo{width:22px;height:22px}
+ .native[data-v3-reference-layout=true] .referenceAvatar{width:26px;height:26px;font-size:12px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] :global(.p-header){gap:4px;padding:2px 5px}
+ .native[data-v3-reference-layout=true] :global(.p-learner){padding:3px;gap:3px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar){gap:3px;padding:3px;flex-wrap:wrap}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{font-size:10px;padding:4px}
+ .native[data-v3-reference-layout=true] .referenceCommunication{bottom:56px;height:calc(100% - 115px)}
+}
+
+/* Host and Viber use the same reference grid. Host-only preparation,
+   evidence, invitations and delivery controls retain their existing handlers. */
+.hostTabs,.hostMode{display:flex;gap:4px;align-items:center;min-width:0;background:#e8f0fd;border-radius:14px;padding:3px}
+.hostTabs button,.hostMode button{flex:1 1 auto;white-space:nowrap;padding:4px 7px;font-size:12px}
+.hostTabs button[aria-selected=true],.hostMode button[aria-pressed=true]{background:#0755ef;color:#fff;border-color:#0755ef}
+.hostCommunicationBody{flex:1 1 0;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:auto}
+.hostCommunicationBody>section{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;overflow:auto}
+.native[data-v3-session-role=teacher] :global(.p-learner-stage)>div:not([role=alert]){min-width:0}
+.native[data-v3-session-role=teacher] :global(.p-learner-stage)>div:last-child{flex:1 1 0;min-height:0;overflow:auto}
+.native[data-v3-session-role=teacher] :global(.p-learner-bar)>div:last-child{flex:1 1 250px;min-width:0}
+.native[data-v3-session-role=teacher] :global(.p-learner-bar) footer{max-width:100%;min-width:0}
+@media(max-width:700px),(max-height:480px){.hostMode{flex-wrap:wrap}.hostMode button,.hostTabs button{font-size:10px;padding:3px}.native[data-v3-session-role=teacher] :global(.p-learner-stage)>div:last-child{overflow:auto}}
+
+/* Bounded reference parity: the communication slot occupies grid space,
+   never overlays the slide. Existing close/open actions own panel state. */
+.native[data-v3-reference-layout=true] .hostMode button[aria-pressed=true],
+.native[data-v3-reference-layout=true] .hostTabs button[aria-selected=true]{
+ background:#0755ef!important;color:#fff!important;border-color:#0755ef!important;
+}
+.native[data-v3-reference-layout=true] .referenceCommunication{box-sizing:border-box;position:relative;inset:auto;z-index:auto;width:auto;height:auto;max-height:none;box-shadow:none;min-width:0;min-height:0;overflow:auto}
+@media (min-width:701px) and (min-height:481px) and (max-width:1099px){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-columns:minmax(84px,16vw) minmax(0,1fr) minmax(200px,28vw);grid-template-rows:minmax(0,1fr)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=false]{grid-template-columns:minmax(0,1fr) minmax(200px,28vw);grid-template-rows:minmax(0,1fr)}
+}
+@media (max-width:700px) and (min-height:481px), (max-width:700px) and (orientation:portrait){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,min(34%,200px))}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-rows:auto minmax(0,1fr) minmax(0,min(34%,200px))}
+ .native[data-v3-reference-layout=true] .referenceCommunication{padding:4px;border-radius:10px;gap:3px}
+}
+@media (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]{grid-template-columns:minmax(0,1fr) minmax(180px,32vw);grid-template-rows:minmax(0,1fr)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-columns:minmax(74px,13vw) minmax(0,1fr) minmax(180px,32vw)}
+ .native[data-v3-reference-layout=true] .referenceCommunication{padding:3px;border-radius:8px;gap:2px}
+}
+
+.native[data-v3-reference-layout=true] [data-v3-fit-slide=true]{min-height:0;min-width:0;flex:1 1 0;box-sizing:border-box;overflow:hidden}
+.native[data-v3-session-role=teacher][data-v3-reference-layout=true] [data-v3-fit-slide=true]{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:4px}
+.native[data-v3-session-role=teacher][data-v3-reference-layout=true] [data-v3-fit-slide=true]>div{flex:1 1 0!important;min-height:0;min-width:0;width:100%;max-height:100%}
+@media(max-width:1099px),(max-height:480px){
+ .native[data-v3-reference-layout=true] .referenceCommunication [role=tablist]{flex-wrap:wrap;flex:0 0 auto}
+ .native[data-v3-reference-layout=true] .referenceCommunication [role=tablist]>button{min-width:0;font-size:10px;padding:2px 3px;min-height:32px}
+}
+
+/* Short landscape: keep every incumbent host control in one compact,
+   scrollable row instead of consuming the vertical teaching space. */
+@media(max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .hostMode{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;gap:2px;padding:2px}
+ .native[data-v3-reference-layout=true] .hostMode button{flex:0 0 auto;min-height:30px;padding:3px 5px;font-size:10px}
+ .native[data-v3-reference-layout=true] .referenceAvatar{width:26px;height:26px;font-size:12px}
+ .native[data-v3-reference-layout=true] .browse{font-size:10px;min-height:30px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar){flex-wrap:nowrap;overflow:visible}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar)>div:last-child{flex:1 1 0;min-width:0}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]:not([hidden]){
+  display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:3px;padding:2px;min-height:0;overflow-x:auto;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]{
+  flex:0 0 auto;flex-wrap:nowrap;gap:2px;min-width:0;padding:0;margin:0;border:0;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button{
+  min-width:32px;width:auto;height:34px;min-height:34px;padding:3px 5px;font-size:10px;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button>svg{width:17px;height:17px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"]{min-height:32px;padding:2px 4px;gap:3px;flex-wrap:nowrap}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"] button{min-height:30px;height:30px;min-width:30px;width:auto;padding:2px 4px}
+}
+
+/* Narrow portrait: the existing host actions stay reachable in two rows
+   (scroll within tool groups, not over the presentation or the End action).
+   Reserve most of the grid height for the actual slide even with chat open. */
+@media(max-width:700px) and (orientation:portrait){
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar){flex-wrap:nowrap;align-items:center;overflow:visible;padding:3px;gap:3px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar)>div:last-child{flex:1 1 0;min-width:0}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]:not([hidden]){
+  display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;gap:3px;min-height:0;width:100%;padding:2px;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]{
+  flex-wrap:nowrap;min-width:0;justify-content:flex-start;gap:2px;margin:0;padding:0;border:0;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]:first-child{
+  grid-column:1/-1;grid-row:1;overflow-x:auto;overscroll-behavior-inline:contain;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]:nth-child(2){
+  grid-column:1;grid-row:2;overflow-x:auto;overscroll-behavior-inline:contain;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]:last-child{
+  grid-column:2;grid-row:2;justify-content:flex-end;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button{
+  flex:0 0 auto;min-width:30px;width:auto;height:36px;min-height:36px;padding:3px 4px;font-size:10px;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button>svg{width:16px;height:16px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"]{min-height:32px;padding:2px 4px;gap:3px;flex-wrap:nowrap}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"] button{min-height:30px;height:30px;min-width:30px;width:auto;padding:2px 4px}
+}
+
+/* The shared toggle affects only compact viewports; desktop is unchanged.
+   Keep communication, audio, session exit and alerts outside this collapse. */
+.mobileToolsToggle{display:none!important}
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .mobileToolsToggle{
+  display:block!important;flex:0 0 auto;align-self:flex-end;min-height:32px;
+  padding:3px 9px;margin:0 0 2px;border:1px solid #b9cdec;border-radius:8px;
+  background:#f5f8ff;color:#17458d;font-size:12px;white-space:nowrap;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [role=group][aria-label="Studio workspace tabs"],
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [aria-label="Canvas tools"],
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [role=group][aria-label="Presentation controls"]{
+  display:none!important;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] [role=group][aria-label="Studio workspace tabs"]{
+  display:flex;flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] [role=group][aria-label="Studio workspace tabs"]>button{flex:0 0 auto;white-space:nowrap}
+}
+
+/* Compact devices expose one secondary host group at a time. The shared
+   canvas and incumbent tool handlers remain mounted. Viber chat stays reachable. */
+.mobileToolsBar{display:none}
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .mobileToolsBar{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+ .native[data-v3-reference-layout=true] .mobileToolsBar select{min-width:0;max-width:45%;height:32px;font:inherit;font-size:12px;color:#17458d;background:#fff;border:1px solid #b9cdec;border-radius:8px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=studio]) [role=group][aria-label="Studio workspace tabs"],
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=canvas]) [aria-label="Canvas tools"],
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=presentation]) [role=group][aria-label="Presentation controls"]{display:none!important}
+ .native[data-v3-session-role=viber][data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] nav[aria-label="Canvas tools"]{display:flex!important;justify-content:flex-end!important}
+ .native[data-v3-session-role=viber][data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] nav[aria-label="Canvas tools"]>button:not([aria-label="Open classroom communication"]){display:none!important}
+}

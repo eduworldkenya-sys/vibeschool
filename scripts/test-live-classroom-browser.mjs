@@ -11,7 +11,21 @@ import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio
 // transport is restricted to loopback; no real Supabase project or credentials.
 const require=createRequire(import.meta.url)
 const testModules='/tmp/live-test/node_modules'
-const {build}=require(testModules+'/esbuild')
+const {build,transformSync}=require(testModules+'/esbuild')
+// Execute the actual server page, substituting only fixture identity transport
+// and client-component boundary. Never reproduce its host authorization logic.
+const hostRouteCode=transformSync(readFileSync('app/onlineteacherv3/studio/page.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code
+const {isRoomId,classroomJoinHref}=await import('../lib/live/v3-join-route.mjs')
+const routeModule=async(viewer,query)=>{
+ const module={exports:{}}
+ const NativeHostedClassroom=()=>null
+ const identityClient=async()=>({rpc:async(_name,p)=>{try{return {data:await fixture.rpc(identity[viewer],p.p_action,p.p_session_id,p.p_version,p.p_payload,p.p_class_id),error:null}}catch(error){return {data:null,error}}}})
+ const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/components/onlineteacherv3/CreatorCanvasSurface':()=>null,'@/lib/identity/server':{identityClient},'../account':{readV3Account:async()=>({id:identity[viewer],handle:'@'+viewer})},'next/navigation':{redirect:href=>{throw Error('Unexpected host route redirect: '+href)}},'@/lib/live/v3-join-route.mjs':{isRoomId,classroomJoinHref},'@/lib/onlineteacherv3/studio-commands':{runStudioCommand},'@/lib/onlineteacherv3/host-program':{hostProgram:()=>null},'@/components/onlineteacherv3/HostProgram':()=>null,'@/components/live-classroom/LiveClassroom':{NativeHostedClassroom}}
+ const resolve=name=>{if(!Object.hasOwn(imports,name))throw Error('Unmapped host route import '+name);return imports[name]}
+ new Function('require','module','exports','process',hostRouteCode)(resolve,module,module.exports,{env:{...process.env,NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true'}})
+ const result=await module.exports.default({searchParams:Promise.resolve(query)})
+ return result?.type===NativeHostedClassroom?result.props:null
+}
 const {chromium}=require(testModules+'/playwright')
 let fixture=await createLiveFixture({learning:true})
 await fixture.db.exec('alter table public.vibetutor_student_invitations add primary key(id); alter table public.vibetutor_private_groups alter column id set default gen_random_uuid()')
@@ -53,14 +67,14 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom,NativeHostedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; const role=window.__fixtureRole||location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(window.__fixtureHostEntry?<NativeHostedClassroom {...window.__fixtureHostEntry}/>:new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:location.search.includes('native=1')?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=window.__fixtureRole||location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:!globalThis.__fixtureAccountLost&&(window.__fixtureHostEntry||location.search.includes('native=1'))?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:callback=>{const lost=()=>callback('SIGNED_OUT',null);window.addEventListener('fixture-account-lost',lost);return {data:{subscription:{unsubscribe(){window.removeEventListener('fixture-account-lost',lost)}}}}}},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -82,6 +96,18 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  if(path==='/onlineteacherv3/studio'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const search=new URL(req.url,'http://127.0.0.1').searchParams
+    const query={};for(const key of new Set(search.keys())){const values=search.getAll(key);query[key]=values.length===1?values[0]:values}
+    const job=queue.then(()=>routeModule(viewer,query));queue=job.then(()=>undefined,()=>undefined)
+    try{
+      const props=await job
+      if(!props){res.writeHead(403,{'Content-Type':'text/html'});return res.end('<p role="alert">Classroom access is unavailable.</p>')}
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script>window.__fixtureRole='+JSON.stringify(viewer)+';window.__fixtureHostEntry='+JSON.stringify(props).replace(/</g,'\\u003c')+'</script><script src="/app.js"></script></body></html>')
+    }catch(error){res.writeHead(500);return res.end(String(error))}
   }
   // Fixture transport maps the real shell iframe URL onto the same bundled
   // production StudioParticipants; no fabricated participant response.
@@ -105,7 +131,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -357,7 +383,10 @@ try{
      await h.bringToFront()
      const hostRoom=dialog(h)
      await hostRoom.waitFor()
-     assert.equal(await hostRoom.getAttribute('data-vibestudio-connected'),'true')
+     assert.equal(await hostRoom.getAttribute('data-v3-approved-shell'),'true','Open host must mount the approved shared V3 renderer')
+     assert.equal(await hostRoom.getAttribute('data-v3-session-role'),'teacher')
+     assert.equal(await hostRoom.getAttribute('data-v3-room-id'),invitedRoom.id)
+     assert.equal(await hostRoom.locator('.p-learner-stage[data-v3-canvas]').count(),1)
      assert.equal(await hostRoom.getAttribute('data-vibeclass-workspace'),'shared')
      // Resuming an existing public program opens the program, not a blank draft.
      await hostRoom.getByRole('button',{name:'Open slides workspace',exact:true}).click()
@@ -503,7 +532,7 @@ try{
    const serverSnapshot=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    if(serverSnapshot.sessionMetrics==null){
      assert.equal(await metricsPanel.getAttribute('data-metrics-available'),'false','Pre-migration metrics must remain unknown')
-     assert.equal(await metricsPanel.locator('[aria-label="Elapsed teaching time"]').innerText(),'—')
+     assert.equal(await joined.locator('[aria-label="Elapsed teaching time"]').innerText(),'—')
      assert.match(await metricsPanel.locator('[aria-label="Registered Vibers"]').innerText(),/^—\s+registered$/)
    }else{
      await metricsPanel.locator('[aria-label="Registered Vibers"]').getByText(String(serverSnapshot.sessionMetrics.registeredParticipantCount),{exact:false}).waitFor()
@@ -552,6 +581,10 @@ try{
      const chatPanel=joined.getByRole('dialog',{name:'Class chat',exact:true})
      await chatPanel.waitFor()
      await chatPanel.getByRole('navigation',{name:'Chat channels'}).waitFor()
+     const comm=joined.getByRole('complementary',{name:'Classroom communication panel'})
+     await comm.getByRole('tab',{name:'Chat',exact:true}).waitFor()
+     assert.equal(await comm.getByRole('tab',{name:'Chat',exact:true}).getAttribute('aria-selected'),'true')
+     if(width>=1100){const p=await comm.boundingBox(),s=await shared.boundingBox();assert.ok(p&&s&&p.x>=s.x+s.width-1,'Reference communication must occupy the right column')}
      await captureNative(width,height,'chat')
      await chatPanel.getByRole('button',{name:'Close class chat',exact:true}).click()
      await chatPanel.waitFor({state:'hidden'})
@@ -1555,7 +1588,10 @@ try{
  await dialog(lp).waitFor()
  assert.equal(new URL(lp.url()).searchParams.get('resumeRoom'),oldTrial.id,'Go Live resumes the existing room')
  const minimal=dialog(lp)
- assert.equal(await minimal.getAttribute('data-vibestudio-connected'),'true','Live delivery uses the flagship studio shell')
+ assert.equal((await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{host:true},null)).mode,'tuition','This is the preserved private tuition regression, not a public V3 room')
+ assert.equal(await minimal.getAttribute('data-vibestudio-connected'),'true','Private tuition retains its existing delivery surface')
+ assert.equal(await minimal.getAttribute('data-vibeclass-workspace'),'shared')
+ assert.equal(await minimal.getByRole('region',{name:'Teaching canvas'}).count(),1)
  await minimal.getByRole('region',{name:'Slide canvas',exact:true}).waitFor()
  assert.equal(await minimal.getByRole('heading',{name:'VibeClass ready'}).count(),0,'The approved live studio never defaults to the old empty screen')
  const initialRoom=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
@@ -2337,7 +2373,11 @@ try{
  const migrated=await createLiveFixture({learning:true,publicStudio:true})
  try{
   fixture=migrated
-  const {db,rpc,id,parent,otherTeacher,cpa}=migrated
+  const {db,id,parent,otherTeacher,cpa}=migrated
+  // Browser transports already serialize JWT/role changes on the single SQL
+  // connection. Direct fixture reads must join the same queue or an overlapping
+  // read may observe another identity and wrongly report access loss.
+  const rpc=(...args)=>{const job=queue.then(()=>migrated.rpc(...args));queue=job.then(()=>undefined,()=>undefined);return job}
   const viber=id(99),denied=id(98),minor=id(97),viberPerson=id(199),deniedPerson=id(198),minorPerson=id(197),hostPerson=id(196),otherPerson=id(195)
   const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
   await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
@@ -2376,8 +2416,9 @@ try{
   assert.ok(hosted.sessionMetrics.teachingStartedAt)
   const first='VSLIDE1:'+JSON.stringify({title:'Metrics slide one',body:'Actual migrated classroom',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:1,total:2})
   await rpc(parent,'publish',roomId,hosted.version,{host:true,kind:'teach',body:first},null)
-  const entered=await open('metrics-viber',1440,900,'?native=1&room='+roomId)
+  const entered=await open('metrics-viber',1440,900)
   const v=entered.page
+  await v.goto(origin+'/vibeclass/join?room='+roomId+'&resumeRoom='+roomId)
   const evidenceStart=nativeHttpEvidence.length
   const actualResponses=()=>nativeHttpEvidence.slice(evidenceStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId)
   const assertPrivateMetrics=()=>{
@@ -2397,16 +2438,26 @@ try{
    await rpc(parent,'wait_decide',roomId,null,{host:true,studentId:viberPerson,admit:true},null)
    await joined.waitFor()
    await expectCount(1)
+   const participantControl=joined.getByRole('navigation',{name:'Learner tools'}).getByRole('button',{name:'Participants (1)',exact:true})
+   await participantControl.click()
+   const participantPanel=joined.getByRole('region',{name:'Classroom participants'})
+   await participantPanel.getByText('1 registered participants',{exact:true}).waitFor()
+   await participantPanel.getByRole('button',{name:'Close participants'}).click()
+   await participantPanel.waitFor({state:'hidden'})
    await v.waitForFunction(()=>{const t=document.querySelector('[aria-label="Elapsed teaching time"]')?.textContent?.trim();return /^\d{2,}:\d{2}:\d{2}$/.test(t||'')&&t!=='00:00:00'})
    const actual=await rpc(viber,'get',roomId,null,{host:false},null)
    assert.ok(actual.sessionMetrics.elapsedSeconds>0)
    assert.ok(Math.abs(await seconds()-actual.sessionMetrics.elapsedSeconds)<=3,'Displayed elapsed must track actual server sample')
+   assert.equal(await joined.getAttribute('data-v3-reference-layout'),'true')
+   assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).count(),1)
+   assert.equal(await joined.locator('.p-header').getByRole('group',{name:'Presentation mode'}).count(),1)
+   assert.equal(await joined.locator('.p-learner-bar').getByRole('button',{name:'Leave classroom'}).count(),1)
    const soleRail=joined.getByRole('navigation',{name:'Lesson progress'})
    const soleModes=joined.getByRole('group',{name:'Presentation mode'})
    await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
    assert.equal(await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
-   assert.equal(await soleRail.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
-   await soleRail.getByRole('button',{name:'Return to Live',exact:true}).click()
+   assert.equal(await soleModes.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
+   await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
    assert.equal(await soleModes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
    const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:2,total:2})
@@ -2454,8 +2505,8 @@ try{
    for(const [width,height] of [[1440,900],[1366,768],[1366,641],[390,844],[844,390]]){
     await v.setViewportSize({width,height})
     const leave=joined.getByRole('button',{name:'Leave classroom',exact:true})
-    const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-header').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
-    assert.ok(fit.ok,'Leave Class label must fit actual header: '+JSON.stringify(fit))
+    const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-learner-bar').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
+    assert.ok(fit.ok,'Leave Class label must fit actual reference dock: '+JSON.stringify(fit))
     await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
     await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
     await shared.getByText('Metrics slide one',{exact:true}).waitFor()
@@ -2479,6 +2530,199 @@ try{
     await noPageOverflow(v)
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
    }
+   // Same migrated SQL room, actual host program and registered Viber.
+   const hostReference=await open('metrics-host',1440,900)
+   try{
+    const host=hostReference.page
+    await host.goto(origin+'/onlineteacherv3')
+    await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+    await host.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)
+    const hostWorkspace=host.locator('#product[data-v3-session-role="teacher"][data-v3-reference-layout="true"]')
+    await hostWorkspace.waitFor()
+    assert.equal(await hostWorkspace.getAttribute('data-v3-room-id'),roomId)
+    assert.equal(await hostWorkspace.getAttribute('data-v3-account-id'),parent)
+    assert.equal(await joined.getAttribute('data-v3-room-id'),roomId)
+    assert.equal(await host.locator('#app,iframe[data-v3-host-program],#v3HostHeatmap').count(),0,'No legacy host workspace mounted')
+    assert.equal(await hostWorkspace.getByRole('region',{name:'Classroom audio'}).count(),1,'Only one incumbent host audio control')
+    assert.equal(await hostWorkspace.getByRole('button',{name:'Browse VibeSchool'}).count(),1,'Host can return to discovery without ending the class')
+    await hostWorkspace.getByRole('button',{name:'Live program',exact:true}).click()
+    await hostWorkspace.getByRole('region',{name:'Public program'}).getByText('Metrics slide two',{exact:true}).waitFor()
+    const hostCount=hostWorkspace.locator('[aria-label="Registered Vibers"]')
+    await hostCount.waitFor()
+    assert.equal((await hostCount.innerText()).replace(/\s+/g,' ').trim(),'2 registered')
+    assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,2,'Teacher count must agree with the canonical SQL room')
+    const mobileToggle=root=>root.getByRole('button',{name:/^(Expand|Collapse) teaching tools$/})
+    const setMobileTools=async(root,expanded)=>{
+     const toggle=mobileToggle(root)
+     if(!await toggle.isVisible())return
+     if((await toggle.getAttribute('aria-expanded'))!==String(expanded))await toggle.click()
+     assert.equal(await toggle.getAttribute('aria-expanded'),String(expanded))
+     const tools=root.locator('nav[aria-label="Canvas tools"]')
+     const pointer=tools.locator('button').filter({hasText:'Pointer'})
+     await pointer.waitFor({state:expanded?'visible':'hidden'})
+     if(expanded)assert.equal(await tools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),root===hostWorkspace,'Expanded controls retain role-specific pointer permission')
+     if(root===joined)assert.equal(await tools.getByRole('button',{name:'Open classroom communication'}).isVisible(),true,'Viber chat stays accessible in both states')
+    }
+    await setMobileTools(joined,true)
+    const hostTools=hostWorkspace.getByRole('navigation',{name:'Canvas tools'})
+    assert.equal(await hostTools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),true)
+    assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).getByRole('button',{name:'Pointer',exact:true}).isEnabled(),false)
+    assert.equal(await joined.getByRole('button',{name:'End class',exact:true}).count(),0)
+    await setMobileTools(joined,false)
+    // The fixture's existing room starts with chat disabled; the paused banner
+    // is intentional, not a paused classroom. Check authorized reads through
+    // the real SQL contract and reject any unexpected access loss.
+    for(const [account,isHost] of [[parent,true],[viber,false]]){
+     const chat=await rpc(account,'chat_list',roomId,null,{host:isHost},null)
+     assert.equal(chat.enabled,false,'Fixture chat is intentionally disabled')
+     assert.notEqual(chat.scopeDenied,true,'Admitted fixture role must retain chat read scope')
+     assert.ok(Array.isArray(chat.messages))
+    }
+    const panelOf=root=>root.getByRole('complementary',{name:'Classroom communication panel'})
+    const collapse=async root=>{
+     const panel=panelOf(root)
+     if(await panel.count())await panel.getByRole('button',{name:'Collapse communication panel'}).click()
+     await panel.waitFor({state:'detached'})
+    }
+    const fitSlide=async(root,ratio,label)=>{
+     const slide=root.locator('[data-v3-fit-slide="true"] [data-mini="false"]:visible')
+     await slide.waitFor({state:'visible'})
+     const geometry=await slide.evaluate(el=>{
+      const rect=el.getBoundingClientRect(),stage=el.closest('[data-v3-canvas]').getBoundingClientRect()
+      let visible={left:stage.left,top:stage.top,right:stage.right,bottom:stage.bottom}
+      for(let p=el.parentElement;p&&p!==el.closest('[data-v3-canvas]');p=p.parentElement){
+       const css=getComputedStyle(p),b=p.getBoundingClientRect()
+       if(/hidden|auto|scroll|clip/.test(css.overflowX)){visible.left=Math.max(visible.left,b.left);visible.right=Math.min(visible.right,b.right)}
+       if(/hidden|auto|scroll|clip/.test(css.overflowY)){visible.top=Math.max(visible.top,b.top);visible.bottom=Math.min(visible.bottom,b.bottom)}
+      }
+      const describe=node=>{const css=getComputedStyle(node),b=node.getBoundingClientRect();return {tag:node.tagName,cls:String(node.className).slice(0,160),label:node.getAttribute('aria-label'),rect:[b.x,b.y,b.width,b.height].map(n=>Math.round(n*100)/100),display:css.display,flex:css.flex,gridRows:css.gridTemplateRows,minHeight:css.minHeight,height:css.height,overflow:css.overflow,padding:css.padding,gap:css.gap,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight}}
+      const chain=[];for(let p=el;p;p=p.parentElement){chain.push({node:describe(p),siblings:Array.from(p.parentElement?.children??[]).filter(n=>n!==p&&getComputedStyle(n).display!=='none').map(describe)});if(p.id==='product')break}
+      return {chain,rect:rect.toJSON(),visible,ratio:rect.width/rect.height,ok:rect.width>=44&&rect.height>=44&&rect.left>=visible.left-2&&rect.top>=visible.top-2&&rect.right<=visible.right+2&&rect.bottom<=visible.bottom+2}
+     })
+     assert.ok(geometry.ok&&Math.abs(geometry.ratio-ratio)<.035,'Whole proportional slide must fit '+label+' '+JSON.stringify(geometry))
+     // The authored fixture is short enough to fit at its original composition.
+     // Check actual text ink, not just the enclosing proportional frame.
+     const content=await slide.evaluate(el=>{
+      const frame=el.getBoundingClientRect(),body=el.querySelector('h2')?.parentElement
+      const nodes=Array.from(el.querySelectorAll('h2,p')).filter(n=>n.textContent?.trim())
+      const text=nodes.map(n=>{
+       const range=document.createRange();range.selectNodeContents(n)
+       const bounds=Array.from(range.getClientRects()).filter(r=>r.width&&r.height).map(r=>r.toJSON())
+       const clip=body?.getBoundingClientRect()??frame
+       return {text:n.textContent,font:parseFloat(getComputedStyle(n).fontSize),bounds,ok:bounds.length>0&&bounds.every(r=>r.left>=Math.max(frame.left,clip.left)-1&&r.right<=Math.min(frame.right,clip.right)+1&&r.top>=Math.max(frame.top,clip.top)-1&&r.bottom<=Math.min(frame.bottom,clip.bottom)+1)}
+      })
+      return {text,frame:frame.toJSON(),overflow:body?{x:body.scrollWidth-body.clientWidth,y:body.scrollHeight-body.clientHeight}:null}
+     })
+     assert.ok(content.text.length>=2&&content.text.every(n=>n.ok),'Authored slide title and body must remain fully visible '+label+' '+JSON.stringify(content))
+     assert.ok(content.overflow&&content.overflow.x<=2&&content.overflow.y<=2,'Short authored slide must not acquire viewport-induced scrolling '+label+' '+JSON.stringify(content))
+    }
+    const contrast=async locator=>{
+     const result=await locator.evaluate(el=>{
+      const css=getComputedStyle(el)
+      const luminance=s=>{const rgb=s.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]}
+      const a=luminance(css.color),b=luminance(css.backgroundColor)
+      const alpha=css.backgroundColor.startsWith('rgba(')?Number(css.backgroundColor.match(/[\d.]+/g).at(-1)):1
+      return {alpha,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),foreground:css.color,background:css.backgroundColor}
+     })
+     assert.ok(result.alpha===1&&result.ratio>=4.5,'Selected button contrast '+JSON.stringify(result))
+    }
+    const thumbnails=async(root,label)=>{
+     const nav=root.getByRole('navigation',{name:label,exact:true})
+     if(await nav.getAttribute('data-expanded')==='false')await nav.getByRole('button',{name:/^Slides/}).click()
+     for(const [layout,ratio] of [['wide',16/9],['portrait',3/4]]){
+      const thumb=nav.locator('[data-mini="true"][data-layout="'+layout+'"]').first()
+      await thumb.waitFor({state:'visible'})
+      const box=await thumb.boundingBox()
+      assert.ok(box&&box.width>0&&box.height>0&&Math.abs(box.width/box.height-ratio)<.06,'Actual thumbnail aspect '+label+' '+layout+' '+JSON.stringify(box))
+     }
+    }
+    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+     await collapse(hostWorkspace);await collapse(joined)
+     for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
+      await thumbnails(root,role==='teacher'?'Slide thumbnails':'Lesson progress')
+      const compact=width<=700||height<=480
+      const toggle=mobileToggle(root)
+      assert.equal(await toggle.isVisible(),compact,'Mobile tools toggle must not alter desktop')
+      await setMobileTools(root,false)
+      const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
+      await contrast(selected)
+      const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
+      assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
+      await fitSlide(root,3/4,role+' closed '+width+'x'+height)
+      await noPageOverflow(page)
+      const filename=directory+'/reference-'+role+'-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height
+      await page.screenshot({path:filename+'-closed.png',animations:'disabled'})
+      const exerciseTools=async(suffix)=>{
+       if(!compact)return
+       const frame=root.locator('[data-v3-fit-slide="true"] [data-mini="false"]:visible')
+       const before=await frame.boundingBox()
+       await setMobileTools(root,true)
+       await fitSlide(root,3/4,role+' expanded '+suffix+' '+width+'x'+height)
+       const expanded=await frame.boundingBox()
+       assert.ok(before&&expanded&&before.height>=expanded.height-1,'Collapsed tools must reserve presentation space')
+       await page.screenshot({path:filename+'-'+suffix+'-expanded.png',animations:'disabled'})
+       if(role==='teacher'){
+        const selector=root.getByRole('combobox',{name:'Teaching tool group'})
+        const groups={canvas:'nav[aria-label="Canvas tools"]',studio:'[role=group][aria-label="Studio workspace tabs"]',presentation:'[role=group][aria-label="Presentation controls"]',annotation:'[aria-label="Presentation annotation controls"]'}
+        for(const group of ['studio','presentation','annotation','canvas']){
+         await selector.selectOption(group)
+         assert.equal(await selector.inputValue(),group)
+         for(const [name,locator] of Object.entries(groups)){
+          const row=root.locator(locator)
+          if(name!==group)assert.equal(await row.first().isVisible(),false,'Inactive secondary group must not stack: '+name)
+          else if(await row.count())await row.first().waitFor({state:'visible'})
+         }
+         await fitSlide(root,3/4,role+' group '+group+' '+suffix+' '+width+'x'+height)
+         await page.screenshot({path:filename+'-'+suffix+'-expanded-'+group+'.png',animations:'disabled'})
+        }
+       }
+       await setMobileTools(root,false)
+       await fitSlide(root,3/4,role+' recollapsed '+suffix+' '+width+'x'+height)
+       const restored=await frame.boundingBox()
+       assert.ok(restored&&before&&Math.abs(restored.height-before.height)<=2,'Collapsing tools restores original canvas height')
+      }
+      await exerciseTools('closed')
+      const trigger=role==='teacher'?root.getByRole('group',{name:'Classroom communication',exact:true}).getByRole('button',{name:'Chat',exact:true}):root.getByRole('button',{name:'Open classroom communication',exact:true})
+      await page.bringToFront()
+      const chatRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/rpc'&&response.request().postDataJSON()?.params?.p_action==='chat_list')
+      await trigger.click()
+      const observedChat=await (await chatRead).json()
+      assert.equal(observedChat.error,null,'Actual role chat read must succeed: '+JSON.stringify(observedChat.error))
+      assert.equal(observedChat.data.enabled,false)
+      assert.notEqual(observedChat.data.scopeDenied,true)
+      const panel=panelOf(root)
+      await panel.waitFor()
+      await panel.getByText('Class messaging is paused.',{exact:true}).waitFor()
+      assert.equal(await panel.getByText('Your class access has changed.',{exact:true}).count(),0)
+      const pb=await panel.boundingBox(),sb=await stage.boundingBox()
+      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65&&(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2),'Open communication must not cover teaching canvas '+JSON.stringify({pb,sb,role,width,height}))
+      await fitSlide(root,3/4,role+' open '+width+'x'+height)
+      await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
+      await page.screenshot({path:filename+'-open.png',animations:'disabled'})
+      await exerciseTools('open')
+      await panel.waitFor({state:'visible'})
+      await collapse(root)
+      await fitSlide(root,3/4,role+' restored '+width+'x'+height)
+     }
+    }
+    // Public wide-slide fit in both roles, without using a private preview
+    // or substituting a DOM element. Restore the portrait for existing tests.
+    const publishForFit=async(body,title,ratio)=>{
+     const current=await rpc(parent,'get',roomId,null,{host:true},null)
+     await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body},null)
+     await hostWorkspace.getByRole('region',{name:'Public program'}).getByText(title,{exact:true}).waitFor()
+     await shared.getByText(title,{exact:true}).waitFor()
+     for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+      await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+      await fitSlide(hostWorkspace,ratio,'teacher '+title+' '+width+'x'+height)
+      await fitSlide(joined,ratio,'viber '+title+' '+width+'x'+height)
+     }
+    }
+    await publishForFit(first,'Metrics slide one',16/9)
+    await publishForFit(second,'Metrics slide two',3/4)
+    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed three viewport screenshots')
+   }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
    const lifecycleRequests=[]
@@ -2562,44 +2806,47 @@ try{
      assert.equal(await unauthorized.page.getByText('viber_actual',{exact:true}).count(),0)
     }finally{await unauthorized.context.close();await queue}
    }
-   // Real creator shell integration: resume an actual SQL-owned live room,
-   // then open and close the canonical iframe via the existing Participants control.
+   // Return through the public HTML entry and actual server host route;
+   // exercise the shared workspace's incumbent ClassroomManager, no iframe.
    const shellFixture=await open('metrics-host',1440,900)
    const shell=shellFixture.page
    try{
     await shell.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
-    const workspace=shell.locator('#app[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
+    await shell.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)
+    const workspace=shell.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
     await workspace.waitFor({state:'visible'})
-    await workspace.locator('#livePeople').click()
-    const frame=shell.locator('#v3HostHeatmap')
-    await frame.waitFor({state:'visible'})
-    const url=new URL(await frame.getAttribute('src'),origin)
-    assert.equal(url.pathname,'/onlineteacherv3/studio/participants')
-    assert.equal(url.searchParams.get('room'),roomId)
-    assert.equal(url.searchParams.get('view'),'roster')
-    const panel=shell.frameLocator('#v3HostHeatmap')
-    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
+    const participants=workspace.getByRole('button',{name:/^Vibers \(/})
+    await participants.click()
+    const panel=workspace.getByRole('region',{name:'learners',exact:true})
+    await panel.waitFor()
     await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
     await panel.getByRole('combobox',{name:'Heatmap metric'}).selectOption('assessment')
     await panel.getByRole('button',{name:'viber_actual, Correct',exact:true}).waitFor()
     await shell.screenshot({path:directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
-    await shell.locator('#closeModal').click()
-    await frame.waitFor({state:'detached'})
+    await panel.getByRole('button',{name:'Close popup',exact:true}).click()
+    await panel.waitFor({state:'detached'})
     await workspace.waitFor({state:'visible'})
-    await workspace.locator('#livePeople').click()
-    await frame.waitFor({state:'visible'})
-    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
-    // Simulate parent account loss while the populated panel is open.
-    await shell.evaluate(()=>{window.__v3Account=null})
-    await frame.waitFor({state:'detached'})
+    await participants.click()
+    await panel.waitFor({state:'visible'})
+    await shell.evaluate(()=>{window.__fixtureAccountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
+    await panel.waitFor({state:'detached'})
+    await workspace.waitFor({state:'detached'})
    }finally{await shellFixture.context.close();await queue}
+   for(const role of ['metrics-viber','metrics-outsider']){
+    const unauthorized=await open(role,390,844)
+    try{
+     const denied=await unauthorized.page.goto(origin+'/onlineteacherv3/studio?hostRoom='+roomId)
+     assert.equal(denied.status(),403)
+     assert.equal(await unauthorized.page.locator('#product[data-v3-session-role="teacher"]').count(),0)
+    }finally{await unauthorized.context.close();await queue}
+   }
    const wrongRoom=await open('metrics-host',390,844,'?native=1&hostHeatmap=1&room='+id(990))
    try{
     await wrongRoom.page.getByText(/Classroom access is no longer available|Classroom evidence could not sync/).first().waitFor()
     assert.equal(await wrongRoom.page.locator('[data-vibers-compact]').count(),0)
     assert.equal(await wrongRoom.page.getByText('viber_actual',{exact:true}).count(),0)
    }finally{await wrongRoom.context.close();await queue}
-   console.log('PASS: actual populated StudioParticipants/ClassroomManager, SQL admission, hand acknowledgment, response/assessment, individual evidence, Viber and outsider denial, three viewport screenshots, creator shell open/close, wrong room and account cleanup')
+   console.log('PASS: actual populated StudioParticipants/ClassroomManager, SQL admission, hand acknowledgment, response/assessment, individual evidence, Viber and outsider denial, three viewport screenshots, public shared host open/close, wrong room and account cleanup')
    const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
    const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
    const endPanel=v.locator('[data-v3-classroom-ended]')

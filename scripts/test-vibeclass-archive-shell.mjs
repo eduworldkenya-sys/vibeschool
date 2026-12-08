@@ -7,7 +7,9 @@ import {createLiveFixture} from './live-classroom-test-fixture.mjs'
 import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio-commands.ts'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
-const {chromium}=createRequire(import.meta.url)('/tmp/archive-browser/node_modules/playwright')
+const require=createRequire(import.meta.url)
+const {chromium}=require('/tmp/archive-browser/node_modules/playwright')
+const {build}=require('/tmp/archive-browser/node_modules/esbuild')
 const {db,rpc,teacher,solo,id}=await createLiveFixture({learning:true,publicStudio:true})
 let browser,server
 try{
@@ -29,6 +31,17 @@ try{
  await db.query("update vibe_live.sessions set created_at=created_at-interval '1 minute' where id=$1",[legacy.id])
  for(const name of ['20261202193200_vibeclass_session_archive.sql','20261202195000_vibeclass_archive_attendance_delivery.sql'])
    await db.exec(readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'))
+ const bundle=await build({
+   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:"import React from 'react';import {createRoot} from 'react-dom/client';import {NativeHostedClassroom} from './components/live-classroom/LiveClassroom';createRoot(document.getElementById('root')).render(<NativeHostedClassroom room={new URLSearchParams(location.search).get('hostRoom')} expectedId="+JSON.stringify(teacher)+" username='teacherfixture'/>);"},
+   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
+   define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':'"false"','process.env':JSON.stringify({NODE_ENV:'production',NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED:'false',NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED:'true',NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED:'false'})},
+   plugins:[{name:'archive-authority-fixture',setup(b){
+     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
+     b.onLoad({filter:/.*/,namespace:'fixture'},a=>({loader:'jsx',resolveDir:process.cwd(),contents:a.path==='next/link'?"import React from 'react';export default function Link(p){return <a {...p}/>}":
+       "const owner="+JSON.stringify(teacher)+";export const supabase={auth:{getUser:async()=>({data:{user:{id:owner}},error:null}),getSession:async()=>({data:{session:{user:{id:owner}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>fetch('/fixture-host-rpc',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,params})}).then(r=>r.json())};export const getSupabaseClient=()=>supabase;"}))
+   }}]
+ })
+ const assets=new Map(bundle.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
  const account={id:teacher,name:'Teacher Fixture',email:'teacher@example.test',handle:'@teacherfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
  const bound=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))
  const html=bound.replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(account)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
@@ -51,9 +64,31 @@ try{
  }
  const studyTransport=(action,assignment,payload)=>study(teacher,action,assignment,payload)
  let roomId
- const calls=[],nativeCalls=[]
+ const calls=[],nativeCalls=[],hostCalls=[]
+ let rpcQueue=Promise.resolve()
  server=createServer(async(req,res)=>{
-   if(req.url==='/onlineteacherv3'){
+   const url=new URL(req.url,'http://127.0.0.1')
+   if(assets.has(url.pathname)){res.writeHead(200,{'Content-Type':url.pathname.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(url.pathname))}
+   if(url.pathname==='/onlineteacherv3/studio'&&req.method==='GET'){
+     const requested=url.searchParams.get('hostRoom')
+     const state=await runStudioCommand({action:'get',roomId:requested},invoke).catch(()=>null)
+     if(requested!==roomId||state?.teacher!==true||state?.mode!=='open'||!['active','paused'].includes(state.status)){res.writeHead(403);return res.end('Classroom access unavailable')}
+     res.writeHead(200,{'Content-Type':'text/html'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script src="/app.js"></script></body></html>')
+   }
+   if(url.pathname==='/fixture-host-rpc'&&req.method==='POST'){
+     let raw='';for await(const chunk of req)raw+=chunk
+     const {name,params:p}=JSON.parse(raw)
+     const job=rpcQueue.then(async()=>{
+       if(name!=='vibe_live_command')throw Error('Unsupported fixture RPC '+name)
+       if(p.p_payload?.host!==true||p.p_session_id!==null&&p.p_session_id!==roomId)throw Error('Wrong host room')
+       hostCalls.push(p.p_action)
+       return rpc(teacher,p.p_action,p.p_session_id,p.p_version,p.p_payload,p.p_class_id)
+     })
+     rpcQueue=job.then(()=>undefined,()=>undefined)
+     res.setHeader('Content-Type','application/json')
+     try{return res.end(JSON.stringify({data:await job,error:null}))}catch(error){return res.end(JSON.stringify({data:null,error:{code:error.code,message:error.message}}))}
+   }
+   if(url.pathname==='/onlineteacherv3'){
      res.setHeader('Content-Type','text/html; charset=utf-8')
      res.setHeader('Content-Security-Policy',"default-src 'none'; script-src "+hashes.join(' ')+"; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; connect-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'")
      return res.end(html)
@@ -92,21 +127,49 @@ try{
  browser=await chromium.launch({args:['--no-sandbox']})
  const ctx=await browser.newContext({viewport:{width:1100,height:720}})
  const page=await ctx.newPage(),errors=[]
- page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message))
+ page.setDefaultTimeout(12000);page.on('pageerror',e=>{errors.push(e.message);console.error('Archive host browser runtime:',e.message)})
  await page.goto(origin+'/onlineteacherv3')
  await page.locator('[data-do="start"]:visible').first().click()
  await page.locator('#readyName').fill('Real archive fixture')
  await page.locator('#roomVisibility').selectOption('unlisted')
+ const startAck=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/onlineteacherv3/classroom'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='start')
  await page.locator('#startDemo').click()
- try{await page.waitForFunction(()=>document.getElementById('app').dataset.mode==='live')}
- catch(error){throw new Error('Archive start did not reach live mode; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
+ const acknowledged=await startAck
+ assert.equal(acknowledged.status(),200)
+ // The fixture sets roomId only after the actual native SQL start returns.
+ // Read the serialized response before interpolating the expected URL.
+ const started=(await acknowledged.json()).data
+ assert.match(started.roomId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
+ assert.equal(started.roomId,roomId)
+ try{await page.waitForURL('**/onlineteacherv3/studio?hostRoom='+started.roomId)}
+ catch(error){throw new Error('Archive start did not reach shared classroom; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
+ const host=page.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
+ try{await host.waitFor()}catch(error){throw Error('Shared archive host not mounted: '+errors.join('; ')+'; '+(await page.locator('body').innerText()).slice(0,1500),{cause:error})}
+ assert.equal(await host.getAttribute('data-vibeclass-workspace'),'shared')
+ assert.equal(calls.filter(action=>action==='workspace_save').length,1,'One acknowledged preparation handoff')
+ // Suspend browser polling while the fixture adds the real admitted participant
+ // and published slide. Serialize the fixture SQL role before resuming.
+ await page.route('**/fixture-host-rpc',route=>route.abort())
+ await rpcQueue
  await rpc(solo,'wait_request',roomId,null,{},null)
  await rpc(teacher,'wait_decide',roomId,null,{host:true,studentId:id(33),admit:true},null)
  await rpc(solo,'join',roomId,null,{presenceDeviceId:id(901)},null)
  const current=await runStudioCommand({action:'get',roomId},invoke)
  await runStudioCommand({action:'publish_slide',roomId,version:current.version,requestId:id(910),number:1,total:1,slide:{title:'Recorded slide',body:'One half'}},invoke)
- await page.getByRole('button',{name:/end class/i}).first().click()
- await page.locator('#confirmEnd').click()
+ await page.unroute('**/fixture-host-rpc')
+ // Reenter from the public route after the fixture's SQL changes.
+ await page.reload()
+ await host.waitFor()
+ await host.getByRole('button',{name:'End class',exact:true}).click()
+ await page.getByRole('dialog',{name:'End class?'}).getByRole('button',{name:'End class',exact:true}).click()
+ await page.getByText('Session ended',{exact:true}).waitFor()
+ await page.getByRole('button',{name:'Back to VibeClass',exact:true}).click()
+ await page.waitForURL('**/onlineteacherv3')
+ await page.locator('[data-do="start"]:visible').first().click()
+ await page.getByRole('button',{name:'Past classes',exact:true}).click()
+ await page.locator('#archiveSearch').fill('Real archive fixture')
+ await page.locator('#archiveSearchButton').click()
+ await page.locator('#archiveRows').getByRole('button',{name:/Real archive fixture/}).click()
  await page.locator('#summaryScreen').waitFor({state:'visible'})
  await page.locator('#summaryScreen').getByText('Saved classroom evidence',{exact:false}).waitFor()
  assert.match(await page.locator('#summaryScreen').innerText(),/Vibers recorded\s+1/)
@@ -150,7 +213,8 @@ try{
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Teaching start\s+Not recorded/)
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Duration\s+Not recorded/)
  assert.equal(nativeCalls.filter(action=>action==='start').length,1,'Exactly one native classroom start')
- assert.equal(nativeCalls.filter(action=>action==='end').length,1,'Exactly one native classroom end')
+ assert.equal(hostCalls.filter(action=>action==='end').length,1,'Exactly one canonical shared classroom end')
+ assert.equal(nativeCalls.filter(action=>action==='end').length,0,'No legacy shell end command')
  assert.ok(calls.includes('archive_list')&&calls.includes('archive_get'))
  assert.deepEqual(errors,[])
  await second.close();await ctx.close()

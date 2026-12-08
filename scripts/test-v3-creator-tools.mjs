@@ -479,3 +479,43 @@ test('host heatmap opens only the confirmed account and room and disposes on clo
  context.window.__v3Account={id:'other'}
  assert.equal(context.v3OpenHostHeatmap(room,session),false)
 })
+
+
+test('confirmed teacher start preserves preparation and defers live UI and audio to shared handoff',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('beginLive=async function(name,access'),end=source.indexOf('presentCurrent=async function',start)
+ assert.ok(start>=0&&end>start)
+ const roomId='00000000-0000-4000-8000-000000000009',calls=[]
+ let response={id:roomId,version:1,title:'Prepared lesson',status:'active',discoveryVisibility:'public'}
+ const context={beginLive:null,v3StartBusy:false,studioMode:'prepare',session:null,surface:'slides',program:null,programBlank:false,view:'draft',programCue:'none',v3RoomId:()=>context.session?.roomId||null,isRoomId:id=>id===roomId,v3LiveCall:async(action,payload)=>{calls.push(action);assert.equal(payload.discoveryVisibility,'public');return response},v3ResetRoster:()=>calls.push('reset'),$:id=>id==='v3InlineAudio'?{remove:()=>calls.push('remove old audio')}:null,v3CloseRefresh:()=>calls.push('close refresh'),toast:()=>{},save:()=>{throw Error('legacy save')},updateMode:()=>{throw Error('legacy chrome')},v3StartRoster:()=>{throw Error('legacy presence')},v3OpenClassControls:()=>{throw Error('legacy audio')}}
+ runInNewContext(source.slice(start,end),context)
+ await context.beginLive('Prepared lesson','waiting','public')
+ assert.equal(context.session.roomId,roomId);assert.equal(context.studioMode,'live');assert.equal(context.view,'draft')
+ assert.deepEqual(calls,['start','reset','remove old audio','close refresh'])
+ await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/already starting or live/)
+ assert.equal(calls.filter(x=>x==='start').length,1)
+ context.session=null;context.studioMode='prepare';response={...response,id:'invalid'}
+ await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/not acknowledged/)
+ assert.equal(context.session,null);assert.equal(context.studioMode,'prepare')
+})
+
+
+test('material wrapper saves reusable preparation before native start and leaves room revision to continuity',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/studio-materials-shell.js',import.meta.url),'utf8')
+ const start=source.indexOf('const v3PreviousBegin=beginLive'),end=source.indexOf("window.addEventListener('pagehide'",start)
+ assert.ok(start>=0&&end>start)
+ const calls=[];let saved=true,ready=true,started=true
+ const context={beginLive:async()=>{calls.push('start');if(!started)throw Error('native refused')},v3EnsureMaterial:async()=>{calls.push('ensure');return ready},v3SaveMaterial:async force=>{calls.push('save material');assert.equal(force,true);return saved},v3LiveCall:()=>{throw Error('competing room workspace command')}}
+ runInNewContext(source.slice(start,end),context)
+ await context.beginLive('Prepared','waiting','unlisted',()=>calls.push('confirmed'))
+ assert.deepEqual(calls,['ensure','save material','start','confirmed'])
+ calls.length=0;saved=false
+ await assert.rejects(context.beginLive('Prepared','waiting','unlisted',()=>calls.push('confirmed')),/Save the prepared lesson/)
+ assert.deepEqual(calls,['ensure','save material'])
+ calls.length=0;saved=true;started=false
+ await assert.rejects(context.beginLive('Prepared','waiting','unlisted',()=>calls.push('confirmed')),/native refused/)
+ assert.deepEqual(calls,['ensure','save material','start'])
+ calls.length=0;ready=false
+ await assert.rejects(context.beginLive('Prepared','waiting','unlisted',()=>calls.push('confirmed')),/Save the prepared lesson/)
+ assert.deepEqual(calls,['ensure'])
+})
