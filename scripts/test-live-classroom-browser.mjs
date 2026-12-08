@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync} from 'node:fs'
+import {readFileSync,mkdirSync,existsSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
@@ -28,7 +28,8 @@ const routeModule=async(viewer,query)=>{
 }
 const {chromium}=require(testModules+'/playwright')
 // Exercise public sample-only design review before the existing protected live pilot.
-if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1'){
+const layoutContractPath=(process.env.CLASSROOM_PREVIEW_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots')+'/canonical-layout-contract.json'
+if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1'||!existsSync(layoutContractPath)){
  if(process.env.CLASSROOM_PREVIEW_BASE_URL)throw Error('The classroom pilot must use the isolated design fixture, never a hosted deployment')
  console.log('Running direct public design review and responsive browser isolation regression')
  await import('./test-classroom-preview-browser.mjs')
@@ -2677,6 +2678,9 @@ try{
       await setMobileTools(root,false)
       const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
       await contrast(selected)
+      const approved=JSON.parse(readFileSync(layoutContractPath,'utf8'))[width+'x'+height]
+      const actual=await root.evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
+      assert.deepEqual(actual,approved,'Actual '+role+' canonical chrome must match rendered neutral foundation at '+width+'x'+height)
       const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
       assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
       await fitSlide(root,3/4,role+' closed '+width+'x'+height)

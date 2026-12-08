@@ -75,7 +75,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
     </aside>}
     <section className={styles.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">
      <div className={styles.toolRow} data-classroom-part="tool-controls">{session?session.toolControls:<><button type="button" aria-expanded={railOpen} onClick={toggleRail}>Slides</button><button type="button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>Tools</button><button type="button" aria-expanded={communicationOpen} onClick={toggleCommunication}>Chat & notes</button></>}</div>
-     <div className={styles.toolbar} data-classroom-part="toolbar" aria-label="Teaching tools">{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
+     <div className={styles.toolbar} data-classroom-part="toolbar" aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
      <div className={styles.stage} data-classroom-part="stage" data-classroom-stage="true">
       {session?p.presentation:<article className={styles.slide} data-classroom-slide="true" data-aspect={slide?.aspect??'wide'}>{p.presentation}</article>}
      </div>
