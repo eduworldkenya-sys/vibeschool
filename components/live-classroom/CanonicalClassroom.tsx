@@ -1,6 +1,8 @@
 'use client'
 import {useEffect,useState,useRef,type ReactNode,type Ref,type KeyboardEventHandler} from 'react'
 import styles from './CanonicalClassroom.module.css'
+// Reuse the incumbent Studio's visual primitives without mounting its preparation runtime.
+import studio from './VibeStudioPro.module.css'
 
 export type ClassroomAction={id:string;label:string;icon?:string;selected?:boolean;onPress?:()=>void;danger?:boolean}
 export type ClassroomSlide={id:string;title:string;aspect:'wide'|'portrait'}
@@ -80,7 +82,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
    session?.onKeyDown(e)
  }
  return <main ref={session?session.stageRef:shell} id={session?'product':undefined} className={styles.shell+(session?' '+session.className:'')}
-  data-canonical-classroom="true" data-adaptive-navigation="true" data-classroom-kind={session?'session':'review'}
+  data-canonical-classroom="true" data-studio-workspace="true" data-adaptive-navigation="true" data-classroom-kind={session?'session':'review'}
   data-adaptive-compact={compact} style={keyboardHeight===null?undefined:{height:keyboardHeight,maxHeight:keyboardHeight}}
   tabIndex={session?-1:undefined} role={session?'dialog':undefined} aria-modal={session?true:undefined}
   aria-label={session?'Live classroom':'Classroom'} onKeyDown={onShellKeyDown}
@@ -88,12 +90,12 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
   data-v3-room-id={session?.roomId} data-v3-account-id={session?.accountId} data-v3-session-role={session?.role} data-online-viber={session?.role==='viber'?true:undefined}
   data-v3-reference-layout={session?.referenceLayout?true:undefined} data-v3-mobile-tools-expanded={session?.mobileToolsExpanded} data-v3-mobile-tool-group={session?.mobileToolGroup}>
   <header className={styles.header+' p-header'} data-classroom-part="header" data-compact-controls-open={headerControlsOpen}>
-   <div className={styles.brand}><span className={styles.mark} aria-hidden="true">V</span><b>VibeSchool</b></div>
+   <div className={styles.brand+' '+studio.brand}><span className={studio.logo} aria-hidden="true"/><b>VibeStudio</b></div>
    <div className={styles.heading+' p-title'}><span className={styles.status}>{p.statusLabel}</span><h1 title={p.title}>{p.title}</h1></div>
    <button type="button" className={styles.compactToggle} aria-label="Toggle classroom header controls" aria-expanded={headerControlsOpen} onClick={()=>setHeaderControlsOpen(v=>!v)}>Modes</button>
    <div className={styles.headerActions} data-classroom-header-controls="true">
     <div className={styles.count} aria-label={review?'Participants':undefined}>{session?session.metrics:review?.participantCount??'—'}</div>
-    {session?session.modes:review?.headerActions.map(a=><Action key={a.id} action={a}/>)}
+    {session?session.modes:<div className={studio.tabs} role="group" aria-label="Presentation mode">{review?.headerActions.map(a=><Action key={a.id} action={a}/>)}</div>}
     {session?session.avatar:<span className={styles.avatar} aria-label={review?.identityLabel}>{review?.identityLabel.slice(0,1)}</span>}
     {session&&!session.referenceLayout&&session.headerActions}
    </div>
@@ -102,23 +104,23 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
   <section className={styles.reviewBody} aria-label={session?(session.role==='viber'?'Viber classroom':'Teacher classroom'):undefined}>
    <div className={styles.workspace+' p-learner-layout'} data-classroom-part="workspace"
     data-has-navigation={showRail} data-rail-open={showRail} data-communication-open={showCommunication} data-adaptive-panel={showCommunication?'communication':showRail?'slides':'none'}>
-    {showRail&&<aside className={styles.rail} data-classroom-part="rail" aria-label="Slides" ref={bindRail}>
-     {session?session.navigation:review&&<><div className={styles.panelTitle}><b>Slides ({review.slides.length})</b><button type="button" onClick={toggleRail} aria-label="Close slides">«</button></div><div className={styles.thumbnails}>{review.slides.map((s,i)=><div className={styles.thumbRow} key={s.id}><span>{i+1}</span><button type="button" aria-current={s.id===review.activeSlideId?'true':undefined} disabled={!review.onSelectSlide} data-slide-id={s.id} onClick={()=>review.onSelectSlide?.(s.id)}><span>{s.title}</span></button></div>)}</div></>}
+    {showRail&&<aside className={styles.rail+' '+studio.rail} data-classroom-part="rail" aria-label="Slides" ref={bindRail}>
+     {session?session.navigation:review&&<><div className={styles.panelTitle+' '+studio.panelHead}><b>Slides ({review.slides.length})</b><button type="button" onClick={toggleRail} aria-label="Close slides">«</button></div><div className={styles.thumbnails+' '+studio.thumbs}>{review.slides.map((s,i)=><div className={styles.thumbRow+' '+studio.thumbRow} key={s.id}><span>{i+1}</span><button className={studio.thumb} data-studio-thumbnail={s.aspect} type="button" aria-current={s.id===review.activeSlideId?'true':undefined} disabled={!review.onSelectSlide} data-slide-id={s.id} onClick={()=>review.onSelectSlide?.(s.id)}><span>{s.title}</span></button></div>)}</div></>}
     </aside>}
     <section className={styles.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">
      <div className={styles.toolRow} data-classroom-part="tool-controls">{session?session.toolControls:<><button type="button" aria-expanded={railOpen} onClick={toggleRail}>Slides</button><button type="button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>Tools</button><button type="button" aria-expanded={communicationOpen} onClick={toggleCommunication}>Chat & notes</button></>}</div>
-     <div className={styles.toolbar} data-classroom-part="toolbar" data-contextual-tools={session?.mobileToolsExpanded??toolsOpen} aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
-     <div className={styles.stage} data-classroom-part="stage" data-classroom-stage="true">
+     <div className={styles.toolbar+' '+studio.toolstrip} data-classroom-part="toolbar" data-contextual-tools={session?.mobileToolsExpanded??toolsOpen} aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
+     <div className={styles.stage+' '+studio.stage} data-classroom-part="stage" data-classroom-stage="true">
       {session?p.presentation:<article className={styles.slide} data-classroom-slide="true" data-aspect={slide?.aspect??'wide'}>{p.presentation}</article>}
      </div>
     </section>
     {showCommunication&&<button type="button" className={styles.panelBackdrop} aria-label="Dismiss communication overlay" onClick={dismissCommunication}/>}
-    {showCommunication&&<aside ref={communicationPanel} tabIndex={-1} className={styles.communication+(session?' '+session.communicationClassName:'')} data-classroom-part="communication" aria-label={session?'Classroom communication panel':'Communication'}>
-     <div className={styles.panelTitle}><b>Communication</b>{review&&<button type="button" aria-label="Close communication" onClick={dismissCommunication}>×</button>}</div>
+    {showCommunication&&<aside ref={communicationPanel} tabIndex={-1} className={styles.communication+' '+studio.inspector+(session?' '+session.communicationClassName:'')} data-classroom-part="communication" aria-label={session?'Classroom communication panel':'Communication'}>
+     <div className={styles.panelTitle+' '+studio.panelHead}><b>Communication</b>{review&&<button type="button" aria-label="Close communication" onClick={dismissCommunication}>×</button>}</div>
      <div className={styles.communicateBody} data-classroom-content="communication">{p.communication}{review?.privatePreparation&&<section className={styles.private} data-private-preparation="true" aria-label="Private preparation">{review.privatePreparation}</section>}</div>
     </aside>}
    </div>
-   <div className={styles.dock+' p-learner-bar'} data-classroom-part="dock" data-compact-controls-open={dockControlsOpen} role="group" aria-label="Session dock">
+   <div className={styles.dock+' '+studio.footer+' p-learner-bar'} data-classroom-part="dock" data-compact-controls-open={dockControlsOpen} role="group" aria-label="Session dock">
     <div className={styles.dockPrimary} data-classroom-dock-primary="true">
      <div className={styles.timer} aria-label={review?'Elapsed time':undefined}>{session?session.clock:review?.elapsedLabel}</div>
      {session?.audio}
