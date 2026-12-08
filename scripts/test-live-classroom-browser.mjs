@@ -2551,10 +2551,22 @@ try{
     await hostCount.waitFor()
     assert.equal((await hostCount.innerText()).replace(/\s+/g,' ').trim(),'2 registered')
     assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).sessionMetrics.registeredParticipantCount,2,'Teacher count must agree with the canonical SQL room')
+    const mobileToggle=root=>root.getByRole('button',{name:/^(Expand|Collapse) teaching tools$/})
+    const setMobileTools=async(root,expanded)=>{
+     const toggle=mobileToggle(root)
+     if(!await toggle.isVisible())return
+     if((await toggle.getAttribute('aria-expanded'))!==String(expanded))await toggle.click()
+     assert.equal(await toggle.getAttribute('aria-expanded'),String(expanded))
+     const tools=root.locator('nav[aria-label="Canvas tools"]')
+     await tools.waitFor({state:expanded?'visible':'hidden'})
+     if(expanded)assert.equal(await tools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),root===hostWorkspace,'Expanded controls retain role-specific pointer permission')
+    }
+    await setMobileTools(joined,true)
     const hostTools=hostWorkspace.getByRole('navigation',{name:'Canvas tools'})
     assert.equal(await hostTools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),true)
     assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).getByRole('button',{name:'Pointer',exact:true}).isEnabled(),false)
     assert.equal(await joined.getByRole('button',{name:'End class',exact:true}).count(),0)
+    await setMobileTools(joined,false)
     // The fixture's existing room starts with chat disabled; the paused banner
     // is intentional, not a paused classroom. Check authorized reads through
     // the real SQL contract and reject any unexpected access loss.
@@ -2612,6 +2624,10 @@ try{
      await collapse(hostWorkspace);await collapse(joined)
      for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
       await thumbnails(root,role==='teacher'?'Slide thumbnails':'Lesson progress')
+      const compact=width<=700||height<=480
+      const toggle=mobileToggle(root)
+      assert.equal(await toggle.isVisible(),compact,'Mobile tools toggle must not alter desktop')
+      await setMobileTools(root,false)
       const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
       await contrast(selected)
       const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
@@ -2620,6 +2636,21 @@ try{
       await noPageOverflow(page)
       const filename=directory+'/reference-'+role+'-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height
       await page.screenshot({path:filename+'-closed.png',animations:'disabled'})
+      const exerciseTools=async(suffix)=>{
+       if(!compact)return
+       const frame=root.locator('[data-v3-fit-slide="true"] [data-mini="false"]:visible')
+       const before=await frame.boundingBox()
+       await setMobileTools(root,true)
+       await fitSlide(root,3/4,role+' expanded '+suffix+' '+width+'x'+height)
+       const expanded=await frame.boundingBox()
+       assert.ok(before&&expanded&&before.height>=expanded.height-1,'Collapsed tools must reserve presentation space')
+       await page.screenshot({path:filename+'-'+suffix+'-expanded.png',animations:'disabled'})
+       await setMobileTools(root,false)
+       await fitSlide(root,3/4,role+' recollapsed '+suffix+' '+width+'x'+height)
+       const restored=await frame.boundingBox()
+       assert.ok(restored&&before&&Math.abs(restored.height-before.height)<=2,'Collapsing tools restores original canvas height')
+      }
+      await exerciseTools('closed')
       const trigger=role==='teacher'?root.getByRole('group',{name:'Classroom communication',exact:true}).getByRole('button',{name:'Chat',exact:true}):root.getByRole('button',{name:'Open classroom communication',exact:true})
       await page.bringToFront()
       const chatRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/rpc'&&response.request().postDataJSON()?.params?.p_action==='chat_list')
@@ -2637,6 +2668,8 @@ try{
       await fitSlide(root,3/4,role+' open '+width+'x'+height)
       await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
       await page.screenshot({path:filename+'-open.png',animations:'disabled'})
+      await exerciseTools('open')
+      await panel.waitFor({state:'visible'})
       await collapse(root)
       await fitSlide(root,3/4,role+' restored '+width+'x'+height)
      }
