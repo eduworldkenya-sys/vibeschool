@@ -519,3 +519,93 @@ test('material wrapper saves reusable preparation before native start and leaves
  await assert.rejects(context.beginLive('Prepared','waiting','unlisted',()=>calls.push('confirmed')),/Save the prepared lesson/)
  assert.deepEqual(calls,['ensure'])
 })
+
+
+// Package 01: exercise the real authenticated HTTP/controller projection with
+// independently bound principals. RPC replies are scripted authority evidence,
+// not a second lifecycle implementation. The migrated SQL/browser Pilot remains
+// the integration gate for membership mutations and actual component mounting.
+test('Package 01: independent principals retain canonical roles, admission, presence and revocation',async()=>{
+ const {handleClassroomRequest,classroomRpcError}=await import('../lib/onlineteacherv3/classroom-commands.ts')
+ const {hostParticipantSnapshot}=await import('../lib/onlineteacherv3/participant-panel.ts')
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const hostAccount=id(1),hostPerson=id(2),viberAccount=id(3),viberPerson=id(4),room=id(5),device=id(6),otherRoom=id(7),promptId=id(8)
+ const origin='https://classroom.example',queue=[],calls=[]
+ const host={accountId:hostAccount,personId:hostPerson,username:'host_actual'}
+ const viber={accountId:viberAccount,personId:viberPerson,username:'viber_actual'}
+ const metrics=count=>({teachingStartedAt:'2026-12-08T12:00:00Z',endedAt:null,sampledAt:'2026-12-08T12:00:10Z',elapsedSeconds:10,registeredParticipantCount:count})
+ const participant={studentId:viberPerson,name:'viber_actual',needsHelp:false,answer:null,connection:'recent'}
+ const prompt={id:promptId,kind:'quiz',body:'Question',revealed:false,answerKey:'PRIVATE KEY'}
+ const snapshot=(teacher,count,extra={})=>({id:room,mode:'open',title:'Package 01',teacher,status:'active',version:1,participants:count?[participant]:[],prompt,sessionMetrics:metrics(count),...extra})
+ const expect=(principal,action,target,payload,response,version=null)=>queue.push({principal,action,target,payload,response,version})
+ async function request(principal,action,fields={},expectedId=principal.accountId){
+  const req=new Request(origin+'/api/onlineteacherv3/classroom',{method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({expectedId,action,...fields})})
+  const response=await handleClassroomRequest(req,origin,true,async()=>({...principal,invoke:async(action,target,version,payload)=>{
+   const expected=queue.shift();assert.ok(expected,'unexpected RPC')
+   calls.push([principal.accountId,action,target,version,payload])
+   assert.equal(principal.accountId,expected.principal.accountId)
+   assert.deepEqual([action,target,version,payload],[expected.action,expected.target,expected.version,expected.payload])
+   if(expected.response instanceof Error)throw expected.response
+   return expected.response
+  }}))
+  const body=await response.json();assert.equal(response.headers.get('cache-control'),'private, no-store')
+  assert.equal(queue.length,0,'expected authority calls must be consumed')
+  if(response.ok)assert.deepEqual(body.identity,{personId:principal.personId,username:principal.username})
+  return {status:response.status,...body}
+ }
+ const viberScope={host:false,presenceDeviceId:device}
+ expect(host,'start',null,{host:true,mode:'open',groupId:null,title:'Package 01',discoveryVisibility:'unlisted'},snapshot(true,0))
+ const started=await request(host,'start',{title:'Package 01'})
+ assert.equal(started.status,200);assert.equal(started.data.roomId,room);assert.equal(started.data.role,'teacher');assert.equal(started.data.phase,'hosting')
+ assert.equal(started.data.sessionMetrics.registeredParticipantCount,0)
+ expect(viber,'wait_request',room,{host:false},{status:'pending'})
+ const waiting=await request(viber,'wait_request',{roomId:room})
+ assert.equal(waiting.data.phase,'pending');assert.equal('capabilities' in waiting.data,false);assert.equal('sessionMetrics' in waiting.data,false)
+ expect(viber,'wait_status',room,{host:false},{status:'pending'})
+ assert.equal((await request(viber,'join',{roomId:room,presenceDeviceId:device})).code,'ADMISSION_REQUIRED')
+ expect(host,'get',room,{host:true},snapshot(true,0))
+ expect(host,'wait_list',room,{host:true},{requests:[{studentId:viberPerson,name:'viber_actual',requestedAt:'2026-12-08T12:00:00Z',email:'PRIVATE'}]})
+ const roster=await request(host,'wait_list',{roomId:room})
+ assert.deepEqual(roster.data.requests,[{studentId:viberPerson,name:'viber_actual',requestedAt:'2026-12-08T12:00:00Z'}])
+ expect(host,'get',room,{host:true},snapshot(true,0))
+ expect(host,'wait_decide',room,{host:true,studentId:viberPerson,admit:true},{decided:true})
+ assert.equal((await request(host,'wait_decide',{roomId:room,studentId:viberPerson,admit:true})).data.decided,true)
+ expect(viber,'wait_status',room,{host:false},{status:'admitted'})
+ assert.equal((await request(viber,'wait_status',{roomId:room})).data.phase,'admitted')
+ expect(host,'get',room,{host:false,presenceDeviceId:device},snapshot(true,0))
+ assert.equal((await request(host,'get',{roomId:room,presenceDeviceId:device})).data.sessionMetrics.registeredParticipantCount,0)
+ expect(viber,'wait_status',room,{host:false},{status:'admitted'})
+ expect(viber,'join',room,viberScope,snapshot(false,1,{ownNote:'PRIVATE NOTE'}))
+ const registered=await request(viber,'join',{roomId:room,presenceDeviceId:device})
+ assert.equal(registered.data.phase,'registered');assert.equal(registered.data.role,'viber');assert.equal(registered.data.roomId,started.data.roomId)
+ assert.equal(registered.data.sessionMetrics.registeredParticipantCount,1)
+ assert.equal(registered.data.capabilities.admit,false);assert.equal(registered.data.capabilities.end,false);assert.equal(registered.data.capabilities.leave,true)
+ assert.equal(registered.data.prompt.answerKey,null);assert.equal('participants' in registered.data,false);assert.equal('ownNote' in registered.data,false)
+ const hostRow=snapshot(true,1)
+ expect(host,'get',room,{host:false,presenceDeviceId:device},hostRow)
+ const hostRead=await request(host,'get',{roomId:room,presenceDeviceId:device})
+ assert.equal(hostRead.data.role,'teacher');assert.equal(hostRead.data.sessionMetrics.registeredParticipantCount,registered.data.sessionMetrics.registeredParticipantCount)
+ assert.equal(hostRead.data.participants[0].studentId,viberPerson)
+ assert.equal(hostParticipantSnapshot(hostRow,room).participants[0].studentId,viberPerson)
+ expect(viber,'get',room,{host:true},snapshot(false,1))
+ assert.equal((await request(viber,'end',{roomId:room,version:1})).code,'ACCESS_DENIED')
+ expect(viber,'get',room,viberScope,snapshot(false,1))
+ expect(viber,'get',room,{...viberScope,observePresence:true},snapshot(false,1))
+ assert.equal((await request(viber,'get',{roomId:room,presenceDeviceId:device,observePresence:true})).data.sessionMetrics.registeredParticipantCount,1)
+ expect(viber,'get',room,viberScope,snapshot(false,1))
+ expect(viber,'leave',room,viberScope,{left:true})
+ assert.equal((await request(viber,'leave',{roomId:room,presenceDeviceId:device})).data.phase,'left')
+ expect(host,'get',room,{host:false,presenceDeviceId:device},snapshot(true,0))
+ assert.equal((await request(host,'get',{roomId:room,presenceDeviceId:device})).data.sessionMetrics.registeredParticipantCount,0)
+ expect(viber,'wait_status',room,{host:false},{status:'admitted'})
+ expect(viber,'join',room,viberScope,snapshot(false,1))
+ assert.equal((await request(viber,'join',{roomId:room,presenceDeviceId:device})).data.roomId,room)
+ assert.equal((await request(viber,'get',{roomId:room,presenceDeviceId:device},hostAccount)).code,'ACCOUNT_CHANGED')
+ expect(viber,'get',otherRoom,viberScope,snapshot(false,1))
+ assert.equal((await request(viber,'get',{roomId:otherRoom,presenceDeviceId:device})).code,'ROOM_MISMATCH')
+ expect(viber,'get',room,viberScope,classroomRpcError({code:'42501',message:'PRIVATE'}))
+ const revoked=await request(viber,'get',{roomId:room,presenceDeviceId:device})
+ assert.equal(revoked.status,403);assert.equal(revoked.code,'ACCESS_DENIED');assert.equal('data' in revoked,false)
+ assert.equal(calls.filter(c=>c[1]==='start').length,1)
+ assert.equal(calls.filter(c=>c[1]==='join').length,2,'initial registration and explicit return only')
+})
