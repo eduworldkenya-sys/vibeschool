@@ -2581,7 +2581,9 @@ try{
        if(/hidden|auto|scroll|clip/.test(css.overflowX)){visible.left=Math.max(visible.left,b.left);visible.right=Math.min(visible.right,b.right)}
        if(/hidden|auto|scroll|clip/.test(css.overflowY)){visible.top=Math.max(visible.top,b.top);visible.bottom=Math.min(visible.bottom,b.bottom)}
       }
-      return {rect:rect.toJSON(),visible,ratio:rect.width/rect.height,ok:rect.width>=44&&rect.height>=44&&rect.left>=visible.left-2&&rect.top>=visible.top-2&&rect.right<=visible.right+2&&rect.bottom<=visible.bottom+2}
+      const describe=node=>{const css=getComputedStyle(node),b=node.getBoundingClientRect();return {tag:node.tagName,cls:String(node.className).slice(0,160),label:node.getAttribute('aria-label'),rect:[b.x,b.y,b.width,b.height].map(n=>Math.round(n*100)/100),display:css.display,flex:css.flex,gridRows:css.gridTemplateRows,minHeight:css.minHeight,height:css.height,overflow:css.overflow,padding:css.padding,gap:css.gap,scrollHeight:node.scrollHeight,clientHeight:node.clientHeight}}
+      const chain=[];for(let p=el;p;p=p.parentElement){chain.push({node:describe(p),siblings:Array.from(p.parentElement?.children??[]).filter(n=>n!==p&&getComputedStyle(n).display!=='none').map(describe)});if(p.id==='product')break}
+      return {chain,rect:rect.toJSON(),visible,ratio:rect.width/rect.height,ok:rect.width>=44&&rect.height>=44&&rect.left>=visible.left-2&&rect.top>=visible.top-2&&rect.right<=visible.right+2&&rect.bottom<=visible.bottom+2}
      })
      assert.ok(geometry.ok&&Math.abs(geometry.ratio-ratio)<.035,'Whole proportional slide must fit '+label+' '+JSON.stringify(geometry))
     }
