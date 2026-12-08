@@ -48,7 +48,8 @@ export default function StudioParticipants({accountId,roomId}:{accountId:string;
     try{
       const [next,requests]=await Promise.all([read(),native('wait_list')])
       if(s.aborted||stamp!==epoch.current||terminal.current)return
-      setSnapshot(next);setWaiting(hostWaitingSnapshot(requests,roomId));setStale(false);setError('')
+      const nextWaiting=hostWaitingSnapshot(requests,roomId)
+      setSnapshot(next);setWaiting(nextWaiting);setStale(false);setError('')
     }catch(e){if(!s.aborted&&stamp===epoch.current){if(revoked(e))clear();else{setStale(true);setError('Classroom evidence could not sync. Retry when connected.')}}}
     finally{refreshing.current=false}
   },[read,native,roomId,clear])
@@ -61,7 +62,9 @@ export default function StudioParticipants({accountId,roomId}:{accountId:string;
     return()=>{controller.abort();epoch.current++;subscription.unsubscribe();clearInterval(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);if(lifetime.current===controller)lifetime.current=null}
   },[accountId,refresh,clear])
   const mutate=async(action:'wait_decide'|'ack',studentId:string,admit?:boolean)=>{
-    if(acting.current||stale||terminal.current)return
+    if(acting.current||stale||terminal.current||!snapshot)return
+    if(action==='ack'&&!snapshot.participants.some(p=>p.studentId===studentId&&p.needsHelp))return
+    if(action==='wait_decide'&&!waiting.some(p=>p.studentId===studentId))return
     acting.current=true;epoch.current++;setBusy(true);setStale(true);setNotice(action==='ack'?'Acknowledging hand…':'Sending admission decision…')
     try{
       const result=await native(action,action==='ack'?{studentId}:{studentId,admit})
@@ -77,14 +80,14 @@ export default function StudioParticipants({accountId,roomId}:{accountId:string;
     await ensureAccount()
     const {data,error}=await supabase.rpc('vibe_live_command',{p_action:action,p_class_id:null,p_session_id:roomId,p_version:version,p_payload:{...payload,host:true}})
     await ensureAccount()
-    if(error){if(error.code==='42501')throw Error('LIVE_ACCESS_REVOKED');throw Error('Classroom evidence unavailable.')}
+    if(error){if(error.code==='42501'){clear();throw Error('LIVE_ACCESS_REVOKED')}throw Error('Classroom evidence unavailable.')}
     return data
-  },[ensureAccount,roomId])
+  },[ensureAccount,roomId,clear])
   const loadEvidence=useCallback(async(studentId:string)=>{
     const result=await command('get',roomId,null,{viberEvidenceStudentId:studentId}) as Record<string,unknown>|null
-    if(!result||result.id!==roomId||result.teacher!==true||result.mode!=='open')throw Error('LIVE_ACCESS_REVOKED')
+    if(!result||result.id!==roomId||result.teacher!==true||result.mode!=='open'){clear();throw Error('LIVE_ACCESS_REVOKED')}
     return readViberEvidence(result.viberEvidence,studentId)
-  },[command,roomId])
+  },[command,roomId,clear])
   if(!snapshot)return <p role="status">{error||'Checking classroom authorization…'}{!terminal.current&&error&&<button type="button" onClick={()=>void refresh()}>Retry</button>}</p>
   const selected=recipient&&snapshot.participants.find(p=>p.studentId===recipient.studentId)
   return <main style={{padding:8,maxWidth:600,margin:'auto'}} aria-label="Classroom participants">
