@@ -23,12 +23,18 @@
     "mission": [
       "lib/onlineteacherv3/creator-shell-binding.js",
       "scripts/test-v3-pointer-latency-browser.mjs",
-      "scripts/test-v3-creator-tools.mjs"
+      "scripts/test-v3-creator-tools.mjs",
+      "app/onlineteacherv3/studio/participants/StudioParticipants.tsx",
+      "app/onlineteacherv3/studio/participants/page.tsx",
+      "lib/onlineteacherv3/participant-panel.ts"
     ],
     "affectedDependencies": [],
     "excluded": [],
     "activeMutationPaths": [
+      "app/onlineteacherv3/studio/participants/StudioParticipants.tsx",
+      "app/onlineteacherv3/studio/participants/page.tsx",
       "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/participant-panel.ts",
       "scripts/test-v3-creator-tools.mjs",
       "scripts/test-v3-pointer-latency-browser.mjs"
     ]
@@ -386,7 +392,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T11:06:30.115Z",
-  "updatedAt": "2026-12-07T15:16:39.042Z",
+  "updatedAt": "2026-12-07T22:18:57.701Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207110630-b22a60.ndjson",
   "activation": {
     "runtime": false,
@@ -397,5 +403,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "17bb8d7db3c80e73091311a8d46b78a42b7d264b33485e60c7a0d35fa9d10361"
+  "lastJournalHash": "655645a8f2128f3d77dc73c50e00cb2fc58774b56b2a2cca7bce46d0772b7991"
 }
