@@ -342,3 +342,21 @@
 @keyframes adaptiveSheet{from{transform:translateY(12px);opacity:.8}to{transform:translateY(0);opacity:1}}
 @keyframes adaptiveDrawer{from{transform:translateX(12px);opacity:.8}to{transform:translateX(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.shell[data-adaptive-navigation] .communication{animation:none!important}}
+
+@media(max-width:900px),(max-height:540px){
+ .shell[data-adaptive-navigation] .center .toolRow,.shell[data-adaptive-navigation] .center .toolbar{position:relative;z-index:7}
+ .shell[data-adaptive-navigation] .workspace>.communication[data-classroom-part=communication]{z-index:8}
+ .shell[data-adaptive-navigation] .workspace>.communication:focus{outline:none}
+ .shell[data-adaptive-navigation] .toolbar{box-shadow:0 5px 16px #152b5622;background:#f9fbff;border-radius:16px}
+ .shell[data-adaptive-navigation] .workspace[data-communication-open=true] .toolRow{justify-content:flex-start}
+ .shell[data-adaptive-navigation] .workspace[data-communication-open=true] .toolRow>div{justify-content:flex-start}
+}
+@media(max-height:540px) and (min-width:521px){
+ .shell[data-adaptive-navigation] .workspace[data-communication-open=true] .toolRow,
+ .shell[data-adaptive-navigation] .workspace[data-communication-open=true] .toolbar{width:calc(100% - min(350px,48vw));justify-self:start;max-width:100%}
+}
+@media(max-width:360px){
+ .shell[data-adaptive-navigation][data-v3-session-role=teacher] .dock[data-compact-controls-open=false] .dockActions{display:flex;grid-row:2}
+ .shell[data-adaptive-navigation][data-v3-session-role=teacher] .dock[data-compact-controls-open=false]{grid-template-rows:auto auto}
+ .shell[data-adaptive-navigation][data-v3-session-role=teacher] .dock[data-compact-controls-open=false] .dockActions [role=group][aria-label="Teaching tools"]{display:none}
+}

@@ -42,6 +42,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
  const [compact,setCompact]=useState(false)
  const [keyboardHeight,setKeyboardHeight]=useState<number|null>(null)
  const previousFocus=useRef<HTMLElement|null>(null)
+ const communicationPanel=useRef<HTMLElement>(null)
  useEffect(()=>{
    const query=window.matchMedia('(max-width: 900px), (max-height: 540px)')
    const apply=()=>setCompact(query.matches)
@@ -60,6 +61,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
  useEffect(()=>{
    if(showCommunication){
      previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+     if(compact)communicationPanel.current?.focus({preventScroll:true})
    }else if(previousFocus.current?.isConnected){
      previousFocus.current.focus({preventScroll:true});previousFocus.current=null
    }
@@ -104,7 +106,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
      </div>
     </section>
     {showCommunication&&<button type="button" className={styles.panelBackdrop} aria-label="Dismiss communication overlay" onClick={dismissCommunication}/>}
-    {showCommunication&&<aside className={styles.communication+(session?' '+session.communicationClassName:'')} data-classroom-part="communication" aria-label={session?'Classroom communication panel':'Communication'}>
+    {showCommunication&&<aside ref={communicationPanel} tabIndex={-1} className={styles.communication+(session?' '+session.communicationClassName:'')} data-classroom-part="communication" aria-label={session?'Classroom communication panel':'Communication'}>
      <div className={styles.panelTitle}><b>Communication</b>{review&&<button type="button" aria-label="Close communication" onClick={dismissCommunication}>×</button>}</div>
      <div className={styles.communicateBody} data-classroom-content="communication">{p.communication}{review?.privatePreparation&&<section className={styles.private} data-private-preparation="true" aria-label="Private preparation">{review.privatePreparation}</section>}</div>
     </aside>}

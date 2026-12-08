@@ -2777,13 +2777,25 @@ try{
       await panel.getByText('Class messaging is paused.',{exact:true}).waitFor()
       assert.equal(await panel.getByText('Your class access has changed.',{exact:true}).count(),0)
       const pb=await panel.boundingBox(),sb=await stage.boundingBox()
-      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65&&(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2),'Open communication must not cover teaching canvas '+JSON.stringify({pb,sb,role,width,height}))
+      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65,'Open communication and canvas must keep existing minimum geometry '+JSON.stringify({pb,sb,role,width,height}))
+      if(width<=900||height<=540){
+       assert.equal(await panel.evaluate(el=>getComputedStyle(el).position),'absolute','Compact panel is a transient sheet/drawer')
+       assert.ok(Math.abs(sb.width-box.width)<=2&&Math.abs(sb.height-box.height)<=2,'Transient panel must not shrink the teaching canvas '+JSON.stringify({closed:box,open:sb,role,width,height}))
+       assert.ok(pb.x>=-1&&pb.y>=-1&&pb.x+pb.width<=width+1&&pb.y+pb.height<=height+1,'Transient panel must remain inside viewport')
+       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),true,'Only one major compact panel may be interactive')
+      }else assert.ok(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2,'Desktop communication must not cover teaching canvas')
       await fitSlide(root,3/4,role+' open '+width+'x'+height)
       await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
       await page.screenshot({path:filename+'-open.png',animations:'disabled'})
       await exerciseTools('open')
       await panel.waitFor({state:'visible'})
-      await collapse(root)
+      if(width<=900||height<=540){
+       await panel.getByRole('button',{name:'Collapse communication panel'}).focus()
+       await page.keyboard.press('Escape')
+       await panel.waitFor({state:'detached'})
+       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),false,'Dismissal restores slide navigation')
+       await page.screenshot({path:filename+'-dismissed.png',animations:'disabled'})
+      }else await collapse(root)
       await fitSlide(root,3/4,role+' restored '+width+'x'+height)
      }
     }
@@ -2802,7 +2814,7 @@ try{
     }
     await publishForFit(first,'Metrics slide one',16/9)
     await publishForFit(second,'Metrics slide two',3/4)
-    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed three viewport screenshots')
+    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed four viewport screenshots')
    }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.

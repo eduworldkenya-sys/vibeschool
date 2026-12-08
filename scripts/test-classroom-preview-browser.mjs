@@ -144,6 +144,6 @@ try{
   await context.close()
  }
  writeFileSync(output+'/canonical-layout-contract.json',JSON.stringify(layoutBaseline,null,2))
- console.log('PASS: rendered canonical layout signature captured across all three viewports')
- console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 9 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
+ console.log('PASS: rendered canonical layout signature captured across all four viewports')
+ console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 12 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
 }finally{await browser.close();if(server)await new Promise(ok=>server.close(ok))}
