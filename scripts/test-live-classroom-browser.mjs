@@ -11,7 +11,21 @@ import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio
 // transport is restricted to loopback; no real Supabase project or credentials.
 const require=createRequire(import.meta.url)
 const testModules='/tmp/live-test/node_modules'
-const {build}=require(testModules+'/esbuild')
+const {build,transformSync}=require(testModules+'/esbuild')
+// Execute the actual server page, substituting only fixture identity transport
+// and client-component boundary. Never reproduce its host authorization logic.
+const hostRouteCode=transformSync(readFileSync('app/onlineteacherv3/studio/page.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code
+const {isRoomId,classroomJoinHref}=await import('../lib/live/v3-join-route.mjs')
+const routeModule=async(viewer,query)=>{
+ const module={exports:{}}
+ const NativeHostedClassroom=()=>null
+ const identityClient=async()=>({rpc:async(_name,p)=>{try{return {data:await fixture.rpc(identity[viewer],p.p_action,p.p_session_id,p.p_version,p.p_payload,p.p_class_id),error:null}}catch(error){return {data:null,error}}}})
+ const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/components/onlineteacherv3/CreatorCanvasSurface':()=>null,'@/lib/identity/server':{identityClient},'../account':{readV3Account:async()=>({id:identity[viewer],handle:'@'+viewer})},'next/navigation':{redirect:href=>{throw Error('Unexpected host route redirect: '+href)}},'@/lib/live/v3-join-route.mjs':{isRoomId,classroomJoinHref},'@/lib/onlineteacherv3/studio-commands':{runStudioCommand},'@/lib/onlineteacherv3/host-program':{hostProgram:()=>null},'@/components/onlineteacherv3/HostProgram':()=>null,'@/components/live-classroom/LiveClassroom':{NativeHostedClassroom}}
+ const resolve=name=>{if(!Object.hasOwn(imports,name))throw Error('Unmapped host route import '+name);return imports[name]}
+ new Function('require','module','exports','process',hostRouteCode)(resolve,module,module.exports,{env:{...process.env,NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true'}})
+ const result=await module.exports.default({searchParams:Promise.resolve(query)})
+ return result?.type===NativeHostedClassroom?result.props:null
+}
 const {chromium}=require(testModules+'/playwright')
 let fixture=await createLiveFixture({learning:true})
 await fixture.db.exec('alter table public.vibetutor_student_invitations add primary key(id); alter table public.vibetutor_private_groups alter column id set default gen_random_uuid()')
@@ -53,14 +67,14 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom,NativeHostedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('hostRoom')?<NativeHostedClassroom room={new URLSearchParams(location.search).get('hostRoom')} expectedId={"+JSON.stringify(identity)+"[role]}/>:new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom,NativeHostedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; const role=window.__fixtureRole||location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(window.__fixtureHostEntry?<NativeHostedClassroom {...window.__fixtureHostEntry}/>:new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:location.search.includes('native=1')?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=window.__fixtureRole||location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:!globalThis.__fixtureAccountLost&&(window.__fixtureHostEntry||location.search.includes('native=1'))?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:callback=>{const lost=()=>callback('SIGNED_OUT',null);window.addEventListener('fixture-account-lost',lost);return {data:{subscription:{unsubscribe(){window.removeEventListener('fixture-account-lost',lost)}}}}}},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -82,6 +96,18 @@ const server=createServer(async(req,res)=>{
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
+  }
+  if(path==='/onlineteacherv3/studio'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const search=new URL(req.url,'http://127.0.0.1').searchParams
+    const query={};for(const key of new Set(search.keys())){const values=search.getAll(key);query[key]=values.length===1?values[0]:values}
+    const job=queue.then(()=>routeModule(viewer,query));queue=job.then(()=>undefined,()=>undefined)
+    try{
+      const props=await job
+      if(!props){res.writeHead(403,{'Content-Type':'text/html'});return res.end('<p role="alert">Classroom access is unavailable.</p>')}
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script>window.__fixtureRole='+JSON.stringify(viewer)+';window.__fixtureHostEntry='+JSON.stringify(props).replace(/</g,'\\u003c')+'</script><script src="/app.js"></script></body></html>')
+    }catch(error){res.writeHead(500);return res.end(String(error))}
   }
   // Fixture transport maps the real shell iframe URL onto the same bundled
   // production StudioParticipants; no fabricated participant response.
@@ -105,7 +131,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -357,7 +383,10 @@ try{
      await h.bringToFront()
      const hostRoom=dialog(h)
      await hostRoom.waitFor()
-     assert.equal(await hostRoom.getAttribute('data-vibestudio-connected'),'true')
+     assert.equal(await hostRoom.getAttribute('data-v3-approved-shell'),'true','Open host must mount the approved shared V3 renderer')
+     assert.equal(await hostRoom.getAttribute('data-v3-session-role'),'teacher')
+     assert.equal(await hostRoom.getAttribute('data-v3-room-id'),invitedRoom.id)
+     assert.equal(await hostRoom.locator('.p-learner-stage[data-v3-canvas]').count(),1)
      assert.equal(await hostRoom.getAttribute('data-vibeclass-workspace'),'shared')
      // Resuming an existing public program opens the program, not a blank draft.
      await hostRoom.getByRole('button',{name:'Open slides workspace',exact:true}).click()
@@ -1559,7 +1588,10 @@ try{
  await dialog(lp).waitFor()
  assert.equal(new URL(lp.url()).searchParams.get('resumeRoom'),oldTrial.id,'Go Live resumes the existing room')
  const minimal=dialog(lp)
- assert.equal(await minimal.getAttribute('data-vibestudio-connected'),'true','Live delivery uses the flagship studio shell')
+ assert.equal(await minimal.getAttribute('data-v3-approved-shell'),'true','Open host must use the approved shared classroom')
+ assert.equal(await minimal.getAttribute('data-v3-session-role'),'teacher')
+ assert.equal(await minimal.getAttribute('data-v3-room-id'),oldTrial.id)
+ assert.equal(await minimal.locator('.p-learner-stage[data-v3-canvas]').count(),1)
  await minimal.getByRole('region',{name:'Slide canvas',exact:true}).waitFor()
  assert.equal(await minimal.getByRole('heading',{name:'VibeClass ready'}).count(),0,'The approved live studio never defaults to the old empty screen')
  const initialRoom=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
@@ -2419,7 +2451,7 @@ try{
    const soleModes=joined.getByRole('group',{name:'Presentation mode'})
    await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
    assert.equal(await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
-   assert.equal(await soleRail.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
+   assert.equal(await soleModes.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
    await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
    assert.equal(await soleModes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
@@ -2494,11 +2526,17 @@ try{
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
    }
    // Same migrated SQL room, actual host program and registered Viber.
-   const hostReference=await open('metrics-host',1440,900,'?hostRoom='+roomId)
+   const hostReference=await open('metrics-host',1440,900)
    try{
     const host=hostReference.page
+    await host.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
+    await host.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)
     const hostWorkspace=host.locator('#product[data-v3-session-role="teacher"][data-v3-reference-layout="true"]')
     await hostWorkspace.waitFor()
+    assert.equal(await hostWorkspace.getAttribute('data-v3-room-id'),roomId)
+    assert.equal(await hostWorkspace.getAttribute('data-v3-account-id'),parent)
+    assert.equal(await joined.getAttribute('data-v3-room-id'),roomId)
+    assert.equal(await host.locator('#app,iframe[data-v3-host-program],#v3HostHeatmap').count(),0,'No legacy host workspace mounted')
     await hostWorkspace.getByRole('button',{name:'Live program',exact:true}).click()
     await hostWorkspace.getByRole('region',{name:'Public program'}).getByText('Metrics slide two',{exact:true}).waitFor()
     assert.equal(await hostWorkspace.locator('[aria-label="Registered Vibers"]').innerText(),'2 registered')
@@ -2600,44 +2638,47 @@ try{
      assert.equal(await unauthorized.page.getByText('viber_actual',{exact:true}).count(),0)
     }finally{await unauthorized.context.close();await queue}
    }
-   // Real creator shell integration: resume an actual SQL-owned live room,
-   // then open and close the canonical iframe via the existing Participants control.
+   // Return through the public HTML entry and actual server host route;
+   // exercise the shared workspace's incumbent ClassroomManager, no iframe.
    const shellFixture=await open('metrics-host',1440,900)
    const shell=shellFixture.page
    try{
     await shell.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
-    const workspace=shell.locator('#app[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
+    await shell.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)
+    const workspace=shell.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
     await workspace.waitFor({state:'visible'})
-    await workspace.locator('#livePeople').click()
-    const frame=shell.locator('#v3HostHeatmap')
-    await frame.waitFor({state:'visible'})
-    const url=new URL(await frame.getAttribute('src'),origin)
-    assert.equal(url.pathname,'/onlineteacherv3/studio/participants')
-    assert.equal(url.searchParams.get('room'),roomId)
-    assert.equal(url.searchParams.get('view'),'roster')
-    const panel=shell.frameLocator('#v3HostHeatmap')
-    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
+    const participants=workspace.getByRole('button',{name:/^Vibers \(/})
+    await participants.click()
+    const panel=workspace.getByRole('region',{name:'learners',exact:true})
+    await panel.waitFor()
     await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
     await panel.getByRole('combobox',{name:'Heatmap metric'}).selectOption('assessment')
     await panel.getByRole('button',{name:'viber_actual, Correct',exact:true}).waitFor()
     await shell.screenshot({path:directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
-    await shell.locator('#closeModal').click()
-    await frame.waitFor({state:'detached'})
+    await panel.getByRole('button',{name:'Close popup',exact:true}).click()
+    await panel.waitFor({state:'detached'})
     await workspace.waitFor({state:'visible'})
-    await workspace.locator('#livePeople').click()
-    await frame.waitFor({state:'visible'})
-    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
-    // Simulate parent account loss while the populated panel is open.
-    await shell.evaluate(()=>{window.__v3Account=null})
-    await frame.waitFor({state:'detached'})
+    await participants.click()
+    await panel.waitFor({state:'visible'})
+    await shell.evaluate(()=>{window.__fixtureAccountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
+    await panel.waitFor({state:'detached'})
+    await workspace.waitFor({state:'detached'})
    }finally{await shellFixture.context.close();await queue}
+   for(const role of ['metrics-viber','metrics-outsider']){
+    const unauthorized=await open(role,390,844)
+    try{
+     const denied=await unauthorized.page.goto(origin+'/onlineteacherv3/studio?hostRoom='+roomId)
+     assert.equal(denied.status(),403)
+     assert.equal(await unauthorized.page.locator('#product[data-v3-session-role="teacher"]').count(),0)
+    }finally{await unauthorized.context.close();await queue}
+   }
    const wrongRoom=await open('metrics-host',390,844,'?native=1&hostHeatmap=1&room='+id(990))
    try{
     await wrongRoom.page.getByText(/Classroom access is no longer available|Classroom evidence could not sync/).first().waitFor()
     assert.equal(await wrongRoom.page.locator('[data-vibers-compact]').count(),0)
     assert.equal(await wrongRoom.page.getByText('viber_actual',{exact:true}).count(),0)
    }finally{await wrongRoom.context.close();await queue}
-   console.log('PASS: actual populated StudioParticipants/ClassroomManager, SQL admission, hand acknowledgment, response/assessment, individual evidence, Viber and outsider denial, three viewport screenshots, creator shell open/close, wrong room and account cleanup')
+   console.log('PASS: actual populated StudioParticipants/ClassroomManager, SQL admission, hand acknowledgment, response/assessment, individual evidence, Viber and outsider denial, three viewport screenshots, public shared host open/close, wrong room and account cleanup')
    const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
    const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
    const endPanel=v.locator('[data-v3-classroom-ended]')

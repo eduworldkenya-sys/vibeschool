@@ -1634,7 +1634,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
     setBeforeLibrary(false)
   }
 
-  if(launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking&&!beforeLibrary&&!rehearsalOpen){
+  if(!nativeHost&&launchOnly&&instantEntry&&teacher&&!classId&&!room&&!scheduledBooking&&!beforeLibrary&&!rehearsalOpen){
     const currentClass=rooms.find(item=>item.own&&item.mode!=='school')
     return <VibeClassLaunch busy={busy||loading} online={online} error={error} resuming={!!currentClass} historyPanel={pastAvailable?<section aria-label="Online session history"><button type="button" disabled={pastLoading||busy} onClick={()=>void togglePastClasses()}>{pastOpen?'Hide sessions':'Load sessions'}</button>{pastOpen&&<>{pastLoading&&<p role="status">Loading sessions…</p>}{pastError&&<p role="alert">{pastError}</p>}{!pastLoading&&!pastError&&!pastRooms.some(item=>item.mode==='open')&&<p>No completed public sessions yet.</p>}{pastRooms.filter(item=>item.mode==='open').map(item=><button type="button" key={item.id} disabled={busy} onClick={()=>void act('get',item.id)}>{item.title} · {new Date(item.startedAt).toLocaleDateString('en-KE')}</button>)}</>}</section>:undefined}
       preparedTitle={preparedTitle} onPrepare={()=>setBeforeLibrary(true)}
