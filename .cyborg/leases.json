@@ -2816,13 +2816,18 @@
     "missionId": "CYBORG-20261207083022-88dcd1",
     "runId": "d54f25db-057e-43f6-a5a9-d309e535ecd6",
     "paths": [
+      "app/classroom-preview/PreviewFixture.tsx",
+      "app/classroom-preview/page.tsx",
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/page.tsx",
+      "components/live-classroom/CanonicalClassroom.module.css",
+      "components/live-classroom/CanonicalClassroom.tsx",
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/NativeV3Workspace.module.css",
       "components/live-classroom/VibeClassRoom.tsx",
       "lib/onlineteacherv3/continuity-shell-binding.js",
+      "scripts/test-classroom-preview-browser.mjs",
       "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
       "scripts/test-v3-viber-lifecycle-browser.mjs"
