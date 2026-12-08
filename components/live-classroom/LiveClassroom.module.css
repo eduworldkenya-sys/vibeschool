@@ -1267,3 +1267,25 @@
  :global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .inkRail button{min-height:30px;white-space:nowrap;padding:3px 4px;font-size:10px}
  :global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .inkRail label{white-space:nowrap;font-size:10px}
 }
+
+
+/* Mobile reference workspace: keep every action reachable without stacking
+   control rows into the live program. Scroll the controls, not the canvas. */
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ :global([data-v3-reference-layout=true]) :is(.referenceCanvasTools,.presentControls,.inkRail){
+  display:flex;flex:0 0 auto;flex-direction:row;flex-wrap:nowrap!important;
+  justify-content:flex-start!important;align-items:center;min-width:0;max-width:100%;
+  box-sizing:border-box;overflow-x:auto;overflow-y:hidden;gap:3px;padding:2px 4px;
+  overscroll-behavior-inline:contain;
+ }
+ :global([data-v3-reference-layout=true]) :is(.referenceCanvasTools,.presentControls,.inkRail)>*{
+  flex:0 0 auto!important;white-space:nowrap;min-width:max-content;
+ }
+ :global([data-v3-reference-layout=true]) :is(.referenceCanvasTools,.presentControls,.inkRail) button{
+  flex:0 0 auto!important;min-height:32px;height:32px;width:auto;
+  padding:3px 6px;font-size:11px;white-space:nowrap;
+ }
+ :global([data-v3-reference-layout=true]) .referenceCanvasTools button{flex-direction:row;gap:4px}
+ :global([data-v3-reference-layout=true]) .inkRail label{white-space:nowrap}
+ :global([data-v3-reference-layout=true]) .inkRail small{white-space:nowrap;overflow-wrap:normal}
+}
