@@ -2893,5 +2893,14 @@
     ],
     "acquiredAt": "2026-12-07T11:06:30.153Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261208152025-78a34f",
+    "runId": "97688f17-2fc2-4600-a4e9-23e28067dcaf",
+    "paths": [
+      "intelligent-teaching"
+    ],
+    "acquiredAt": "2026-12-08T15:20:26.038Z",
+    "releasedAt": null
   }
 ]
