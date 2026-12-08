@@ -1166,3 +1166,23 @@
    All registered orientations now reserve the remaining height for teaching. */
 .immersive[data-v3-approved-shell=true] :global(.p-learner-stage)>.stage{flex:1 1 0;min-height:0;min-width:0}
 .immersive[data-v3-approved-shell=true] .stage>.stageContent{flex:1 1 0;min-height:0;min-width:0}
+
+/* Keep the native header action label fully readable, independent of legacy
+   icon-only button sizing. The title yields width before actionable controls. */
+.immersive[data-v3-approved-shell=true] .headerActions{flex:0 0 auto;min-width:max-content}
+.immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{display:inline-flex;align-items:center;justify-content:center;gap:4px;width:max-content;min-width:max-content;max-width:none;padding:4px 8px;overflow:visible}
+.immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]>span{flex:none;white-space:nowrap;overflow:visible;text-overflow:clip}
+.immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]>svg{flex:none}
+@media(max-width:700px){
+ .immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{font-size:11px;padding:4px;gap:2px}
+ .immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]>svg{width:14px;height:14px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .immersive[data-v3-approved-shell=true] .headerActions button[aria-label="Leave classroom"]{font-size:11px;padding:4px;gap:2px}
+}
+/* The thumbnail frame must reflect the actual encoded teacher slide layout.
+   Fit within its existing rail allocation without stretching the mini canvas. */
+.immersive[data-v3-approved-shell=true] .viberThumbnail{display:flex;align-items:center;justify-content:center;aspect-ratio:auto}
+.immersive[data-v3-approved-shell=true] .viberThumbnail .presentationCanvas[data-mini=true]{height:auto;max-width:100%;max-height:100%;aspect-ratio:16/9}
+.immersive[data-v3-approved-shell=true] .viberThumbnail[data-layout=portrait]{aspect-ratio:3/4}
+.immersive[data-v3-approved-shell=true] .viberThumbnail[data-layout=portrait] .presentationCanvas[data-mini=true]{width:auto;height:100%;aspect-ratio:3/4}

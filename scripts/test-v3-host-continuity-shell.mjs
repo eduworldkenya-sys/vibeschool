@@ -26,6 +26,13 @@ test('paused room stays paused',async()=>{const t=setup({status:'paused'});asser
 for(const [name,options] of Object.entries({unowned:{owned:false},ended:{status:'ended'},wrongRole:{teacher:false},wrongRoom:{readRoom:prompt},accountMismatch:{owner:prompt}}))test('reject '+name,async()=>{const t=setup(options);assert.equal(await t.restore(),false);assert.equal(t.sandbox.session,null);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'),false)})
 test('Viber return uses canonical invitation and not host recovery',()=>{const t=setup();t.sandbox.v3ContinuityReturn({id:room,own:false});assert.deepEqual(t.calls,[['navigate','/vibeclass/join?room='+room+'&resumeRoom='+room]])})
 
+test('Viber return follows the canonical recovery destination without host start or restoration',()=>{
+ const t=setup({owned:false});t.sandbox.v3ContinuityReturn({id:room,own:false,waitingStatus:'admitted',status:'active'});
+ const destination=new URL(t.calls[0][1],t.location.href);
+ assert.equal(destination.pathname,'/vibeclass/join');assert.equal(destination.searchParams.get('room'),room);assert.equal(destination.searchParams.get('resumeRoom'),room);
+ assert.equal(t.calls.length,1);assert.equal(t.sandbox.session,null);
+})
+
 test('shared host program is read-only, current, account-authorized and excludes private answers',()=>{
  const state={id:room,teacher:true,mode:'open',status:'active',presentedPromptId:prompt,prompt:{id:prompt,kind:'teach',body,revealed:false,answerKey:'PRIVATE',notes:'PRIVATE'}}
  assert.deepEqual(hostProgram(state,room,prompt),{id:prompt,kind:'teach',body,revealed:false,answerKey:null})
