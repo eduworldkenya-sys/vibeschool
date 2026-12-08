@@ -139,9 +139,15 @@ try{
   for(const name of ['Browse VibeSchool','Leave classroom','Full screen','Raise hand','Chat','Notes'])assert.ok(await panel.getByRole('button',{name,exact:true}).isVisible(),'Missing control '+name)
   if(output)await page.screenshot({path:output+'/'+label+'-classroom.png'})
   console.log(JSON.stringify({engine,theme:mode,viewport,header:header.height,main:main.height,contrast:contrast(colors.body,colors.bg).toFixed(2),admission:dialog.height,frame:expandedFrame.height,canvas:canvas.height,chrome:chrome.height,joins}))
-  await panel.getByRole('button',{name:'Browse VibeSchool'}).click()
-  await page.locator('[data-v3-continuity]').waitFor()
-  assert.equal(await page.locator('#v3JoinPanel').count(),0)
+  // Continuity navigation already exists behind the classroom overlay.
+  // Require a real top-level navigation, not that pre-existing marker.
+  const homeNavigation=page.waitForEvent('framenavigated',{predicate:frame=>frame===page.mainFrame()&&new URL(frame.url()).pathname==='/onlineteacherv3'})
+  await Promise.all([homeNavigation,panel.getByRole('button',{name:'Browse VibeSchool'}).click()])
+  await page.waitForLoadState('domcontentloaded')
+  await page.locator('#v3JoinPanel').waitFor({state:'detached'})
+  await page.locator('[data-v3-continuity]').waitFor({state:'visible'})
+  assert.equal(await page.locator('#v3JoinPanel').count(),0,'Browse must dismiss the classroom iframe')
+  assert.equal(joins,1,'Browse must not register a second device')
  }
  console.log('PASS: '+engine+' 10 viewport/theme scenarios; actual home, admission and native workspace chrome, isolated slots/backend.')
 }finally{await browser?.close();await new Promise(r=>server.close(r))}
