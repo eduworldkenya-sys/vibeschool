@@ -261,3 +261,23 @@
  .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"]{min-height:32px;padding:2px 4px;gap:3px;flex-wrap:nowrap}
  .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"] button{min-height:30px;height:30px;min-width:30px;width:auto;padding:2px 4px}
 }
+
+/* The shared toggle affects only compact viewports; desktop is unchanged.
+   Keep communication, audio, session exit and alerts outside this collapse. */
+.mobileToolsToggle{display:none!important}
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .mobileToolsToggle{
+  display:block!important;flex:0 0 auto;align-self:flex-end;min-height:32px;
+  padding:3px 9px;margin:0 0 2px;border:1px solid #b9cdec;border-radius:8px;
+  background:#f5f8ff;color:#17458d;font-size:12px;white-space:nowrap;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [role=group][aria-label="Studio workspace tabs"],
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [aria-label="Canvas tools"],
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] [role=group][aria-label="Presentation controls"]{
+  display:none!important;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] [role=group][aria-label="Studio workspace tabs"]{
+  display:flex;flex:0 0 auto;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;
+ }
+ .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] [role=group][aria-label="Studio workspace tabs"]>button{flex:0 0 auto;white-space:nowrap}
+}
