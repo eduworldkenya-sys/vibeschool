@@ -37,6 +37,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
  const session=p.kind==='session'?p:null
  const review=p.kind==='session'?null:p
  const [railOpen,setRailOpen]=useState(true),[communicationOpen,setCommunicationOpen]=useState(true),[toolsOpen,setToolsOpen]=useState(true)
+ const [headerControlsOpen,setHeaderControlsOpen]=useState(true),[dockControlsOpen,setDockControlsOpen]=useState(true)
  const shell=useRef<HTMLElement>(null)
  useEffect(()=>{
    if(p.kind==='session')return
@@ -56,10 +57,11 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
   data-vibeclass-workspace={session?'shared':undefined} data-v3-classroom-workspace={session?true:undefined} data-v3-approved-shell={session?true:undefined}
   data-v3-room-id={session?.roomId} data-v3-account-id={session?.accountId} data-v3-session-role={session?.role} data-online-viber={session?.role==='viber'?true:undefined}
   data-v3-reference-layout={session?.referenceLayout?true:undefined} data-v3-mobile-tools-expanded={session?.mobileToolsExpanded} data-v3-mobile-tool-group={session?.mobileToolGroup}>
-  <header className={styles.header+' p-header'} data-classroom-part="header">
+  <header className={styles.header+' p-header'} data-classroom-part="header" data-compact-controls-open={headerControlsOpen}>
    <div className={styles.brand}><span className={styles.mark} aria-hidden="true">V</span><b>VibeSchool</b></div>
    <div className={styles.heading+' p-title'}><span className={styles.status}>{p.statusLabel}</span><h1 title={p.title}>{p.title}</h1></div>
-   <div className={styles.headerActions}>
+   <button type="button" className={styles.compactToggle} aria-label="Toggle classroom header controls" aria-expanded={headerControlsOpen} onClick={()=>setHeaderControlsOpen(v=>!v)}>Modes</button>
+   <div className={styles.headerActions} data-classroom-header-controls="true">
     <div className={styles.count} aria-label={review?'Participants':undefined}>{session?session.metrics:review?.participantCount??'—'}</div>
     {session?session.modes:review?.headerActions.map(a=><Action key={a.id} action={a}/>)}
     {session?session.avatar:<span className={styles.avatar} aria-label={review?.identityLabel}>{review?.identityLabel.slice(0,1)}</span>}
@@ -85,9 +87,12 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
      <div className={styles.communicateBody} data-classroom-content="communication">{p.communication}{review?.privatePreparation&&<section className={styles.private} data-private-preparation="true" aria-label="Private preparation">{review.privatePreparation}</section>}</div>
     </aside>}
    </div>
-   <div className={styles.dock+' p-learner-bar'} data-classroom-part="dock" role="group" aria-label="Session dock">
-    <div className={styles.timer} aria-label={review?'Elapsed time':undefined}>{session?session.clock:review?.elapsedLabel}</div>
-    {session?.audio}
+   <div className={styles.dock+' p-learner-bar'} data-classroom-part="dock" data-compact-controls-open={dockControlsOpen} role="group" aria-label="Session dock">
+    <div className={styles.dockPrimary} data-classroom-dock-primary="true">
+     <div className={styles.timer} aria-label={review?'Elapsed time':undefined}>{session?session.clock:review?.elapsedLabel}</div>
+     {session?.audio}
+    </div>
+    <button type="button" className={styles.compactToggle} aria-label="Toggle classroom session controls" aria-expanded={dockControlsOpen} onClick={()=>setDockControlsOpen(v=>!v)}>Tools</button>
     <div className={styles.dockActions} data-classroom-dock-controls="true">{session?session.controls:review?.sessionActions.map(a=><Action key={a.id} action={a}/>)}</div>
     {session?session.referenceLayout&&session.headerActions&&<div className={styles.dockExit} data-classroom-dock-exit="true">{session.headerActions}</div>:<button type="button" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen?.().catch(()=>{});else void shell.current?.requestFullscreen?.().catch(()=>{})}}>Fullscreen</button>}
    </div>
