@@ -195,3 +195,46 @@
  .shell[data-classroom-kind=session] .dockActions footer nav[aria-label="Learner tools"]>button{min-height:34px;padding:3px 4px}
  .shell[data-classroom-kind=session] .dockExit button{min-height:34px;padding:3px 5px}
 }
+
+/* Canonical panel boundaries: header actions, thumbnails and return controls
+   have separate grid tracks. Only the thumbnail list scrolls. */
+.shell[data-canonical-classroom] .rail>nav[data-expanded]{
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;
+ flex:1 1 0!important;width:100%;height:100%;max-height:100%;min-width:0;min-height:0;
+ align-items:stretch;gap:4px;padding:4px;overflow:hidden;box-sizing:border-box;
+}
+.shell[data-canonical-classroom] .rail>nav[data-expanded=false]{grid-template-rows:auto auto;align-content:start}
+.shell[data-canonical-classroom] .rail>nav[data-expanded]>button{
+ position:relative;inset:auto;min-width:0;width:100%;min-height:34px;white-space:normal;overflow-wrap:anywhere;
+}
+.shell[data-canonical-classroom] .rail>nav[data-expanded]>div{
+ display:flex;flex-direction:column;min-width:0;min-height:0;max-width:100%;max-height:100%;overflow:auto;overscroll-behavior:contain;gap:4px;
+}
+.shell[data-canonical-classroom] .rail>nav[data-expanded]>div>button{
+ position:relative;inset:auto;flex:0 0 auto;width:100%;min-height:36px;min-width:0;max-width:100%;
+}
+@media(max-width:520px){
+ .shell.shell[data-canonical-classroom][data-classroom-kind]{gap:2px;padding:4px}
+ .shell[data-canonical-classroom] .header{padding:4px 6px;gap:4px}
+ .shell[data-canonical-classroom] .review{padding:1px 6px;gap:3px}
+ .shell[data-canonical-classroom] .dock{padding:3px;gap:3px}
+ .workspace[data-rail-open=true][data-communication-open=false]{grid-template-rows:minmax(0,1fr) auto}
+ .workspace[data-rail-open=true][data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto minmax(0,33%)}
+ .workspace[data-rail-open=true][data-communication-open=true]>.rail{display:flex;grid-row:2}
+ .workspace[data-rail-open=true][data-communication-open=true]>.communication{grid-row:3}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]{
+  grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:minmax(0,1fr);
+  height:72px;max-height:72px;flex:none!important;align-items:center;
+ }
+ .shell[data-canonical-classroom] .rail>nav[data-expanded=false]{grid-template-columns:minmax(0,1fr) auto;height:auto;grid-template-rows:auto}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]>button{width:auto;padding:4px;min-height:36px;white-space:nowrap;font-size:10px}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]>div{flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;height:100%}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]>div>button{flex:0 0 82px;width:82px;height:100%;max-height:100%}
+}
+@media(max-height:540px) and (min-width:521px){
+ .shell.shell[data-canonical-classroom][data-classroom-kind]{gap:2px;padding:3px}
+ .shell[data-canonical-classroom] .header{padding:2px 6px}
+ .shell[data-canonical-classroom] .dock{padding:2px 5px}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]>button{font-size:10px;padding:3px;min-height:32px}
+ .shell[data-canonical-classroom] .rail>nav[data-expanded]>div>button{flex:0 0 auto;min-height:36px}
+}

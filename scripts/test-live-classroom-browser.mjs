@@ -566,9 +566,23 @@ try{
    const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
    mkdirSync(screenshotDir,{recursive:true})
    const captureNative=async(width,height,state)=>v.screenshot({path:screenshotDir+'/native-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'-'+state+'.png',animations:'disabled'})
-   for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+   for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await v.setViewportSize({width,height})
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+     // Verify real collapse/reopen and independent hit targets before selecting a slide.
+     const railToggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+     await railToggle.click()
+     assert.equal(await railToggle.getAttribute('aria-expanded'),'false')
+     assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).count(),0)
+     assert.ok(await rail.getByRole('button',{name:'Return to Live',exact:true}).isVisible(),'Collapsed rail retains Return to Live')
+     await railToggle.click()
+     assert.equal(await railToggle.getAttribute('aria-expanded'),'true')
+     const railBoxes=await rail.evaluate(n=>Array.from(n.children).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}))
+     assert.equal(railBoxes.length,3,'Expanded rail must retain toggle, list and return')
+     for(let i=0;i<railBoxes.length;i++)for(let j=i+1;j<railBoxes.length;j++){
+       const a=railBoxes[i],b=railBoxes[j]
+       assert.ok(a.width>0&&a.height>0&&b.width>0&&b.height>0&&(a.x+a.width<=b.x+1||b.x+b.width<=a.x+1||a.y+a.height<=b.y+1||b.y+b.height<=a.y+1),'Expanded canonical rail tracks must not overlap '+JSON.stringify({width,height,a,b}))
+     }
      await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
      await shared.getByText('Native synchronized presentation',{exact:true}).waitFor()
      await captureNative(width,height,'explore')
