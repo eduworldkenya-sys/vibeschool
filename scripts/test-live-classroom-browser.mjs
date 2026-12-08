@@ -27,10 +27,10 @@ const routeModule=async(viewer,query)=>{
  return result?.type===NativeHostedClassroom?result.props:null
 }
 const {chromium}=require(testModules+'/playwright')
-// Exercise permanent canonical presentation, owner access recovery and session denial before the existing pilot.
+// Exercise public sample-only design review before the existing protected live pilot.
 if(process.env.TEST_LIVE_SLIDE_UPDATE!=='1'){
- if(process.env.CLASSROOM_PREVIEW_BASE_URL)throw Error('The classroom pilot must use the isolated identity fixture, never a hosted account session')
- console.log('Running canonical classroom owner access recovery and responsive browser regression')
+ if(process.env.CLASSROOM_PREVIEW_BASE_URL)throw Error('The classroom pilot must use the isolated design fixture, never a hosted deployment')
+ console.log('Running direct public design review and responsive browser isolation regression')
  await import('./test-classroom-preview-browser.mjs')
 }
 let fixture=await createLiveFixture({learning:true})

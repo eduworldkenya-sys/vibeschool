@@ -1,7 +1,7 @@
-// The existing pilot runs this against the committed page and client components.
-// Only the identity transport is replaced in the
-// loopback harness; no production credentials, session actions or live writes.
-// Set CLASSROOM_PREVIEW_BASE_URL + both storage-state paths for actual-host verification.
+// Public design-review regression. No credentials are required.
+// CLASSROOM_PREVIEW_BASE_URL runs the same browser checks on the deployed route.
+// An optional CLASSROOM_PREVIEW_SIGNED_IN_STATE can additionally verify a real
+// existing browser session; the loopback cases use inert cookies, not real users.
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
@@ -13,103 +13,84 @@ const output=process.env.CLASSROOM_PREVIEW_SCREENSHOTS||'/tmp/live-test/v3-popul
 mkdirSync(output,{recursive:true})
 const hosted=Boolean(process.env.CLASSROOM_PREVIEW_BASE_URL)
 let base=process.env.CLASSROOM_PREVIEW_BASE_URL,server
-let ownerState=process.env.CLASSROOM_PREVIEW_OWNER_STATE,nonownerState=process.env.CLASSROOM_PREVIEW_NONOWNER_STATE
+const signedInState=process.env.CLASSROOM_PREVIEW_SIGNED_IN_STATE
 const {chromium}=hosted&&process.env.PLAYWRIGHT_MODULE?await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href):require(testModules+'/playwright')
-if(hosted){
- if(!ownerState||!nonownerState)throw Error('Both authorized founder and nonowner browser states are required for hosted verification')
-}else{
+if(!hosted){
  const {build,transformSync}=require(testModules+'/esbuild')
- const routeCode=transformSync(readFileSync('app/classroom-preview/page.tsx','utf8'),{loader:'tsx',format:'cjs',jsx:'automatic'}).code
+ const routeSource=readFileSync('app/classroom-preview/page.tsx','utf8')
+ const routeCode=transformSync(routeSource,{loader:'tsx',format:'cjs',jsx:'automatic'}).code
  const fixtureComponent=()=>null
- const {renderToStaticMarkup}=require(testModules+'/react-dom/server')
- async function route(role){
-   const module={exports:{}}
-   const user=['anonymous','missing-session','auth-error'].includes(role)?null:{id:'fixture-account',email_confirmed_at:role==='unverified'?null:'2026-12-01'}
-   const identityClient=async()=>{
-     if(role==='transport-error')throw Error('Private transport detail')
-     return {auth:{getUser:async()=>({data:{user},error:role==='auth-error'?Error('Private auth detail'):role==='missing-session'?Object.assign(Error('Private missing-session detail'),{name:'AuthSessionMissingError'}):null})},rpc:async name=>{
-       if(name==='is_platform_owner')return {data:role==='invalid-owner'?null:role!=='nonowner',error:role==='rpc-error'?Error('Private RPC detail'):null}
-       if(name==='get_my_auth_access_state')return {data:role==='invalid-state'?null:{authenticated:role!=='unauthenticated-state',account_status:role==='restricted'?'restricted':'active',is_anonymized:role==='anonymized'},error:role==='access-error'?Error('Private access detail'):null}
-       throw Error('Unexpected RPC: '+name)
-     }}
-   }
-   const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/lib/identity/server':{identityClient},'./PreviewFixture':fixtureComponent}
-   new Function('require','module','exports',routeCode)(name=>{if(!Object.hasOwn(imports,name))throw Error('Unexpected import '+name);return imports[name]},module,module.exports)
-   const result=await module.exports.default()
-   if(result?.type===fixtureComponent)return {allowed:true}
-   const html=renderToStaticMarkup(result)
-   assert.ok(!html.includes('Private '),'internal failure details must never be rendered')
-   assert.ok(!html.includes('data-canonical-classroom'),'denied state must not render classroom')
-   return {allowed:false,html}
- }
- const accessCases={anonymous:'signin','missing-session':'signin',nonowner:'denied',restricted:'denied',anonymized:'denied',unverified:'denied','unauthenticated-state':'denied','auth-error':'unavailable','rpc-error':'unavailable','access-error':'unavailable','invalid-owner':'unavailable','invalid-state':'unavailable','transport-error':'unavailable'}
- for(const [role,state] of Object.entries(accessCases)){
-   const result=await route(role)
-   assert.equal(result.allowed,false,role+' must be denied')
-   assert.ok(result.html.includes('data-preview-access="'+state+'"'),role+' should render '+state)
-   assert.ok(result.html.includes('href="/classroom-preview"'),role+' must retain exact retry route')
- }
- assert.equal((await route('owner')).allowed,true)
- console.log('PASS: actual server page with injected identity transport — owner allowed; 13 recoverable/denied states; no identity details; exact retry path')
- const bundled=await build({stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import PreviewFixture from './app/classroom-preview/PreviewFixture'; createRoot(document.getElementById('root')).render(<PreviewFixture/>);",loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'preview',jsx:'automatic',platform:'browser',nodePaths:[testModules],define:{'process.env.NODE_ENV':'"production"'}})
+ const module={exports:{}}
+ const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'./PreviewFixture':fixtureComponent}
+ // Fail if the actual page introduces any identity/service/navigation import.
+ new Function('require','module','exports',routeCode)(name=>{if(!Object.hasOwn(imports,name))throw Error('Review route must not import '+name);return imports[name]},module,module.exports)
+ assert.equal(module.exports.default()?.type,fixtureComponent)
+ assert.deepEqual(module.exports.metadata.robots,{index:false,follow:false,noarchive:true})
+ const bundled=await build({stdin:{contents:"import React from 'react'; import {createRoot} from 'react-dom/client'; import ClassroomPreviewPage from './app/classroom-preview/page'; createRoot(document.getElementById('root')).render(<ClassroomPreviewPage/>);",loader:'tsx',resolveDir:process.cwd()},bundle:true,write:false,outdir:'out',entryNames:'preview',jsx:'automatic',platform:'browser',nodePaths:[testModules],define:{'process.env.NODE_ENV':'\"production\"'},metafile:true})
+ const inputs=Object.keys(bundled.metafile.inputs)
+ // Enforce that the sample adapter and presentational component pull no
+ // session engine, database, auth, microphone, or private-data implementation.
+ for(const input of inputs)assert.ok(!/\/(?:supabase|identity|auth|api|lib\/live|vibemesh)\//i.test('/'+input),'Unexpected review dependency '+input)
  const assets=new Map(bundled.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
  assert.ok(assets.has('/preview.js')&&assets.has('/preview.css'))
- server=createServer(async(req,res)=>{
+ server=createServer((req,res)=>{
    const path=new URL(req.url,'http://127.0.0.1').pathname
    if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
-   if(path==='/'){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'});return res.end('<!doctype html><h1>V3 sign-in destination fixture</h1>')}
    if(path!=='/classroom-preview'){res.writeHead(404);return res.end()}
-   const role=(req.headers.cookie||'').match(/(?:^|; *)preview-test=([a-z-]+)/)?.[1]||'anonymous'
-   const result=await route(role)
-   if(!result.allowed){res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"></head><body>'+result.html+'</body></html>')}
-   res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'private, no-store'})
-   res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="/preview.css"><style>body{margin:0}</style></head><body><div id="root"></div><script src="/preview.js"></script></body></html>')
+   res.writeHead(200,{'Content-Type':'text/html','X-Robots-Tag':'noindex, nofollow, noarchive'})
+   res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><link rel="stylesheet" href="/preview.css"><style>body{margin:0}</style></head><body><div id="root"></div><script src="/preview.js"></script></body></html>')
  })
  await new Promise(ok=>server.listen(0,'127.0.0.1',ok))
  base='http://127.0.0.1:'+server.address().port
- const state=role=>({cookies:[{name:'preview-test',value:role,domain:'127.0.0.1',path:'/',expires:-1,httpOnly:true,secure:false,sameSite:'Strict'}],origins:[]})
- ownerState=state('owner');nonownerState=state('nonowner')
 }
 const browser=await chromium.launch({headless:true})
 try{
- const denied=await browser.newPage()
- const anonymousResponse=await denied.goto(new URL('/classroom-preview',base).href)
- assert.equal(anonymousResponse.status(),200,'anonymous route must offer sign-in recovery, not generic 404')
- assert.equal(await denied.locator('[data-canonical-classroom]').count(),0,'anonymous visitor must not see preview')
- assert.equal(await denied.locator('[data-preview-access]').getAttribute('data-preview-access'),'signin')
- const signin=denied.locator('[data-preview-signin]')
- assert.equal(await signin.getAttribute('href'),'/')
- assert.equal(await signin.getAttribute('target'),'_blank')
- assert.equal(await denied.locator('[data-preview-retry]').getAttribute('href'),'/classroom-preview')
- if(!hosted){
-   const popupPromise=denied.context().waitForEvent('page')
-   await signin.click()
-   const popup=await popupPromise
-   await popup.waitForLoadState('domcontentloaded')
-   assert.equal(new URL(popup.url()).pathname,'/')
-   await popup.close()
-   // Simulate an established canonical session in the original tab's browser context.
-   // This does not claim to execute Google's real OAuth provider.
-   await denied.context().addCookies([{name:'preview-test',value:'owner',url:base}])
-   await denied.locator('[data-preview-retry]').click()
-   await denied.locator('[data-canonical-classroom]').waitFor()
-   assert.equal(new URL(denied.url()).pathname,'/classroom-preview')
+ const reviewUrl=new URL('/classroom-preview',base).href
+ async function direct(context){
+   const page=await context.newPage()
+   const response=await page.goto(reviewUrl)
+   assert.equal(response.status(),200)
+   assert.equal(new URL(page.url()).pathname,'/classroom-preview')
+   assert.equal(response.request().redirectedFrom(),null,'review must open without a redirect')
+   await page.locator('[data-canonical-classroom]').waitFor()
+   assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
+   assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
+   assert.match(await page.locator('meta[name="robots"]').getAttribute('content'),/noindex/)
+   return page
  }
- await denied.close()
- const other=await browser.newContext({storageState:nonownerState})
- const deniedUser=await other.newPage()
- await deniedUser.goto(new URL('/classroom-preview',base).href)
- assert.equal(await deniedUser.locator('[data-canonical-classroom]').count(),0,'authenticated nonowner must not see preview')
- assert.equal(await deniedUser.locator('[data-preview-access]').getAttribute('data-preview-access'),'denied')
- await other.close()
+ const anonymous=await browser.newContext()
+ await direct(anonymous);await anonymous.close()
+ // Cookies must not gate the page. In loopback these are inert state markers,
+ // not claims of a real Google login. A hosted signed-in state is optional.
+ if(!hosted||signedInState){
+   for(const role of hosted?['signed-in']:['owner','nonowner','restricted','expired']){
+     const context=await browser.newContext(hosted?{storageState:signedInState}:{})
+     if(!hosted)await context.addCookies([{name:'preview-test',value:role,url:base}])
+     await direct(context);await context.close()
+   }
+ }
+ console.log('PASS: direct neutral design review; no account requirement or redirect; noindex; '+(hosted?(signedInState?'signed-out and supplied signed-in browser':'signed-out hosted browser'):'signed-out and four inert account-cookie cases'))
  for(const [width,height] of [[1440,900],[390,844],[844,390]]){
-  const context=await browser.newContext({storageState:ownerState,viewport:{width,height}})
-  const page=await context.newPage(),errors=[],liveRequests=[]
+  const context=await browser.newContext({viewport:{width,height}})
+  const errors=[],liveRequests=[]
+  // Detect microphone/RTC and other privileged actions without granting any permission.
+  await context.addInitScript(()=>{
+    window.__previewPrivilegedCalls=[]
+    if(navigator.mediaDevices?.getUserMedia)navigator.mediaDevices.getUserMedia=()=>{window.__previewPrivilegedCalls.push('microphone');return Promise.reject(Error('Review cannot access microphone'))}
+    if(window.RTCPeerConnection)window.RTCPeerConnection=new Proxy(window.RTCPeerConnection,{construct(){window.__previewPrivilegedCalls.push('rtc');throw Error('Review cannot create RTC')}})
+  })
+  const page=await context.newPage()
   page.on('pageerror',error=>errors.push(String(error)))
-  page.on('request',request=>{if(/\/api\/(?:live|onlineteacherv[123])\//.test(new URL(request.url()).pathname))liveRequests.push(request.url())})
-  const response=await page.goto(new URL('/classroom-preview',base).href)
+  page.on('request',request=>{
+   const url=new URL(request.url()),path=url.pathname
+   // Global site telemetry/static assets are not classroom authority.
+   if(/\/(?:api\/(?:live|onlineteacherv[123]|identity|hq\/(?!visitors(?:\/|$))|auth)|rest\/v1|realtime\/v1|auth\/v1)(?:\/|$)/i.test(path)||(!hosted&&/^(?:fetch|xhr|websocket)$/.test(request.resourceType())))liveRequests.push(request.url())
+  })
+  page.on('websocket',socket=>liveRequests.push(socket.url()))
+  const response=await page.goto(reviewUrl)
   assert.equal(response.status(),200)
   await page.locator('[data-canonical-classroom]').waitFor()
+  assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
   const checkGeometry=async(label)=>{
    const geometry=await page.evaluate(()=>{const stage=document.querySelector('[data-classroom-stage]').getBoundingClientRect(),slide=document.querySelector('[data-classroom-slide]').getBoundingClientRect(),shell=document.querySelector('[data-canonical-classroom]').getBoundingClientRect(),footer=document.querySelector('[data-canonical-classroom] footer').getBoundingClientRect();return {horizontal:document.documentElement.scrollWidth<=innerWidth+1,slide:slide.width>0&&slide.height>0&&slide.left>=stage.left-1&&slide.right<=stage.right+1&&slide.top>=stage.top-1&&slide.bottom<=stage.bottom+1,footer:footer.bottom<=shell.bottom+1&&footer.right<=innerWidth+1}})
    assert.deepEqual(geometry,{horizontal:true,slide:true,footer:true},label+' '+width+'x'+height)
@@ -140,10 +121,10 @@ try{
    assert.equal(await page.getByRole('button',{name:'Left ventricle',exact:true}).count(),1)
    await toggle(tools,true);await checkGeometry(mode+' assessment');await screenshot(mode,'-assessment')
    if(mode==='viber'){await page.getByRole('button',{name:'Left ventricle',exact:true}).click();assert.equal(await page.getByRole('button',{name:'Left ventricle',exact:true}).getAttribute('aria-pressed'),'true')}
-   assert.equal(await page.locator('[data-action="microphone"]').isDisabled(),true)
+   for(const action of ['microphone','hand','reactions','participants',...(mode==='teacher'?['end']:mode==='viber'?['leave']:[])])assert.equal(await page.locator('[data-action="'+action+'"]').isDisabled(),true,action+' must remain disabled in public review')
   }
-  assert.deepEqual(errors,[]);assert.deepEqual(liveRequests,[])
+  assert.deepEqual(errors,[]);assert.deepEqual(liveRequests,[]);assert.deepEqual(await page.evaluate(()=>window.__previewPrivilegedCalls),[])
   await context.close()
  }
- console.log('PASS: '+(hosted?'actual hosted owner preview':'committed React/TS/CSS and server page through loopback identity fixture')+' — 9 role/viewports, collapsed tools, communication, portrait slide, assessment, privacy and denial, no live requests')
+ console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 9 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
 }finally{await browser.close();if(server)await new Promise(ok=>server.close(ok))}
