@@ -1,6 +1,7 @@
 'use client'
 import {useEffect,useRef,useState,type ReactNode,type Ref,type KeyboardEventHandler} from 'react'
 import {Link2,Maximize,Minimize,Users,Hand,MessageSquare,MoreHorizontal,X,Wifi,WifiOff,PanelTop,Pencil,ChevronDown,ChevronUp,BarChart3,Minus,FolderOpen,NotebookPen,ListOrdered,Eye,GripVertical} from 'lucide-react'
+import CanonicalClassroom from './CanonicalClassroom'
 import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
@@ -44,24 +45,22 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   // Native V3 gets the approved product/learner chrome, not the older
   // VibeStudio frame. The registered engine still supplies every control,
   // public presentation, private notes, chat, and the single LiveVoice mount.
-  if(nativeRoomId&&((nativeAccountId&&participant)||referenceHost))return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
-    className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
-    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role={participant?'viber':'teacher'} data-online-viber={participant?true:undefined} data-v3-reference-layout={referenceHeader?true:undefined} data-v3-mobile-tools-expanded={mobileToolsExpanded} data-v3-mobile-tool-group={mobileToolGroup} onKeyDown={onKeyDown}>
-    <header className="p-header"><span className="brand">{referenceHeader?<svg className={nativeStyles.referenceLogo} viewBox="0 0 40 40" aria-hidden="true"><path d="M7 10L20 31 33 10" fill="none" stroke="#1261ff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 31L33 10" fill="none" stroke="#0053ea" strokeWidth="11" strokeLinecap="round"/></svg>:<span className="logo" aria-hidden="true"/>}VibeSchool</span>
-      {referenceHeader&&<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
-      <div className="p-title"><div><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
-      {!referenceHeader&&<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
-      <span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>
-      <NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part={referenceHeader?'count':'both'}/>
-      {referenceHeader}{referenceHeader&&<span className={nativeStyles.referenceAvatar} aria-label={accountName?`Signed in as ${accountName}`:participant?"Signed-in Viber":"Class host"} title={accountName??(participant?"Signed-in Viber":"Class host")}>{accountName?.replace(/^@/,'').slice(0,1).toUpperCase()||(participant?"V":"T")}</span>}
-      {onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}{!referenceHeader&&headerActions}
-    </header>
-    <section className="p-learner" aria-label={participant?"Viber classroom":"Teacher classroom"}>
-      {!referenceHost&&toolbar}
-      <div className="p-learner-layout" data-has-navigation={!!navigation} data-communication-open={!!referenceCommunication}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{referenceHeader&&<div className={nativeStyles.mobileToolsBar}><button type="button" className={nativeStyles.mobileToolsToggle} aria-expanded={mobileToolsExpanded} onClick={()=>{setMobileToolsExpanded(v=>!v);setMobileToolGroup('canvas')}}>{mobileToolsExpanded?'Collapse teaching tools':'Expand teaching tools'}</button>{mobileToolsExpanded&&referenceHost&&<select aria-label="Teaching tool group" value={mobileToolGroup} onChange={e=>setMobileToolGroup(e.target.value as typeof mobileToolGroup)}><option value="canvas">Canvas</option><option value="studio">Studio</option><option value="presentation">Presentation</option><option value="annotation">Annotation</option></select>}</div>}{referenceHost&&toolbar}{referenceTools}{content}</section>{referenceCommunication&&<aside className={nativeStyles.referenceCommunication} aria-label="Classroom communication panel">{referenceCommunication}</aside>}</div>
-      <div className="p-learner-bar">{referenceHeader&&<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part="clock"/>}{audio&&<div className={nativeStyles.audio}>{audio}</div>}{controls}{referenceHeader&&headerActions}</div>
-    </section>
-  </main>
+  if(nativeRoomId&&((nativeAccountId&&participant)||referenceHost))return <CanonicalClassroom
+    kind="session" title={sessionTitle} statusLabel={status==='paused'?'PAUSED':'LIVE'}
+    roomId={nativeRoomId} accountId={nativeAccountId} role={participant?'viber':'teacher'}
+    stageRef={stageRef} onKeyDown={onKeyDown} className={nativeStyles.native+' p-classroom '+className}
+    referenceLayout={!!referenceHeader} mobileToolsExpanded={mobileToolsExpanded} mobileToolGroup={mobileToolGroup}
+    brandMark={referenceHeader?<svg className={nativeStyles.referenceLogo} viewBox="0 0 40 40" aria-hidden="true"><path d="M7 10L20 31 33 10" fill="none" stroke="#1261ff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 31L33 10" fill="none" stroke="#0053ea" strokeWidth="11" strokeLinecap="round"/></svg>:<span className="logo" aria-hidden="true"/>}
+    statusBadge={<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
+    connection={<span className={nativeStyles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={15}/>:<WifiOff size={15}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>}
+    metrics={<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part={referenceHeader?'count':'both'}/>}
+    clock={referenceHeader&&<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part="clock"/>}
+    modes={referenceHeader} avatar={referenceHeader&&<span className={nativeStyles.referenceAvatar} aria-label={accountName?`Signed in as ${accountName}`:participant?"Signed-in Viber":"Class host"} title={accountName??(participant?"Signed-in Viber":"Class host")}>{accountName?.replace(/^@/,'').slice(0,1).toUpperCase()||(participant?"V":"T")}</span>}
+    browse={onBrowse&&<button type="button" className={nativeStyles.browse} onClick={onBrowse}>Browse VibeSchool</button>}
+    headerActions={headerActions} navigation={navigation} beforeWorkspace={!referenceHost&&toolbar}
+    tools={<>{referenceHeader&&<div className={nativeStyles.mobileToolsBar}><button type="button" className={nativeStyles.mobileToolsToggle} aria-expanded={mobileToolsExpanded} onClick={()=>{setMobileToolsExpanded(v=>!v);setMobileToolGroup('canvas')}}>{mobileToolsExpanded?'Collapse teaching tools':'Expand teaching tools'}</button>{mobileToolsExpanded&&referenceHost&&<select aria-label="Teaching tool group" value={mobileToolGroup} onChange={e=>setMobileToolGroup(e.target.value as typeof mobileToolGroup)}><option value="canvas">Canvas</option><option value="studio">Studio</option><option value="presentation">Presentation</option><option value="annotation">Annotation</option></select>}</div>}{referenceHost&&toolbar}{referenceTools}</>}
+    presentation={content} communication={referenceCommunication} communicationClassName={nativeStyles.referenceCommunication}
+    audio={audio&&<div className={nativeStyles.audio}>{audio}</div>} controls={controls}/>
   return <main ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" className={styles.room+' '+pro.connectedRoom+' '+className} data-vibestudio-connected="true" data-vibeclass-workspace="shared" data-v3-classroom-workspace={nativeRoomId?"true":undefined} data-v3-room-id={nativeRoomId} data-v3-session-role={nativeRoomId&&participant?"viber":undefined} data-online-viber={participant?true:undefined} onKeyDown={onKeyDown}>
     <header className={styles.header}><span className={pro.brand}><span className={pro.logo} aria-hidden="true"/>VibeStudio</span><span className={styles.brandDivider}/><span className={pro.liveSessionTitle} title={sessionTitle}>{sessionTitle}</span><span className={pro.liveMode}>VibeClass</span><span className={styles.spacer}/><span className={styles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span><span title="Time in this classroom view" aria-label="Time in this classroom view" className={styles.timer}>{time}</span><span className={styles.connection} role="status" data-online={online&&!error}>{online&&!error?<Wifi size={16}/>:<WifiOff size={16}/>}<span>{!online?'Offline':error?'Reconnecting':'Connected'}</span></span>{headerActions}</header>
     {toolbar}

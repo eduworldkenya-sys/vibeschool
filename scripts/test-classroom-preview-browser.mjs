@@ -54,6 +54,8 @@ try{
    assert.equal(response.request().redirectedFrom(),null,'review must open without a redirect')
    await page.locator('[data-canonical-classroom]').waitFor()
    assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
+   assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-classroom-kind'),'review')
+   assert.equal(await page.locator('[data-v3-room-id],[data-v3-account-id],[data-v3-session-role]').count(),0,'Sample review never receives actual session identity')
    assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
    assert.match(await page.locator('meta[name="robots"]').getAttribute('content'),/noindex/)
    return page

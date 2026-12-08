@@ -80,3 +80,6 @@
 @media(max-width:520px){
  .workspace[data-rail-open=true][data-communication-open=false],.workspace[data-rail-open=false][data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,33%)}
 }
+
+/* Preserve the accepted review grid within the shared structural body. */
+.reviewBody{display:contents}
