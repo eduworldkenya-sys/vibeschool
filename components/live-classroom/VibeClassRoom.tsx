@@ -35,6 +35,7 @@ export function NativeSessionMetricsDisplay({metrics,ended=false,online=true,par
 }
 type WorkspaceProps={stageRef:Ref<HTMLElement>;sessionTitle:string;status:'active'|'paused';online:boolean;error:string;onKeyDown:KeyboardEventHandler<HTMLElement>;toolbar?:ReactNode;navigation?:ReactNode;content:ReactNode;controls:ReactNode;headerActions?:ReactNode;participant?:boolean;className?:string;audio?:ReactNode;nativeRoomId?:string;nativeAccountId?:string;sessionMetrics?:NativeSessionMetrics|null;onBrowse?:()=>void;referenceHeader?:ReactNode;referenceTools?:ReactNode;referenceCommunication?:ReactNode;accountName?:string|null;referenceHost?:boolean}
 export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,onKeyDown,toolbar,navigation,content,controls,headerActions,participant=false,className='',audio,nativeRoomId,nativeAccountId,sessionMetrics,onBrowse,referenceHeader,referenceTools,referenceCommunication,accountName,referenceHost=false}:WorkspaceProps){
+  const [mobileToolsExpanded,setMobileToolsExpanded]=useState(false)
   const [opened]=useState(()=>Date.now())
   const [elapsed,setElapsed]=useState(0)
   useEffect(()=>{const update=()=>setElapsed(Math.max(0,Math.floor((Date.now()-opened)/1000)));update();const id=window.setInterval(update,1000);return()=>window.clearInterval(id)},[opened])
@@ -44,7 +45,7 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   // public presentation, private notes, chat, and the single LiveVoice mount.
   if(nativeRoomId&&((nativeAccountId&&participant)||referenceHost))return <main id="product" ref={stageRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom"
     className={nativeStyles.native+' p-classroom '+className} data-vibeclass-workspace="shared" data-v3-classroom-workspace="true" data-v3-approved-shell="true"
-    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role={participant?'viber':'teacher'} data-online-viber={participant?true:undefined} data-v3-reference-layout={referenceHeader?true:undefined} onKeyDown={onKeyDown}>
+    data-v3-room-id={nativeRoomId} data-v3-account-id={nativeAccountId} data-v3-session-role={participant?'viber':'teacher'} data-online-viber={participant?true:undefined} data-v3-reference-layout={referenceHeader?true:undefined} data-v3-mobile-tools-expanded={mobileToolsExpanded} onKeyDown={onKeyDown}>
     <header className="p-header"><span className="brand">{referenceHeader?<svg className={nativeStyles.referenceLogo} viewBox="0 0 40 40" aria-hidden="true"><path d="M7 10L20 31 33 10" fill="none" stroke="#1261ff" strokeWidth="11" strokeLinecap="round" strokeLinejoin="round"/><path d="M20 31L33 10" fill="none" stroke="#0053ea" strokeWidth="11" strokeLinecap="round"/></svg>:<span className="logo" aria-hidden="true"/>}VibeSchool</span>
       {referenceHeader&&<span className={nativeStyles.live} data-paused={status==='paused'}>{status==='paused'?'PAUSED':'LIVE'}</span>}
       <div className="p-title"><div><h2 title={sessionTitle}>{sessionTitle}</h2></div></div>
@@ -56,7 +57,7 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
     </header>
     <section className="p-learner" aria-label={participant?"Viber classroom":"Teacher classroom"}>
       {!referenceHost&&toolbar}
-      <div className="p-learner-layout" data-has-navigation={!!navigation} data-communication-open={!!referenceCommunication}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{referenceHost&&toolbar}{referenceTools}{content}</section>{referenceCommunication&&<aside className={nativeStyles.referenceCommunication} aria-label="Classroom communication panel">{referenceCommunication}</aside>}</div>
+      <div className="p-learner-layout" data-has-navigation={!!navigation} data-communication-open={!!referenceCommunication}>{navigation}<section className="p-learner-stage" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">{referenceHeader&&<button type="button" className={nativeStyles.mobileToolsToggle} aria-expanded={mobileToolsExpanded} onClick={()=>setMobileToolsExpanded(v=>!v)}>{mobileToolsExpanded?'Collapse teaching tools':'Expand teaching tools'}</button>}{referenceHost&&toolbar}{referenceTools}{content}</section>{referenceCommunication&&<aside className={nativeStyles.referenceCommunication} aria-label="Classroom communication panel">{referenceCommunication}</aside>}</div>
       <div className="p-learner-bar">{referenceHeader&&<NativeSessionMetricsDisplay metrics={sessionMetrics} online={online&&!error} part="clock"/>}{audio&&<div className={nativeStyles.audio}>{audio}</div>}{controls}{referenceHeader&&headerActions}</div>
     </section>
   </main>
