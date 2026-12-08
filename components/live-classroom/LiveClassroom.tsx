@@ -136,6 +136,8 @@ type DraftState = { serverRevision?:number; board: string; boardPages?: string[]
 const validModes = ['teach','quiz','exercise','poll','clock','board'] as const
 function roomUrl(id: string | null) {
   const url = new URL(window.location.href)
+  // A verified host entry keeps one canonical room query on reload.
+  if(url.searchParams.has('hostRoom'))return
   if (id) url.searchParams.set('resumeRoom',id)
   else url.searchParams.delete('resumeRoom')
   window.history.replaceState(window.history.state,'',url)
