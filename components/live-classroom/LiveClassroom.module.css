@@ -1194,7 +1194,7 @@
 .referenceCanvasTools button:disabled{opacity:.48;cursor:not-allowed}
 .referenceTabs{display:flex;flex:0 0 auto;gap:3px;align-items:center;border-radius:14px;background:#e8f0fd;padding:3px}
 .referenceTabs button{flex:1 1 auto;min-width:0;padding:4px;font-size:12px;white-space:nowrap}
-.referenceTabs button[aria-pressed=true]{color:#0755ef!important;border-color:#9ec3ff!important;background:#e4efff!important}
+.referenceTabs button[aria-selected=true]{color:#0755ef!important;border-color:#9ec3ff!important;background:#e4efff!important}
 .immersive[data-v3-reference-layout=true] aside[aria-label="Classroom communication panel"]>.sheet{position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;max-width:none!important;margin:0!important;box-shadow:none!important;border-radius:12px!important;overflow:auto}
 .immersive[data-v3-reference-layout=true] .viberSlideRail{border-radius:18px;background:#f5f8ff}
 .immersive[data-v3-reference-layout=true] .viberSlideRail button[aria-current=page]{outline:2px solid #0755ef;outline-offset:-2px}
@@ -1208,3 +1208,7 @@
  .immersive[data-v3-reference-layout=true] .viberViewModes{flex:0 1 auto;max-width:100%;overflow-x:auto}
  .immersive[data-v3-reference-layout=true] .viberViewModes button{font-size:10px;padding:3px}
 }
+
+.immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;gap:6px}
+.immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]>button{flex:0 0 auto;min-width:60px;white-space:nowrap;border-radius:16px;padding:5px 8px}
+@media(max-width:700px),(max-height:480px){.immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]>button{min-width:44px;font-size:10px;padding:3px 4px}}

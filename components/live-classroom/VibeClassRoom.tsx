@@ -25,10 +25,10 @@ export function NativeSessionMetricsDisplay({metrics,ended=false,online=true,par
   useEffect(()=>{
     anchor.current=sample&&typeof seconds==='number'?{sample,elapsed:seconds,received:performance.now()}:null
     setTick(0)
-    if(!anchor.current||ended||!online)return
+    if(part==='count'||!anchor.current||ended||!online)return
     const id=window.setInterval(()=>{const a=anchor.current;if(a)setTick(Math.max(0,Math.floor((performance.now()-a.received)/1000)))},250)
     return()=>window.clearInterval(id)
-  },[sample,seconds,ended,online])
+  },[sample,seconds,ended,online,part])
   const elapsed=typeof seconds==='number'?seconds+(!ended&&online&&anchor.current?.sample===sample&&anchor.current?.elapsed===seconds?tick:0):null
   const time=elapsed===null?'—':String(Math.floor(elapsed/3600)).padStart(2,'0')+':'+String(Math.floor(elapsed/60)%60).padStart(2,'0')+':'+String(elapsed%60).padStart(2,'0')
   return <div className={nativeStyles.metrics} aria-label={part==='clock'?"Classroom clock":"Session metrics"} data-metrics-available={!!metrics}>{part!=='count'&&<span aria-label="Elapsed teaching time" title={elapsed===null?'Teaching start unavailable':online?'Elapsed since authoritative teaching start':'Last server sample'}>{time}</span>}{part!=='clock'&&<span aria-label="Registered Vibers" title="Registered participants, not connected devices"><Users size={14} aria-hidden="true"/>{metrics?.registeredParticipantCount??'—'} <span>registered</span></span>}</div>
