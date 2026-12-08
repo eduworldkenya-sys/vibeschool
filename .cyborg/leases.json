@@ -2728,7 +2728,6 @@
     "missionId": "CYBORG-20261207065711-117412",
     "runId": "957f0a5a-3b0e-4756-acc7-edb2442c421b",
     "paths": [
-      "app/onlineteacherv3/studio/page.tsx",
       "lib/onlineteacherv3/host-program.ts"
     ],
     "acquiredAt": "2026-12-07T06:57:12.228Z",
@@ -2749,6 +2748,17 @@
           "lib/onlineteacherv3/host-program.ts"
         ],
         "previousRevision": "a3bf725a747b8d60d0dfa874bc551a6e9e39a45cbbf7cc34152eceb6fc59374a"
+      },
+      {
+        "at": "2026-12-08T06:40:36.431Z",
+        "previousPaths": [
+          "app/onlineteacherv3/studio/page.tsx",
+          "lib/onlineteacherv3/host-program.ts"
+        ],
+        "paths": [
+          "lib/onlineteacherv3/host-program.ts"
+        ],
+        "previousRevision": "1f59e045ce6d55cacbe9ce8cc1d797a0b1aade6c43c4551ce4777548d9f60f3e"
       }
     ]
   },
@@ -2807,6 +2817,7 @@
     "runId": "d54f25db-057e-43f6-a5a9-d309e535ecd6",
     "paths": [
       "app/onlineteacherv3/join/JoinPanel.tsx",
+      "app/onlineteacherv3/studio/page.tsx",
       "components/live-classroom/LiveClassroom.module.css",
       "components/live-classroom/LiveClassroom.tsx",
       "components/live-classroom/NativeV3Workspace.module.css",
@@ -2868,7 +2879,10 @@
     "missionId": "CYBORG-20261207110630-b22a60",
     "runId": "7f8182e8-6300-4d05-a8ea-88ade9a90669",
     "paths": [
+      "app/onlineteacherv3/studio/participants/StudioParticipants.tsx",
+      "app/onlineteacherv3/studio/participants/page.tsx",
       "lib/onlineteacherv3/creator-shell-binding.js",
+      "lib/onlineteacherv3/participant-panel.ts",
       "scripts/test-v3-creator-tools.mjs",
       "scripts/test-v3-pointer-latency-browser.mjs"
     ],
