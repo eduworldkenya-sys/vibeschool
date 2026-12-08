@@ -27,7 +27,7 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026113011000
 await fixture.db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public boolean not null,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security; grant usage on schema storage to authenticated,anon; grant select,insert,delete on storage.objects to authenticated; grant select on storage.buckets to authenticated;")
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261121073938_live_private_session_assets.sql',import.meta.url),'utf8'))
 const photoFixtureId=fixture.id(978)
-const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider,'metrics-viber':fixture.id(99),'metrics-viber-b':fixture.id(98)}
+const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider,'metrics-viber':fixture.id(99),'metrics-viber-b':fixture.id(98),'metrics-host':fixture.parent}
 const canvasPartFixture = `
 import {CanvasToolPopup} from './components/live-classroom/CanvasToolPopup';
 import {ObjectBoard} from './components/live-classroom/LiveObjectBoard';
@@ -52,7 +52,7 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
@@ -135,7 +135,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req){raw+=part;if(raw.length>8192){res.writeHead(413);return res.end()}}
     const request=queue.then(async()=>{
       const localOrigin='http://127.0.0.1:'+server.address().port
-      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32),'metrics-viber':fixture.id(199),'metrics-viber-b':fixture.id(198)}[viewer]
+      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32),'metrics-viber':fixture.id(199),'metrics-viber-b':fixture.id(198),'metrics-host':fixture.id(196)}[viewer]
       return handleClassroomRequest(new Request(localOrigin+path,{method:'POST',headers:{origin:req.headers.origin??'', 'content-type':req.headers['content-type']??''},body:raw}),localOrigin,true,async()=>({
         accountId:identity[viewer],personId:person,username:viewer==='outsider'?'fixture_viber':viewer==='teacher'?'fixture_teacher':'fixture_learner',
         invoke:async(action,room,version,payload)=>{try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}catch(e){throw classroomRpcError(e)}}
@@ -2459,6 +2459,30 @@ try{
     await noPageOverflow(v)
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
    }
+   // Same migrated SQL room, actual host program and registered Viber.
+   const hostReference=await open('metrics-host',1440,900,'?standalone=1&executive=1&launch=1&resumeRoom='+roomId)
+   try{
+    const host=hostReference.page
+    const hostWorkspace=host.locator('#product[data-v3-session-role="teacher"][data-v3-reference-layout="true"]')
+    await hostWorkspace.waitFor()
+    await hostWorkspace.getByRole('button',{name:'Live program',exact:true}).click()
+    await hostWorkspace.getByRole('region',{name:'Public program'}).getByText('Metrics slide two',{exact:true}).waitFor()
+    assert.equal(await hostWorkspace.locator('[aria-label="Registered Vibers"]').innerText(),'2 registered')
+    const hostTools=hostWorkspace.getByRole('navigation',{name:'Canvas tools'})
+    assert.equal(await hostTools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),true)
+    assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).getByRole('button',{name:'Pointer',exact:true}).isEnabled(),false)
+    assert.equal(await joined.getByRole('button',{name:'End class',exact:true}).count(),0)
+    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+     for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
+      const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
+      assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
+      await noPageOverflow(page)
+      await page.screenshot({path:directory+'/reference-'+role+'-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+     }
+    }
+    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls and three viewport screenshots')
+   }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
    const lifecycleRequests=[]
