@@ -281,3 +281,16 @@
  }
  .native[data-v3-reference-layout=true][data-v3-mobile-tools-expanded=true] [role=group][aria-label="Studio workspace tabs"]>button{flex:0 0 auto;white-space:nowrap}
 }
+
+/* Compact devices expose one secondary host group at a time. The shared
+   canvas and incumbent tool handlers remain mounted. Viber chat stays reachable. */
+.mobileToolsBar{display:none}
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .mobileToolsBar{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+ .native[data-v3-reference-layout=true] .mobileToolsBar select{min-width:0;max-width:45%;height:32px;font:inherit;font-size:12px;color:#17458d;background:#fff;border:1px solid #b9cdec;border-radius:8px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=studio]) [role=group][aria-label="Studio workspace tabs"],
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=canvas]) [aria-label="Canvas tools"],
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=presentation]) [role=group][aria-label="Presentation controls"]{display:none!important}
+ .native[data-v3-session-role=viber][data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] nav[aria-label="Canvas tools"]{display:flex!important;justify-content:flex-end!important}
+ .native[data-v3-session-role=viber][data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false] nav[aria-label="Canvas tools"]>button:not([aria-label="Open classroom communication"]){display:none!important}
+}

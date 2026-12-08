@@ -2558,8 +2558,10 @@ try{
      if((await toggle.getAttribute('aria-expanded'))!==String(expanded))await toggle.click()
      assert.equal(await toggle.getAttribute('aria-expanded'),String(expanded))
      const tools=root.locator('nav[aria-label="Canvas tools"]')
-     await tools.waitFor({state:expanded?'visible':'hidden'})
+     const pointer=tools.locator('button').filter({hasText:'Pointer'})
+     await pointer.waitFor({state:expanded?'visible':'hidden'})
      if(expanded)assert.equal(await tools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),root===hostWorkspace,'Expanded controls retain role-specific pointer permission')
+     if(root===joined)assert.equal(await tools.getByRole('button',{name:'Open classroom communication'}).isVisible(),true,'Viber chat stays accessible in both states')
     }
     await setMobileTools(joined,true)
     const hostTools=hostWorkspace.getByRole('navigation',{name:'Canvas tools'})
@@ -2645,6 +2647,21 @@ try{
        const expanded=await frame.boundingBox()
        assert.ok(before&&expanded&&before.height>=expanded.height-1,'Collapsed tools must reserve presentation space')
        await page.screenshot({path:filename+'-'+suffix+'-expanded.png',animations:'disabled'})
+       if(role==='teacher'){
+        const selector=root.getByRole('combobox',{name:'Teaching tool group'})
+        const groups={canvas:'nav[aria-label="Canvas tools"]',studio:'[role=group][aria-label="Studio workspace tabs"]',presentation:'[role=group][aria-label="Presentation controls"]',annotation:'[aria-label="Presentation annotation controls"]'}
+        for(const group of ['studio','presentation','annotation','canvas']){
+         await selector.selectOption(group)
+         assert.equal(await selector.inputValue(),group)
+         for(const [name,locator] of Object.entries(groups)){
+          const row=root.locator(locator)
+          if(name!==group)assert.equal(await row.first().isVisible(),false,'Inactive secondary group must not stack: '+name)
+          else if(await row.count())await row.first().waitFor({state:'visible'})
+         }
+         await fitSlide(root,3/4,role+' group '+group+' '+suffix+' '+width+'x'+height)
+         await page.screenshot({path:filename+'-'+suffix+'-expanded-'+group+'.png',animations:'disabled'})
+        }
+       }
        await setMobileTools(root,false)
        await fitSlide(root,3/4,role+' recollapsed '+suffix+' '+width+'x'+height)
        const restored=await frame.boundingBox()

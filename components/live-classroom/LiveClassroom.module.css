@@ -1295,3 +1295,9 @@
 @media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
  :global([data-v3-reference-layout=true][data-v3-mobile-tools-expanded=false]) [data-v3-fit-slide=true] .inkRail{display:none!important}
 }
+
+@media (max-width:700px) and (orientation:portrait), (max-height:480px) and (orientation:landscape){
+ :global([data-v3-reference-layout=true][data-v3-session-role=teacher][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=annotation])) [data-v3-fit-slide=true] .inkRail,
+ :global([data-v3-reference-layout=true][data-v3-session-role=teacher][data-v3-mobile-tool-group]:not([data-v3-mobile-tool-group=presentation])) .presentControls{display:none!important}
+ :global([data-v3-reference-layout=true][data-v3-session-role=teacher][data-v3-mobile-tools-expanded=false]) .presentControls{display:none!important}
+}
