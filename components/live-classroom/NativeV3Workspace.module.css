@@ -125,3 +125,44 @@
  .native .metrics{gap:4px;font-size:10px}
  .native .metrics>span{gap:2px}
 }
+
+/* December 7 approved reference: pale blue shared workspace, header modes,
+   left slides, central canvas, right communication and bottom session dock.
+   Only actual registered workspace supplies these slots. */
+.referenceLogo{width:30px;height:30px;flex:none}
+.referenceAvatar{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#0755ef;color:white;font-weight:800;flex:none}
+.referenceCommunication{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;border:1px solid #ccdcf4;border-radius:18px;background:#f5f8ff;padding:8px;gap:6px}
+.native[data-v3-reference-layout=true] :global(.p-header){gap:8px;padding:8px 12px;background:#f3f7ff}
+.native[data-v3-reference-layout=true] :global(.p-header) :global(.brand){font-size:19px}
+.native[data-v3-reference-layout=true] :global(.p-title){flex:1 1 150px;min-width:0}
+.native[data-v3-reference-layout=true] :global(.p-learner){gap:8px;padding:8px}
+.native[data-v3-reference-layout=true] :global(.p-learner-stage){background:transparent;border:0;border-radius:16px}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar){border-radius:20px;background:#f3f7ff;padding:8px;gap:8px}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{background:#fff;border:1px solid #d4e2f6;border-radius:12px;padding:7px 10px;font-size:15px;font-weight:800}
+.native[data-v3-reference-layout=true] :global(.p-learner-bar) footer{flex:1 1 auto;min-width:0}
+@media(min-width:1100px) and (min-height:481px){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-has-navigation=true][data-communication-open=true]{grid-template-columns:clamp(150px,16vw,270px) minmax(0,1fr) clamp(250px,23vw,380px)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]:has(>nav[data-expanded=false]){grid-template-columns:84px minmax(0,1fr) clamp(250px,23vw,380px)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-has-navigation=false][data-communication-open=true]{grid-template-columns:minmax(0,1fr) clamp(250px,23vw,380px)}
+}
+@media(max-width:1099px),(max-height:480px){
+ .native[data-v3-reference-layout=true] .referenceCommunication{position:absolute;z-index:10002;right:8px;bottom:80px;width:min(370px,calc(100% - 16px));height:min(520px,calc(100% - 180px));box-shadow:0 10px 40px #15346540}
+}
+@media(max-width:700px){
+ .native[data-v3-reference-layout=true] :global(.p-header){display:flex;flex-wrap:wrap;gap:4px;padding:4px 6px}
+ .native[data-v3-reference-layout=true] :global(.p-header) :global(.brand){font-size:14px}
+ .native[data-v3-reference-layout=true] :global(.p-title){flex:1 1 90px}
+ .native[data-v3-reference-layout=true] :global(.p-header)>.metrics{font-size:10px}
+ .native[data-v3-reference-layout=true] :global(.p-header)>.browse{font-size:10px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar){gap:4px;padding:4px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{font-size:11px;padding:4px}
+ .native[data-v3-reference-layout=true] .referenceLogo{width:22px;height:22px}
+ .native[data-v3-reference-layout=true] .referenceAvatar{width:26px;height:26px;font-size:12px}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] :global(.p-header){gap:4px;padding:2px 5px}
+ .native[data-v3-reference-layout=true] :global(.p-learner){padding:3px;gap:3px}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar){gap:3px;padding:3px;flex-wrap:wrap}
+ .native[data-v3-reference-layout=true] :global(.p-learner-bar)>.metrics{font-size:10px;padding:4px}
+ .native[data-v3-reference-layout=true] .referenceCommunication{bottom:56px;height:calc(100% - 115px)}
+}
