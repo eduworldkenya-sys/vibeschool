@@ -57,6 +57,9 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
  const toggleCommunication=()=>{setCommunicationOpen(!communicationOpen);if(!communicationOpen&&window.matchMedia('(max-width: 900px), (max-height: 540px)').matches)setRailOpen(false)}
  const showRail=session?!!session.navigation:railOpen
  const showCommunication=session?!!session.communication:communicationOpen
+ // React 18 does not forward a boolean inert JSX prop. Apply the native
+ // attribute during the DOM commit, including subsequent responsive renders.
+ const bindRail=(node:HTMLElement|null)=>{if(node)node.toggleAttribute('inert',compact&&showCommunication)}
  const dismissCommunication=()=>{if(session)session.onDismissCommunication?.();else setCommunicationOpen(false)}
  useEffect(()=>{
    if(showCommunication){
@@ -99,7 +102,7 @@ export default function CanonicalClassroom(p:ClassroomPresentationProps|Classroo
   <section className={styles.reviewBody} aria-label={session?(session.role==='viber'?'Viber classroom':'Teacher classroom'):undefined}>
    <div className={styles.workspace+' p-learner-layout'} data-classroom-part="workspace"
     data-has-navigation={showRail} data-rail-open={showRail} data-communication-open={showCommunication} data-adaptive-panel={showCommunication?'communication':showRail?'slides':'none'}>
-    {showRail&&<aside className={styles.rail} data-classroom-part="rail" aria-label="Slides" inert={compact&&showCommunication?true:undefined}>
+    {showRail&&<aside className={styles.rail} data-classroom-part="rail" aria-label="Slides" ref={bindRail}>
      {session?session.navigation:review&&<><div className={styles.panelTitle}><b>Slides ({review.slides.length})</b><button type="button" onClick={toggleRail} aria-label="Close slides">«</button></div><div className={styles.thumbnails}>{review.slides.map((s,i)=><div className={styles.thumbRow} key={s.id}><span>{i+1}</span><button type="button" aria-current={s.id===review.activeSlideId?'true':undefined} disabled={!review.onSelectSlide} data-slide-id={s.id} onClick={()=>review.onSelectSlide?.(s.id)}><span>{s.title}</span></button></div>)}</div></>}
     </aside>}
     <section className={styles.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">

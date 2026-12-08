@@ -2586,22 +2586,32 @@ try{
     // Inspect the real mounted state, then use the public close/Slides actions;
     // never force a click or read a hidden thumbnail to bypass the UI.
     const communication=joined.getByRole('complementary',{name:'Classroom communication panel',exact:true})
+    // Wait for the media-query subscription to settle; do not wait away
+    // a missing native inert binding. Its state is asserted independently.
+    await v.waitForFunction(({width,height})=>document.querySelector('#product[data-v3-session-role="viber"]')?.getAttribute('data-adaptive-compact')===String(width<=900||height<=540),{width,height},{timeout:2000})
     const navigationState=await joined.evaluate(el=>{
      const workspace=el.querySelector('[data-classroom-part="workspace"]')
      const rail=workspace?.querySelector('[data-classroom-part="rail"]')
      const nav=rail?.querySelector('nav')
-     return {compact:el.getAttribute('data-adaptive-compact'),communication:workspace?.getAttribute('data-communication-open'),railMounted:!!rail,navMounted:!!nav,inert:rail?.inert??null,visibility:rail?getComputedStyle(rail).visibility:null,expanded:nav?.getAttribute('data-expanded')}
+     return {compact:el.getAttribute('data-adaptive-compact'),communication:workspace?.getAttribute('data-communication-open'),railMounted:!!rail,navMounted:!!nav,inert:rail?.inert??null,inertAttribute:rail?.hasAttribute('inert')??null,visibility:rail?getComputedStyle(rail).visibility:null,expanded:nav?.getAttribute('data-expanded')}
     })
     console.log('Migrated metrics navigation before selection '+width+'x'+height+' '+JSON.stringify(navigationState))
     assert.ok(navigationState.railMounted&&navigationState.navMounted,'Real lesson navigation must stay mounted after reload and Explore Independently')
     if(width<=900||height<=540){
      if(await communication.isVisible()){
       assert.equal(navigationState.inert,true,'Open compact communication owns the interactive panel region')
+      assert.equal(navigationState.inertAttribute,true,'Native inert attribute must be present under React 18')
+      assert.equal(navigationState.visibility,'hidden','Responsive CSS and native interaction state agree')
       assert.equal(await rail.count(),0,'Inert slide drawer must not be exposed as an interactive navigation landmark')
       await communication.getByRole('button',{name:'Collapse communication panel',exact:true}).click()
       await communication.waitFor({state:'detached'})
+      const restored=await joined.locator('[data-classroom-part="rail"]').evaluate(el=>({inert:el.inert,attribute:el.hasAttribute('inert'),visibility:getComputedStyle(el).visibility}))
+      assert.deepEqual(restored,{inert:false,attribute:false,visibility:'visible'},'Dismissing communication restores native interactive navigation')
       console.log('PASS: compact communication dismissed through public control before lesson navigation '+width+'x'+height)
      }
+    }else{
+     assert.equal(navigationState.inert,false,'Desktop communication must not disable the separate slide rail')
+     assert.equal(navigationState.inertAttribute,false,'Desktop rail must not retain compact inert attribute')
     }
     await rail.waitFor({state:'visible'})
     const toggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
