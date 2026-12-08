@@ -69,6 +69,11 @@ const scheduleFixture={id:'00000000-0000-4000-8000-000000000099',invitation_id:'
 const bookingRows=[scheduleFixture]
 let bookingPayload
 let queue=Promise.resolve()
+// Record exact HTTP adapter responses at the loopback transport boundary.
+// A successful leave immediately navigates away, so Chromium may discard its
+// response body before Playwright's Network.getResponseBody can retrieve it.
+// Keep the actual serialized response, not a fabricated acknowledgement.
+const nativeHttpEvidence=[]
 const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
   if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
@@ -138,7 +143,10 @@ const server=createServer(async(req,res)=>{
     })
     queue=request.then(()=>undefined,()=>undefined)
     const reply=await request
-    res.writeHead(reply.status,Object.fromEntries(reply.headers));return res.end(await reply.text())
+    const wireBody=await reply.text()
+    const requestBody=JSON.parse(raw)
+    nativeHttpEvidence.push({viewer,request:requestBody,status:reply.status,body:JSON.parse(wireBody)})
+    res.writeHead(reply.status,Object.fromEntries(reply.headers));return res.end(wireBody)
   }
   if(path!=='/rpc'||req.method!=='POST'){res.writeHead(404);return res.end()}
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -2351,8 +2359,13 @@ try{
   await rpc(parent,'publish',roomId,hosted.version,{host:true,kind:'teach',body:first},null)
   const entered=await open('metrics-viber',1440,900,'?native=1&room='+roomId)
   const v=entered.page
-  const observed=[]
-  v.on('response',async response=>{if(new URL(response.url()).pathname==='/api/onlineteacherv3/classroom'&&response.ok()){try{const body=await response.json();if(body.data?.sessionMetrics)observed.push(body.data)}catch{}}})
+  const evidenceStart=nativeHttpEvidence.length
+  const actualResponses=()=>nativeHttpEvidence.slice(evidenceStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId)
+  const assertPrivateMetrics=()=>{
+   const observed=actualResponses().filter(x=>x.status===200&&x.body.data?.sessionMetrics).map(x=>x.body.data)
+   assert.ok(observed.length>0,'Actual browser HTTP responses must include metrics')
+   for(const row of observed){assert.equal('participants' in row,false);assert.deepEqual(Object.keys(row.sessionMetrics).sort(),['elapsedSeconds','endedAt','registeredParticipantCount','sampledAt','teachingStartedAt'])}
+  }
   const joined=v.locator('#product[data-v3-session-role="viber"]')
   const count=joined.locator('[aria-label="Registered Vibers"]')
   const timer=joined.locator('[aria-label="Elapsed teaching time"]')
@@ -2391,8 +2404,7 @@ try{
    await expectCount(2)
    await v.reload();await joined.waitFor();await expectCount(2)
    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
-   assert.ok(observed.length>0)
-   for(const row of observed){assert.equal('participants' in row,false);assert.deepEqual(Object.keys(row.sessionMetrics).sort(),['elapsedSeconds','endedAt','registeredParticipantCount','sampledAt','teachingStartedAt'])}
+   assertPrivateMetrics()
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
    const modes=joined.getByRole('group',{name:'Presentation mode'})
    const directory='/tmp/live-test/v3-populated-screenshots';mkdirSync(directory,{recursive:true})
@@ -2416,13 +2428,21 @@ try{
    const lifecycleRequests=[]
    v.on('request',req=>{if(req.method()==='POST'&&new URL(req.url()).pathname==='/api/onlineteacherv3/classroom')lifecycleRequests.push(req.postDataJSON())})
    const originalDevice=await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-device:'+account+':'+room),{account:viber,room:roomId})
-   const departure=v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='leave')
-   await joined.getByRole('button',{name:'Leave classroom',exact:true}).click()
-   const departed=await departure
-   const departureBody=await departed.json()
-   assert.equal(departed.status(),200,'Departure command response: '+JSON.stringify(departureBody))
-   assert.equal(departureBody.data?.phase,'left','Departure must be confirmed by the canonical command')
+   const departureStart=nativeHttpEvidence.length
+   // Observe the real browser response status before the navigation. Read
+   // its exact JSON from the server's serialized transport evidence instead
+   // of trying to retrieve an evicted CDP resource after clicking Leave.
+   const departure=v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='leave'&&res.request().postDataJSON()?.roomId===roomId)
+   const [departed]=await Promise.all([departure,joined.getByRole('button',{name:'Leave classroom',exact:true}).click()])
    await v.waitForURL('**/onlineteacherv3')
+   const departureEvidence=nativeHttpEvidence.slice(departureStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId&&x.request.action==='leave')
+   assert.equal(departureEvidence.length,1,'Exactly one actual HTTP departure response')
+   const departureBody=departureEvidence[0].body
+   assert.deepEqual(departureEvidence[0].request,departed.request().postDataJSON(),'Evidence belongs to the observed browser request')
+   assert.equal(departed.status(),200,'Departure command response: '+JSON.stringify(departureBody))
+   assert.equal(departureEvidence[0].status,departed.status(),'Wire status matches browser status')
+   assert.equal(departureBody.data?.phase,'left','Departure must be confirmed by the canonical command')
+   assert.equal('participants' in departureBody.data,false,'Departure response must not expose roster')
    assert.equal(lifecycleRequests.filter(x=>x.action==='leave').length,1,'Explicit departure must issue exactly one leave')
    assert.equal(await v.evaluate(({account,room})=>sessionStorage.getItem('v3:native-resume:'+account+':'+room),{account:viber,room:roomId}),null,'Explicit departure must clear the registered resume marker')
    assert.equal(await joined.count(),0,'Departure must unmount the classroom')
@@ -2436,6 +2456,13 @@ try{
    const left=lifecycleRequests.find(x=>x.action==='leave')
    assert.equal(rejoined.presenceDeviceId,left.presenceDeviceId,'Re-entry uses the same tab device')
    if(originalDevice!==null)assert.equal(rejoined.presenceDeviceId,originalDevice)
+   const joinEvidence=nativeHttpEvidence.slice(departureStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId&&x.request.action==='join')
+   assert.equal(joinEvidence.length,1,'Exactly one actual HTTP re-entry response')
+   assert.equal(joinEvidence[0].status,200)
+   assert.equal(joinEvidence[0].body.data?.phase,'registered')
+   assert.deepEqual(joinEvidence[0].request,rejoined)
+   assert.equal(joinEvidence[0].body.data?.sessionMetrics?.registeredParticipantCount,2)
+   assertPrivateMetrics()
    const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
    const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
    const endPanel=v.locator('[data-v3-classroom-ended]')
@@ -2452,6 +2479,7 @@ try{
    await v.getByRole('alert').waitFor()
    assert.equal(await joined.count(),0,'Ended room cannot be restored')
    assert.equal(lifecycleRequests.filter(x=>x.action==='join').length,1,'Ended recovery must not register again')
+   assertPrivateMetrics()
    console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
    console.log('PASS: actual home Return to class, explicit confirmed departure, same-device re-entry and ended recovery denial')
   }finally{await entered.context.close();await queue}
