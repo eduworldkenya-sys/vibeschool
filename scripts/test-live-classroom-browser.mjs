@@ -2579,7 +2579,35 @@ try{
     const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-learner-bar').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
     assert.ok(fit.ok,'Leave Class label must fit actual reference dock: '+JSON.stringify(fit))
     await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
-    if(await rail.getAttribute('data-expanded')==='false')await rail.getByRole('button',{name:/^Slides/}).click()
+    assert.equal(await modes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
+    // Reload at desktop restores the existing default chat panel. In the
+    // adaptive compact layout it owns the interactive panel region, so the
+    // slide drawer is deliberately inaccessible until chat is dismissed.
+    // Inspect the real mounted state, then use the public close/Slides actions;
+    // never force a click or read a hidden thumbnail to bypass the UI.
+    const communication=joined.getByRole('complementary',{name:'Classroom communication panel',exact:true})
+    const navigationState=await joined.evaluate(el=>{
+     const workspace=el.querySelector('[data-classroom-part="workspace"]')
+     const rail=workspace?.querySelector('[data-classroom-part="rail"]')
+     const nav=rail?.querySelector('nav')
+     return {compact:el.getAttribute('data-adaptive-compact'),communication:workspace?.getAttribute('data-communication-open'),railMounted:!!rail,navMounted:!!nav,inert:rail?.inert??null,visibility:rail?getComputedStyle(rail).visibility:null,expanded:nav?.getAttribute('data-expanded')}
+    })
+    console.log('Migrated metrics navigation before selection '+width+'x'+height+' '+JSON.stringify(navigationState))
+    assert.ok(navigationState.railMounted&&navigationState.navMounted,'Real lesson navigation must stay mounted after reload and Explore Independently')
+    if(width<=900||height<=540){
+     if(await communication.isVisible()){
+      assert.equal(navigationState.inert,true,'Open compact communication owns the interactive panel region')
+      assert.equal(await rail.count(),0,'Inert slide drawer must not be exposed as an interactive navigation landmark')
+      await communication.getByRole('button',{name:'Collapse communication panel',exact:true}).click()
+      await communication.waitFor({state:'detached'})
+      console.log('PASS: compact communication dismissed through public control before lesson navigation '+width+'x'+height)
+     }
+    }
+    await rail.waitFor({state:'visible'})
+    const toggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+    await toggle.waitFor({state:'visible'})
+    if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true','Visible Slides trigger opens actual lesson drawer')
     await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
     await shared.getByText('Metrics slide one',{exact:true}).waitFor()
     const wide=shared.locator('[data-layout="wide"][data-mini="false"]')
@@ -2601,6 +2629,7 @@ try{
     assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Migrated populated stage must fit viewport')
     await noPageOverflow(v)
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+    console.log('PASS: actual migrated reload, explore, select, return, thumbnail geometry, privacy and count at '+width+'x'+height)
    }
    // Same migrated SQL room, actual host program and registered Viber.
    const hostReference=await open('metrics-host',1440,900)
