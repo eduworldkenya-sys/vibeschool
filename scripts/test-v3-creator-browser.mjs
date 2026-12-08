@@ -14,8 +14,8 @@ const preparedPng='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/
 const preparedHash=createHash('sha256').update(Buffer.from(preparedPng,'base64')).digest('hex')
 const bundle=await build({
   stdin:{loader:'tsx',resolveDir:process.cwd(),contents:
-    "import React from 'react';import {createRoot} from 'react-dom/client';import JoinPanel from './app/onlineteacherv3/join/JoinPanel';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {PrivateResourceUpload} from './components/live-classroom/PrivateResourceUpload';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
-    "if(location.pathname==='/onlineteacherv3/resources/upload'){createRoot(document.getElementById('root')).render(<PrivateResourceUpload ownerId='00000000-0000-4000-8000-000000000003' recording/>)}else if(location.pathname==='/onlineteacherv3/classroom-panel'){createRoot(document.getElementById('root')).render(<JoinPanel signedIn embedded/>)}else if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
+    "import React from 'react';import {createRoot} from 'react-dom/client';import JoinPanel from './app/onlineteacherv3/join/JoinPanel';import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants';import CreatorOutput from './components/onlineteacherv3/CreatorOutput';import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface';import {PrivateResourceUpload} from './components/live-classroom/PrivateResourceUpload';import {CreatorTools} from './lib/onlineteacherv3/creator-tools.mjs';import {encodeSlide,visualSlideBody} from './components/live-classroom/LiveSlideProtocol';import {encodeBoard,emptyBoard} from './components/live-classroom/LiveBoardProtocol';"+
+    "if(location.pathname==='/onlineteacherv3/studio/participants'){createRoot(document.getElementById('root')).render(<StudioParticipants accountId='00000000-0000-4000-8000-000000000003' roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>)}else if(location.pathname==='/onlineteacherv3/resources/upload'){createRoot(document.getElementById('root')).render(<PrivateResourceUpload ownerId='00000000-0000-4000-8000-000000000003' recording/>)}else if(location.pathname==='/onlineteacherv3/classroom-panel'){createRoot(document.getElementById('root')).render(<JoinPanel signedIn embedded/>)}else if(location.pathname==='/onlineteacherv3/studio'){createRoot(document.getElementById('root')).render(<CreatorCanvasSurface ownerId='00000000-0000-4000-8000-000000000003'/>)}else if(location.pathname==='/onlineteacherv3/output'){createRoot(document.getElementById('root')).render(<CreatorOutput ownerId='00000000-0000-4000-8000-000000000003' mode={new URLSearchParams(location.search).get('mode')==='companion'?'companion':'audience'}/>)}else{window.encodeBoard=encodeBoard;window.encodeSlide=encodeSlide;window.visualSlideBody=visualSlideBody;window.emptyBoard=emptyBoard;window.commands=[];window.recordings=[];window.tools=new CreatorTools({ownerId:'00000000-0000-4000-8000-000000000003',onCompanion:c=>window.commands.push(c),onRecording:(blob,name)=>window.recordings.push({size:blob.size,type:blob.type,name}),onStatus:s=>window.statusMessage=s});window.board=encodeBoard({...emptyBoard(),objects:[{id:'shape',kind:'rectangle',x:10,y:10,w:80,h:40,angle:0,color:'#1865c0',stroke:2}]});window.publish=(ratio='16:9',scene='Canvas')=>window.tools.setFrame({enabled:true,ratio,scene,branding:true,headline:'Public headline',ticker:'Public ticker',content:{kind:'slide',body:encodeSlide({title:'Public fractions',body:visualSlideBody(window.board),notes:'PRIVATE TELEPROMPTER'},1,1)}});document.getElementById('open').onclick=()=>window.tools.open();document.getElementById('companion').onclick=()=>window.tools.open('companion');document.getElementById('camera').onclick=()=>window.tools.toggleCamera();document.getElementById('record').onclick=()=>window.tools.startRecording('mic',true);window.publish()}"},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',define:{'process.env.NODE_ENV':'"production"'},
   plugins:[{name:'isolated-authority',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},a=>({path:a.path,namespace:'fixture'}))
@@ -33,7 +33,7 @@ const bundle=await build({
       const recordingExt={'audio/webm':'weba','audio/mp4':'m4a','audio/ogg':'ogg','video/webm':'webm','video/mp4':'mp4'};
       window.__v3ResourceFixtureEvents=[];
       export const supabase={
-        auth:{getUser:async()=>({data:{user:{id:owner}}}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
+        auth:{getUser:async()=>({data:{user:{id:owner}}}),getSession:async()=>({data:{session:{user:{id:owner}}},error:null}),onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
         rpc:async(name,{p_action,p_payload:p}={})=>{
           if(!p||p.expectedOwner!==owner)return denied();
           if(Object.hasOwn(recordingExt,p.mime)&&/^[0-9a-f]{64}$/.test(p.hash)){
@@ -82,7 +82,7 @@ const bundle=await build({
             return {data:new Blob([Uint8Array.from(atob(png),c=>c.charCodeAt(0))],{type:'image/png'})};
           }
         })}
-      };`}))
+      }; export const getSupabaseClient=()=>supabase;`}))
   }}]
 })
 const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).contents
@@ -130,14 +130,14 @@ const server=createServer((req,res)=>{
         const data=await runClassroomCommand(body,account.id,async(action,room,version,payload)=>{
           if(action==='start'){
             assert.equal(room,null);assert.equal(payload.host,true)
-            liveFixture={id:realRoomId,mode:'open',teacher:true,title:payload.title,discoveryVisibility:payload.discoveryVisibility,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber',requestedAt:'2026-12-05T10:00:00Z'}]}
+            liveFixture={id:realRoomId,mode:'open',teacher:true,title:payload.title,discoveryVisibility:payload.discoveryVisibility,version:1,status:'active',participants:[],prompt:null,presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber',requestedAt:'2026-12-05T10:00:00Z'}]}
             return liveFixture
           }
           assert.equal(room,realRoomId);assert.ok(liveFixture)
           if(action==='get')return liveFixture
           assert.equal(payload.host,true);roomCommands.push(action)
           if(action==='wait_list')return {requests:liveFixture.waiting}
-          if(action==='wait_decide'){liveFixture.waiting=[];if(payload.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true}];return {decided:true}}
+          if(action==='wait_decide'){liveFixture.waiting=[];if(payload.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true,answer:null}];return {decided:true}}
           if(action==='end'){assert.equal(version,liveFixture.version);liveFixture.status='ended';liveFixture.version++;return liveFixture}
           throw Error('Unexpected native command')
         })
@@ -169,14 +169,14 @@ const server=createServer((req,res)=>{
         if(body.action==='start'){
           roomStarts++;if(startResult==='fail')return reply(503,'Fixture start refused')
           if(startResult==='invalid')return reply(200,{id:'local-demo',version:1})
-          assert.ok(['public','unlisted'].includes(body.discoveryVisibility));liveFixture={id:realRoomId,mode:'open',teacher:true,title:body.title,discoveryVisibility:body.discoveryVisibility,version:1,status:'active',participants:[],presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber'}]};return reply(200,liveFixture)
+          assert.ok(['public','unlisted'].includes(body.discoveryVisibility));liveFixture={id:realRoomId,mode:'open',teacher:true,title:body.title,discoveryVisibility:body.discoveryVisibility,version:1,status:'active',participants:[],prompt:null,presentedPromptId:null,waiting:[{studentId:realViberId,name:'Independent fixture Viber'}]};return reply(200,liveFixture)
         }
         if(body.roomId===realRoomId&&liveFixture){roomCommands.push(body.action)
           if(body.action==='get')return reply(200,liveFixture)
           if(body.action==='wait_list')return reply(200,{requests:liveFixture.waiting})
           if(body.action==='workspace_get')return reply(200,{revision:0})
           if(body.action==='workspace_save')return reply(200,{revision:1})
-          if(body.action==='wait_decide'){liveFixture.waiting=[];if(body.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true}];return reply(200,{ok:true})}
+          if(body.action==='wait_decide'){liveFixture.waiting=[];if(body.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true,answer:null}];return reply(200,{ok:true})}
           if(body.action==='publish_slide'||body.action==='publish_board'){
             // Exercise the real server's public projection rather than inventing a version-only acknowledgement.
             const published=await runStudioCommand(body,async(action,room,version,payload)=>{
@@ -564,10 +564,25 @@ try{
   assert.equal(await shell.locator('#v3InviteUrl').inputValue(),origin+'/vibeclass/join?room='+realRoomId)
   await shell.locator('#modalDone').click()
   await shell.locator('#livePeople').click()
-  await shell.locator('[data-v3-admit="true"]').click()
-  await shell.getByText('Hand raised',{exact:true}).waitFor()
+  const participantFrame=shell.locator('#v3HostHeatmap')
+  await participantFrame.waitFor({state:'visible'})
+  const panel=shell.frameLocator('#v3HostHeatmap')
+  await panel.getByRole('button',{name:/^Vibers/}).waitFor()
+  await panel.getByRole('button',{name:/^Waiting/}).click()
+  const admission=shell.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='wait_decide')
+  await panel.getByRole('button',{name:'Admit',exact:true}).click()
+  const admitted=await admission
+  assert.equal(admitted.status(),200)
+  assert.deepEqual((await admitted.json()).data,{roomId:realRoomId,decided:true})
+  await panel.getByText('Admission approved. Waiting for Viber to join.',{exact:true}).waitFor()
   assert.ok(roomCommands.includes('wait_decide'))
+  assert.equal(liveFixture.waiting.length,0)
+  await panel.getByRole('button',{name:/^Vibers/}).click()
+  await panel.getByText('Hand raised',{exact:true}).waitFor()
+  await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
+  await panel.getByRole('button',{name:/^Independent fixture Viber,/}).waitFor()
   await shell.locator('#modalDone').click()
+  await participantFrame.waitFor({state:'detached'})
   await shell.locator('#livePresent').click()
   await shell.waitForFunction(()=>document.querySelector('#programStage .programMark')?.textContent.includes('Viber program'))
   assert.ok(roomCommands.includes('publish_slide'))

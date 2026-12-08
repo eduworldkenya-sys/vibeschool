@@ -438,3 +438,44 @@ test('host roster actions use canonical admission and hand RPC, suppress duplica
  finish({})
  assert.equal(await retry,true)
 })
+
+test('canonical host heatmap projection retains only authorized evidence and rejects wrong scope',async()=>{
+ const {hostParticipantSnapshot,hostWaitingSnapshot}=await import('../lib/onlineteacherv3/participant-panel.ts')
+ const {liveResponseOutcome}=await import('../lib/live/learnerActivity.ts')
+ const room='00000000-0000-4000-8000-000000000009',student='00000000-0000-4000-8000-000000000010',promptId='00000000-0000-4000-8000-000000000011'
+ const prompt={id:promptId,kind:'quiz',body:'Choose\nA. One\nB. Two',answerKey:'A. One',revealed:true}
+ const participant={studentId:student,name:'Viber',needsHelp:true,answer:'A. One',connection:'recent',privateNote:'private',messages:['private']}
+ const row={id:room,mode:'open',teacher:true,status:'active',version:1,participants:[participant],prompt,history:[prompt]}
+ const projected=hostParticipantSnapshot(row,room)
+ assert.equal(projected.participants[0].observedAttendanceSeconds,null)
+ assert.equal(projected.participants[0].needsHelp,true)
+ assert.equal(liveResponseOutcome(projected.currentPrompt,projected.participants[0].answer),'correct')
+ assert.equal('privateNote' in projected.participants[0],false)
+ assert.equal('messages' in projected.participants[0],false)
+ assert.equal(hostParticipantSnapshot({...row,participants:[{...participant,answer:null,connection:'departed'}]},room).participants[0].connection,'unknown')
+ for(const patch of [{teacher:false},{id:student},{mode:'tuition'},{status:'ended'},{participants:[participant,participant]},{participants:[{...participant,answer:undefined}]}])assert.throws(()=>hostParticipantSnapshot({...row,...patch},room))
+ assert.deepEqual(hostWaitingSnapshot({roomId:room,requests:[{studentId:student,name:'Viber',privateNote:'private'}]},room),[{studentId:student,name:'Viber'}])
+ assert.throws(()=>hostWaitingSnapshot({roomId:student,requests:[]},room))
+})
+test('host heatmap opens only the confirmed account and room and disposes on close',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('peopleModal=async function(){'),end=source.indexOf('chatModal=async function(){',start)
+ assert.ok(start>=0&&end>start)
+ const room='00000000-0000-4000-8000-000000000009',session={roomId:room},overlay={hidden:false},frame={isConnected:true,remove(){this.isConnected=false}}
+ const account={id:'host'},events=[]
+ let tick
+ const context={peopleModal:null,session,studioMode:'live',window:{__v3Account:account},user:account,isRoomId:id=>id===room,v3RoomId:()=>context.session.roomId,modal:(title,body)=>events.push({title,body}),$:id=>id==='v3HostHeatmap'?frame:id==='overlay'?overlay:null,MutationObserver:class{observe(){}disconnect(){events.push('disconnected')}},setInterval:fn=>{tick=fn;return 1},clearInterval:()=>events.push('cleared')}
+ runInNewContext(source.slice(start,end),context)
+ assert.equal(context.v3OpenHostHeatmap(room,{}),false)
+ assert.equal(context.v3OpenHostHeatmap('wrong',session),false)
+ void context.peopleModal()
+ assert.match(events[0].body,/studio\/participants\?room=/)
+ assert.match(events[0].body,/view=roster/)
+ assert.match(events[0].body,/Open microphone controls/)
+ assert.doesNotMatch(events[0].body,/v3WaitingRows|v3ClassHeatmap/)
+ overlay.hidden=true;tick()
+ assert.equal(frame.isConnected,false)
+ assert.ok(events.includes('cleared'))
+ context.window.__v3Account={id:'other'}
+ assert.equal(context.v3OpenHostHeatmap(room,session),false)
+})

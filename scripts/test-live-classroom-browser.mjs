@@ -5,6 +5,7 @@ import {readFileSync,mkdirSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio-commands.ts'
 
 // Same committed SQL and React classroom as the pilot. Test-only identity
 // transport is restricted to loopback; no real Supabase project or credentials.
@@ -27,7 +28,7 @@ await fixture.db.exec(readFileSync(new URL('../supabase/migrations/2026113011000
 await fixture.db.exec("create schema storage; create table storage.buckets(id text primary key,name text,public boolean not null,file_size_limit bigint,allowed_mime_types text[]); create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text,metadata jsonb); alter table storage.objects enable row level security; grant usage on schema storage to authenticated,anon; grant select,insert,delete on storage.objects to authenticated; grant select on storage.buckets to authenticated;")
 await fixture.db.exec(readFileSync(new URL('../supabase/migrations/20261121073938_live_private_session_assets.sql',import.meta.url),'utf8'))
 const photoFixtureId=fixture.id(978)
-const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider,'metrics-viber':fixture.id(99),'metrics-viber-b':fixture.id(98)}
+const identity={teacher:fixture.teacher,learner:fixture.a,'learner-b':fixture.b,outsider:fixture.outsider,'metrics-viber':fixture.id(99),'metrics-viber-b':fixture.id(98),'metrics-host':fixture.parent,'metrics-outsider':fixture.otherTeacher}
 const canvasPartFixture = `
 import {CanvasToolPopup} from './components/live-classroom/CanvasToolPopup';
 import {ObjectBoard} from './components/live-classroom/LiveObjectBoard';
@@ -52,7 +53,7 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; const role=location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
@@ -82,6 +83,15 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
   }
+  // Fixture transport maps the real shell iframe URL onto the same bundled
+  // production StudioParticipants; no fabricated participant response.
+  if(path==='/onlineteacherv3/studio/participants'&&req.method==='GET'){
+    const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
+    if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
+    const query=new URL(req.url,'http://127.0.0.1').searchParams
+    query.set('native','1');query.set('hostHeatmap','1')
+    res.writeHead(302,{Location:'/'+viewer+'?'+query.toString(),'Cache-Control':'no-store'});return res.end()
+  }
   if(path==='/onlineteacherv3'&&req.method==='GET'){
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
     if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
@@ -95,12 +105,19 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get'].includes(input.action))){
+        if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
+        return runStudioCommand(input,async(action,room,version,payload)=>{
+          try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
+          catch(error){if(error.code==='42501')throw new StudioCommandError('Classroom access denied.',403);throw error}
+        })
+      }
       if(input.action!=='continuity')return {}
       const rows=await fixture.rpc(identity[viewer],'list',null,null,{host:false,continuityOnly:true},null)
       return {rooms:rows.filter(row=>['active','paused'].includes(row.status)&&['admitted','pending'].includes(row.waitingStatus))}
     })
     queue=job.then(()=>undefined,()=>undefined)
-    try{res.writeHead(200,{'Content-Type':'application/json'});return res.end(JSON.stringify({ok:true,data:await job}))}catch{res.end(JSON.stringify({ok:false}))}
+    try{const data=await job;res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:true,data}))}catch(error){res.writeHead(error instanceof StudioCommandError?error.status:503,{'Content-Type':'application/json','Cache-Control':'no-store'});return res.end(JSON.stringify({ok:false,message:error.message}))}
   }
   if(path==='/vibeclass/join'&&req.method==='GET'){
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
@@ -135,7 +152,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req){raw+=part;if(raw.length>8192){res.writeHead(413);return res.end()}}
     const request=queue.then(async()=>{
       const localOrigin='http://127.0.0.1:'+server.address().port
-      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32),'metrics-viber':fixture.id(199),'metrics-viber-b':fixture.id(198)}[viewer]
+      const person={teacher:fixture.teacher,learner:fixture.id(30),'learner-b':fixture.id(31),outsider:fixture.id(32),'metrics-viber':fixture.id(199),'metrics-viber-b':fixture.id(198),'metrics-host':fixture.id(196),'metrics-outsider':fixture.id(195)}[viewer]
       return handleClassroomRequest(new Request(localOrigin+path,{method:'POST',headers:{origin:req.headers.origin??'', 'content-type':req.headers['content-type']??''},body:raw}),localOrigin,true,async()=>({
         accountId:identity[viewer],personId:person,username:viewer==='outsider'?'fixture_viber':viewer==='teacher'?'fixture_teacher':'fixture_learner',
         invoke:async(action,room,version,payload)=>{try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}catch(e){throw classroomRpcError(e)}}
@@ -2403,7 +2420,24 @@ try{
    await expectCount(1)
    await rpc(denied,'wait_request',roomId,null,{host:false},null)
    await expectCount(1)
-   await rpc(parent,'wait_decide',roomId,null,{host:true,studentId:deniedPerson,admit:true},null)
+   // The actual host panel is mounted against the same disposable SQL and
+   // production Studio/native adapters; only account transport is fixture-bound.
+   const heatmapUrl='?native=1&hostHeatmap=1&room='+roomId
+   const hostAdmission=await open('metrics-host',1440,900,heatmapUrl)
+   try{
+    const host=hostAdmission.page
+    await see(host,'Class heatmap')
+    await host.getByRole('button',{name:/^Vibers/}).click()
+    await host.getByRole('button',{name:/^Waiting/}).click()
+    const decision=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().postDataJSON()?.action==='wait_decide')
+    await host.getByRole('button',{name:'Admit',exact:true}).click()
+    const response=await decision
+    assert.equal(response.status(),200)
+    assert.deepEqual((await response.json()).data,{roomId,decided:true})
+    await see(host,'Admission approved. Waiting for Viber to join.')
+   }finally{await hostAdmission.context.close();await queue}
+   assert.equal((await rpc(denied,'wait_status',roomId,null,{host:false},null)).status,'admitted')
+   await expectCount(1)
    const lateDevice=id(904)
    await rpc(denied,'join',roomId,null,{host:false,presenceDeviceId:lateDevice},null)
    await expectCount(2)
@@ -2487,6 +2521,85 @@ try{
    assert.deepEqual(joinEvidence[0].request,rejoined)
    assert.equal(joinEvidence[0].body.data?.sessionMetrics?.registeredParticipantCount,2)
    assertPrivateMetrics()
+   // Exercise the real populated ClassroomManager on its new host surface.
+   // Use the canonical answer and help commands, not fabricated heatmap rows.
+   const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
+   const quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
+   await rpc(viber,'answer',roomId,quiz.version,{host:false,promptId:quiz.prompt.id,body:'A. One'},null)
+   await rpc(viber,'help',roomId,null,{host:false},null)
+   const hostHeatmap=await open('metrics-host',1440,900,heatmapUrl)
+   const host=hostHeatmap.page
+   try{
+    await see(host,'Class heatmap')
+    const metric=host.getByRole('combobox',{name:'Heatmap metric'})
+    await metric.selectOption('response')
+    await host.getByRole('button',{name:'viber_actual, Submitted',exact:true}).waitFor()
+    await metric.selectOption('assessment')
+    const tile=host.getByRole('button',{name:'viber_actual, Correct',exact:true})
+    await tile.waitFor()
+    assert.equal(await tile.getAttribute('data-state'),'correct')
+    await tile.click()
+    await host.getByText('Heatmap evidence question',{exact:true}).waitFor()
+    await host.getByRole('button',{name:'Acknowledge hand',exact:true}).click()
+    await see(host,'Hand acknowledgment sent.')
+    await host.getByRole('button',{name:'Back to Vibers',exact:true}).click()
+    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+     await host.setViewportSize({width,height})
+     await noPageOverflow(host)
+     await see(host,'Class heatmap')
+     await host.screenshot({path:directory+'/host-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+    }
+   }finally{await hostHeatmap.context.close();await queue}
+   const hostEvidence=await rpc(parent,'get',roomId,null,{host:true,viberEvidenceStudentId:viberPerson},null)
+   assert.equal(hostEvidence.participants.find(p=>p.studentId===viberPerson).needsHelp,false)
+   assert.ok(hostEvidence.viberEvidence.activities.some(a=>a.promptId===quiz.prompt.id&&a.answer==='A. One'))
+   await assert.rejects(rpc(viber,'get',roomId,null,{host:false,viberEvidenceStudentId:viberPerson},null),/not_authorized/)
+   for(const role of ['metrics-viber','metrics-outsider']){
+    const unauthorized=await open(role,390,844,heatmapUrl)
+    try{
+     await see(unauthorized.page,'Classroom access is no longer available.')
+     assert.equal(await unauthorized.page.locator('[data-vibers-compact]').count(),0)
+     assert.equal(await unauthorized.page.getByText('viber_actual',{exact:true}).count(),0)
+    }finally{await unauthorized.context.close();await queue}
+   }
+   // Real creator shell integration: resume an actual SQL-owned live room,
+   // then open and close the canonical iframe via the existing Participants control.
+   const shellFixture=await open('metrics-host',1440,900)
+   const shell=shellFixture.page
+   try{
+    await shell.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
+    const workspace=shell.locator('#app[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
+    await workspace.waitFor({state:'visible'})
+    await workspace.locator('#livePeople').click()
+    const frame=shell.locator('#v3HostHeatmap')
+    await frame.waitFor({state:'visible'})
+    const url=new URL(await frame.getAttribute('src'),origin)
+    assert.equal(url.pathname,'/onlineteacherv3/studio/participants')
+    assert.equal(url.searchParams.get('room'),roomId)
+    assert.equal(url.searchParams.get('view'),'roster')
+    const panel=shell.frameLocator('#v3HostHeatmap')
+    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
+    await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
+    await panel.getByRole('combobox',{name:'Heatmap metric'}).selectOption('assessment')
+    await panel.getByRole('button',{name:'viber_actual, Correct',exact:true}).waitFor()
+    await shell.screenshot({path:directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
+    await shell.locator('#closeModal').click()
+    await frame.waitFor({state:'detached'})
+    await workspace.waitFor({state:'visible'})
+    await workspace.locator('#livePeople').click()
+    await frame.waitFor({state:'visible'})
+    await panel.getByRole('button',{name:/^Vibers/}).waitFor()
+    // Simulate parent account loss while the populated panel is open.
+    await shell.evaluate(()=>{window.__v3Account=null})
+    await frame.waitFor({state:'detached'})
+   }finally{await shellFixture.context.close();await queue}
+   const wrongRoom=await open('metrics-host',390,844,'?native=1&hostHeatmap=1&room='+id(990))
+   try{
+    await wrongRoom.page.getByText(/Classroom access is no longer available|Classroom evidence could not sync/).first().waitFor()
+    assert.equal(await wrongRoom.page.locator('[data-vibers-compact]').count(),0)
+    assert.equal(await wrongRoom.page.getByText('viber_actual',{exact:true}).count(),0)
+   }finally{await wrongRoom.context.close();await queue}
+   console.log('PASS: actual populated StudioParticipants/ClassroomManager, SQL admission, hand acknowledgment, response/assessment, individual evidence, Viber and outsider denial, three viewport screenshots, creator shell open/close, wrong room and account cleanup')
    const beforeEnd=await rpc(parent,'get',roomId,null,{host:true},null)
    const ended=await rpc(parent,'end',roomId,beforeEnd.version,{host:true},null)
    const endPanel=v.locator('[data-v3-classroom-ended]')
