@@ -1212,3 +1212,9 @@
 .immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]{display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;gap:6px}
 .immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]>button{flex:0 0 auto;min-width:60px;white-space:nowrap;border-radius:16px;padding:5px 8px}
 @media(max-width:700px),(max-height:480px){.immersive[data-v3-reference-layout=true] .learnerTools[data-v3-participant-tools=true]>button{min-width:44px;font-size:10px;padding:3px 4px}}
+
+/* Host uses the same prepared slide rail and tool strip, not a second engine. */
+.referenceCanvasTools button[aria-pressed=true]{background:#dceaff!important;color:#0755ef!important}
+:global([data-v3-session-role=teacher]) .viberSlideRail{background:#f5f8ff;border-radius:18px}
+:global([data-v3-session-role=teacher]) .viberSlideRail button[aria-current=page]{outline:2px solid #0755ef;outline-offset:-2px}
+@media(max-width:900px),(max-height:480px){:global([data-v3-session-role=teacher]) .viberSlideRail{flex-direction:row;max-height:72px;padding:4px;gap:4px;overflow:auto}:global([data-v3-session-role=teacher]) .viberSlideList{display:flex;flex-direction:row;overflow-x:auto}}
