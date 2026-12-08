@@ -1588,10 +1588,10 @@ try{
  await dialog(lp).waitFor()
  assert.equal(new URL(lp.url()).searchParams.get('resumeRoom'),oldTrial.id,'Go Live resumes the existing room')
  const minimal=dialog(lp)
- assert.equal(await minimal.getAttribute('data-v3-approved-shell'),'true','Open host must use the approved shared classroom')
- assert.equal(await minimal.getAttribute('data-v3-session-role'),'teacher')
- assert.equal(await minimal.getAttribute('data-v3-room-id'),oldTrial.id)
- assert.equal(await minimal.locator('.p-learner-stage[data-v3-canvas]').count(),1)
+ assert.equal((await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{host:true},null)).mode,'tuition','This is the preserved private tuition regression, not a public V3 room')
+ assert.equal(await minimal.getAttribute('data-vibestudio-connected'),'true','Private tuition retains its existing delivery surface')
+ assert.equal(await minimal.getAttribute('data-vibeclass-workspace'),'shared')
+ assert.equal(await minimal.getByRole('region',{name:'Teaching canvas'}).count(),1)
  await minimal.getByRole('region',{name:'Slide canvas',exact:true}).waitFor()
  assert.equal(await minimal.getByRole('heading',{name:'VibeClass ready'}).count(),0,'The approved live studio never defaults to the old empty screen')
  const initialRoom=await fixture.rpc(fixture.teacher,'get',oldTrial.id,null,{},null)
@@ -2412,8 +2412,9 @@ try{
   assert.ok(hosted.sessionMetrics.teachingStartedAt)
   const first='VSLIDE1:'+JSON.stringify({title:'Metrics slide one',body:'Actual migrated classroom',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:1,total:2})
   await rpc(parent,'publish',roomId,hosted.version,{host:true,kind:'teach',body:first},null)
-  const entered=await open('metrics-viber',1440,900,'?native=1&room='+roomId)
+  const entered=await open('metrics-viber',1440,900)
   const v=entered.page
+  await v.goto(origin+'/vibeclass/join?room='+roomId+'&resumeRoom='+roomId)
   const evidenceStart=nativeHttpEvidence.length
   const actualResponses=()=>nativeHttpEvidence.slice(evidenceStart).filter(x=>x.viewer==='metrics-viber'&&x.request.roomId===roomId)
   const assertPrivateMetrics=()=>{
@@ -2529,7 +2530,8 @@ try{
    const hostReference=await open('metrics-host',1440,900)
    try{
     const host=hostReference.page
-    await host.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
+    await host.goto(origin+'/onlineteacherv3')
+    await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
     await host.waitForURL('**/onlineteacherv3/studio?hostRoom='+roomId)
     const hostWorkspace=host.locator('#product[data-v3-session-role="teacher"][data-v3-reference-layout="true"]')
     await hostWorkspace.waitFor()
@@ -2537,6 +2539,8 @@ try{
     assert.equal(await hostWorkspace.getAttribute('data-v3-account-id'),parent)
     assert.equal(await joined.getAttribute('data-v3-room-id'),roomId)
     assert.equal(await host.locator('#app,iframe[data-v3-host-program],#v3HostHeatmap').count(),0,'No legacy host workspace mounted')
+    assert.equal(await hostWorkspace.getByRole('region',{name:'Classroom audio'}).count(),1,'Only one incumbent host audio control')
+    assert.equal(await hostWorkspace.getByRole('button',{name:'Browse VibeSchool'}).count(),1,'Host can return to discovery without ending the class')
     await hostWorkspace.getByRole('button',{name:'Live program',exact:true}).click()
     await hostWorkspace.getByRole('region',{name:'Public program'}).getByText('Metrics slide two',{exact:true}).waitFor()
     assert.equal(await hostWorkspace.locator('[aria-label="Registered Vibers"]').innerText(),'2 registered')

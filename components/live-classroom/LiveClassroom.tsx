@@ -1665,6 +1665,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       onAdmission={(studentId,admit)=>void decideAdmission(studentId,admit)}
       onAcknowledge={studentId=>void act('ack',null,{studentId})}
       onFullscreen={toggleFocus} onRetry={()=>void refresh()}
+      onBrowse={nativeHost?()=>{if(mutating.current||workspaceSaving.current!==null||draftLoading||workspaceRevision===null||!!conflictDraft||currentDraftFingerprint!==workspaceSaved.current){setError('Private classroom draft is not yet synced. Retry when it is saved.');return}window.location.assign(back)}:undefined}
       onEnd={async()=>{const next=await act('end');return next?.status==='ended'}}
       onResume={()=>void act('resume')}
       getInviteLink={()=>new URL(room.mode==='open'?classroomJoinHref(room.id):'/student/live?room='+encodeURIComponent(room.id),window.location.origin).href}

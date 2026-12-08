@@ -13,7 +13,7 @@ import panel from './VibersPanel.module.css'
 import type {ViberVoicePanel} from './ViberVoicePanel'
 
 type Waiting={studentId:string;name:string}
-type Props={referenceHost?:{roomId:string;accountId?:string;username?:string|null;metrics?:NativeSessionMetrics|null;navigation:ReactNode;tools:ReactNode;questions:ReactNode};modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;activityEditor?:ReactNode;editingLive:boolean;sessionTitle:string;workspace:'slides'|'board';presentationView:'draft'|'preview'|'program';programTitle:string;hasReturn:boolean;onReturnToSlide:()=>void;onProgram:()=>void;onPreparedActivity?:()=>void;preparedActivityLabel?:'quiz'|'poll';stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;notesPanel?:ReactNode;flowPanel?:ReactNode;previewPanel?:ReactNode;preferredWorkspace?:'slides'|'board';onOpenWorkspace:(workspace:'slides'|'board')=>void}
+type Props={onBrowse?:()=>void;referenceHost?:{roomId:string;accountId?:string;username?:string|null;metrics?:NativeSessionMetrics|null;navigation:ReactNode;tools:ReactNode;questions:ReactNode};modelPanel?:(onClose:()=>void)=>ReactNode;slideSettings?:ReactNode;activityEditor?:ReactNode;editingLive:boolean;sessionTitle:string;workspace:'slides'|'board';presentationView:'draft'|'preview'|'program';programTitle:string;hasReturn:boolean;onReturnToSlide:()=>void;onProgram:()=>void;onPreparedActivity?:()=>void;preparedActivityLabel?:'quiz'|'poll';stageRef:Ref<HTMLElement>;status:'active'|'paused';online:boolean;busy:boolean;error:string;focusMode:boolean;participants:ClassroomViber[];activityActive:boolean;currentPrompt:LiveActivityPrompt|null;history:readonly LiveActivityPrompt[];loadEvidence:(studentId:string)=>Promise<ViberEvidence>;pendingQuestions:number;privateChat:(recipient:ClassroomViber,onClose:()=>void)=>ReactNode;waiting:Waiting[];waitingError:string;onAdmission:(id:string,admit:boolean)=>void;onAcknowledge:(id:string)=>void;onFullscreen:()=>void;onRetry:()=>void;onEnd:()=>Promise<boolean>;onResume:()=>void;getInviteLink:()=>string;audio:(onVoicePanel:(value:ViberVoicePanel|null)=>void)=>ReactNode;content:ReactNode;chat:(onClose:()=>void)=>ReactNode;hasSharedContent:boolean;resourcesOpen:boolean;onResources:()=>void;resourceOverlay?:ReactNode;notesPanel?:ReactNode;flowPanel?:ReactNode;previewPanel?:ReactNode;preferredWorkspace?:'slides'|'board';onOpenWorkspace:(workspace:'slides'|'board')=>void}
 
 // Shared, session-neutral V3 classroom chrome. The session authority and
 // content engines remain in LiveClassroom; this frame never grants abilities.
@@ -70,7 +70,7 @@ export function VibeClassWorkspace({stageRef,sessionTitle,status,online,error,on
   </main>
 }
 
-export default function VibeClassRoom({referenceHost,modelPanel,slideSettings,activityEditor,editingLive,sessionTitle,workspace,presentationView,programTitle,hasReturn,onReturnToSlide,onProgram,onPreparedActivity,preparedActivityLabel,stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,notesPanel,flowPanel,previewPanel,preferredWorkspace='slides',onOpenWorkspace}:Props){
+export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSettings,activityEditor,editingLive,sessionTitle,workspace,presentationView,programTitle,hasReturn,onReturnToSlide,onProgram,onPreparedActivity,preparedActivityLabel,stageRef,status,online,busy,error,focusMode,participants,activityActive,currentPrompt,history,loadEvidence,pendingQuestions,privateChat,waiting,waitingError,onAdmission,onAcknowledge,onFullscreen,onRetry,onEnd,onResume,getInviteLink,audio,content,chat,hasSharedContent,resourcesOpen,onResources,resourceOverlay,notesPanel,flowPanel,previewPanel,preferredWorkspace='slides',onOpenWorkspace}:Props){
   const [dialog,setDialog]=useState<'learners'|'invite'|'end'|'hands'|'chat'|'questions'|'more'|'notes'|'flow'|'preview'|'models'|null>(()=>referenceHost&&typeof window!=='undefined'&&window.matchMedia('(min-width:1100px) and (min-height:481px)').matches?'chat':null)
   const [voicePanel,setVoicePanel]=useState<ViberVoicePanel|null>(null)
   const [viberView,setViberView]=useState<'roster'|'waiting'|'heatmap'>('roster')
@@ -80,6 +80,18 @@ export default function VibeClassRoom({referenceHost,modelPanel,slideSettings,ac
   const [inspectorOpen,setInspectorOpen]=useState(true)
   const dockRef=useRef<HTMLDivElement>(null)
   const popupRef=useRef<HTMLDivElement>(null)
+  // Consume the Go Live mic intent once, scoped to the verified host and room.
+  // Focus the incumbent muted control; never click or request media automatically.
+  useEffect(()=>{
+    if(!referenceHost?.accountId)return
+    const key='vibe-v3:'+referenceHost.accountId+':host-audio:'+referenceHost.roomId
+    try{
+      const preference=sessionStorage.getItem(key)
+      if(preference===null)return
+      sessionStorage.removeItem(key)
+      if(preference==='open')dockRef.current?.querySelector<HTMLButtonElement>('[aria-label="Classroom audio"] button[aria-label="Unmute microphone"]:not(:disabled)')?.focus({preventScroll:true})
+    }catch{/* Storage is optional; microphone remains muted. */}
+  },[referenceHost?.accountId,referenceHost?.roomId])
   const activeTrigger=useRef<HTMLButtonElement|null>(null)
   const [popupLeft,setPopupLeft]=useState(0)
   const closePopup=()=>{setPrivateId(null);setDialog(null);activeTrigger.current?.focus()}
@@ -147,7 +159,7 @@ export default function VibeClassRoom({referenceHost,modelPanel,slideSettings,ac
       <button type="button" aria-label="Collapse communication panel" onClick={closePopup}><X size={17}/></button>
     </div><div className={nativeStyles.hostCommunicationBody}>{dialog==='chat'?chat(closePopup):dialog==='questions'?referenceHost.questions:notesPanel}</div></>:undefined
   return <VibeClassWorkspace stageRef={stageRef} sessionTitle={sessionTitle} status={status} online={online} error={error}
-    referenceHost={!!referenceHost} nativeRoomId={referenceHost?.roomId} nativeAccountId={referenceHost?.accountId} accountName={referenceHost?.username} sessionMetrics={referenceHost?.metrics}
+    onBrowse={onBrowse} referenceHost={!!referenceHost} nativeRoomId={referenceHost?.roomId} nativeAccountId={referenceHost?.accountId} accountName={referenceHost?.username} sessionMetrics={referenceHost?.metrics}
     className={referenceHost?styles.room+' '+pro.connectedRoom:''}
     referenceHeader={referenceHost?<div className={nativeStyles.hostMode} role="group" aria-label="Host presentation mode"><button type="button" aria-pressed={presentationView==='program'} onClick={onProgram}>Live program</button><button type="button" aria-pressed={presentationView==='draft'} onClick={()=>onOpenWorkspace(workspace)}>Prepare privately</button>{previewPanel&&<button type="button" onClick={()=>toggle('preview')}>Viber preview</button>}</div>:undefined}
     referenceTools={referenceHost?.tools} navigation={referenceHost?.navigation} referenceCommunication={referenceCommunication} onKeyDown={e=>{
