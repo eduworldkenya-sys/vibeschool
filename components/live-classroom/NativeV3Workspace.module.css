@@ -179,3 +179,56 @@
 .native[data-v3-session-role=teacher] :global(.p-learner-bar)>div:last-child{flex:1 1 250px;min-width:0}
 .native[data-v3-session-role=teacher] :global(.p-learner-bar) footer{max-width:100%;min-width:0}
 @media(max-width:700px),(max-height:480px){.hostMode{flex-wrap:wrap}.hostMode button,.hostTabs button{font-size:10px;padding:3px}.native[data-v3-session-role=teacher] :global(.p-learner-stage)>div:last-child{overflow:auto}}
+
+/* Bounded reference parity: the communication slot occupies grid space,
+   never overlays the slide. Existing close/open actions own panel state. */
+.native[data-v3-reference-layout=true] .hostMode button[aria-pressed=true],
+.native[data-v3-reference-layout=true] .hostTabs button[aria-selected=true]{
+ background:#0755ef!important;color:#fff!important;border-color:#0755ef!important;
+}
+.native[data-v3-reference-layout=true] .referenceCommunication{box-sizing:border-box;position:relative;inset:auto;z-index:auto;width:auto;height:auto;max-height:none;box-shadow:none;min-width:0;min-height:0;overflow:auto}
+@media (min-width:701px) and (min-height:481px) and (max-width:1099px){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-columns:minmax(84px,16vw) minmax(0,1fr) minmax(200px,28vw);grid-template-rows:minmax(0,1fr)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=false]{grid-template-columns:minmax(0,1fr) minmax(200px,28vw);grid-template-rows:minmax(0,1fr)}
+}
+@media (max-width:700px) and (min-height:481px), (max-width:700px) and (orientation:portrait){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.85fr)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-rows:auto minmax(0,1fr) minmax(0,.85fr)}
+ .native[data-v3-reference-layout=true] .referenceCommunication{padding:4px;border-radius:10px;gap:3px}
+}
+@media (max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true]{grid-template-columns:minmax(0,1fr) minmax(180px,32vw);grid-template-rows:minmax(0,1fr)}
+ .native[data-v3-reference-layout=true] :global(.p-learner-layout)[data-communication-open=true][data-has-navigation=true]{grid-template-columns:minmax(74px,13vw) minmax(0,1fr) minmax(180px,32vw)}
+ .native[data-v3-reference-layout=true] .referenceCommunication{padding:3px;border-radius:8px;gap:2px}
+}
+
+.native[data-v3-reference-layout=true] [data-v3-fit-slide=true]{min-height:0;min-width:0;flex:1 1 0;box-sizing:border-box;overflow:hidden}
+.native[data-v3-session-role=teacher][data-v3-reference-layout=true] [data-v3-fit-slide=true]{flex-direction:column;align-items:stretch;justify-content:flex-start;padding:4px}
+.native[data-v3-session-role=teacher][data-v3-reference-layout=true] [data-v3-fit-slide=true]>div{flex:1 1 0!important;min-height:0;min-width:0;width:100%;max-height:100%}
+@media(max-width:1099px),(max-height:480px){
+ .native[data-v3-reference-layout=true] .referenceCommunication [role=tablist]{flex-wrap:wrap;flex:0 0 auto}
+ .native[data-v3-reference-layout=true] .referenceCommunication [role=tablist]>button{min-width:0;font-size:10px;padding:2px 3px;min-height:32px}
+}
+
+/* Short landscape: keep every incumbent host control in one compact,
+   scrollable row instead of consuming the vertical teaching space. */
+@media(max-height:480px) and (orientation:landscape){
+ .native[data-v3-reference-layout=true] .hostMode{flex-wrap:nowrap;min-width:0;max-width:100%;overflow-x:auto;gap:2px;padding:2px}
+ .native[data-v3-reference-layout=true] .hostMode button{flex:0 0 auto;min-height:30px;padding:3px 5px;font-size:10px}
+ .native[data-v3-reference-layout=true] .referenceAvatar{width:26px;height:26px;font-size:12px}
+ .native[data-v3-reference-layout=true] .browse{font-size:10px;min-height:30px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar){flex-wrap:nowrap;overflow:visible}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] :global(.p-learner-bar)>div:last-child{flex:1 1 0;min-width:0}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]:not([hidden]){
+  display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:3px;padding:2px;min-height:0;overflow-x:auto;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]{
+  flex:0 0 auto;flex-wrap:nowrap;gap:2px;min-width:0;padding:0;margin:0;border:0;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button{
+  min-width:32px;width:auto;height:34px;min-height:34px;padding:3px 5px;font-size:10px;
+ }
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] footer[aria-label="Live classroom controls"]>div[role=group]>button>svg{width:17px;height:17px}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"]{min-height:32px;padding:2px 4px;gap:3px;flex-wrap:nowrap}
+ .native[data-v3-session-role=teacher][data-v3-reference-layout=true] [role=group][aria-label="Presentation controls"] button{min-height:30px;height:30px;min-width:30px;width:auto;padding:2px 4px}
+}

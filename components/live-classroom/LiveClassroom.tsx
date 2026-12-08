@@ -1716,7 +1716,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
           onNext={()=>{if(nextLiveSlide!==null)presentSlide(nextLiveSlide)}} onReturn={()=>void returnToPreparedSlide()}
           onEditLive={()=>{setVibePresentationView('draft');openCurrentSlide()}}/>
         {view==='program'&&prompt&&blank&&<div className={presentationStyles.blankProgram} role="status" aria-label="Presentation blank"/>}
-        {view==='program'&&prompt&&!blank&&<section className={prompt.kind==='board'?presentationStyles.boardProgram:presentationStyles.program} aria-label="Public program">
+        {view==='program'&&prompt&&!blank&&<section className={prompt.kind==='board'?presentationStyles.boardProgram:presentationStyles.program} aria-label="Public program" data-v3-fit-slide={room.mode==='open'&&!!liveSlide?true:undefined}>
           <LiveCueSurface key={room.id+':'+prompt.id+':cue'} roomId={room.id} promptId={prompt.id} teacher active={canCue} mode={cueMode} command={call}>
           {prompt.kind==='board'&&decodeBoard(prompt.body)?presentedBoard(room,prompt):<LiveStageInk key={room.id+':'+prompt.id+':program'} roomId={room.id} promptId={prompt.id} currentId={prompt.id} teacher={teacher} status={room.status} online={online} participants={participants} command={call} version={room.version}><SharedPrompt prompt={prompt} roomId={room.id}/></LiveStageInk>}
           </LiveCueSurface>
@@ -1812,7 +1812,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       <button type="button" disabled title="Shared drawing is controlled by the teacher"><Pencil size={17}/><span>Draw</span></button>
       <button type="button" aria-pressed={learnerTool==='work'} onClick={()=>{setClassChatOpen(false);setPrivateOpen(false);setLearnerTool(v=>v==='work'?null:'work')}} title="Open private workpad"><PanelTop size={17}/><span>Canvas</span></button>
       <button type="button" aria-pressed={learnerTool==='notes'} onClick={()=>openReferencePanel('notes')}><NotebookPen size={17}/><span>Note</span></button>
-      <button type="button" aria-label="Open classroom communication" onClick={()=>openReferencePanel('chat')}><MessageSquare size={17}/><span>Chat</span></button>
+      <button type="button" aria-label="Open classroom communication" aria-expanded={!!referenceCommunication} onClick={()=>openReferencePanel('chat')}><MessageSquare size={17}/><span>Chat</span></button>
     </nav>:undefined
     const stageBody=<>
     {teacher&&room.mode==='school'&&<LiveLessonReview roomId={room.id} roomStatus={room.status} preparedPlanId={linkedPlan?.id??null} selectedPlanId={selectedPlanId} classId={classId??''} savedPlans={savedPlans} onSelectPlan={setSelectedPlanId}/>}
@@ -1837,6 +1837,7 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
 
       </nav>}
       <section ref={stageScrollRef} className={styles.stageContent}
+        data-v3-fit-slide={nativeRegistration&&viewZoom<=1&&viewedPrompt?.kind==='teach'&&!!decodeSlide(viewedPrompt.body)&&!room.presentationBlank?true:undefined}
         data-v3-zoom={launchOnly&&!teacher&&viewZoom>1&&viewWidth>0?viewZoom:undefined} style={launchOnly&&!teacher&&viewWidth>0?{'--v3-view-width':viewWidth+'px','--v3-view-zoom':viewZoom} as CSSProperties:undefined}
         data-board-edit={editingBoard&&teacher} data-workspace={rehearsalOpen?'rehearsal':panel==='slides'?'prepare':panel==='production'?'produce':'teach'}
         aria-label={editingBoard&&teacher?'Draft drawing board':'Shared lesson'}

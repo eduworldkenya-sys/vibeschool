@@ -2373,7 +2373,11 @@ try{
  const migrated=await createLiveFixture({learning:true,publicStudio:true})
  try{
   fixture=migrated
-  const {db,rpc,id,parent,otherTeacher,cpa}=migrated
+  const {db,id,parent,otherTeacher,cpa}=migrated
+  // Browser transports already serialize JWT/role changes on the single SQL
+  // connection. Direct fixture reads must join the same queue or an overlapping
+  // read may observe another identity and wrongly report access loss.
+  const rpc=(...args)=>{const job=queue.then(()=>migrated.rpc(...args));queue=job.then(()=>undefined,()=>undefined);return job}
   const viber=id(99),denied=id(98),minor=id(97),viberPerson=id(199),deniedPerson=id(198),minorPerson=id(197),hostPerson=id(196),otherPerson=id(195)
   const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
   await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
@@ -2551,16 +2555,106 @@ try{
     assert.equal(await hostTools.getByRole('button',{name:'Pointer',exact:true}).isEnabled(),true)
     assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).getByRole('button',{name:'Pointer',exact:true}).isEnabled(),false)
     assert.equal(await joined.getByRole('button',{name:'End class',exact:true}).count(),0)
-    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
-     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
-     for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
-      const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
-      assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
-      await noPageOverflow(page)
-      await page.screenshot({path:directory+'/reference-'+role+'-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+    // The fixture's existing room starts with chat disabled; the paused banner
+    // is intentional, not a paused classroom. Check authorized reads through
+    // the real SQL contract and reject any unexpected access loss.
+    for(const [account,isHost] of [[parent,true],[viber,false]]){
+     const chat=await rpc(account,'chat_list',roomId,null,{host:isHost},null)
+     assert.equal(chat.enabled,false,'Fixture chat is intentionally disabled')
+     assert.notEqual(chat.scopeDenied,true,'Admitted fixture role must retain chat read scope')
+     assert.ok(Array.isArray(chat.messages))
+    }
+    const panelOf=root=>root.getByRole('complementary',{name:'Classroom communication panel'})
+    const collapse=async root=>{
+     const panel=panelOf(root)
+     if(await panel.count())await panel.getByRole('button',{name:'Collapse communication panel'}).click()
+     await panel.waitFor({state:'detached'})
+    }
+    const fitSlide=async(root,ratio,label)=>{
+     const slide=root.locator('[data-v3-fit-slide="true"] [data-mini="false"]:visible')
+     await slide.waitFor({state:'visible'})
+     const geometry=await slide.evaluate(el=>{
+      const rect=el.getBoundingClientRect(),stage=el.closest('[data-v3-canvas]').getBoundingClientRect()
+      let visible={left:stage.left,top:stage.top,right:stage.right,bottom:stage.bottom}
+      for(let p=el.parentElement;p&&p!==el.closest('[data-v3-canvas]');p=p.parentElement){
+       const css=getComputedStyle(p),b=p.getBoundingClientRect()
+       if(/hidden|auto|scroll|clip/.test(css.overflowX)){visible.left=Math.max(visible.left,b.left);visible.right=Math.min(visible.right,b.right)}
+       if(/hidden|auto|scroll|clip/.test(css.overflowY)){visible.top=Math.max(visible.top,b.top);visible.bottom=Math.min(visible.bottom,b.bottom)}
+      }
+      return {rect:rect.toJSON(),visible,ratio:rect.width/rect.height,ok:rect.width>=44&&rect.height>=44&&rect.left>=visible.left-2&&rect.top>=visible.top-2&&rect.right<=visible.right+2&&rect.bottom<=visible.bottom+2}
+     })
+     assert.ok(geometry.ok&&Math.abs(geometry.ratio-ratio)<.035,'Whole proportional slide must fit '+label+' '+JSON.stringify(geometry))
+    }
+    const contrast=async locator=>{
+     const result=await locator.evaluate(el=>{
+      const css=getComputedStyle(el)
+      const luminance=s=>{const rgb=s.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>{const v=n/255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4});return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]}
+      const a=luminance(css.color),b=luminance(css.backgroundColor)
+      const alpha=css.backgroundColor.startsWith('rgba(')?Number(css.backgroundColor.match(/[\d.]+/g).at(-1)):1
+      return {alpha,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),foreground:css.color,background:css.backgroundColor}
+     })
+     assert.ok(result.alpha===1&&result.ratio>=4.5,'Selected button contrast '+JSON.stringify(result))
+    }
+    const thumbnails=async(root,label)=>{
+     const nav=root.getByRole('navigation',{name:label,exact:true})
+     if(await nav.getAttribute('data-expanded')==='false')await nav.getByRole('button',{name:/^Slides/}).click()
+     for(const [layout,ratio] of [['wide',16/9],['portrait',3/4]]){
+      const thumb=nav.locator('[data-mini="true"][data-layout="'+layout+'"]').first()
+      await thumb.waitFor({state:'visible'})
+      const box=await thumb.boundingBox()
+      assert.ok(box&&box.width>0&&box.height>0&&Math.abs(box.width/box.height-ratio)<.06,'Actual thumbnail aspect '+label+' '+layout+' '+JSON.stringify(box))
      }
     }
-    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls and three viewport screenshots')
+    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+     await collapse(hostWorkspace);await collapse(joined)
+     for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
+      await thumbnails(root,role==='teacher'?'Slide thumbnails':'Lesson progress')
+      const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
+      await contrast(selected)
+      const stage=root.locator('[data-v3-canvas]'),box=await stage.boundingBox()
+      assert.ok(box&&box.width>=100&&box.height>=100&&box.x>=-1&&box.y>=-1&&box.x+box.width<=width+1&&box.y+box.height<=height+1,'Reference stage must fit '+role+' '+width+'x'+height)
+      await fitSlide(root,3/4,role+' closed '+width+'x'+height)
+      await noPageOverflow(page)
+      const filename=directory+'/reference-'+role+'-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height
+      await page.screenshot({path:filename+'-closed.png',animations:'disabled'})
+      const trigger=role==='teacher'?root.getByRole('group',{name:'Classroom communication',exact:true}).getByRole('button',{name:'Chat',exact:true}):root.getByRole('button',{name:'Open classroom communication',exact:true})
+      await page.bringToFront()
+      const chatRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/rpc'&&response.request().postDataJSON()?.params?.p_action==='chat_list')
+      await trigger.click()
+      const observedChat=await (await chatRead).json()
+      assert.equal(observedChat.error,null,'Actual role chat read must succeed: '+JSON.stringify(observedChat.error))
+      assert.equal(observedChat.data.enabled,false)
+      assert.notEqual(observedChat.data.scopeDenied,true)
+      const panel=panelOf(root)
+      await panel.waitFor()
+      await panel.getByText('Class messaging is paused.',{exact:true}).waitFor()
+      assert.equal(await panel.getByText('Your class access has changed.',{exact:true}).count(),0)
+      const pb=await panel.boundingBox(),sb=await stage.boundingBox()
+      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65&&(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2),'Open communication must not cover teaching canvas '+JSON.stringify({pb,sb,role,width,height}))
+      await fitSlide(root,3/4,role+' open '+width+'x'+height)
+      await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
+      await page.screenshot({path:filename+'-open.png',animations:'disabled'})
+      await collapse(root)
+      await fitSlide(root,3/4,role+' restored '+width+'x'+height)
+     }
+    }
+    // Public wide-slide fit in both roles, without using a private preview
+    // or substituting a DOM element. Restore the portrait for existing tests.
+    const publishForFit=async(body,title,ratio)=>{
+     const current=await rpc(parent,'get',roomId,null,{host:true},null)
+     await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body},null)
+     await hostWorkspace.getByRole('region',{name:'Public program'}).getByText(title,{exact:true}).waitFor()
+     await shared.getByText(title,{exact:true}).waitFor()
+     for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+      await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+      await fitSlide(hostWorkspace,ratio,'teacher '+title+' '+width+'x'+height)
+      await fitSlide(joined,ratio,'viber '+title+' '+width+'x'+height)
+     }
+    }
+    await publishForFit(first,'Metrics slide one',16/9)
+    await publishForFit(second,'Metrics slide two',3/4)
+    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed three viewport screenshots')
    }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
