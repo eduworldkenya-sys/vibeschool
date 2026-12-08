@@ -387,3 +387,19 @@
  }
  .shell[data-adaptive-navigation][data-v3-session-role=viber][data-v3-mobile-tools-expanded=false] .workspace[data-communication-open=true] .center:not(:has(.toolbar [role=alert])) .toolbar{left:auto;right:min(350px,48vw)}
 }
+
+/* Adaptive overlay hit regions: keep slide navigation and the contextual
+   controls in disjoint tracks in landscape. Only the open drawer expands.
+   Do not rely on a higher z-index to hide another live control. */
+@media(max-height:540px) and (min-width:521px){
+ .shell[data-adaptive-navigation] .workspace[data-rail-open=true]:has(>.rail>nav[data-expanded=true]){
+  grid-template-columns:minmax(100px,min(220px,35%)) minmax(0,1fr);grid-template-rows:minmax(0,1fr)
+ }
+ .shell[data-adaptive-navigation] .workspace>.rail:has(>nav[data-expanded=true]){
+  position:relative;inset:auto;grid-column:1;grid-row:1;width:100%;height:100%;min-height:0;max-height:100%;z-index:4
+ }
+ .shell[data-adaptive-navigation] .workspace:has(>.rail>nav[data-expanded=true])>.center{grid-column:2;grid-row:1}
+ .shell[data-adaptive-navigation] .workspace:has(>.rail>nav[data-expanded=true])>.center .toolRow{
+  min-width:0;max-width:100%;overflow:hidden
+ }
+}
