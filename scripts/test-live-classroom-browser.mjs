@@ -681,6 +681,8 @@ try{
      assert.equal(await modes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
      if(width<=900||height<=540){
        const closeRail=joined.getByRole('button',{name:'Close slide rail',exact:true})
+       assert.equal(await closeRail.count(),1,'Compact open drawer must expose exactly one close action')
+       assert.equal(await closeRail.evaluate(el=>{const r=el.getBoundingClientRect();return !!el.closest('[data-classroom-part="rail"]')&&el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),true,'Drawer close must be reachable inside the visible rail at '+width+'x'+height)
        await closeRail.click()
        await rail.waitFor({state:'hidden'})
        assert.equal(await joined.getByRole('button',{name:'Open slide rail',exact:true}).getAttribute('aria-expanded'),'false')
