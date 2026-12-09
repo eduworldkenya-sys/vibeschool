@@ -38,7 +38,10 @@
       "scripts/test-classroom-preview-browser.mjs",
       "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-viber-display-browser.mjs",
-      "scripts/test-vibeclass-archive-shell.mjs"
+      "scripts/test-vibeclass-archive-shell.mjs",
+      "app/onlineteacherv3/studio/shell/route.ts",
+      "lib/onlineteacherv3/neutral-studio-shell.mjs",
+      "scripts/test-v3-neutral-studio-shell.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -47,6 +50,7 @@
       "app/classroom-preview/page.tsx",
       "app/onlineteacherv3/join/JoinPanel.tsx",
       "app/onlineteacherv3/studio/page.tsx",
+      "app/onlineteacherv3/studio/shell/route.ts",
       "components/live-classroom/CanonicalClassroom.module.css",
       "components/live-classroom/CanonicalClassroom.tsx",
       "components/live-classroom/LiveClassroom.module.css",
@@ -54,10 +58,12 @@
       "components/live-classroom/NativeV3Workspace.module.css",
       "components/live-classroom/VibeClassRoom.tsx",
       "lib/onlineteacherv3/continuity-shell-binding.js",
+      "lib/onlineteacherv3/neutral-studio-shell.mjs",
       "scripts/test-classroom-preview-browser.mjs",
       "scripts/test-live-classroom-browser.mjs",
       "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
+      "scripts/test-v3-neutral-studio-shell.mjs",
       "scripts/test-v3-viber-display-browser.mjs",
       "scripts/test-v3-viber-lifecycle-browser.mjs",
       "scripts/test-vibeclass-archive-shell.mjs"
@@ -409,7 +415,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:22.880Z",
-  "updatedAt": "2026-12-09T11:08:01.058Z",
+  "updatedAt": "2026-12-09T19:50:39.450Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083022-88dcd1.ndjson",
   "activation": {
     "runtime": false,
@@ -420,5 +426,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "a39ff351dcb40b9232ba6e700512d795161d385ecdd28a2b971731b45a6b1cbe"
+  "lastJournalHash": "4e216aa691df845de744ca50dd67047db028cbf11a4c8f5c83226d2b3e06cc6b"
 }
