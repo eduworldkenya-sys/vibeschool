@@ -6,6 +6,9 @@ import {hostProgram} from '../lib/onlineteacherv3/host-program.ts'
 import {v3MaterialToDecks,v3MaterialWorkspace} from '../lib/onlineteacherv3/studio-materials-model.mjs'
 const source=readFileSync(new URL('../lib/onlineteacherv3/continuity-shell-binding.js',import.meta.url),'utf8')
 const studio=readFileSync(new URL('../app/onlineteacherv3/studio/page.tsx',import.meta.url),'utf8')
+const creator=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+const entryStart=creator.indexOf('function v3StudioLiveEntry('),entryEnd=creator.indexOf('beginLive=async function',entryStart)
+assert.ok(entryStart>=0&&entryEnd>entryStart,'Load actual Studio live entry helper')
 const room='00000000-0000-4000-8000-000000000001',account='00000000-0000-4000-8000-000000000002',prompt='00000000-0000-4000-8000-000000000003'
 const body='VSLIDE1:'+JSON.stringify({title:'Original program',body:'Exact content',number:2,total:3,theme:'paper',font:'normal',layout:'wide',diagram:'none'})
 const privateSlide={title:'Private classroom draft',body:'PRIVATE DRAFT ONLY',theme:'paper',layout:'wide',font:'normal',diagram:'none',notes:'Private presenter notes'}
@@ -15,14 +18,14 @@ function setup({owned=true,status='active',teacher=true,readRoom=room,owner=acco
  const flags={workspaceReadFailures,saveAck,revokeOnSave}
  const location={href:'https://example.test/onlineteacherv3?resumeRoom='+room,assign:p=>calls.push(['navigate',p])}
  const P={hidden:true,querySelector:()=>null}
- const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>{calls.push(['start']);sandbox.session={id:room,roomId:room,name:'Original class',started:Date.now()};sandbox.studioMode='live';return true},openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),v3StopRoster:()=>calls.push(['stop-roster']),v3CloseRefresh:()=>calls.push(['close-refresh']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher,mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
+ const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>{calls.push(['start']);sandbox.session={id:room,roomId:room,name:'Original class',started:Date.now(),version:7,endedAt:null};sandbox.studioMode='live';return true},openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),v3StopRoster:()=>calls.push(['stop-roster']),v3CloseRefresh:()=>calls.push(['close-refresh']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher,mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
  Object.assign(sandbox,{showProgram(){},v3SaveMaterial:async()=>false,v3MaterialLoading:null,v3MaterialSaving:null,v3MaterialEpoch:0,v3MaterialId:null,v3MaterialReady:false,v3MaterialFault:false,v3MaterialStatus:m=>calls.push(['draft-status',m]),v3MaterialToDecks,newSlide:(title,body)=>({title,body,objects:[],ink:[]}),v3InstallDecks:next=>{sandbox.presentationDeck=next.presentation;sandbox.boardDeck=next.boards},surface:'slides',idx:0,presentationIndex:0,boardIndex:0,deck:null,v3CanvasLoaded:'',render(){},snapshot:()=>'',lastSnapshot:'',v3DraftPayload:()=>({slides:[privateSlide],boardPages:['']}),v3MaterialWorkspace})
  const prior=sandbox.v3LiveCall;sandbox.v3LiveCall=async(action,payload)=>{
   if(action==='workspace_get'){calls.push([action,payload]);if(flags.workspaceReadFailures>0){flags.workspaceReadFailures--;throw Error('workspace unavailable')}return workspaceRevision===0?{revision:0,draft:null}:structuredClone(privateWorkspace)}
   if(action==='workspace_save'){calls.push([action,payload]);if(flags.revokeOnSave)sandbox.user={id:prompt};return {revision:payload.revision+(flags.saveAck?1:0)}}
   return prior(action,payload)
  }
- vm.createContext(sandbox);vm.runInContext(source,sandbox)
+ vm.createContext(sandbox);vm.runInContext(creator.slice(entryStart,entryEnd),sandbox);vm.runInContext(source,sandbox)
  return {sandbox,calls,app,location,flags,storage,start:()=>vm.runInContext('beginLive()',sandbox),restore:()=>vm.runInContext('v3ContinuityRestore("'+room+'")',sandbox)}
 }
 test('studio no longer mounts legacy renderer; preserves canonical canvas and invite',()=>{assert.doesNotMatch(studio,/import LiveClassroom|<LiveClassroom/);assert.match(studio,/CreatorCanvasSurface/);assert.match(studio,/classroomJoinHref/)})
@@ -42,6 +45,12 @@ test('account change before save acknowledgement denies navigation',async()=>{
 })
 test('existing server draft cannot be silently marked saved on an uninitialized start handoff',async()=>{
  const t=setup({owned:false,workspaceRevision:2});await t.start();assert.equal(navigations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='workspace_save'),false)
+})
+test('restored revision zero requires an acknowledged room-owned save before Studio entry',async()=>{
+ const t=setup({workspaceRevision:0})
+ assert.equal(await t.restore(),true)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
+ assert.deepEqual(navigations(t),[['navigate',hostDestination]])
 })
 test('paused room stays paused',async()=>{const t=setup({status:'paused'});assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.paused,true)})
 for(const [name,options] of Object.entries({unowned:{owned:false},ended:{status:'ended'},wrongRole:{teacher:false},wrongRoom:{readRoom:prompt},accountMismatch:{owner:prompt}}))test('reject '+name,async()=>{const t=setup(options);assert.equal(await t.restore(),false);assert.equal(t.sandbox.session,null);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'),false)})

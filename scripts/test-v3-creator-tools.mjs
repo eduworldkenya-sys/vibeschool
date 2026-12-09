@@ -485,18 +485,27 @@ test('confirmed teacher start preserves preparation and defers live UI and audio
  const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
  const start=source.indexOf('beginLive=async function(name,access'),end=source.indexOf('presentCurrent=async function',start)
  assert.ok(start>=0&&end>start)
- const roomId='00000000-0000-4000-8000-000000000009',calls=[]
- let response={id:roomId,version:1,title:'Prepared lesson',status:'active',discoveryVisibility:'public'}
- const context={beginLive:null,v3StartBusy:false,studioMode:'prepare',session:null,surface:'slides',program:null,programBlank:false,view:'draft',programCue:'none',v3RoomId:()=>context.session?.roomId||null,isRoomId:id=>id===roomId,v3LiveCall:async(action,payload)=>{calls.push(action);assert.equal(payload.discoveryVisibility,'public');return response},v3ResetRoster:()=>calls.push('reset'),$:id=>id==='v3InlineAudio'?{remove:()=>calls.push('remove old audio')}:null,v3CloseRefresh:()=>calls.push('close refresh'),toast:()=>{},save:()=>{throw Error('legacy save')},updateMode:()=>{throw Error('legacy chrome')},v3StartRoster:()=>{throw Error('legacy presence')},v3OpenClassControls:()=>{throw Error('legacy audio')}}
+ const roomId='00000000-0000-4000-8000-000000000009',accountId='00000000-0000-4000-8000-000000000008',calls=[]
+ const account={id:accountId}
+ let response={id:roomId,teacher:true,mode:'open',version:1,title:'Prepared lesson',status:'active',discoveryVisibility:'public'}
+ let changeAccount=false
+ const context={beginLive:null,v3StartBusy:false,studioMode:'prepare',session:null,surface:'slides',program:null,programBlank:false,view:'draft',programCue:'none',window:{__v3Account:account},user:account,v3RoomId:()=>context.session?.roomId||null,isRoomId:id=>id===roomId||id===accountId,v3LiveCall:async(action,payload)=>{calls.push(action);assert.equal(payload.discoveryVisibility,'public');if(changeAccount)context.window.__v3Account={id:roomId};return response},v3ResetRoster:()=>calls.push('reset'),$:id=>id==='v3InlineAudio'?{remove:()=>calls.push('remove old audio')}:null,v3CloseRefresh:()=>calls.push('close refresh'),toast:()=>{},save:()=>{throw Error('legacy save')},updateMode:()=>{throw Error('legacy chrome')},v3StartRoster:()=>{throw Error('legacy presence')},v3OpenClassControls:()=>{throw Error('legacy audio')}}
  runInNewContext(source.slice(start,end),context)
  await context.beginLive('Prepared lesson','waiting','public')
  assert.equal(context.session.roomId,roomId);assert.equal(context.studioMode,'live');assert.equal(context.view,'draft')
  assert.deepEqual(calls,['start','reset','remove old audio','close refresh'])
  await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/already starting or live/)
  assert.equal(calls.filter(x=>x==='start').length,1)
- context.session=null;context.studioMode='prepare';response={...response,id:'invalid'}
- await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/not acknowledged/)
+ context.session=null;context.studioMode='prepare';const valid=response
+ for(const patch of [{id:'invalid'},{teacher:false},{mode:'tuition'},{status:'paused'},{status:'ended'},{version:Number.MAX_SAFE_INTEGER+1}]){
+  response={...valid,...patch}
+  await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/not acknowledged/)
+  assert.equal(context.session,null);assert.equal(context.studioMode,'prepare')
+ }
+ response=valid;changeAccount=true
+ await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/account changed/)
  assert.equal(context.session,null);assert.equal(context.studioMode,'prepare')
+ assert.equal(context.v3StartBusy,false)
 })
 
 
@@ -703,4 +712,34 @@ test('capability C09/C10: heatmap roster retains separate canonical identities a
  assert.throws(()=>hostParticipantSnapshot({...base,teacher:false},room),/LIVE_ACCESS_REVOKED/)
  assert.throws(()=>hostParticipantSnapshot({...base,participants:[base.participants[0],base.participants[0]]},room),/INVALID_RESPONSE/)
  assert.throws(()=>hostWaitingSnapshot({roomId:foreign,requests:[]},room),/INVALID_RESPONSE/)
+})
+
+
+test('Studio live entry requires matching account, room and acknowledged current private draft before mode handoff',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3StudioLiveEntry('),end=source.indexOf('beginLive=async function',start)
+ assert.ok(start>=0&&end>start)
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const accountId=id(1),roomId=id(2),foreign=id(3)
+ const account={id:accountId},draft={slides:[{title:'Prepared lesson',notes:'PRIVATE SCRIPT'}],boardPages:['Private board'],slideIndex:0,boardPage:0}
+ const ctx={account:accountId,id:roomId,revision:1,saved:JSON.stringify(draft),conflict:false}
+ const session={id:roomId,roomId,version:2,endedAt:null,paused:false}
+ let latest=draft,current=true,invalidDraft=false
+ const context={window:{__v3Account:account},user:account,studioMode:'live',session,isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),v3RoomId:()=>context.session.roomId,v3ContinuityDraft:ctx,v3ContinuityDraftSaving:null,v3ContinuityDraftCurrent:c=>current&&c===ctx,v3ContinuityDraftPayload:()=>{if(invalidDraft)throw Error('private draft invalid');return latest}}
+ runInNewContext(source.slice(start,end),context)
+ const entry=()=>context.v3StudioLiveEntry(accountId,roomId)
+ const result=entry()
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),{mode:'live',role:'teacher',accountId,roomId,roomVersion:2,draftRevision:1})
+ assert.equal(Object.isFrozen(result),true)
+ assert.equal(JSON.stringify(result).includes('PRIVATE'),false)
+ assert.equal(context.v3StudioLiveEntry(accountId,foreign),null)
+ assert.equal(context.v3StudioLiveEntry(foreign,roomId),null)
+ for(const [target,key,value] of [[context,'studioMode','prepare'],[context,'user',{id:foreign}],[context.window,'__v3Account',{id:foreign}],[session,'id',foreign],[session,'endedAt',1],[session,'version',-1],[session,'version',Number.MAX_SAFE_INTEGER+1],[ctx,'account',foreign],[ctx,'id',foreign],[ctx,'revision',0],[ctx,'revision',1.5],[ctx,'conflict',true],[context,'v3ContinuityDraftSaving',Promise.resolve(true)],[ctx,'saved','unacknowledged']]){
+  const previous=target[key];target[key]=value;assert.equal(entry(),null,key);target[key]=previous
+ }
+ current=false;assert.equal(entry(),null);current=true
+ invalidDraft=true;assert.equal(entry(),null);invalidDraft=false
+ latest={...draft,slideIndex:1};assert.equal(entry(),null,'An edit during the save must not disappear in mode switch')
+ ctx.saved=JSON.stringify(latest);ctx.revision=2;session.paused=true
+ assert.equal(entry().draftRevision,2,'Confirmed paused recovery retains the same session')
 })
