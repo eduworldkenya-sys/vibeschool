@@ -658,6 +658,8 @@ try{
   assert.equal(decodeSlide(liveFixture.prompt.body).notes,undefined)
   const pointer=host.locator('#tools [data-session-tool="Pointer"]')
   await pointer.click()
+  // The canonical cue command is asynchronous; require the acknowledged UI state.
+  await host.locator('#tools [data-session-tool="Pointer"][aria-pressed="true"]').waitFor({state:'visible'})
   assert.equal(await pointer.getAttribute('aria-pressed'),'true')
   // Browse and public return preserve the same room and original DOM.
   await host.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()

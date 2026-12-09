@@ -601,7 +601,27 @@ try{
    const nativeSlide='VSLIDE1:'+JSON.stringify({title:'Native populated slide',body:'Actual shared classroom slide',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
    await fixture.rpc(fixture.teacher,'publish',hosted.id,original.version,{host:true,kind:'teach',body:nativeSlide},null)
    const shared=joined.getByRole('region',{name:'Shared lesson',exact:true})
-   await shared.getByText('Native populated slide',{exact:true}).waitFor()
+   try{await shared.getByText('Native populated slide',{exact:true}).waitFor()}
+   catch(error){
+     // Preserve the existing visibility assertion and capture its actual
+     // mounted ancestor chain before this fixture closes the context.
+     const slideGeometry=await shared.getByText('Native populated slide',{exact:true}).evaluate(el=>{
+       const nodes=[]
+       for(let node=el;node;node=node.parentElement){
+         const c=getComputedStyle(node)
+         nodes.push({tag:node.tagName,id:node.id,className:typeof node.className==='string'?node.className:null,rect:node.getBoundingClientRect().toJSON(),
+          display:c.display,visibility:c.visibility,contentVisibility:c.contentVisibility,hidden:node.hidden,inert:node.inert,
+          position:c.position,overflow:[c.overflowX,c.overflowY],boxSizing:c.boxSizing,containerType:c.containerType,
+          width:c.width,height:c.height,minWidth:c.minWidth,minHeight:c.minHeight,maxWidth:c.maxWidth,maxHeight:c.maxHeight,
+          flex:c.flex,flexDirection:c.flexDirection,alignItems:c.alignItems,alignSelf:c.alignSelf,gridTemplateRows:c.gridTemplateRows,
+          gridTemplateColumns:c.gridTemplateColumns,fontSize:c.fontSize,lineHeight:c.lineHeight,client:[node.clientWidth,node.clientHeight],scroll:[node.scrollWidth,node.scrollHeight]})
+       }
+       return nodes
+     },undefined,{timeout:2000}).catch(e=>({captureError:String(e)}))
+     console.error('NATIVE STRUCTURED SLIDE GEOMETRY '+JSON.stringify(slideGeometry))
+     await captureClassroomFailure(v,'native-structured-slide',error)
+     throw error
+   }
    await rail.getByRole('button',{name:'Lesson page 2',exact:true}).waitFor()
    const modes=joined.getByRole('group',{name:'Presentation mode'})
    const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'

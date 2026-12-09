@@ -613,3 +613,15 @@
  .originalViber :global(#app .work.showright>.right){inset:0 0 0 auto;z-index:15}
  .originalViber :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 50px}
 }
+
+/* Short landscape screens retain a canvas-first layout without hiding any
+   session controls. Compact existing chrome tracks rather than relaxing
+   the cross-browser minimum teaching-canvas height. */
+@media (orientation:landscape) and (max-height:480px){
+ .originalViber[data-original-studio-viber] :global(#app){grid-template-rows:38px 36px minmax(0,1fr) 42px;gap:3px;padding:4px}
+ .originalViber[data-original-studio-viber] :global(#app[data-studio-header-open=false]){grid-template-rows:38px 0 minmax(0,1fr) 42px}
+ .originalViber[data-original-studio-viber] :global(#app>.nav){padding:2px;align-items:center}
+ .originalViber[data-original-studio-viber] :global(#app>.nav button){min-height:30px;height:30px;padding:2px 5px}
+ .originalViber[data-original-studio-viber] :global(#app>.bottom){padding:3px}
+ .originalViber[data-original-studio-viber] :global(#app>.bottom button){min-height:34px;height:34px;padding:3px 5px}
+}
