@@ -205,6 +205,8 @@ function originalStudioTemplate(html:string){
  slots.program.dataset.classroomStage='true'
  for(const [part,node] of Object.entries({header:slots.header,context:slots.nav,workspace:slots.work,center:slots.center,toolbar:slots.tools,stage:slots.stage,dock:slots.footer,rail:slots.rail}))node.dataset.classroomPart=part
  slots.rail.setAttribute('aria-label','Slides')
+ // Identify the original inspector as the canonical docked communication body.
+ slots.inspector.dataset.classroomContent='communication'
  return {slots,css:scopeOriginalStudioCSS(style[1])}
 }
 function OriginalStudioViber(p:ClassroomSessionPresentationProps){

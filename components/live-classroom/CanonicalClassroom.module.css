@@ -680,3 +680,15 @@
  .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div){display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;width:100%;overflow-x:hidden;overflow-y:auto;gap:4px;overscroll-behavior:contain}
  .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div>button){flex:0 0 auto;width:100%;min-width:0;min-height:44px;max-width:100%;height:auto;box-sizing:border-box}
 }
+
+/* The canonical communication body is a docked stack, not a second floating
+   sheet. Keep all tabs and content in separate layout tracks; the chat
+   component retains the existing transport, privacy and moderation logic. */
+.originalViber[data-original-studio-viber] :global(.right[aria-label="Classroom communication panel"]){min-width:0;min-height:0;overflow:hidden}
+.originalViber[data-original-studio-viber] :global(#inspector[data-classroom-content=communication]){display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;flex:1 1 0;overflow:auto;overscroll-behavior:contain}
+.originalViber[data-original-studio-viber] :global(#inspector>[role=tablist]){position:relative;flex:0 0 auto;min-width:0;max-width:100%;flex-wrap:wrap}
+.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Ask teacher"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="My notes"]){position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;min-width:0;min-height:0!important;width:100%!important;height:auto!important;max-height:none!important;max-width:100%!important;margin:0!important;box-shadow:none!important;overflow:auto;box-sizing:border-box}
+@media(max-width:900px),(max-height:540px){
+ .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Ask teacher"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="My notes"]){flex:1 0 180px!important;min-height:180px!important}
+ .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"] [role=log]){min-height:64px}
+}

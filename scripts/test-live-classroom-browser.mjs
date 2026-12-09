@@ -777,8 +777,23 @@ try{
      if(width<=900||height<=540)assert.equal(await comm.evaluate(e=>getComputedStyle(e).position),'absolute','Compact chat uses a sheet or drawer without consuming canvas tracks')
      assert.equal(await comm.getByRole('tab',{name:'Chat',exact:true}).getAttribute('aria-selected'),'true')
      if(width>=1100){const p=await comm.boundingBox(),s=await shared.boundingBox();assert.ok(p&&s&&p.x>=s.x+s.width-1,'Reference communication must occupy the right column')}
+     const commTracks=await comm.locator('#inspector').evaluate(el=>{
+       const tabs=el.querySelector(':scope>[role=tablist]'),content=el.querySelector(':scope>section[aria-label="Class chat"]')
+       return {tabs:tabs?.getBoundingClientRect().toJSON(),content:content?.getBoundingClientRect().toJSON(),position:content&&getComputedStyle(content).position,body:el.getBoundingClientRect().toJSON()}
+     })
+     assert.equal(commTracks.position,'relative','Class chat must be docked inside the canonical inspector rather than floating over tabs')
+     assert.ok(commTracks.tabs&&commTracks.content&&commTracks.tabs.height>0&&commTracks.content.height>0&&commTracks.tabs.bottom<=commTracks.content.top+1,'Communication navigation and chat content must not overlap '+JSON.stringify({width,height,commTracks}))
+     console.log('Docked communication tracks '+JSON.stringify({width,height,commTracks}))
      await auditTouchRegions(width,height,'chat-open',['[data-classroom-part="communication"]','#bottom'])
      await captureNative(width,height,'chat')
+     await comm.getByRole('tab',{name:'Questions',exact:true}).click()
+     await comm.getByRole('region',{name:'Ask teacher',exact:true}).waitFor()
+     await auditTouchRegions(width,height,'questions-tab',['[data-classroom-part="communication"]','#bottom'])
+     await comm.getByRole('tab',{name:'Notes',exact:true}).click()
+     await comm.getByRole('region',{name:'My notes',exact:true}).waitFor()
+     await auditTouchRegions(width,height,'notes-tab',['[data-classroom-part="communication"]','#bottom'])
+     await comm.getByRole('tab',{name:'Chat',exact:true}).click()
+     await chatPanel.waitFor()
      await chatPanel.getByRole('button',{name:'Close class chat',exact:true}).click()
      await chatPanel.waitFor({state:'hidden'})
      await noPageOverflow(v)
