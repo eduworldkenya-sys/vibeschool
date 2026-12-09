@@ -100,7 +100,7 @@ function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentati
   data-vibeclass-workspace={session?'shared':undefined} data-v3-classroom-workspace={session?true:undefined} data-v3-approved-shell={session?true:undefined}
   data-v3-room-id={session?.roomId} data-v3-account-id={session?.accountId} data-v3-session-role={session?.role} data-online-viber={session?.role==='viber'?true:undefined}
   data-v3-reference-layout={session?.referenceLayout?true:undefined} data-v3-mobile-tools-expanded={session?.mobileToolsExpanded} data-v3-mobile-tool-group={session?.mobileToolGroup}>
-  <header className={styles.header+' '+studio.header+' p-header'} data-classroom-part="header" data-compact-controls-open={headerControlsOpen}>
+  <header className={styles.header+' p-header'} data-classroom-part="header" data-compact-controls-open={headerControlsOpen}>
    <div className={styles.brand+' '+studio.brand}><span className={studio.logo} aria-hidden="true"/><b>VibeStudio</b></div>
    <div className={styles.heading+' p-title'}><span className={styles.status}>{p.statusLabel}</span><h1 title={p.title}>{p.title}</h1></div>
    <button type="button" className={styles.compactToggle} aria-label="Toggle classroom header controls" aria-expanded={headerControlsOpen} onClick={()=>setHeaderControlsOpen(v=>!v)}>Modes</button>
@@ -113,12 +113,12 @@ function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentati
   </header>
   <div className={styles.review} data-classroom-part="context">{session?<><span>{session.role==='teacher'?'Teacher':'Viber'} · {session.connection}</span>{session.browse}</>:review?.reviewNotice}</div>
   <section className={styles.reviewBody} aria-label={session?(session.role==='viber'?'Viber classroom':'Teacher classroom'):undefined}>
-   <div className={styles.workspace+' '+studio.work+' p-learner-layout'} data-classroom-part="workspace"
+   <div className={styles.workspace+' p-learner-layout'} data-classroom-part="workspace"
     data-has-navigation={showRail} data-rail-open={showRail} data-communication-open={showCommunication} data-adaptive-panel={showCommunication?'communication':showRail?'slides':'none'}>
     {showRail&&<aside className={styles.rail+' '+studio.rail} data-classroom-part="rail" aria-label="Slides" ref={bindRail}>
      {session?session.navigation:review&&<><div className={styles.panelTitle+' '+studio.panelHead}><b>Slides ({review.slides.length})</b><button type="button" onClick={toggleRail} aria-label="Close slides">«</button></div><div className={styles.thumbnails+' '+studio.thumbs}>{review.slides.map((s,i)=><div className={styles.thumbRow+' '+studio.thumbRow} key={s.id}><span>{i+1}</span><button className={studio.thumb} data-studio-thumbnail={s.aspect} type="button" aria-current={s.id===review.activeSlideId?'true':undefined} disabled={!review.onSelectSlide} data-slide-id={s.id} onClick={()=>review.onSelectSlide?.(s.id)}><span>{s.title}</span></button></div>)}</div></>}
     </aside>}
-    <section className={styles.center+' '+studio.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">
+    <section className={styles.center+' p-learner-stage'} data-classroom-part="center" aria-label="Teaching canvas" data-v3-canvas="true" data-show-content="true">
      <div className={styles.toolRow} data-classroom-part="tool-controls">{session?session.toolControls:<><button type="button" aria-expanded={railOpen} onClick={toggleRail}>Slides</button><button type="button" aria-expanded={toolsOpen} onClick={()=>setToolsOpen(!toolsOpen)}>Tools</button><button type="button" aria-expanded={communicationOpen} onClick={toggleCommunication}>Chat & notes</button></>}</div>
      <div className={styles.toolbar+' '+studio.toolstrip} data-classroom-part="toolbar" data-contextual-tools={session?.mobileToolsExpanded??toolsOpen} aria-label={review?'Teaching tools':undefined}>{session?session.tools:toolsOpen&&review?.tools.map(a=><Action key={a.id} action={a}/>)}</div>
      <div className={styles.stage+' '+studio.stage} data-classroom-part="stage" data-classroom-stage="true">

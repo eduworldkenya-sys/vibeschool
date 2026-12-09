@@ -558,9 +558,6 @@
  .studioToolGroup[aria-label="Session controls"]{margin-left:0}
 }
 
-/* Preserve approved structural dimensions despite CSS-module import order. */
-.shell[data-studio-workspace] .center{gap:8px}
-@media(max-width:900px),(max-height:540px){.shell[data-studio-workspace] .center{gap:4px}.shell[data-studio-workspace] .workspace{gap:5px}}
 .shell[data-studio-session-surface=native] .stage>.studioTeachingStage{flex:1 1 0;min-height:0;min-width:0}
 
 /* The Viber mounts the exact approved Studio DOM and its original stylesheet.
