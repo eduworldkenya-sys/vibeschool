@@ -210,12 +210,13 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  const [layout,setLayout]=useState<{slots:OriginalStudioSlots;css:string}|null>(null)
  const [error,setError]=useState(false),[attempt,setAttempt]=useState(0)
  const [railOpen,setRailOpen]=useState(true),[compact,setCompact]=useState(false)
+ const [headerControlsOpen,setHeaderControlsOpen]=useState(true),[dockControlsOpen,setDockControlsOpen]=useState(true)
  const focusBeforeCommunication=useRef<HTMLElement|null>(null)
  const previousCommunication=useRef(false)
  const communicationOpen=!!p.communication
  useEffect(()=>{
-  const q=window.matchMedia('(max-width:760px), (max-height:480px)')
-  const update=()=>{setCompact(q.matches);setRailOpen(!q.matches)}
+  const q=window.matchMedia('(max-width:900px), (max-height:540px)')
+  const update=()=>{setCompact(q.matches);setRailOpen(!q.matches);if(!q.matches){setHeaderControlsOpen(true);setDockControlsOpen(true)}}
   update();q.addEventListener('change',update)
   return()=>q.removeEventListener('change',update)
  },[])
@@ -237,8 +238,11 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  },[p.roomId,p.accountId,attempt])
  useEffect(()=>{
   if(!layout)return
-  const {work,right,rail,inspector,app}=layout.slots
+  const {work,right,rail,inspector,app,nav}=layout.slots
   app.dataset.v3StudioLive='original'
+  app.dataset.studioHeaderOpen=String(!compact||headerControlsOpen)
+  nav.dataset.classroomHeaderControls='true'
+  nav.hidden=compact&&!headerControlsOpen
   work.classList.toggle('railclosed',!railOpen)
   work.classList.toggle('rightclosed',!communicationOpen)
   work.classList.toggle('showrail',compact&&railOpen&&!communicationOpen)
@@ -255,7 +259,7 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
    if(compact){inspector.tabIndex=-1;inspector.focus({preventScroll:true})}
   }else if(!communicationOpen&&previousCommunication.current&&focusBeforeCommunication.current?.isConnected)focusBeforeCommunication.current.focus({preventScroll:true})
   previousCommunication.current=communicationOpen
- },[layout,railOpen,compact,communicationOpen])
+ },[layout,railOpen,compact,communicationOpen,headerControlsOpen])
  const keyDown:KeyboardEventHandler<HTMLElement>=event=>{
   if(event.key==='Escape'&&!event.defaultPrevented&&communicationOpen&&!(event.target as HTMLElement).closest('dialog[aria-modal="true"]')){
    event.preventDefault();event.stopPropagation();p.onDismissCommunication?.();return
@@ -275,15 +279,16 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
    {createPortal(<h1 title={p.title}>{p.title}</h1>,slots.title)}
    {createPortal(<><i/>{p.statusLabel}</>,slots.status)}
    {createPortal(<>{p.clock}{p.metrics}{p.connection}</>,slots.clock)}
+   {createPortal(<button type="button" className={styles.originalCompactToggle} aria-label="Toggle classroom header controls" aria-expanded={headerControlsOpen} onClick={()=>setHeaderControlsOpen(v=>!v)}>Modes</button>,slots.header)}
    {createPortal(<>{p.modes}<div data-classroom-part="tool-controls">{p.toolControls}</div></>,slots.nav)}
    {createPortal(<><h2>Slides</h2><button type="button" aria-label={railOpen?'Collapse slide rail':'Expand slide rail'} aria-expanded={railOpen} onClick={()=>setRailOpen(v=>!v)}>{railOpen?'«':'»'}</button></>,slots.railHead)}
    {createPortal(p.navigation,slots.thumbs)}
    {createPortal(p.tools,slots.tools)}
    {createPortal(<>{p.presentation}{p.stageOverlays}</>,slots.program)}
-   {createPortal(<div className="pill"><button type="button" aria-expanded={railOpen} onClick={()=>{if(communicationOpen)p.onDismissCommunication?.();setRailOpen(v=>!v)}}>Slides</button></div>,slots.stageFoot)}
+   {createPortal(<div className="pill"><button type="button" aria-label={railOpen?'Close slide rail':'Open slide rail'} aria-expanded={railOpen} onClick={()=>{if(communicationOpen)p.onDismissCommunication?.();setRailOpen(v=>!v)}}>Slides</button></div>,slots.stageFoot)}
    {createPortal(<strong>Communication</strong>,slots.rightHead)}
    {createPortal(communicationOpen?p.communication:null,slots.inspector)}
-   {createPortal(<div className="sessionFooter" data-classroom-dock-controls="true"><div className="group">{p.audio}</div><nav className="group" aria-label="Learner tools" data-v3-participant-tools="true" data-studio-session-controls="viber" hidden={p.controls.hidden}>{p.controls.learner}</nav><div className="group">{p.headerActions}{p.browse}</div>{p.controls.reveal}{p.controls.overlays}</div>,slots.footer)}
+   {createPortal(<div className="sessionFooter"><div className="group">{p.audio}<button type="button" className={styles.originalCompactToggle} aria-label="Toggle classroom session controls" aria-expanded={dockControlsOpen} onClick={()=>setDockControlsOpen(v=>!v)}>Tools</button></div><nav className="group" aria-label="Learner tools" data-classroom-dock-controls="true" data-v3-participant-tools="true" data-studio-session-controls="viber" hidden={p.controls.hidden||(compact&&!dockControlsOpen)}>{p.controls.learner}</nav><div className="group" data-classroom-dock-exit="true">{p.headerActions}{p.browse}</div>{p.controls.reveal}{p.controls.overlays}</div>,slots.footer)}
   </>}
  </main>
 }

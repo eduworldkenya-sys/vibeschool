@@ -585,6 +585,15 @@ try{
    await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
    await see(v,'Native synchronized presentation')
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
+   const openOriginalRail=async()=>{
+     if(!await rail.isVisible()){
+       const open=joined.getByRole('button',{name:'Open slide rail',exact:true})
+       await open.waitFor({state:'visible'});await open.click()
+       await rail.waitFor({state:'visible'})
+       assert.equal(await joined.getByRole('button',{name:'Close slide rail',exact:true}).getAttribute('aria-expanded'),'true')
+     }
+   }
+   await openOriginalRail()
    assert.equal(await rail.getAttribute('data-expanded'),'false','Canvas-first native classroom starts with slides collapsed')
    await rail.getByRole('button',{name:/^Slides/}).click()
    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).waitFor()
@@ -600,7 +609,11 @@ try{
    const captureNative=async(width,height,state)=>v.screenshot({path:screenshotDir+'/native-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'-'+state+'.png',animations:'disabled'})
    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await v.setViewportSize({width,height})
+     await metricsPanel.waitFor({state:'visible'})
+     assert.equal(await joined.locator('[aria-label="Elapsed teaching time"]').isVisible(),true,'Authoritative clock visible at '+width+'x'+height)
+     assert.equal(await joined.locator('[aria-label="Registered Vibers"]').isVisible(),true,'Registered count visible at '+width+'x'+height)
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+     await openOriginalRail()
      // Verify real collapse/reopen and independent hit targets before selecting a slide.
      const railToggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
      const assertIndependentTargets=async()=>{
@@ -634,6 +647,12 @@ try{
      await rail.getByRole('button',{name:'Return to Live',exact:true}).click()
      await shared.getByText('Native populated slide',{exact:true}).waitFor()
      assert.equal(await modes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
+     if(width<=900||height<=540){
+       const closeRail=joined.getByRole('button',{name:'Close slide rail',exact:true})
+       await closeRail.click()
+       await rail.waitFor({state:'hidden'})
+       assert.equal(await joined.getByRole('button',{name:'Open slide rail',exact:true}).getAttribute('aria-expanded'),'false')
+     }
      const bounds=await shared.boundingBox()
      console.log('Native populated viewport geometry '+width+'x'+height+' '+JSON.stringify(await shared.evaluate(el=>{const nodes=[el,el.parentElement,el.parentElement?.parentElement,el.closest('.p-learner-layout'),el.closest('.p-learner'),el.closest('#product'),document.querySelector('#product .p-header'),document.querySelector('#product .p-learner-bar')];return nodes.filter(Boolean).map(node=>{const rect=node.getBoundingClientRect(),style=getComputedStyle(node);return {label:node.getAttribute('aria-label')||node.className,x:rect.x,y:rect.y,width:rect.width,height:rect.height,scrollWidth:node.scrollWidth,scrollHeight:node.scrollHeight,display:style.display,flex:style.flex,gridTemplateRows:style.gridTemplateRows}})})))
      assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Populated native stage must fit viewport')

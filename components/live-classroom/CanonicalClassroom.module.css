@@ -585,7 +585,31 @@
 
 .originalViber[data-original-studio-viber]{background-color:#edf3fc;background-image:radial-gradient(ellipse at 50% 0,#fff 0,transparent 70%);color:#101c3c}
 .originalViber :global(.right[aria-label="Classroom inspector"] .inspector){display:none}
-.originalViber :global(.sessionClock){display:flex;align-items:center;gap:5px;min-width:0}
+.originalViber[data-original-studio-viber] :global(#sessionClock){display:flex;align-items:center;gap:5px;flex:0 0 auto;min-width:0;white-space:nowrap}
 .originalViber :global(.sessionFooter)>nav{overflow-x:auto;flex:1 1 0;min-width:0}
 .originalViber :global(.sessionFooter)>div:last-of-type{flex:0 0 auto}
-@media(max-width:760px){.originalViber :global(.sessionClock){display:none}.originalViber :global(.sessionFooter)>div:last-of-type{max-width:100%;overflow-x:auto}}
+@media(max-width:760px){.originalViber[data-original-studio-viber] :global(#sessionClock){gap:3px;font-size:10px}.originalViber :global(.sessionFooter)>div:last-of-type{max-width:100%;overflow-x:auto}}
+
+/* Restore previously available compact visibility controls in the original
+   header/nav/footer slots; do not change the approved preparation stylesheet. */
+.originalCompactToggle{display:none!important}
+.originalViber :global(#app>.top){grid-row:1}
+.originalViber :global(#app>.nav){grid-row:2}
+.originalViber :global(#app>.work){grid-row:3}
+.originalViber :global(#app>.bottom){grid-row:4}
+.originalViber :global(#app>.nav[hidden]),.originalViber :global([data-classroom-dock-controls][hidden]){display:none!important}
+.originalViber :global(.stagefoot){z-index:7}
+.originalViber :global([data-classroom-dock-exit]){flex:0 0 auto;display:flex;min-width:0}
+@media(max-width:900px),(max-height:540px){
+ .originalViber .originalCompactToggle{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:36px;min-height:28px;padding:3px 5px;font-size:10px}
+ .originalViber :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 55px}
+ .originalViber :global(.work[data-communication-open=true]>.rail){visibility:hidden}
+ .originalViber :global(.sessionFooter)>nav{flex:1 1 0;min-width:44px;overflow-x:auto}
+}
+@media(min-width:761px) and (max-height:540px),(min-width:761px) and (max-width:900px){
+ .originalViber :global(#app .work){grid-template-columns:minmax(0,1fr)}
+ .originalViber :global(#app .work>.rail),.originalViber :global(#app .work>.right){display:none}
+ .originalViber :global(#app .work.showrail>.rail),.originalViber :global(#app .work.showright>.right){display:flex;position:absolute;inset:0 auto 0 0;width:min(285px,40%);height:100%;z-index:10}
+ .originalViber :global(#app .work.showright>.right){inset:0 0 0 auto;z-index:15}
+ .originalViber :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 50px}
+}
