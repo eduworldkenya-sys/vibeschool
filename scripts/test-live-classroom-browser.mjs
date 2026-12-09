@@ -2853,8 +2853,11 @@ try{
    const ownerWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
    assert.deepEqual(ownerWorkspace.draft,preparedDraft,'Owner gets the acknowledged private draft')
    assert.deepEqual(ownerWorkspace.draft.slides.map(slide=>slide.layout),['wide','portrait'])
-   await assert.rejects(rpc(viber,'workspace_get',roomId,null,{host:false},null),/not_authorized/)
-   await assert.rejects(rpc(viber,'workspace_save',roomId,null,{host:false,revision:prepared.revision,draft:preparedDraft},null),/not_authorized/)
+   // Both private workspace operations share the canonical teacher-role gate.
+   // Require the precise PostgreSQL denial, not a generic rejected promise.
+   await assert.rejects(rpc(viber,'workspace_get',roomId,null,{host:false},null),{code:'42501',message:'live_teacher_required'})
+   await assert.rejects(rpc(viber,'workspace_save',roomId,null,{host:false,revision:prepared.revision,draft:preparedDraft},null),{code:'42501',message:'live_teacher_required'})
+   assert.deepEqual(await rpc(parent,'workspace_get',roomId,null,{host:true},null),ownerWorkspace,'Denied private workspace access cannot change the acknowledged owner revision or draft')
    assert.equal(JSON.stringify(await rpc(viber,'get',roomId,null,{host:false},null)).includes(privateNote),false,'Published Viber state must not expose private notes')
    console.log('Prepared canonical private workspace '+JSON.stringify({revision:ownerWorkspace.revision,layouts:ownerWorkspace.draft.slides.map(slide=>slide.layout)}))
    // Same migrated SQL room, actual host program and registered Viber.
