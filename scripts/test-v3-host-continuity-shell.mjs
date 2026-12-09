@@ -13,12 +13,12 @@ const room='00000000-0000-4000-8000-000000000001',account='00000000-0000-4000-80
 const body='VSLIDE1:'+JSON.stringify({title:'Original program',body:'Exact content',number:2,total:3,theme:'paper',font:'normal',layout:'wide',diagram:'none'})
 const privateSlide={title:'Private classroom draft',body:'PRIVATE DRAFT ONLY',theme:'paper',layout:'wide',font:'normal',diagram:'none',notes:'Private presenter notes'}
 const privateWorkspace={revision:2,draft:v3MaterialWorkspace({slides:[privateSlide],boardPages:['']})}
-function setup({owned=true,status='active',teacher=true,readRoom=room,owner=account,workspaceRevision=2,workspaceReadFailures=0,saveAck=true,revokeOnSave=false}={}){
+function setup({owned=true,status='active',teacher=true,readRoom=room,owner=account,workspaceRevision=2,workspaceReadFailures=0,saveAck=true,revokeOnSave=false,revokeBeforeActivation=false}={}){
  const calls=[],app={dataset:{},querySelector:()=>null},storage=new Map()
  const flags={workspaceReadFailures,saveAck,revokeOnSave}
  const location={href:'https://example.test/onlineteacherv3?resumeRoom='+room,assign:p=>calls.push(['navigate',p])}
  const P={hidden:true,querySelector:()=>null}
- const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>{calls.push(['start']);sandbox.session={id:room,roomId:room,name:'Original class',started:Date.now(),version:7,endedAt:null};sandbox.studioMode='live';return true},openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),v3StopRoster:()=>calls.push(['stop-roster']),v3CloseRefresh:()=>calls.push(['close-refresh']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher,mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
+ const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>{calls.push(['start']);sandbox.session={id:room,roomId:room,name:'Original class',started:Date.now(),version:7,endedAt:null};sandbox.studioMode='live';return true},openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),v3StopRoster:()=>calls.push(['stop-roster']),v3CloseRefresh:()=>calls.push(['close-refresh']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher:teacher&&!(revokeBeforeActivation&&calls.filter(x=>x[0]==='get').length>1),mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
  Object.assign(sandbox,{showProgram(){},v3SaveMaterial:async()=>false,v3MaterialLoading:null,v3MaterialSaving:null,v3MaterialEpoch:0,v3MaterialId:null,v3MaterialReady:false,v3MaterialFault:false,v3MaterialStatus:m=>calls.push(['draft-status',m]),v3MaterialToDecks,newSlide:(title,body)=>({title,body,objects:[],ink:[]}),v3InstallDecks:next=>{sandbox.presentationDeck=next.presentation;sandbox.boardDeck=next.boards},surface:'slides',idx:0,presentationIndex:0,boardIndex:0,deck:null,v3CanvasLoaded:'',render(){},snapshot:()=>'',lastSnapshot:'',v3DraftPayload:()=>({slides:[privateSlide],boardPages:['']}),v3MaterialWorkspace})
  const prior=sandbox.v3LiveCall;sandbox.v3LiveCall=async(action,payload)=>{
   if(action==='workspace_get'){calls.push([action,payload]);if(flags.workspaceReadFailures>0){flags.workspaceReadFailures--;throw Error('workspace unavailable')}return workspaceRevision===0?{revision:0,draft:null}:structuredClone(privateWorkspace)}
@@ -31,26 +31,31 @@ function setup({owned=true,status='active',teacher=true,readRoom=room,owner=acco
 test('studio no longer mounts legacy renderer; preserves canonical canvas and invite',()=>{assert.doesNotMatch(studio,/import LiveClassroom|<LiveClassroom/);assert.match(studio,/CreatorCanvasSurface/);assert.match(studio,/classroomJoinHref/)})
 const hostDestination='/onlineteacherv3/studio?hostRoom='+room
 const navigations=t=>t.calls.filter(x=>x[0]==='navigate')
-test('cold owner return restores the private draft and canonical host destination without a second classroom',async()=>{
- const t=setup();assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.roomId,room);assert.equal(t.sandbox.session.version,7);assert.equal(t.sandbox.program.v3CanvasSnapshot.body,body);assert.equal(t.sandbox.session.started,null);assert.equal(t.sandbox.deck.slides[0].notes,privateSlide.notes);assert.equal(t.sandbox.view,'program');assert.equal(t.sandbox.v3MaterialId,null);assert.equal(t.calls.filter(x=>x[0]==='workspace_get').length,1);assert.equal(t.sandbox.liveTime(),'--:--');assert.equal(t.sandbox.studioMode,'live');assert.deepEqual(t.calls.filter(x=>x[0]==='get').map(x=>x[1].roomId),[room]);assert.deepEqual(navigations(t),[['navigate',hostDestination]]);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'||x[0]==='roster'),false);assert.ok(t.calls.findIndex(x=>x[0]==='stop-roster')<t.calls.findIndex(x=>x[0]==='navigate'));assert.ok(t.calls.findIndex(x=>x[0]==='close-refresh')<t.calls.findIndex(x=>x[0]==='navigate'))
+const activations=t=>t.calls.filter(x=>x[0]==='shell')
+const assertInPlace=t=>{assert.deepEqual(navigations(t),[]);assert.equal(activations(t).length,1);assert.equal(t.calls.filter(x=>x[0]==='roster').length,1);assert.equal(t.app.dataset.v3StudioLive,'original');assert.equal(t.app.dataset.v3RoomId,room);assert.equal(new URL(t.location.href).searchParams.get('resumeRoom'),room)}
+test('cold owner return restores the private draft in the original Studio without a second classroom',async()=>{
+ const t=setup();assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.roomId,room);assert.equal(t.sandbox.session.version,7);assert.equal(t.sandbox.program.v3CanvasSnapshot.body,body);assert.equal(t.sandbox.session.started,null);assert.equal(t.sandbox.deck.slides[0].notes,privateSlide.notes);assert.equal(t.sandbox.view,'program');assert.equal(t.sandbox.v3MaterialId,null);assert.equal(t.calls.filter(x=>x[0]==='workspace_get').length,1);assert.equal(t.sandbox.liveTime(),'--:--');assert.equal(t.sandbox.studioMode,'live');assert.deepEqual(t.calls.filter(x=>x[0]==='get').map(x=>x[1].roomId),[room,room]);assertInPlace(t);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='stop-roster'),false);assert.ok(t.calls.findIndex(x=>x[0]==='close-refresh')<t.calls.findIndex(x=>x[0]==='roster'));assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='roster').length,1);assert.equal(t.calls.filter(x=>x[0]==='start').length,0)
 })
 test('new host retry after workspace read failure preserves prepared content and starts only one room',async()=>{
- const t=setup({owned:false,workspaceRevision:0,workspaceReadFailures:1});await t.start();assert.equal(navigations(t).length,0);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false);assert.equal(await t.restore(),true);assert.deepEqual(navigations(t),[['navigate',hostDestination]]);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);const saves=t.calls.filter(x=>x[0]==='workspace_save');assert.equal(saves.length,1);assert.equal(saves[0][1].revision,0);assert.equal(saves[0][1].draft.slides[0].body,privateSlide.body);assert.ok(t.calls.findIndex(x=>x[0]==='workspace_save')<t.calls.findIndex(x=>x[0]==='navigate'))
+ const t=setup({owned:false,workspaceRevision:0,workspaceReadFailures:1});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false);assert.equal(await t.restore(),true);assertInPlace(t);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);const saves=t.calls.filter(x=>x[0]==='workspace_save');assert.equal(saves.length,1);assert.equal(saves[0][1].revision,0);assert.equal(saves[0][1].draft.slides[0].body,privateSlide.body);assert.ok(t.calls.findIndex(x=>x[0]==='workspace_save')<t.calls.findIndex(x=>x[0]==='shell'))
 })
 test('unacknowledged private save blocks handoff, retains browser recovery, and can retry',async()=>{
- const t=setup({owned:false,workspaceRevision:0,saveAck:false});await t.start();assert.equal(navigations(t).length,0);assert.ok(t.storage.get('vibe-v3:'+account+':class-draft:'+room));t.flags.saveAck=true;assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assert.deepEqual(navigations(t),[['navigate',hostDestination]]);assert.equal(t.storage.has('vibe-v3:'+account+':class-draft:'+room),false)
+ const t=setup({owned:false,workspaceRevision:0,saveAck:false});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.ok(t.storage.get('vibe-v3:'+account+':class-draft:'+room));t.flags.saveAck=true;assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assertInPlace(t);assert.equal(t.storage.has('vibe-v3:'+account+':class-draft:'+room),false)
 })
 test('account change before save acknowledgement denies navigation',async()=>{
- const t=setup({owned:false,workspaceRevision:0,revokeOnSave:true});await t.start();assert.equal(navigations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false)
+ const t=setup({owned:false,workspaceRevision:0,revokeOnSave:true});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false)
 })
 test('existing server draft cannot be silently marked saved on an uninitialized start handoff',async()=>{
- const t=setup({owned:false,workspaceRevision:2});await t.start();assert.equal(navigations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='workspace_save'),false)
+ const t=setup({owned:false,workspaceRevision:2});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='workspace_save'),false)
 })
 test('restored revision zero requires an acknowledged room-owned save before Studio entry',async()=>{
  const t=setup({workspaceRevision:0})
  assert.equal(await t.restore(),true)
  assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
- assert.deepEqual(navigations(t),[['navigate',hostDestination]])
+ assertInPlace(t)
+})
+test('fresh owner read rejects revoked authority before original live activation',async()=>{
+ const t=setup({revokeBeforeActivation:true});assert.equal(await t.restore(),false);assert.equal(activations(t).length,0);assert.equal(t.calls.filter(x=>x[0]==='roster').length,0);assert.equal(t.app.dataset.v3StudioLive,undefined)
 })
 test('paused room stays paused',async()=>{const t=setup({status:'paused'});assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.paused,true)})
 for(const [name,options] of Object.entries({unowned:{owned:false},ended:{status:'ended'},wrongRole:{teacher:false},wrongRoom:{readRoom:prompt},accountMismatch:{owner:prompt}}))test('reject '+name,async()=>{const t=setup(options);assert.equal(await t.restore(),false);assert.equal(t.sandbox.session,null);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'),false)})
@@ -197,7 +202,20 @@ test('approved browser shell restores the same host room across viewport and nav
    assert.equal(await draft.getByLabel('Title',{exact:true}).inputValue(),'Private classroom draft')
   }
   const returnFromHome=async()=>{
+   // Original approved shell: the exact pre-existing Studio DOM is retained.
+   await page.evaluate(()=>{window.__fixtureOriginalStudio=document.getElementById('app')})
    await page.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+   const original=page.locator('#app[data-v3-studio-live="original"][data-v3-room-id="'+room+'"][data-v3-session-role="teacher"]')
+   await original.waitFor({state:'visible'})
+   assert.equal(await page.evaluate(()=>window.__fixtureOriginalStudio===document.getElementById('app')),true)
+   assert.equal(new URL(page.url()).pathname,'/onlineteacherv3')
+   assert.equal(new URL(page.url()).searchParams.get('resumeRoom'),room)
+   assert.equal(await original.locator('#livePresent').count(),1)
+   assert.equal(await original.locator('#liveMic').count(),1)
+   assert.equal(await page.locator('#product[data-v3-room-id]').count(),0)
+   // Keep the existing direct authorized-route regression suite as transitional
+   // compatibility coverage, not as evidence for original Studio acceptance.
+   await page.goto(origin+hostDestination)
    await ready()
   }
   await page.goto(origin+'/onlineteacherv3')
@@ -247,8 +265,8 @@ test('approved browser shell restores the same host room across viewport and nav
   await ready()
   const another=await context.newPage()
   await another.goto(origin+'/onlineteacherv3?resumeRoom='+room)
-  await another.waitForURL('**'+hostDestination)
-  await another.locator('#product[data-v3-room-id="'+room+'"][data-v3-session-role="teacher"][data-v3-account-id="'+account+'"]').waitFor({state:'visible'})
+  await another.locator('#app[data-v3-studio-live="original"][data-v3-room-id="'+room+'"][data-v3-session-role="teacher"][data-v3-account-id="'+account+'"]').waitFor({state:'visible'})
+  assert.equal(new URL(another.url()).pathname,'/onlineteacherv3')
   await another.close()
   await page.goto(origin+'/onlineteacherv3')
   await page.goBack();await ready()
