@@ -201,6 +201,8 @@ function originalStudioTemplate(html:string){
  slots.app.dataset.studioWorkspace='true'
  slots.center.setAttribute('aria-label','Teaching canvas')
  slots.center.dataset.v3Canvas='true';slots.center.dataset.showContent='true'
+ // Reuse the registered classroom stage sizing contract inside the original program slot.
+ slots.program.dataset.classroomStage='true'
  for(const [part,node] of Object.entries({header:slots.header,context:slots.nav,workspace:slots.work,center:slots.center,toolbar:slots.tools,stage:slots.stage,dock:slots.footer,rail:slots.rail}))node.dataset.classroomPart=part
  slots.rail.setAttribute('aria-label','Slides')
  return {slots,css:scopeOriginalStudioCSS(style[1])}

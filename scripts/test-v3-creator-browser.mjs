@@ -614,7 +614,9 @@ try{
   assert.equal(await audioFrame.getByRole('region',{name:'Classroom audio',exact:true}).count(),1)
   assert.equal(await audioPanel.locator('iframe').count(),1)
   assert.equal(await shell.locator('#v3InlineAudio').count(),1)
+  await shell.evaluate(()=>{window.__fixtureAudioFrame=document.querySelector('#v3InlineAudio iframe')})
   await audioPanel.getByRole('button',{name:'Hide microphone controls'}).click()
+  await audioPanel.waitFor({state:'hidden'})
   assert.equal(ctx.pages().length,1)
   assert.equal(handoffWrites,1,'Exactly one acknowledged shell room draft')
   assert.ok(workspace.draft.slides.some(s=>s.title==='A real classroom fixture'),'Prepared slide survives handoff')
@@ -679,7 +681,16 @@ try{
   assert.equal(await shell.evaluate(()=>window.__fixtureOriginalStudio===document.getElementById('app')),true)
   assert.equal(roomStarts,3,'return must not create a second room')
   assert.equal(await audioPanel.locator('iframe').count(),1)
+  assert.equal(await shell.evaluate(()=>window.__fixtureAudioFrame===document.querySelector('#v3InlineAudio iframe')),true,'Returning must retain the same audio iframe')
+  // The microphone panel was deliberately hidden before browsing. Reopen it
+  // through the authorized original Studio control before querying visible roles.
+  await host.getByRole('button',{name:'Open VibeClass microphone controls',exact:true}).click()
+  await audioPanel.waitFor({state:'visible'})
+  await audioFrame.getByRole('region',{name:'Classroom audio',exact:true}).waitFor({state:'visible'})
   assert.equal(await audioFrame.getByRole('region',{name:'Classroom audio',exact:true}).count(),1)
+  assert.equal(await audioPanel.locator('iframe').count(),1,'Reopening must not duplicate audio mounts')
+  assert.equal(await shell.evaluate(()=>window.__fixtureAudioFrame===document.querySelector('#v3InlineAudio iframe')),true,'Reopening must preserve the existing audio iframe')
+  await audioPanel.getByRole('button',{name:'Hide microphone controls'}).click()
   await host.locator('#liveProgram').click()
   await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
   for(const width of [320,360,390,412]){

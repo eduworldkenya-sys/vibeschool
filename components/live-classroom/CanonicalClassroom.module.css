@@ -567,9 +567,9 @@
 .originalViber [class="title-edit"] h1{font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .originalViber :global(.nav){display:flex;justify-content:center;min-width:0;overflow-x:auto}
 .originalViber :global(.nav)>*{min-width:0;flex:0 1 auto}
-.originalViber :global(.programStage){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;min-height:0;overflow:auto}
-.originalViber :global(.programStage)>*{min-width:0;max-width:100%}
-.originalViber :global(.programStage) [data-v3-fit-slide=true]{flex:1 1 0;min-height:0;min-width:0}
+.originalViber[data-original-studio-viber] :global(#programStage){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;min-height:0;overflow:auto}
+.originalViber[data-original-studio-viber] :global(#programStage)>*{min-width:0;max-width:100%}
+.originalViber[data-original-studio-viber] :global(#programStage) [data-v3-fit-slide=true]{flex:1 1 0;min-height:0;min-width:0}
 .originalViber :global(.sessionFooter){display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;align-items:center;justify-content:flex-start}
 .originalViber :global(.sessionFooter .group){flex:0 0 auto;min-width:0;display:flex;align-items:center}
 .originalViber :global(.sessionFooter .group[hidden]){display:none}

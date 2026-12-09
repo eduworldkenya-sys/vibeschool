@@ -622,6 +622,11 @@ try{
      await captureClassroomFailure(v,'native-structured-slide',error)
      throw error
    }
+   const programSlot=joined.locator('#programStage')
+   const programGeometry=await programSlot.evaluate(el=>({display:getComputedStyle(el).display,alignItems:getComputedStyle(el).alignItems,width:el.clientWidth,height:el.clientHeight,stage:el.querySelector('[aria-label="Shared lesson"]')?.getBoundingClientRect().toJSON()}))
+   assert.equal(programGeometry.display,'flex','Original program slot must allocate a bounded live flex stage')
+   assert.equal(programGeometry.alignItems,'stretch')
+   assert.ok(programGeometry.stage&&programGeometry.stage.width>=programGeometry.width*.8&&programGeometry.stage.height>100,'Populated lesson must not collapse inside the program slot '+JSON.stringify(programGeometry))
    await rail.getByRole('button',{name:'Lesson page 2',exact:true}).waitFor()
    const modes=joined.getByRole('group',{name:'Presentation mode'})
    const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
