@@ -2824,6 +2824,9 @@ try{
       await setMobileTools(root,false)
       const selected=root.getByRole('group',{name:role==='teacher'?'Host presentation mode':'Presentation mode',exact:true}).getByRole('button',{name:role==='teacher'?'Live program':'Follow Live',exact:true})
       await contrast(selected)
+      assert.equal(await root.getAttribute('data-studio-session-surface'),'native','Authenticated session mounts Studio-owned surface')
+      assert.equal(await root.locator('[data-studio-session-controls="'+role+'"]').count(),1,'Exactly one Studio-owned controls mount')
+      assert.equal(await root.locator('[data-classroom-dock-controls] [data-docked=true]').count(),0,'Legacy nested dock is not mounted in native Studio')
       const approved=JSON.parse(readFileSync(layoutContractPath,'utf8'))[width+'x'+height]
       const actual=await root.evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
       assert.deepEqual(actual,approved,'Actual '+role+' canonical chrome must match rendered neutral foundation at '+width+'x'+height)

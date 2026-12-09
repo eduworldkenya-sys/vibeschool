@@ -531,3 +531,29 @@
 @media(max-width:900px),(max-height:540px){
  .shell[data-canonical-classroom][data-studio-workspace] .dock[data-classroom-part=dock]{padding:3px;padding-bottom:max(3px,env(safe-area-inset-bottom))}
 }
+
+/* The live Studio owns these session slots. No nested legacy dock, footer or
+   private workspace grid is mounted for authenticated native roles. */
+.shell[data-studio-session-surface=native] .dockActions{position:relative}
+.studioSessionTools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%;width:100%;padding:0;background:transparent;border:0;box-shadow:none}
+.studioSessionTools[hidden]{display:none!important}
+.studioToolGroup,.studioLearnerTools{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;flex-wrap:wrap}
+.studioToolGroup>button,.studioLearnerTools>button{flex:0 0 auto;min-height:34px;white-space:nowrap;padding:4px 7px}
+.studioToolGroup[aria-label="Session controls"]{margin-left:auto}
+.studioToolGroup[aria-label="Session controls"]>button:last-child{color:#b91c1c;background:#fff1f2;border-color:#f3b1b7}
+.studioTeachingStage{display:grid;grid-template-columns:minmax(0,1fr) 38px;min-height:0;min-width:0;width:100%;gap:6px;flex:1 1 0}
+.studioTeachingStage[data-settings-expanded=true]{grid-template-columns:minmax(0,1fr) 245px}
+.studioCanvasArea{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.studioCanvasArea>*{min-height:0;min-width:0}
+.studioCanvasArea>div:last-child,.studioCanvasArea>section:last-child{flex:1 1 0}
+.studioSettings{min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.studioTeachingStage[data-settings-expanded=false] .studioSettings strong{display:none}
+@media(max-width:1000px){
+ .studioTeachingStage,.studioTeachingStage[data-settings-expanded=true]{grid-template-columns:minmax(0,1fr)}
+ .studioSettings{display:none}
+}
+@media(max-width:900px),(max-height:540px){
+ .studioSessionTools,.studioToolGroup,.studioLearnerTools{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-inline:contain}
+ .studioToolGroup{flex:0 0 auto;max-width:none}
+ .studioToolGroup[aria-label="Session controls"]{margin-left:0}
+}
