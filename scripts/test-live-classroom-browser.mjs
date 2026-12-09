@@ -637,6 +637,13 @@ try{
      await metricsPanel.waitFor({state:'visible'})
      assert.equal(await joined.locator('[aria-label="Elapsed teaching time"]').isVisible(),true,'Authoritative clock visible at '+width+'x'+height)
      assert.equal(await joined.locator('[aria-label="Registered Vibers"]').isVisible(),true,'Registered count visible at '+width+'x'+height)
+     const exploreMode=modes.getByRole('button',{name:'Explore Independently',exact:true})
+     const modeTool=joined.getByRole('button',{name:/^(Expand|Collapse) teaching tools$/})
+     if(await modeTool.isVisible()){
+       const [modeBox,toolBox]=await Promise.all([exploreMode.boundingBox(),modeTool.boundingBox()])
+       assert.ok(modeBox&&toolBox&&(modeBox.x+modeBox.width<=toolBox.x+1||toolBox.x+toolBox.width<=modeBox.x+1||modeBox.y+modeBox.height<=toolBox.y+1||toolBox.y+toolBox.height<=modeBox.y+1),'Presentation mode and tool controls must not overlap '+JSON.stringify({width,height,modeBox,toolBox}))
+       for(const control of [exploreMode,modeTool])assert.equal(await control.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),true,'Compact navigation control must receive its own center hit at '+width+'x'+height)
+     }
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
      await openOriginalRail()
      // Verify real collapse/reopen and independent hit targets before selecting a slide.

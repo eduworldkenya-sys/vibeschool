@@ -625,3 +625,14 @@
  .originalViber[data-original-studio-viber] :global(#app>.bottom){padding:3px}
  .originalViber[data-original-studio-viber] :global(#app>.bottom button){min-height:34px;height:34px;padding:3px 5px}
 }
+
+/* Keep the two live navigation groups in distinct hit regions on compact
+   devices. The approved preparation nav uses five grid tracks; its live
+   bridge needs only the mode group and contextual teaching-tools control. */
+@media(max-width:760px),(max-height:480px){
+ .originalViber[data-original-studio-viber] :global(#nav:has(>[role=group][aria-label="Presentation mode"])){display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center;width:100%;gap:4px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]){display:flex;min-width:0;width:100%;max-width:100%;gap:2px;padding:2px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]>button){flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:normal;font-size:10px;line-height:1.1;padding:2px;min-height:28px;height:30px}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"]){min-width:0;max-width:96px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"] button){min-width:0;max-width:96px;white-space:normal;font-size:10px;line-height:1.1;padding:2px 4px;min-height:28px;height:30px}
+}
