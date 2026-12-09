@@ -5,6 +5,21 @@ import {readFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {extractNeutralStudioShell} from '../lib/onlineteacherv3/neutral-studio-shell.mjs'
+const neutralShell=extractNeutralStudioShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))
+const neutralCanary='PRIVATE_NEUTRAL_SHELL_BOOTSTRAP_CANARY'
+const neutralRequests=[]
+const neutralFullDocumentFetches=[]
+function serveNeutralShell(req,res,path){
+ if(path==='/onlineteacherv3'&&['cors','same-origin'].includes(req.headers['sec-fetch-mode']))neutralFullDocumentFetches.push(path)
+ if(path!=='/onlineteacherv3/studio/shell'||req.method!=='GET')return false
+ neutralRequests.push({cookie:req.headers.cookie??null})
+ const body=JSON.stringify(neutralShell)
+ assert.equal(body.includes(neutralCanary),false)
+ res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+ res.end(body);return true
+}
+
 import {runStudioCommand,StudioCommandError} from '../lib/onlineteacherv3/studio-commands.ts'
 import {hostProgram} from '../lib/onlineteacherv3/host-program.ts'
 
@@ -99,6 +114,7 @@ let queue=Promise.resolve()
 const nativeHttpEvidence=[]
 const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
+  if(serveNeutralShell(req,res,path))return
   if(assets.has(path)){res.writeHead(200,{'Content-Type':path.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(path))}
   const role=path.slice(1)
   if(Object.hasOwn(identity,role)&&req.method==='GET'){
@@ -140,7 +156,7 @@ const server=createServer(async(req,res)=>{
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
     if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
     const profile={id:identity[viewer],name:'Lifecycle Fixture',email:'fixture@example.test',handle:'@lifecyclefixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
-    const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+    const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";window.__fixturePrivateCanary="'+neutralCanary+'";</script></head>')
     res.writeHead(200,{'Content-Type':'text/html'});return res.end(html)
   }
   if(path==='/api/onlineteacherv3/studio'&&req.method==='POST'){
@@ -2939,6 +2955,10 @@ try{
     assert.equal(await originalViber.locator('[contenteditable=true]').count(),0,'No editable shared presentation')
     assert.equal(await originalViber.locator('script').count(),0,'No duplicated Studio runtime')
     assert.equal(await originalViber.getByRole('region',{name:'Classroom audio'}).count(),1)
+   assert.ok(neutralRequests.length>0,'Migrated registered Viber requests real neutral contract')
+   assert.ok(neutralRequests.every(request=>request.cookie===null),'Neutral chrome requests never carry identity cookies')
+   assert.deepEqual(neutralFullDocumentFetches,[],'No participant fetch of complete authenticated Studio')
+   assert.equal(await originalViber.evaluate((el,canary)=>el.outerHTML.includes(canary),neutralCanary),false)
 
     for(const root of [hostWorkspace,joined]){
      assert.equal(await root.getAttribute('data-canonical-classroom'),'true','Both real session roles mount the shared component')

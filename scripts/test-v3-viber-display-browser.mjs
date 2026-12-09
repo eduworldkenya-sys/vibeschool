@@ -3,6 +3,24 @@ import {readFileSync,mkdirSync} from 'node:fs'
 import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
+import {extractNeutralStudioShell} from '../lib/onlineteacherv3/neutral-studio-shell.mjs'
+import {execFileSync} from 'node:child_process'
+// Run the focused neutral contract preflight on the actual committed source in mandatory CI.
+execFileSync(process.execPath,['--test','scripts/test-v3-neutral-studio-shell.mjs'],{stdio:'inherit'})
+const neutralShell=extractNeutralStudioShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))
+const neutralCanary='PRIVATE_NEUTRAL_SHELL_BOOTSTRAP_CANARY'
+const neutralRequests=[]
+const neutralFullDocumentFetches=[]
+function serveNeutralShell(req,res,path){
+ if(path==='/onlineteacherv3'&&['cors','same-origin'].includes(req.headers['sec-fetch-mode']))neutralFullDocumentFetches.push(path)
+ if(path!=='/onlineteacherv3/studio/shell'||req.method!=='GET')return false
+ neutralRequests.push({cookie:req.headers.cookie??null})
+ const body=JSON.stringify(neutralShell)
+ assert.equal(body.includes(neutralCanary),false)
+ res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
+ res.end(body);return true
+}
+
 
 const require=createRequire(import.meta.url)
 const modules=process.env.V3_DISPLAY_MODULES||'/tmp/v3-display/node_modules'
@@ -13,7 +31,7 @@ assert.ok(['chromium','firefox','webkit'].includes(engine))
 const room='00000000-0000-4000-8000-000000000001'
 const account='00000000-0000-4000-8000-000000000002'
 const profile={id:account,name:'Display Fixture',email:'fixture@example.test',handle:'@displayfixture',bio:'',professional:{headline:'',skills:'',location:'',available:false,rate:'',publicProfile:false,link:''}}
-const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";</script></head>')
+const html=bindV3CreatorShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8')).replace('</head>',()=>'<script>window.__v3Account='+JSON.stringify(profile)+';window.__v3Scope="vibe-v3:"+window.__v3Account.id+":";window.__fixturePrivateCanary="'+neutralCanary+'";</script></head>')
 // Actual admission/discovery and native chrome; the teaching and voice slots
 // are representative fixtures. This gate measures geometry, not media or
 // authenticated production behavior.
@@ -47,6 +65,7 @@ const identity={personId:account,username:'display_fixture'}
 const snapshot={roomId:room,role:'viber',mode:'open',phase:'registered',status:'active',version:2,presentedSeq:0,history:[],prompt:null,presentedPromptId:null,presentedScrollRatio:0,presentationBlank:false,presentationCue:null}
 const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost')
+ if(serveNeutralShell(req,res,u.pathname))return
  if(req.method==='POST'&&u.pathname.startsWith('/api/')){
   const parts=[];for await(const part of req)parts.push(part)
   const v=JSON.parse(Buffer.concat(parts).toString())
@@ -88,6 +107,7 @@ try{
  page.setDefaultTimeout(15000)
  for(const mode of ['light','dark'])for(const viewport of [{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1440,height:900}]){
   theme=mode;phase='not_requested';joins=0
+  neutralRequests.length=0;neutralFullDocumentFetches.length=0
   await page.setViewportSize(viewport)
   await page.emulateMedia({colorScheme:mode})
   await page.goto(origin+'/onlineteacherv3')
@@ -123,6 +143,7 @@ try{
   await panel.getByRole('button',{name:'Request admission'}).click()
   await panel.getByText('Waiting for teacher approval.',{exact:false}).waitFor()
   assert.equal(joins,0)
+  assert.equal(neutralRequests.length,0,'No neutral workspace mounted before admission')
   phase='admitted'
   await page.locator('#v3JoinPanel[data-v3-expanded="true"]').waitFor()
   const workspace=panel.locator('#product[data-v3-session-role="viber"][data-v3-studio-live="original"]')
@@ -131,6 +152,10 @@ try{
   assert.equal(await workspace.locator('#app[data-v3-studio-live="original"]').count(),1)
   assert.equal(await workspace.locator('#slide[contenteditable],#slideTitle,#slideBody,#deckTitle,#save,#livePresent').count(),0,'No private teacher editor or publishing controls in admitted Viber workspace')
   assert.equal(joins,1,'Display transition must not register again')
+  assert.equal(neutralRequests.length,1,'One neutral shell request for registered mount')
+  assert.equal(neutralRequests[0].cookie,null,'Static chrome fetch carries no account cookies')
+  assert.deepEqual(neutralFullDocumentFetches,[],'No authenticated document fetched for participant chrome')
+  assert.equal(await workspace.evaluate((el,canary)=>el.outerHTML.includes(canary),neutralCanary),false)
   const expanded=await rect(page.locator('#dialog')),expandedFrame=await rect(page.locator('#v3JoinPanel'))
   fits(expanded,viewport,'expanded dialog');fits(expandedFrame,viewport,'expanded iframe')
   assert.ok(Math.abs(expandedFrame.width-viewport.width)<=2&&Math.abs(expandedFrame.height-viewport.height)<=2,'Classroom iframe must occupy viewport '+JSON.stringify(expandedFrame))
