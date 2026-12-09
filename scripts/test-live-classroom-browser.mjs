@@ -2837,6 +2837,26 @@ try{
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
     console.log('PASS: actual migrated reload, explore, select, return, thumbnail geometry, privacy and count at '+width+'x'+height)
    }
+   // This fixture publishes directly through SQL, not the Teacher editor.
+   // Prepare the equivalent private deck explicitly before either host route
+   // restores it. Published history is not an editable workspace revision.
+   const initialWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+   assert.equal(initialWorkspace.revision,0,'Direct SQL publishing does not save private preparation')
+   const privateNote='PRIVATE metrics preparation sentinel'
+   const privateSlides=[first,second].map((encoded,index)=>{
+    const {title,body,diagram,theme,layout,font}=JSON.parse(encoded.slice('VSLIDE1:'.length))
+    return {title,body,diagram,theme,layout,font,notes:index===1?privateNote:''}
+   })
+   const preparedDraft={slides:privateSlides,slideIndex:1,boardPages:[''],board:'',boardPage:0,mode:'teach',body:'',key:'',clock:'0:00',composers:{}}
+   const prepared=await rpc(parent,'workspace_save',roomId,null,{host:true,revision:initialWorkspace.revision,draft:preparedDraft},null)
+   assert.equal(prepared.revision,initialWorkspace.revision+1)
+   const ownerWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+   assert.deepEqual(ownerWorkspace.draft,preparedDraft,'Owner gets the acknowledged private draft')
+   assert.deepEqual(ownerWorkspace.draft.slides.map(slide=>slide.layout),['wide','portrait'])
+   await assert.rejects(rpc(viber,'workspace_get',roomId,null,{host:false},null),/not_authorized/)
+   await assert.rejects(rpc(viber,'workspace_save',roomId,null,{host:false,revision:prepared.revision,draft:preparedDraft},null),/not_authorized/)
+   assert.equal(JSON.stringify(await rpc(viber,'get',roomId,null,{host:false},null)).includes(privateNote),false,'Published Viber state must not expose private notes')
+   console.log('Prepared canonical private workspace '+JSON.stringify({revision:ownerWorkspace.revision,layouts:ownerWorkspace.draft.slides.map(slide=>slide.layout)}))
    // Same migrated SQL room, actual host program and registered Viber.
    const hostReference=await open('metrics-host',1440,900)
    try{
@@ -2854,6 +2874,11 @@ try{
     assert.equal(await joined.getAttribute('data-v3-room-id'),roomId,'Both actual session roles use the same SQL room')
     assert.equal(await joined.getAttribute('data-v3-account-id'),viber)
     assert.equal(await originalHost.locator('#slideTitle').count(),1,'Teacher private preparation remains available')
+    const restoredWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+    assert.deepEqual(restoredWorkspace.draft.slides.map(slide=>slide.layout),['wide','portrait'],'Public return must preserve the prepared private deck')
+    assert.equal(restoredWorkspace.draft.slides[1].notes,privateNote,'Public return preserves private notes')
+    assert.equal(await originalHost.locator('#thumbs .thumbrow').count(),2,'Original Teacher restores both private thumbnails')
+    assert.equal((await joined.innerText()).includes(privateNote),false,'Private notes never render in the Viber classroom')
     assert.equal(await joined.locator('#slideTitle,#slideBody,#saved,#save,#add').count(),0,'Private preparation never mounts for the Viber')
     const programFrame=originalHost.locator('iframe[data-v3-host-program]')
     await programFrame.waitFor({state:'visible'})
