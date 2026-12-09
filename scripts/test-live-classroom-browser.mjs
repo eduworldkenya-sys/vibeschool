@@ -3310,6 +3310,22 @@ try{
    // exercise the shared workspace's incumbent ClassroomManager, no iframe.
    const shellFixture=await open('metrics-host',1440,900)
    const shell=shellFixture.page
+   const heatmapAuditFailures=[]
+   const auditHeatmapControls=async(scope,role,width,height,state)=>{
+    const findings=await scope.evaluate(el=>{
+     const rows=[]
+     for(const control of el.querySelectorAll('button,select,input:not([type="hidden"]),textarea,a[href],[role="button"]')){
+      if(control.matches(':disabled,[aria-disabled=true]')||control.closest('[inert],[hidden]')||!control.getClientRects().length||getComputedStyle(control).visibility!=='visible')continue
+      control.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'})
+      const r=control.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y)
+      rows.push({label:control.getAttribute('aria-label')||control.textContent?.trim()||control.getAttribute('placeholder')||control.tagName,rect:r.toJSON(),hit:!!hit&&control.contains(hit),interceptor:hit?.closest('button,select,input,textarea,a,[role="button"]')?.outerHTML.slice(0,200)||hit?.outerHTML.slice(0,200)})
+     }
+     return rows
+    })
+    const blocked=findings.filter(x=>!x.hit||x.rect.width<=0||x.rect.height<=0)
+    console.log('HEATMAP TOUCH AUDIT '+JSON.stringify({role,width,height,state,checked:findings.length,blocked}))
+    for(const row of blocked)heatmapAuditFailures.push({role,width,height,state,...row})
+   }
    try{
     await shell.goto(origin+'/onlineteacherv3?resumeRoom='+roomId)
     const originalHost=shell.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
@@ -3334,6 +3350,7 @@ try{
       const metric=originalPeople.getByRole('combobox',{name:'Heatmap metric'})
       await metric.selectOption('connection')
       await originalPeople.getByText('Class heatmap',{exact:true}).waitFor()
+      await auditHeatmapControls(originalPeople,'original-teacher',width,height,'class')
       await metric.selectOption('response')
       await originalPeople.getByRole('button',{name:'viber_actual, Submitted',exact:true}).waitFor()
       await metric.selectOption('assessment')
@@ -3348,6 +3365,7 @@ try{
       const detail=originalPeople.locator('[aria-label="Selected Viber"]')
       await detail.getByText('Heatmap evidence question',{exact:true}).waitFor()
       await detail.getByText('Activity history',{exact:true}).waitFor()
+      await auditHeatmapControls(detail,'original-teacher',width,height,'individual')
       const message=detail.getByRole('button',{name:'Message privately',exact:true})
       assert.equal(await message.isEnabled(),true)
       await assertUnchanged('Original individual evidence must not resize canvas')
@@ -3360,6 +3378,7 @@ try{
       const conversation=shell.frameLocator('#v3HostHeatmap').getByRole('dialog',{name:'Private conversation',exact:true})
       await conversation.getByText('viber_actual · Private',{exact:true}).waitFor()
       await conversation.getByLabel('Private message').waitFor({state:'visible'})
+      await auditHeatmapControls(conversation,'original-teacher',width,height,'private-message')
       assert.equal(await originalHost.getAttribute('data-v3-room-id'),roomId)
       await assertUnchanged('Original private messaging must not resize canvas')
       await shell.screenshot({path:filename+'-private-message.png',animations:'disabled'})
@@ -3381,14 +3400,17 @@ try{
     const panel=workspace.getByRole('region',{name:'learners',exact:true})
     const canvas=workspace.getByRole('region',{name:'Teaching canvas',exact:true})
     for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
+     try{
      await shell.setViewportSize({width,height})
      const before=await canvas.boundingBox()
      await participants.click()
      await panel.waitFor()
+     await auditHeatmapControls(panel,'compatibility-teacher',width,height,'opened')
      await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
      const metric=panel.getByRole('combobox',{name:'Heatmap metric'})
      await metric.selectOption('connection')
      await panel.getByText('Class heatmap',{exact:true}).waitFor()
+     await auditHeatmapControls(panel,'compatibility-teacher',width,height,'class')
      await metric.selectOption('response')
      await panel.getByRole('button',{name:'viber_actual, Submitted',exact:true}).waitFor()
      await metric.selectOption('assessment')
@@ -3403,6 +3425,7 @@ try{
      const detail=panel.locator('[aria-label="Selected Viber"]')
      await detail.getByText('Heatmap evidence question',{exact:true}).waitFor()
      await detail.getByText('Activity history',{exact:true}).waitFor()
+     await auditHeatmapControls(panel,'compatibility-teacher',width,height,'individual')
      await detail.getByRole('button',{name:'Message privately',exact:true}).waitFor({state:'visible'})
      assert.equal(await detail.getByRole('button',{name:'Message privately',exact:true}).isEnabled(),true)
      const individual=await canvas.boundingBox()
@@ -3416,6 +3439,7 @@ try{
      const privateConversation=panel.getByRole('dialog',{name:'Private conversation',exact:true})
      await privateConversation.getByText('viber_actual · Private',{exact:true}).waitFor()
      await privateConversation.getByLabel('Private message').waitFor({state:'visible'})
+     await auditHeatmapControls(privateConversation,'compatibility-teacher',width,height,'private-message')
      assert.equal(await workspace.getAttribute('data-v3-room-id'),roomId,'Private conversation remains inside the same host room')
      const messageCanvas=await canvas.boundingBox()
      assert.ok(messageCanvas&&Math.abs(before.width-messageCanvas.width)<=2&&Math.abs(before.height-messageCanvas.height)<=2,'In-place messaging preserves teaching canvas')
@@ -3428,7 +3452,16 @@ try{
      await workspace.waitFor({state:'visible'})
      assert.equal(await workspace.getByRole('region',{name:'Classroom audio'}).count(),1,'Heatmap navigation retains one incumbent audio mount')
      console.log('PASS: actual shared host class and individual heatmap, canonical evidence and unchanged canvas at '+width+'x'+height)
+     }catch(error){
+      heatmapAuditFailures.push({role:'compatibility-teacher',width,height,error:String(error)})
+      await captureClassroomFailure(shell,'compatibility-heatmap-'+width+'x'+height,error)
+      // Keep independent viewport checks running, using the same authorized
+      // route and SQL room. Every recorded failure remains fatal at the end.
+      await shell.goto(origin+'/onlineteacherv3/studio?hostRoom='+roomId)
+      await workspace.waitFor({state:'visible'})
+     }
     }
+    console.log('CUMULATIVE HEATMAP AUDIT '+JSON.stringify(heatmapAuditFailures))
     await participants.click()
     await panel.waitFor({state:'visible'})
     await shell.evaluate(()=>{window.__fixtureAccountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
@@ -3478,6 +3511,7 @@ try{
    assertPrivateMetrics()
    console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
    console.log('PASS: actual home Return to class, explicit confirmed departure, same-device re-entry and ended recovery denial')
+   assert.deepEqual(heatmapAuditFailures,[],'All heatmap viewport and active-control audits must pass')
   }catch(error){
    await captureClassroomFailure(v,'migrated-viber',error)
    throw error

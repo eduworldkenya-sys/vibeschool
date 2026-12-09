@@ -723,3 +723,15 @@
 @media(min-width:761px) and (max-height:480px) and (orientation:landscape){
  .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app .work.showright .center>#tools){right:min(285px,40%)}
 }
+
+/* Compact compatibility host popups are intentional overlays, not canvas
+   tracks. Own the overlay layer only while a popup is mounted and bound its
+   height to the measured room/dock space so all popup controls stay reachable. */
+@media(max-width:900px),(max-height:540px){
+ .shell[data-studio-session-surface=native][data-v3-session-role=teacher] .dock:has(.dockActions>:global([data-panel])){z-index:10}
+ .shell[data-studio-session-surface=native][data-v3-session-role=teacher] .dockActions>:global([data-panel]){
+  position:absolute;top:auto!important;bottom:calc(100% + 6px)!important;
+  max-height:min(635px,var(--studio-popup-available,55dvh))!important;
+  resize:none;overscroll-behavior:contain
+ }
+}

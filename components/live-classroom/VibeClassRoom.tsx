@@ -106,10 +106,11 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
     setPrivateId(null);setDialog(next)
   }
   useEffect(()=>{
-    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='questions'||dialog==='notes'||dialog==='flow'||dialog==='preview'||window.matchMedia('(min-width: 601px) and (pointer: fine)').matches)return
+    if(!dialog||dialog==='end'||dialog==='chat'||dialog==='questions'||dialog==='notes'||dialog==='flow'||dialog==='preview')return
+    const desktop=window.matchMedia(referenceHost?'(min-width: 901px) and (min-height: 541px) and (pointer: fine)':'(min-width: 601px) and (pointer: fine)')
     const position=()=>{
       const dock=dockRef.current,popup=popupRef.current,trigger=activeTrigger.current
-      if(!dock||!popup)return
+      if(!dock||!popup||desktop.matches)return
       const d=dock.getBoundingClientRect(),t=trigger?.getBoundingClientRect(),w=popup.offsetWidth
       const center=t?t.left+t.width/2:d.left+d.width/2
       setPopupLeft(Math.max(8,Math.min(window.innerWidth-w-8,center-w/2))-d.left)
@@ -119,8 +120,26 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
     const observer=new ResizeObserver(position)
     if(dockRef.current)observer.observe(dockRef.current)
     if(popupRef.current)observer.observe(popupRef.current)
-    return()=>{window.removeEventListener('resize',position);observer.disconnect()}
-  },[dialog])
+    desktop.addEventListener('change',position)
+    return()=>{window.removeEventListener('resize',position);desktop.removeEventListener('change',position);observer.disconnect()}
+  },[dialog,!!referenceHost])
+  // All compact compatibility popups share one measured overlay boundary.
+  // The popup remains independently scrollable; no canvas geometry changes.
+  useEffect(()=>{
+    if(!referenceHost||!dialog||dialog==='end')return
+    const popup=popupRef.current,dock=dockRef.current,room=popup?.closest('main')
+    if(!popup||!dock||!room)return
+    const compact=window.matchMedia('(max-width: 900px), (max-height: 540px)')
+    const size=()=>{
+      if(!compact.matches){popup.style.removeProperty('--studio-popup-available');return}
+      const top=Math.max(0,room.getBoundingClientRect().top)
+      const bottom=Math.min(dock.getBoundingClientRect().top,window.visualViewport?.height??window.innerHeight)
+      popup.style.setProperty('--studio-popup-available',Math.max(0,Math.floor(bottom-top-14))+'px')
+    }
+    const observer=new ResizeObserver(size);observer.observe(dock);observer.observe(room)
+    size();window.addEventListener('resize',size);window.visualViewport?.addEventListener('resize',size);compact.addEventListener('change',size)
+    return()=>{observer.disconnect();window.removeEventListener('resize',size);window.visualViewport?.removeEventListener('resize',size);compact.removeEventListener('change',size);popup.style.removeProperty('--studio-popup-available')}
+  },[dialog,!!referenceHost])
   useEffect(()=>{
     if(!dialog||dialog==='end'||dialog==='chat'||dialog==='questions'||dialog==='notes'||dialog==='flow'||dialog==='preview')return
     const outside=(event:PointerEvent)=>{
@@ -134,7 +153,7 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
     const popup=popupRef.current,room=popup?.closest('main')
     const handle=popup?.querySelector<HTMLElement>('[data-chat-drag-handle], [data-studio-drag-handle]')
     if(!popup||!room||!handle)return
-    const media=window.matchMedia('(min-width: 601px) and (pointer: fine)')
+    const media=window.matchMedia(referenceHost?'(min-width: 901px) and (min-height: 541px) and (pointer: fine)':'(min-width: 601px) and (pointer: fine)')
     let controller:ReturnType<typeof attachCanvasOverlay>|null=null
     const configure=()=>{
       controller?.dispose();controller=null
@@ -148,7 +167,7 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
     }
     configure();media.addEventListener('change',configure)
     return()=>{controller?.dispose();media.removeEventListener('change',configure)}
-  },[dialog])
+  },[dialog,!!referenceHost])
   const [link,setLink]=useState('')
   const [feedback,setFeedback]=useState('')
   async function invite(){
