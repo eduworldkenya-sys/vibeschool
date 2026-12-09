@@ -3393,16 +3393,32 @@ try{
     }
     // Retain full existing independent authorized React component regression,
     // including geometry, private messaging and account revocation.
+    // Start in the requested desktop viewport, not the previous original
+    // landscape viewport. React's responsive defaults must settle before
+    // capturing the pre-interaction canvas baseline.
+    await shell.setViewportSize({width:1440,height:900})
     await shell.goto(origin+'/onlineteacherv3/studio?hostRoom='+roomId)
     const workspace=shell.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
     await workspace.waitFor({state:'visible'})
     const participants=workspace.getByRole('button',{name:/^Vibers \(/})
     const panel=workspace.getByRole('region',{name:'learners',exact:true})
     const canvas=workspace.getByRole('region',{name:'Teaching canvas',exact:true})
+    const slideRail=workspace.getByRole('navigation',{name:'Slide thumbnails',exact:true})
     for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      try{
      await shell.setViewportSize({width,height})
+     // No user-selected rail override in this fixture. Require the actual
+     // responsive React state and compact shell state, not an arbitrary sleep
+     // or a baseline sampled after opening the heatmap.
+     const expectedRail=String(width>=1001),expectedCompact=String(width<=900||height<=540)
+     await shell.waitForFunction(({roomId,expectedRail,expectedCompact})=>{
+      const root=document.querySelector('#product[data-v3-room-id="'+roomId+'"][data-v3-session-role="teacher"]')
+      return root?.getAttribute('data-adaptive-compact')===expectedCompact&&root.querySelector('nav[aria-label="Slide thumbnails"]')?.getAttribute('data-expanded')===expectedRail
+     },{roomId,expectedRail,expectedCompact})
      const before=await canvas.boundingBox()
+     const beforeRail=await slideRail.getAttribute('data-expanded')
+     assert.equal(beforeRail,expectedRail,'Responsive slide rail settles before the heatmap baseline')
+     console.log('HEATMAP CANVAS BASELINE '+JSON.stringify({width,height,before,rail:beforeRail,compact:expectedCompact}))
      await participants.click()
      await panel.waitFor()
      await auditHeatmapControls(panel,'compatibility-teacher',width,height,'opened')
@@ -3417,6 +3433,7 @@ try{
      const tile=panel.getByRole('button',{name:'viber_actual, Correct',exact:true})
      await tile.waitFor({state:'visible'})
      const opened=await canvas.boundingBox()
+     assert.equal(await slideRail.getAttribute('data-expanded'),beforeRail,'Opening class heatmap must preserve responsive slide rail state')
      assert.ok(before&&opened&&Math.abs(before.width-opened.width)<=2&&Math.abs(before.height-opened.height)<=2,'Host heatmap must not resize live canvas '+JSON.stringify({width,height,before,opened}))
      await noPageOverflow(shell)
      const filename=directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height
@@ -3429,6 +3446,7 @@ try{
      await detail.getByRole('button',{name:'Message privately',exact:true}).waitFor({state:'visible'})
      assert.equal(await detail.getByRole('button',{name:'Message privately',exact:true}).isEnabled(),true)
      const individual=await canvas.boundingBox()
+     assert.equal(await slideRail.getAttribute('data-expanded'),beforeRail,'Individual evidence must preserve slide rail state')
      assert.ok(individual&&Math.abs(before.width-individual.width)<=2&&Math.abs(before.height-individual.height)<=2,'Individual evidence must not resize live canvas')
      await shell.screenshot({path:filename+'-individual.png',animations:'disabled'})
      await detail.getByRole('button',{name:'Back to Vibers',exact:true}).click()
@@ -3442,6 +3460,7 @@ try{
      await auditHeatmapControls(privateConversation,'compatibility-teacher',width,height,'private-message')
      assert.equal(await workspace.getAttribute('data-v3-room-id'),roomId,'Private conversation remains inside the same host room')
      const messageCanvas=await canvas.boundingBox()
+     assert.equal(await slideRail.getAttribute('data-expanded'),beforeRail,'Private messaging must preserve slide rail state')
      assert.ok(messageCanvas&&Math.abs(before.width-messageCanvas.width)<=2&&Math.abs(before.height-messageCanvas.height)<=2,'In-place messaging preserves teaching canvas')
      await shell.screenshot({path:filename+'-private-message.png',animations:'disabled'})
      await privateConversation.getByRole('button',{name:'Close private conversation',exact:true}).click()
