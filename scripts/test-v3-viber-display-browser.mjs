@@ -4,6 +4,7 @@ import {createServer} from 'node:http'
 import {createRequire} from 'node:module'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 import {extractNeutralStudioShell} from '../lib/onlineteacherv3/neutral-studio-shell.mjs'
+import {publicV3Destination,publicImplementationPath} from '../lib/auth-routing.ts'
 import {execFileSync} from 'node:child_process'
 // Run the focused neutral contract preflight on the actual committed source in mandatory CI.
 execFileSync(process.execPath,['--test','scripts/test-v3-neutral-studio-shell.mjs'],{stdio:'inherit'})
@@ -11,10 +12,32 @@ const neutralShell=extractNeutralStudioShell(readFileSync('app/onlineteacherv3/V
 const neutralCanary='PRIVATE_NEUTRAL_SHELL_BOOTSTRAP_CANARY'
 const neutralRequests=[]
 const neutralFullDocumentFetches=[]
+const neutralLegacyRequests=[]
+let neutralFailure=null
+const neutralInternal='/onlineteacherv3/studio/shell'
+const neutralPublic='/vibestudio/shell'
+assert.equal(publicV3Destination(neutralInternal,()=>null),neutralPublic)
+assert.equal(publicImplementationPath(neutralPublic),neutralInternal)
 function serveNeutralShell(req,res,path){
  if(path==='/onlineteacherv3'&&['cors','same-origin'].includes(req.headers['sec-fetch-mode']))neutralFullDocumentFetches.push(path)
- if(path!=='/onlineteacherv3/studio/shell'||req.method!=='GET')return false
- neutralRequests.push({cookie:req.headers.cookie??null})
+ // Model the production middleware's retired implementation GET redirect,
+ // and public-to-internal rewrite using the actual canonical routing helpers.
+ if(req.method!=='GET')return false
+ if(path===neutralInternal){
+  neutralLegacyRequests.push(path)
+  res.writeHead(307,{Location:publicV3Destination(path,()=>null),'Cache-Control':'private, no-store'})
+  res.end();return true
+ }
+ if(publicImplementationPath(path)!==neutralInternal)return false
+ neutralRequests.push({cookie:req.headers.cookie??null,path})
+ if(neutralFailure==='transport'){res.writeHead(307,{Location:neutralPublic+'?unexpected=1'});res.end();return true}
+ if(neutralFailure==='http'){res.writeHead(503,{'Content-Type':'application/json'});res.end('{}');return true}
+ if(neutralFailure==='mime'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<p>not JSON</p>');return true}
+ if(neutralFailure==='body'){res.writeHead(200,{'Content-Type':'application/json'});res.end(' '.repeat(100001));return true}
+ if(neutralFailure==='json'){res.writeHead(200,{'Content-Type':'application/json'});res.end('{');return true}
+ if(neutralFailure==='schema'){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...neutralShell,unexpected:true}));return true}
+ if(neutralFailure==='integrity'){res.writeHead(200,{'Content-Type':'application/json'});res.end(JSON.stringify({...neutralShell,html:neutralShell.html.replace('VibeStudio','VibeStudiX')}));return true}
+
  const body=JSON.stringify(neutralShell)
  assert.equal(body.includes(neutralCanary),false)
  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
@@ -107,7 +130,7 @@ try{
  page.setDefaultTimeout(15000)
  for(const mode of ['light','dark'])for(const viewport of [{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:768,height:1024},{width:1440,height:900}]){
   theme=mode;phase='not_requested';joins=0
-  neutralRequests.length=0;neutralFullDocumentFetches.length=0
+  neutralRequests.length=0;neutralFullDocumentFetches.length=0;neutralLegacyRequests.length=0
   await page.setViewportSize(viewport)
   await page.emulateMedia({colorScheme:mode})
   await page.goto(origin+'/onlineteacherv3')
@@ -154,6 +177,8 @@ try{
   assert.equal(joins,1,'Display transition must not register again')
   assert.equal(neutralRequests.length,1,'One neutral shell request for registered mount')
   assert.equal(neutralRequests[0].cookie,null,'Static chrome fetch carries no account cookies')
+  assert.equal(neutralRequests[0].path,neutralPublic,'Use the direct official public shell URL')
+  assert.deepEqual(neutralLegacyRequests,[],'Registered workspace must not request the redirecting retired URL')
   assert.deepEqual(neutralFullDocumentFetches,[],'No authenticated document fetched for participant chrome')
   assert.equal(await workspace.evaluate((el,canary)=>el.outerHTML.includes(canary),neutralCanary),false)
   const expanded=await rect(page.locator('#dialog')),expandedFrame=await rect(page.locator('#v3JoinPanel'))
@@ -189,4 +214,43 @@ try{
   assert.equal(joins,1,'Browse must not register a second device')
  }
  console.log('PASS: '+engine+' 10 viewport/theme scenarios; actual home, admission and native workspace chrome, isolated slots/backend.')
+ // Reproduce the exact pre-fix fetch on the production-style redirect route,
+ // then exercise registered mobile admission and fail-closed retry diagnostics.
+ await page.setViewportSize({width:390,height:844})
+ await page.goto(origin+'/onlineteacherv3')
+ const redirectProof=await page.evaluate(async ({legacy,canonical})=>{
+  const options={credentials:'omit',cache:'no-store',redirect:'error'}
+  let rejected=false
+  try{await fetch(legacy,options)}catch{rejected=true}
+  const response=await fetch(canonical,options)
+  return {rejected,ok:response.ok,url:response.url,redirected:response.redirected}
+ },{legacy:neutralInternal,canonical:neutralPublic})
+ assert.deepEqual(redirectProof,{rejected:true,ok:true,url:origin+neutralPublic,redirected:false})
+ console.log('PASS: production legacy 307 rejected by original strict fetch; direct public shell succeeds')
+ await page.evaluate(()=>sessionStorage.clear())
+ phase='not_requested';joins=0;neutralRequests.length=0;neutralLegacyRequests.length=0;neutralFullDocumentFetches.length=0
+ neutralFailure='transport'
+ await page.goto(origin+'/vibeclass/join?room='+room)
+ await page.getByRole('button',{name:'Request admission'}).click()
+ await page.getByText('Waiting for teacher approval.',{exact:false}).waitFor()
+ assert.equal(joins,0)
+ phase='admitted'
+ for(const code of ['transport','http','mime','body','json','schema','integrity']){
+  const failure=page.locator('[data-studio-shell-error="'+code+'"]')
+  await failure.waitFor()
+  assert.equal(await page.locator('#app[data-v3-studio-live="original"]').count(),0,'Rejected shell never mounts')
+  assert.equal(await page.locator('#product[data-v3-session-role="viber"] #slideTitle').count(),0)
+  assert.equal(joins,1,'Retry must not register a second participant')
+  const next={transport:'http',http:'mime',mime:'body',body:'json',json:'schema',schema:'integrity',integrity:null}[code]
+  neutralFailure=next
+  await page.getByRole('button',{name:'Retry',exact:true}).click()
+ }
+ await page.locator('#product[data-v3-session-role="viber"][data-v3-studio-live="original"]').waitFor()
+ assert.equal(await page.locator('[data-studio-shell-error]').count(),0)
+ assert.equal(joins,1)
+ assert.deepEqual(neutralLegacyRequests,[])
+ assert.deepEqual(neutralFullDocumentFetches,[])
+ assert.ok(neutralRequests.every(request=>request.cookie===null&&request.path===neutralPublic))
+ console.log('PASS: registered public mobile join, seven fail-closed shell diagnostics and Retry recovery without duplicate registration')
+
 }finally{await browser?.close();await new Promise(r=>server.close(r))}

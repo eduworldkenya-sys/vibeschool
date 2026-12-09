@@ -177,7 +177,10 @@ function scopeOriginalStudioCSS(source:string){
 }
 // The endpoint contains only reviewed static markup and CSS, never the
 // authenticated Studio document. Validate before inserting any DOM or CSS.
-const neutralStudioPath='/onlineteacherv3/studio/shell'
+// Use the public route: middleware redirects the retired implementation
+// URL, and this loader deliberately rejects all redirects.
+const neutralStudioPath='/vibestudio/shell'
+type StudioShellFailure='transport'|'http'|'response-url'|'mime'|'body'|'json'|'schema'|'integrity'|'crypto'|'dom'|'css'|'mount'
 const neutralFragmentHash='116d24438a96384e68e245e7bb8f5f0dc169a0f8223e1c626a26f4e5b61edc20'
 const neutralStyleHash='13eb075288102f5c95d1aa06639f0d0a4fec4bbfe4de3f1f821454c833956849'
 const neutralMarkupHash='c02e0787ce7b186c40b7b6ff693ac9d96ad0da78626dd3d27aff087061f8b32e'
@@ -185,15 +188,21 @@ async function neutralDigest(text:string){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')
 }
-async function originalStudioTemplate(payload:unknown){
+async function originalStudioTemplate(payload:unknown,stage:(code:StudioShellFailure)=>void){
+ stage('schema')
  if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('Invalid Studio shell.')
  const value=payload as Record<string,unknown>
  const keys=['version','html','css','fragmentSha256','styleSha256','htmlSha256']
- if(Object.keys(value).length!==keys.length||keys.some(k=>!Object.hasOwn(value,k))||
+ if(Object.keys(value).length!==keys.length||keys.some(k=>!Object.prototype.hasOwnProperty.call(value,k))||
   value.version!==1||typeof value.html!=='string'||typeof value.css!=='string'||
-  value.html.length!==796||value.css.length!==33089||
-  value.fragmentSha256!==neutralFragmentHash||value.styleSha256!==neutralStyleHash||value.htmlSha256!==neutralMarkupHash||
-  await neutralDigest(value.html)!==neutralMarkupHash||await neutralDigest(value.css)!==neutralStyleHash)throw Error('Studio shell signature changed.')
+  value.html.length!==796||value.css.length!==33089)throw Error('Invalid Studio shell.')
+ stage('integrity')
+ if(value.fragmentSha256!==neutralFragmentHash||value.styleSha256!==neutralStyleHash||value.htmlSha256!==neutralMarkupHash)throw Error('Studio shell signature changed.')
+ stage('crypto')
+ const htmlHash=await neutralDigest(value.html),styleHash=await neutralDigest(value.css)
+ stage('integrity')
+ if(htmlHash!==neutralMarkupHash||styleHash!==neutralStyleHash)throw Error('Studio shell signature changed.')
+ stage('dom')
  const template=document.createElement('template')
  template.innerHTML=value.html
  const app=template.content.firstElementChild
@@ -220,12 +229,13 @@ async function originalStudioTemplate(payload:unknown){
  slots.rail.setAttribute('aria-label','Slides')
  // Identify the original inspector as the canonical docked communication body.
  slots.inspector.dataset.classroomContent='communication'
+ stage('css')
  return {slots,css:scopeOriginalStudioCSS(value.css)}
 }
 function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  const mount=useRef<HTMLDivElement>(null)
  const [layout,setLayout]=useState<{slots:OriginalStudioSlots;css:string}|null>(null)
- const [error,setError]=useState(false),[attempt,setAttempt]=useState(0)
+ const [error,setError]=useState<StudioShellFailure|null>(null),[attempt,setAttempt]=useState(0)
  const [railOpen,setRailOpen]=useState(true),[compact,setCompact]=useState(false)
  const [headerControlsOpen,setHeaderControlsOpen]=useState(true),[dockControlsOpen,setDockControlsOpen]=useState(true)
  const focusBeforeCommunication=useRef<HTMLElement|null>(null)
@@ -240,19 +250,27 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  useEffect(()=>{
   const abort=new AbortController()
   const host=mount.current
-  setLayout(null);setError(false)
+  setLayout(null);setError(null)
+  let stage:StudioShellFailure='transport'
   // Inert source-derived chrome only. Admission and session authority
   // remain on the existing native controller; never fall back to host HTML.
   void fetch(neutralStudioPath,{credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal}).then(async response=>{
-   if(!response.ok||response.url!==new URL(neutralStudioPath,location.origin).href||
-    !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('Studio unavailable.')
+   stage='http'
+   if(!response.ok)throw Error('Studio unavailable.')
+   stage='response-url'
+   if(response.url!==new URL(neutralStudioPath,location.origin).href)throw Error('Studio unavailable.')
+   stage='mime'
+   if(!/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('Studio unavailable.')
+   stage='body'
    const body=await response.text()
    if(body.length>100000)throw Error('Studio shell response too large.')
-   const result=await originalStudioTemplate(JSON.parse(body))
+   stage='json'
+   const result=await originalStudioTemplate(JSON.parse(body),code=>{stage=code})
    if(abort.signal.aborted||!host)return
+   stage='mount'
    host.replaceChildren(result.slots.app)
    setLayout(result)
-  }).catch(()=>{if(!abort.signal.aborted)setError(true)})
+  }).catch(()=>{if(!abort.signal.aborted)setError(stage)})
   return()=>{abort.abort();host?.replaceChildren()}
  },[p.roomId,p.accountId,attempt])
  useEffect(()=>{
@@ -293,7 +311,7 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
   data-original-studio-viber="true" data-canonical-classroom={layout?'true':undefined} data-v3-studio-live={layout?'original':undefined} data-v3-classroom-workspace={layout?true:undefined} data-vibeclass-workspace="shared" data-studio-workspace="true" data-studio-session-surface="original" data-classroom-kind="session" data-v3-approved-shell="true" data-v3-session-role="viber" data-v3-room-id={p.roomId} data-v3-account-id={p.accountId} data-v3-reference-layout={p.referenceLayout?true:undefined} data-online-viber="true" data-v3-mobile-tools-expanded={p.mobileToolsExpanded} data-adaptive-compact={compact}>
   {layout&&<style>{layout.css}</style>}
   <div ref={mount} className={styles.originalMount}/>
-  {!slots&&<section role="status" className={styles.originalLoading}>{error?<><p>Studio layout could not be loaded.</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button>{p.headerActions}{p.browse}</>:<p>Opening VibeStudio…</p>}</section>}
+  {!slots&&<section role="status" className={styles.originalLoading}>{error?<><p>Studio layout could not be loaded.</p><p data-studio-shell-error={error}>Diagnostic: {error}.{error==='crypto'||error==='css'?' Try an updated browser.':''}</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button>{p.headerActions}{p.browse}</>:<p>Opening VibeStudio…</p>}</section>}
   {slots&&<>
    {createPortal(<h1 title={p.title}>{p.title}</h1>,slots.title)}
    {createPortal(<><i/>{p.statusLabel}</>,slots.status)}
