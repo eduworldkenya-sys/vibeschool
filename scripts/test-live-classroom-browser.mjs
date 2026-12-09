@@ -2666,11 +2666,36 @@ try{
    assert.equal(await joined.locator('.p-learner-bar').getByRole('button',{name:'Leave classroom'}).count(),1)
    const soleRail=joined.getByRole('navigation',{name:'Lesson progress'})
    const soleModes=joined.getByRole('group',{name:'Presentation mode'})
-   await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
-   assert.equal(await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
-   assert.equal(await soleModes.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
-   await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
-   assert.equal(await soleModes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
+   // Diagnose the actual single-slide transition, rather than treating an
+   // immediate Playwright read as proof that React never handled a click.
+   // Keep the original final assertions and check persistence across live SQL.
+   const modeTrace=await soleModes.evaluateHandle(group=>{
+    const root=group.closest('#product')
+    const read=()=>({time:performance.now(),room:root?.getAttribute('data-v3-room-id'),connected:group.isConnected,modes:[...group.querySelectorAll('button')].map(b=>({text:b.textContent,pressed:b.getAttribute('aria-pressed'),disabled:b.disabled}))})
+    const events=[{kind:'before',...read()}]
+    const record=e=>{events.push({kind:e.type,target:e.target?.closest?.('button')?.textContent,trusted:e.isTrusted,...read()});queueMicrotask(()=>events.push({kind:'microtask',...read()}));requestAnimationFrame(()=>events.push({kind:'frame',...read()}))}
+    const observer=new MutationObserver(()=>events.push({kind:'mutation',...read()}))
+    observer.observe(group,{subtree:true,attributes:true,attributeFilter:['aria-pressed','disabled'],childList:true})
+    group.addEventListener('click',record,true)
+    return {events,read,stop:()=>{observer.disconnect();group.removeEventListener('click',record,true)}}
+   })
+   try{
+    const explore=soleModes.getByRole('button',{name:'Explore Independently',exact:true})
+    await explore.click()
+    console.log('SINGLE SLIDE MODE IMMEDIATE '+JSON.stringify(await modeTrace.evaluate(t=>({events:t.events,state:t.read()}))))
+    await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Explore Independently'}).waitFor({state:'visible',timeout:2000})
+    assert.equal(await explore.getAttribute('aria-pressed'),'true')
+    assert.equal(await soleModes.getByRole('button',{name:'Return to Live',exact:true}).isEnabled(),true,'Return to Live must be enabled even while exploring the only slide')
+    await v.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/classroom'&&res.request().method()==='POST'&&res.request().postDataJSON()?.roomId===roomId&&res.request().postDataJSON()?.action==='get'&&res.request().postDataJSON()?.observePresence===true&&res.ok(),{timeout:15000})
+    await v.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+    assert.equal(await explore.getAttribute('aria-pressed'),'true','Independent exploration must survive an authorized same-room presence refresh')
+    await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
+    await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Follow Live'}).waitFor({state:'visible',timeout:2000})
+    assert.equal(await soleModes.getByRole('button',{name:'Follow Live',exact:true}).getAttribute('aria-pressed'),'true')
+   }finally{
+    console.log('SINGLE SLIDE MODE TRACE '+JSON.stringify(await modeTrace.evaluate(t=>({events:t.events,state:t.read()}))))
+    await modeTrace.evaluate(t=>t.stop());await modeTrace.dispose()
+   }
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
    const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:2,total:2})
    await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body:second},null)
