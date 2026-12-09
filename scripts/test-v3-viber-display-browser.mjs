@@ -142,6 +142,16 @@ try{
   assert.ok(chrome.height<=Math.min(100,viewport.height*.25),'Oversized learner header '+JSON.stringify(chrome))
   for(const name of ['Browse VibeSchool','Leave classroom','Full screen','Raise hand','Chat','Notes'])assert.ok(await panel.getByRole('button',{name,exact:true}).isVisible(),'Missing control '+name)
   if(output)await page.screenshot({path:output+'/'+label+'-classroom.png'})
+  if(viewport.width<=900||viewport.height<=540){
+   const touch=await workspace.locator('#bottom>.sessionFooter').evaluate(el=>{
+    const slots=[...el.querySelectorAll(':scope>[data-classroom-dock-audio],:scope>[data-classroom-dock-controls],:scope>[data-classroom-dock-exit]')].map(n=>({rect:n.getBoundingClientRect().toJSON(),slot:n.getAttributeNames().find(k=>k.startsWith('data-classroom-dock-'))}))
+    const overlaps=[];for(let i=0;i<slots.length;i++)for(let j=i+1;j<slots.length;j++){const a=slots[i].rect,b=slots[j].rect;if(a.width<=0||a.height<=0||b.width<=0||b.height<=0||!(a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1))overlaps.push([slots[i],slots[j]])}
+    const failures=[];const controls=[...el.querySelectorAll('button')];for(const b of controls){if(!b.getClientRects().length)continue;b.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'});const r=b.getBoundingClientRect(),hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);if(!hit||!b.contains(hit))failures.push({label:b.getAttribute('aria-label')||b.textContent,rect:r.toJSON(),interceptor:hit?.outerHTML.slice(0,240)})}
+    return {slots,overlaps,failures,controls:controls.length}
+   })
+   assert.equal(touch.slots.length,3);assert.deepEqual(touch.overlaps,[],'Dock slots overlap '+JSON.stringify(touch));assert.deepEqual(touch.failures,[],'Dock controls blocked '+JSON.stringify(touch))
+   console.log('Compact dock touch audit '+JSON.stringify({engine,mode,viewport,controls:touch.controls}))
+  }
   console.log(JSON.stringify({engine,theme:mode,viewport,header:header.height,main:main.height,contrast:contrast(colors.body,colors.bg).toFixed(2),admission:dialog.height,frame:expandedFrame.height,canvas:canvas.height,chrome:chrome.height,joins}))
   // Continuity navigation already exists behind the classroom overlay.
   // Require a real top-level navigation, not that pre-existing marker.

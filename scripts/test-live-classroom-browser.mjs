@@ -632,6 +632,31 @@ try{
    const screenshotDir=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
    mkdirSync(screenshotDir,{recursive:true})
    const captureNative=async(width,height,state)=>v.screenshot({path:screenshotDir+'/native-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'-'+state+'.png',animations:'disabled'})
+   // Audit all active mobile control regions together. Deliberately scroll
+   // each control into its own slot; never bypass browser hit-testing.
+   const auditTouchRegions=async(width,height,state,selectors)=>{
+     if(width>900&&height>540)return
+     const failures=[],checked=[]
+     for(const selector of selectors){
+       const region=joined.locator(selector)
+       if(!await region.count()||!await region.isVisible())continue
+       const controls=region.locator('button,select,input:not([type="hidden"]),a[href],[role="button"]')
+       for(let i=0;i<await controls.count();i++){
+         const control=controls.nth(i)
+         if(!await control.isVisible())continue
+         const result=await control.evaluate(el=>{
+           el.scrollIntoView({block:'nearest',inline:'center',behavior:'instant'})
+           const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,top=document.elementFromPoint(x,y)
+           const label=el.getAttribute('aria-label')||el.textContent?.trim()||el.getAttribute('title')||el.tagName
+           return {label,rect:r.toJSON(),hit:!!top&&el.contains(top),interceptor:top?.closest('button,select,input,a,[role="button"]')?.outerHTML.slice(0,240)||top?.outerHTML.slice(0,240)}
+         })
+         checked.push(result.label)
+         if(!result.hit||result.rect.width<=0||result.rect.height<=0)failures.push({selector,...result})
+       }
+     }
+     console.log('Mobile touch audit '+JSON.stringify({width,height,state,checked,failures}))
+     assert.deepEqual(failures,[],'All active mobile touch regions must receive actual center hits '+width+'x'+height+' '+state)
+   }
    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await v.setViewportSize({width,height})
      await metricsPanel.waitFor({state:'visible'})
@@ -659,6 +684,7 @@ try{
        }
      }
      await assertIndependentTargets()
+     await auditTouchRegions(width,height,'drawer-open',['#app>.top','#nav','[data-classroom-part="rail"]','#bottom'])
      await railToggle.click()
      assert.equal(await railToggle.getAttribute('aria-expanded'),'false')
      assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).count(),0)
@@ -721,6 +747,12 @@ try{
      const dockBounds=await joined.locator('[data-classroom-dock-controls]').boundingBox()
      const exitBounds=await joined.locator('[data-classroom-dock-exit]').boundingBox()
      assert.ok(dockBounds&&exitBounds&&(dockBounds.x+dockBounds.width<=exitBounds.x+1||exitBounds.x+exitBounds.width<=dockBounds.x+1||dockBounds.y+dockBounds.height<=exitBounds.y+1||exitBounds.y+exitBounds.height<=dockBounds.y+1),'Canonical dock control and exit slots must not overlap '+JSON.stringify({dockBounds,exitBounds,width,height}))
+     if(width<=900||height<=540){
+       const dockSlots=await joined.locator('#bottom>.sessionFooter').evaluate(el=>Array.from(el.children).filter(n=>n.matches('[data-classroom-dock-audio],[data-classroom-dock-controls],[data-classroom-dock-exit]')&&!n.hidden).map(n=>({slot:n.getAttributeNames().find(k=>k.startsWith('data-classroom-dock-')),rect:n.getBoundingClientRect().toJSON()})))
+       assert.equal(dockSlots.length,3)
+       for(let i=0;i<dockSlots.length;i++)for(let j=i+1;j<dockSlots.length;j++){const a=dockSlots[i].rect,b=dockSlots[j].rect;assert.ok(a.width>0&&a.height>0&&b.width>0&&b.height>0&&(a.right<=b.left+1||b.right<=a.left+1||a.bottom<=b.top+1||b.bottom<=a.top+1),'All three session dock slots must be disjoint '+JSON.stringify({width,height,dockSlots}))}
+       await auditTouchRegions(width,height,'follow-live',['#app>.top','#nav','#tools','.stagefoot','#bottom'])
+     }
      await joined.getByRole('button',{name:'Questions',exact:true}).click()
      await joined.getByRole('region',{name:'Ask teacher',exact:true}).waitFor()
      await captureNative(width,height,'questions')
@@ -739,6 +771,7 @@ try{
      if(width<=900||height<=540)assert.equal(await comm.evaluate(e=>getComputedStyle(e).position),'absolute','Compact chat uses a sheet or drawer without consuming canvas tracks')
      assert.equal(await comm.getByRole('tab',{name:'Chat',exact:true}).getAttribute('aria-selected'),'true')
      if(width>=1100){const p=await comm.boundingBox(),s=await shared.boundingBox();assert.ok(p&&s&&p.x>=s.x+s.width-1,'Reference communication must occupy the right column')}
+     await auditTouchRegions(width,height,'chat-open',['[data-classroom-part="communication"]','#bottom'])
      await captureNative(width,height,'chat')
      await chatPanel.getByRole('button',{name:'Close class chat',exact:true}).click()
      await chatPanel.waitFor({state:'hidden'})
