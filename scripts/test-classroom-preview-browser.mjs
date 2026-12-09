@@ -57,7 +57,9 @@ try{
    assert.equal(await page.locator('[data-mode="neutral"]').getAttribute('aria-pressed'),'true')
    assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-classroom-kind'),'review')
    for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await page.locator('[data-classroom-part="'+part+'"]').count(),1,'One shared canonical '+part)
-   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient.*241, 246, 255.*219, 232, 249/)
+   assert.equal(await page.locator('[data-canonical-classroom]').getAttribute('data-studio-workspace'),'true','Review uses approved Studio workspace primitives')
+   assert.match(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundImage),/^radial-gradient\((?:ellipse )?at 50% 0(?:px|%), rgb\(255, 255, 255\) 0(?:px|%), rgba\(0, 0, 0, 0\) 70%\)$/,'Exact approved Studio radial backdrop')
+   assert.equal(await page.locator('[data-canonical-classroom]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 243, 252)','Approved Studio background color')
    assert.equal(await page.locator('[data-v3-room-id],[data-v3-account-id],[data-v3-session-role]').count(),0,'Sample review never receives actual session identity')
    assert.equal(await page.locator('[data-private-preparation],[data-preview-access],[data-preview-signin],[data-preview-retry]').count(),0)
    assert.match(await page.locator('meta[name="robots"]').getAttribute('content'),/noindex/)
@@ -75,7 +77,7 @@ try{
    }
  }
  console.log('PASS: direct neutral design review; no account requirement or redirect; noindex; '+(hosted?(signedInState?'signed-out and supplied signed-in browser':'signed-out hosted browser'):'signed-out and four inert account-cookie cases'))
- for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+ for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
   const context=await browser.newContext({viewport:{width,height}})
   const errors=[],liveRequests=[]
   // Detect microphone/RTC and other privileged actions without granting any permission.
@@ -115,10 +117,28 @@ try{
    if(mode==='neutral')layoutBaseline[key]=signature
    else assert.deepEqual(signature,layoutBaseline[key],'Preview roles use the same rendered canonical geometry and palette')
    await toggle(chat,true)
+   if(width<=900||height<=540){
+    const sheet=page.locator('[data-classroom-part="communication"]')
+    assert.equal(await sheet.evaluate(e=>getComputedStyle(e).position),'absolute','Compact communication uses a transient panel')
+    const close=page.getByRole('button',{name:'Close communication',exact:true})
+    console.log('Preview communication display',JSON.stringify({mode,width,height,...await sheet.evaluate(e=>({display:getComputedStyle(e).display,visibility:getComputedStyle(e).visibility,rect:e.getBoundingClientRect().toJSON()}))}))
+    assert.equal(await sheet.evaluate(e=>getComputedStyle(e).display),'flex','Mounted communication must override preparation-only mobile hiding')
+    await close.waitFor({state:'visible'})
+    await page.waitForFunction(()=>{const b=document.querySelector('[aria-label="Close communication"]');if(!b)return false;const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))},{},{timeout:2000})
+    await close.focus()
+    assert.equal(await close.evaluate(e=>document.activeElement===e),true,'Visible close control receives focus')
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({state:'detached'})
+    assert.equal(await chat.evaluate(e=>document.activeElement===e),true,'Escape restores focus to communication trigger')
+    await toggle(chat,true)
+   }
    assert.equal(await page.locator('[data-private-preparation]').count(),mode==='teacher'?1:0)
    await checkGeometry(mode+' communication');await screenshot(mode,'-communication')
    await toggle(chat,false)
    await toggle(rail,true)
+   const railPanel=page.locator('[data-classroom-part="rail"]')
+   assert.equal(await railPanel.evaluate(e=>getComputedStyle(e).display),'flex','Mounted slide rail remains visible after communication dismissal')
+   assert.equal(await railPanel.evaluate(e=>getComputedStyle(e).visibility),'visible')
    if(mode==='viber'){
     assert.equal(await page.locator('[data-slide-id="chambers"]').isDisabled(),true)
     await page.locator('[data-action="explore"]').click()
@@ -136,6 +156,6 @@ try{
   await context.close()
  }
  writeFileSync(output+'/canonical-layout-contract.json',JSON.stringify(layoutBaseline,null,2))
- console.log('PASS: rendered canonical layout signature captured across all three viewports')
- console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 9 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
+ console.log('PASS: rendered canonical layout signature captured across all four viewports')
+ console.log('PASS: '+(hosted?'actual hosted public preview':'committed public page and React/TS/CSS through isolated browser fixture')+' — 12 role/viewports, collapsed tools, communication, portrait slide, assessment, sample preparation isolation, no privileged calls or live requests')
 }finally{await browser.close();if(server)await new Promise(ok=>server.close(ok))}

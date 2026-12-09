@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
-import {readFileSync,mkdirSync,existsSync} from 'node:fs'
+import {readFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
@@ -237,6 +237,33 @@ await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0
 const origin='http://127.0.0.1:'+server.address().port
 const browser=await chromium.launch({headless:true,executablePath:process.env.LIVE_TEST_CHROMIUM||undefined})
 const contexts=[],errors=[]
+const evidenceDirectory=process.env.V3_POPULATED_SCREENSHOTS||'/tmp/live-test/v3-populated-screenshots'
+const evidenceVariant=liveUpdateEnabled?'sync':'standard'
+let failureSequence=0
+// Capture only isolated fixture browser state, never real user sessions.
+// Call before nested finally blocks close the corresponding contexts.
+async function captureClassroomFailure(page,label,error){
+ if(page.isClosed())return
+ const prefix=evidenceDirectory+'/failure-'+evidenceVariant+'-'+String(++failureSequence).padStart(2,'0')+'-'+label.replace(/[^a-zA-Z0-9_-]/g,'-')
+ mkdirSync(evidenceDirectory,{recursive:true})
+ const diagnostic=await page.evaluate(()=>{
+  const rect=e=>e.getBoundingClientRect().toJSON()
+  const inspect=e=>{const c=getComputedStyle(e);return {part:e.getAttribute('data-classroom-part'),label:e.getAttribute('aria-label'),rect:rect(e),position:c.position,visibility:c.visibility,overflowX:c.overflowX,overflowY:c.overflowY,transform:c.transform,animation:c.animation,scroll:[e.scrollWidth,e.scrollHeight],client:[e.clientWidth,e.clientHeight],inert:e.inert,animations:e.getAnimations().map(a=>({state:a.playState,time:a.currentTime}))}}
+  const root=document.querySelector('[data-canonical-classroom]')
+  return {viewport:{width:innerWidth,height:innerHeight,visual:visualViewport?{width:visualViewport.width,height:visualViewport.height,offsetLeft:visualViewport.offsetLeft,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}:null},role:root?.getAttribute('data-v3-session-role'),compact:root?.getAttribute('data-adaptive-compact'),parts:root?[inspect(root),...Array.from(root.querySelectorAll('[data-classroom-part]')).map(inspect)]:[],activeElement:document.activeElement?.getAttribute('aria-label')}
+ }).catch(e=>({captureError:String(e)}))
+ const record={label,error:String(error),diagnostic}
+ console.error('CLASSROOM FAILURE GEOMETRY '+JSON.stringify(record))
+ writeFileSync(prefix+'.json',JSON.stringify(record,null,2))
+ await page.screenshot({path:prefix+'.png',animations:'allow',timeout:4000}).catch(e=>console.error('Failure screenshot unavailable '+String(e)))
+}
+async function communicationGeometry(panel){
+ return panel.evaluate(el=>{
+  const rect=e=>e.getBoundingClientRect().toJSON()
+  const c=getComputedStyle(el),workspace=el.closest('[data-classroom-part="workspace"]')
+  return {rect:rect(el),workspace:workspace?rect(workspace):null,viewport:{width:innerWidth,height:innerHeight,visual:visualViewport?{width:visualViewport.width,height:visualViewport.height,offsetLeft:visualViewport.offsetLeft,offsetTop:visualViewport.offsetTop,scale:visualViewport.scale}:null},position:c.position,transform:c.transform,animation:c.animation,boxSizing:c.boxSizing,inset:{top:c.top,right:c.right,bottom:c.bottom,left:c.left},animations:el.getAnimations().map(a=>({state:a.playState,time:a.currentTime,endTime:a.effect?.getComputedTiming().endTime}))}
+ })
+}
 const measureCanvas=process.env.CANVAS_MEASURE==='1'
 const publicationTimes=[]
 function percentiles(samples){
@@ -529,7 +556,7 @@ try{
    assert.equal(await v.locator('[data-canonical-classroom]').count(),1,'Registered Viber must have one canonical classroom')
    assert.equal(await joined.locator('.p-learner-stage[data-v3-canvas]').count(),1)
    assert.equal(await joined.getAttribute('data-vibestudio-connected'),null,'No legacy renderer substitution')
-   assert.match(await joined.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient.*241, 246, 255.*219, 232, 249/,'Actual live Viber must use approved canonical gradient')
+   assert.match(await joined.evaluate(el=>getComputedStyle(el).backgroundImage),/^radial-gradient\((?:ellipse )?at 50% 0(?:px|%), rgb\(255, 255, 255\) 0(?:px|%), rgba\(0, 0, 0, 0\) 70%\)$/,'Actual live Viber must use the approved Studio radial backdrop')
    assert.equal(await joined.locator('.p-header').count(),1)
    assert.equal(await joined.locator('.p-learner-bar').count(),1)
    assert.equal(await button(v,'End class').count(),0)
@@ -555,6 +582,8 @@ try{
    await fixture.rpc(fixture.teacher,'publish',hosted.id,current.version,{host:true,kind:'teach',body:'Native synchronized presentation'},null)
    await see(v,'Native synchronized presentation')
    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
+   assert.equal(await rail.getAttribute('data-expanded'),'false','Canvas-first native classroom starts with slides collapsed')
+   await rail.getByRole('button',{name:/^Slides/}).click()
    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).waitFor()
    const original=await fixture.rpc(fixture.teacher,'get',hosted.id,null,{host:true},null)
    const nativeSlide='VSLIDE1:'+JSON.stringify({title:'Native populated slide',body:'Actual shared classroom slide',diagram:'none',theme:'paper',layout:'wide',font:'normal',number:2,total:2})
@@ -571,12 +600,24 @@ try{
      await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
      // Verify real collapse/reopen and independent hit targets before selecting a slide.
      const railToggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+     const assertIndependentTargets=async()=>{
+       const tool=joined.getByRole('button',{name:/^(Expand|Collapse) teaching tools$/})
+       if(!await tool.isVisible())return
+       const boxes=await Promise.all([railToggle.boundingBox(),tool.boundingBox()])
+       const [r,t]=boxes
+       assert.ok(r&&t&&(r.x+r.width<=t.x+1||t.x+t.width<=r.x+1||r.y+r.height<=t.y+1||t.y+t.height<=r.y+1),'Slide and contextual tool triggers must occupy distinct hit regions '+JSON.stringify({width,height,boxes}))
+       for(const target of [railToggle,tool]){
+        assert.equal(await target.evaluate(el=>{const r=el.getBoundingClientRect();const top=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!top&&el.contains(top)}),true,'Visible trigger must receive actual center hit')
+       }
+     }
+     await assertIndependentTargets()
      await railToggle.click()
      assert.equal(await railToggle.getAttribute('aria-expanded'),'false')
      assert.equal(await rail.getByRole('button',{name:'Lesson page 1',exact:true}).count(),0)
      assert.ok(await rail.getByRole('button',{name:'Return to Live',exact:true}).isVisible(),'Collapsed rail retains Return to Live')
      await railToggle.click()
      assert.equal(await railToggle.getAttribute('aria-expanded'),'true')
+     await assertIndependentTargets()
      const railBoxes=await rail.evaluate(n=>Array.from(n.children).map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height}}))
      assert.equal(railBoxes.length,3,'Expanded rail must retain toggle, list and return')
      for(let i=0;i<railBoxes.length;i++)for(let j=i+1;j<railBoxes.length;j++){
@@ -639,6 +680,7 @@ try{
      await chatPanel.getByRole('navigation',{name:'Chat channels'}).waitFor()
      const comm=joined.getByRole('complementary',{name:'Classroom communication panel'})
      await comm.getByRole('tab',{name:'Chat',exact:true}).waitFor()
+     if(width<=900||height<=540)assert.equal(await comm.evaluate(e=>getComputedStyle(e).position),'absolute','Compact chat uses a sheet or drawer without consuming canvas tracks')
      assert.equal(await comm.getByRole('tab',{name:'Chat',exact:true}).getAttribute('aria-selected'),'true')
      if(width>=1100){const p=await comm.boundingBox(),s=await shared.boundingBox();assert.ok(p&&s&&p.x>=s.x+s.width-1,'Reference communication must occupy the right column')}
      await captureNative(width,height,'chat')
@@ -2564,6 +2606,45 @@ try{
     const fit=await leave.evaluate(button=>{const text=button.querySelector('span'),r=button.getBoundingClientRect(),t=text.getBoundingClientRect(),header=button.closest('.p-learner-bar').getBoundingClientRect(),range=document.createRange();range.selectNodeContents(text);const ink=range.getBoundingClientRect();return {ok:ink.left>=r.left-1&&ink.right<=r.right+1&&ink.top>=r.top-1&&ink.bottom<=r.bottom+1&&r.left>=header.left-1&&r.right<=Math.min(innerWidth,header.right)+1&&t.width>=ink.width-1&&text.scrollWidth<=text.clientWidth+1,button:r.toJSON(),label:ink.toJSON(),header:header.toJSON()}})
     assert.ok(fit.ok,'Leave Class label must fit actual reference dock: '+JSON.stringify(fit))
     await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    assert.equal(await modes.getByRole('button',{name:'Explore Independently',exact:true}).getAttribute('aria-pressed'),'true')
+    // Reload at desktop restores the existing default chat panel. In the
+    // adaptive compact layout it owns the interactive panel region, so the
+    // slide drawer is deliberately inaccessible until chat is dismissed.
+    // Inspect the real mounted state, then use the public close/Slides actions;
+    // never force a click or read a hidden thumbnail to bypass the UI.
+    const communication=joined.getByRole('complementary',{name:'Classroom communication panel',exact:true})
+    // Wait for the media-query subscription to settle; do not wait away
+    // a missing native inert binding. Its state is asserted independently.
+    await v.waitForFunction(({width,height})=>document.querySelector('#product[data-v3-session-role="viber"]')?.getAttribute('data-adaptive-compact')===String(width<=900||height<=540),{width,height},{timeout:2000})
+    const navigationState=await joined.evaluate(el=>{
+     const workspace=el.querySelector('[data-classroom-part="workspace"]')
+     const rail=workspace?.querySelector('[data-classroom-part="rail"]')
+     const nav=rail?.querySelector('nav')
+     return {compact:el.getAttribute('data-adaptive-compact'),communication:workspace?.getAttribute('data-communication-open'),railMounted:!!rail,navMounted:!!nav,inert:rail?.inert??null,inertAttribute:rail?.hasAttribute('inert')??null,visibility:rail?getComputedStyle(rail).visibility:null,expanded:nav?.getAttribute('data-expanded')}
+    })
+    console.log('Migrated metrics navigation before selection '+width+'x'+height+' '+JSON.stringify(navigationState))
+    assert.ok(navigationState.railMounted&&navigationState.navMounted,'Real lesson navigation must stay mounted after reload and Explore Independently')
+    if(width<=900||height<=540){
+     if(await communication.isVisible()){
+      assert.equal(navigationState.inert,true,'Open compact communication owns the interactive panel region')
+      assert.equal(navigationState.inertAttribute,true,'Native inert attribute must be present under React 18')
+      assert.equal(navigationState.visibility,'hidden','Responsive CSS and native interaction state agree')
+      assert.equal(await rail.count(),0,'Inert slide drawer must not be exposed as an interactive navigation landmark')
+      await communication.getByRole('button',{name:'Collapse communication panel',exact:true}).click()
+      await communication.waitFor({state:'detached'})
+      const restored=await joined.locator('[data-classroom-part="rail"]').evaluate(el=>({inert:el.inert,attribute:el.hasAttribute('inert'),visibility:getComputedStyle(el).visibility}))
+      assert.deepEqual(restored,{inert:false,attribute:false,visibility:'visible'},'Dismissing communication restores native interactive navigation')
+      console.log('PASS: compact communication dismissed through public control before lesson navigation '+width+'x'+height)
+     }
+    }else{
+     assert.equal(navigationState.inert,false,'Desktop communication must not disable the separate slide rail')
+     assert.equal(navigationState.inertAttribute,false,'Desktop rail must not retain compact inert attribute')
+    }
+    await rail.waitFor({state:'visible'})
+    const toggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+    await toggle.waitFor({state:'visible'})
+    if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click()
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true','Visible Slides trigger opens actual lesson drawer')
     await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
     await shared.getByText('Metrics slide one',{exact:true}).waitFor()
     const wide=shared.locator('[data-layout="wide"][data-mini="false"]')
@@ -2585,6 +2666,7 @@ try{
     assert.ok(bounds&&bounds.width>=100&&bounds.height>=100&&bounds.x>=-1&&bounds.y>=-1&&bounds.x+bounds.width<=width+1&&bounds.y+bounds.height<=height+1,'Migrated populated stage must fit viewport')
     await noPageOverflow(v)
     await v.screenshot({path:directory+'/metrics-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height+'.png',animations:'disabled'})
+    console.log('PASS: actual migrated reload, explore, select, return, thumbnail geometry, privacy and count at '+width+'x'+height)
    }
    // Same migrated SQL room, actual host program and registered Viber.
    const hostReference=await open('metrics-host',1440,900)
@@ -2607,7 +2689,9 @@ try{
      assert.equal(await root.locator('.p-learner-bar').count(),1)
      for(const part of ['header','context','workspace','center','tool-controls','toolbar','stage','dock'])assert.equal(await root.locator('[data-classroom-part="'+part+'"]').count(),1,'One canonical '+part)
      const structural=await root.evaluate(el=>{const parts=['header','context','workspace','center','stage','dock'];return {background:getComputedStyle(el).backgroundImage,display:getComputedStyle(el).display,parts:parts.map(name=>{const node=el.querySelector('[data-classroom-part="'+name+'"]');return [name,node.className.split(' ')[0],getComputedStyle(node).display]})}})
-     assert.match(structural.background,/linear-gradient.*241, 246, 255.*219, 232, 249/,'Approved neutral palette is actual live chrome')
+     assert.match(structural.background,/^radial-gradient\((?:ellipse )?at 50% 0(?:px|%), rgb\(255, 255, 255\) 0(?:px|%), rgba\(0, 0, 0, 0\) 70%\)$/,'Approved Studio palette is actual live chrome')
+     assert.equal(await root.getAttribute('data-studio-workspace'),'true','Both roles reuse the Studio workspace visual primitives')
+     assert.equal(await root.evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(237, 243, 252)','Approved Studio background color')
      assert.equal(structural.display,'grid')
      assert.equal(structural.parts.find(x=>x[0]==='workspace')[2],'grid')
      assert.equal(structural.parts.find(x=>x[0]==='center')[2],'grid')
@@ -2710,7 +2794,26 @@ try{
       assert.ok(box&&box.width>0&&box.height>0&&Math.abs(box.width/box.height-ratio)<.06,'Actual thumbnail aspect '+label+' '+layout+' '+JSON.stringify(box))
      }
     }
-    for(const [width,height] of [[1440,900],[390,844],[844,390]]){
+    // Sweep every role/viewport chrome signature before the deeper feature
+    // scenarios, so a single mismatch cannot hide the other seven results.
+    const chromeMatrix=[]
+    const neutralChrome=JSON.parse(readFileSync(layoutContractPath,'utf8'))
+    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
+     await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+     await collapse(hostWorkspace);await collapse(joined)
+     for(const [root,role] of [[hostWorkspace,'teacher'],[joined,'viber']]){
+      const expected=neutralChrome[width+'x'+height]
+      const actual=await root.evaluate(el=>{const read=(node,keys)=>Object.fromEntries(keys.map(k=>[k,getComputedStyle(node)[k]])),part=name=>el.querySelector('[data-classroom-part="'+name+'"]');return {shell:read(el,['display','padding','gap','backgroundImage','color']),header:read(part('header'),['display','padding','borderRadius','backgroundColor']),workspace:read(part('workspace'),['display','gap']),center:read(part('center'),['display','gap']),stage:read(part('stage'),['display']),dock:read(part('dock'),['display','padding','borderRadius','backgroundColor'])}})
+      const differences=[]
+      for(const [part,fields] of Object.entries(expected))for(const [key,value] of Object.entries(fields))if(actual[part]?.[key]!==value)differences.push({part,key,expected:value,actual:actual[part]?.[key]})
+      const result={role,width,height,differences,actual}
+      chromeMatrix.push(result)
+      console.log('CANONICAL CHROME MATRIX '+JSON.stringify(result))
+     }
+    }
+    assert.equal(chromeMatrix.length,8,'All actual role/viewport chrome signatures collected')
+    assert.deepEqual(chromeMatrix.flatMap(row=>row.differences.map(diff=>({role:row.role,width:row.width,height:row.height,...diff}))),[],'All eight actual session chrome signatures must equal neutral')
+    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
      await host.setViewportSize({width,height});await v.setViewportSize({width,height})
      await collapse(hostWorkspace);await collapse(joined)
      for(const [page,root,role] of [[host,hostWorkspace,'teacher'],[v,joined,'viber']]){
@@ -2737,7 +2840,8 @@ try{
        await setMobileTools(root,true)
        await fitSlide(root,3/4,role+' expanded '+suffix+' '+width+'x'+height)
        const expanded=await frame.boundingBox()
-       assert.ok(before&&expanded&&before.height>=expanded.height-1,'Collapsed tools must reserve presentation space')
+       assert.ok(before&&expanded&&expanded.height>=before.height-2,'Floating contextual tools must not shrink the proportional slide')
+       assert.equal(await root.locator('[data-classroom-part="toolbar"]').evaluate(e=>getComputedStyle(e).position),'absolute','Contextual controls are a floating tray')
        await page.screenshot({path:filename+'-'+suffix+'-expanded.png',animations:'disabled'})
        if(role==='teacher'){
         const selector=root.getByRole('combobox',{name:'Teaching tool group'})
@@ -2754,7 +2858,11 @@ try{
          await page.screenshot({path:filename+'-'+suffix+'-expanded-'+group+'.png',animations:'disabled'})
         }
        }
-       await setMobileTools(root,false)
+       if(suffix==='closed'){
+        await mobileToggle(root).focus()
+        await page.keyboard.press('Escape')
+        assert.equal(await mobileToggle(root).getAttribute('aria-expanded'),'false','Escape dismisses contextual controls')
+       }else await setMobileTools(root,false)
        await fitSlide(root,3/4,role+' recollapsed '+suffix+' '+width+'x'+height)
        const restored=await frame.boundingBox()
        assert.ok(restored&&before&&Math.abs(restored.height-before.height)<=2,'Collapsing tools restores original canvas height')
@@ -2764,22 +2872,52 @@ try{
       await page.bringToFront()
       const chatRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/rpc'&&response.request().postDataJSON()?.params?.p_action==='chat_list')
       await trigger.click()
+      const panel=panelOf(root)
+      await panel.waitFor({state:'visible'})
+      const opening=await communicationGeometry(panel)
+      console.log('COMMUNICATION OPENING '+JSON.stringify({role,width,height,opening}))
       const observedChat=await (await chatRead).json()
       assert.equal(observedChat.error,null,'Actual role chat read must succeed: '+JSON.stringify(observedChat.error))
       assert.equal(observedChat.data.enabled,false)
       assert.notEqual(observedChat.data.scopeDenied,true)
-      const panel=panelOf(root)
-      await panel.waitFor()
       await panel.getByText('Class messaging is paused.',{exact:true}).waitFor()
       assert.equal(await panel.getByText('Your class access has changed.',{exact:true}).count(),0)
+      // Opening CSS translates the drawer/sheet by 12px for 180ms. Keep
+      // both opening and final measurements; assert bounds only after real
+      // animations finish, with a bounded wait (no forced finish or sleep).
+      await panel.evaluate(async el=>{
+       const animations=el.getAnimations().filter(a=>a.playState==='running'||a.playState==='pending')
+       if(animations.length){
+        let timer
+        try{await Promise.race([Promise.all(animations.map(a=>a.finished)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Communication opening animation did not settle')),1200)})])}
+        finally{clearTimeout(timer)}
+       }
+       await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      })
+      const settled=await communicationGeometry(panel)
       const pb=await panel.boundingBox(),sb=await stage.boundingBox()
-      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65&&(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2),'Open communication must not cover teaching canvas '+JSON.stringify({pb,sb,role,width,height}))
+      const geometry={role,width,height,opening,settled,pb,sb,closed:box}
+      console.log('COMMUNICATION SETTLED '+JSON.stringify(geometry))
+      assert.ok(!settled.animations.some(a=>a.state==='running'||a.state==='pending'),'Opening animation must finish '+JSON.stringify(geometry))
+      assert.ok(pb&&sb&&pb.width>=100&&pb.height>=65&&sb.width>=100&&sb.height>=65,'Open communication and canvas must keep existing minimum geometry '+JSON.stringify(geometry))
+      if(width<=900||height<=540){
+       assert.equal(await panel.evaluate(el=>getComputedStyle(el).position),'absolute','Compact panel is a transient sheet/drawer')
+       assert.ok(Math.abs(sb.width-box.width)<=2&&Math.abs(sb.height-box.height)<=2,'Transient panel must not shrink the teaching canvas '+JSON.stringify({closed:box,open:sb,role,width,height}))
+       assert.ok(pb.x>=-1&&pb.y>=-1&&pb.x+pb.width<=width+1&&pb.y+pb.height<=height+1,'Transient panel must remain inside viewport '+JSON.stringify(geometry))
+       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),true,'Only one major compact panel may be interactive '+JSON.stringify(geometry))
+      }else assert.ok(pb.x>=sb.x+sb.width-2||pb.y>=sb.y+sb.height-2,'Desktop communication must not cover teaching canvas')
       await fitSlide(root,3/4,role+' open '+width+'x'+height)
       await contrast(panel.getByRole('tab',{name:'Chat',exact:true}))
       await page.screenshot({path:filename+'-open.png',animations:'disabled'})
       await exerciseTools('open')
       await panel.waitFor({state:'visible'})
-      await collapse(root)
+      if(width<=900||height<=540){
+       await panel.getByRole('button',{name:'Collapse communication panel'}).focus()
+       await page.keyboard.press('Escape')
+       await panel.waitFor({state:'detached'})
+       assert.equal(await root.locator('[data-classroom-part="rail"]').evaluate(el=>el.inert),false,'Dismissal restores slide navigation')
+       await page.screenshot({path:filename+'-dismissed.png',animations:'disabled'})
+      }else await collapse(root)
       await fitSlide(root,3/4,role+' restored '+width+'x'+height)
      }
     }
@@ -2798,7 +2936,11 @@ try{
     }
     await publishForFit(first,'Metrics slide one',16/9)
     await publishForFit(second,'Metrics slide two',3/4)
-    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed three viewport screenshots')
+    console.log('PASS: same populated migrated classroom, reference host and Viber workspace, role-specific controls, proportional frame/thumbnail geometry, selected contrast and open/closed four viewport screenshots')
+   }catch(error){
+    await captureClassroomFailure(hostReference.page,'reference-teacher',error)
+    await captureClassroomFailure(v,'reference-viber',error)
+    throw error
    }finally{await hostReference.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
@@ -2876,6 +3018,8 @@ try{
    assert.equal(hostEvidence.participants.find(p=>p.studentId===viberPerson).needsHelp,false)
    assert.ok(hostEvidence.viberEvidence.activities.some(a=>a.promptId===quiz.prompt.id&&a.answer==='A. One'))
    await assert.rejects(rpc(viber,'get',roomId,null,{host:false,viberEvidenceStudentId:viberPerson},null),/not_authorized/)
+   await assert.rejects(rpc(parent,'get',roomId,null,{host:true,viberEvidenceStudentId:id(990)},null),/not_authorized/)
+   await assert.rejects(rpc(parent,'get',id(990),null,{host:true,viberEvidenceStudentId:viberPerson},null),/not_authorized|not_found|missing/i)
    for(const role of ['metrics-viber','metrics-outsider']){
     const unauthorized=await open(role,390,844,heatmapUrl)
     try{
@@ -2894,22 +3038,66 @@ try{
     const workspace=shell.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
     await workspace.waitFor({state:'visible'})
     const participants=workspace.getByRole('button',{name:/^Vibers \(/})
-    await participants.click()
     const panel=workspace.getByRole('region',{name:'learners',exact:true})
-    await panel.waitFor()
-    await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
-    await panel.getByRole('combobox',{name:'Heatmap metric'}).selectOption('assessment')
-    await panel.getByRole('button',{name:'viber_actual, Correct',exact:true}).waitFor()
-    await shell.screenshot({path:directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
-    await panel.getByRole('button',{name:'Close popup',exact:true}).click()
-    await panel.waitFor({state:'detached'})
-    await workspace.waitFor({state:'visible'})
+    const canvas=workspace.getByRole('region',{name:'Teaching canvas',exact:true})
+    for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
+     await shell.setViewportSize({width,height})
+     const before=await canvas.boundingBox()
+     await participants.click()
+     await panel.waitFor()
+     await panel.getByRole('button',{name:'Heatmap',exact:true}).click()
+     const metric=panel.getByRole('combobox',{name:'Heatmap metric'})
+     await metric.selectOption('connection')
+     await panel.getByText('Class heatmap',{exact:true}).waitFor()
+     await metric.selectOption('response')
+     await panel.getByRole('button',{name:'viber_actual, Submitted',exact:true}).waitFor()
+     await metric.selectOption('assessment')
+     const tile=panel.getByRole('button',{name:'viber_actual, Correct',exact:true})
+     await tile.waitFor({state:'visible'})
+     const opened=await canvas.boundingBox()
+     assert.ok(before&&opened&&Math.abs(before.width-opened.width)<=2&&Math.abs(before.height-opened.height)<=2,'Host heatmap must not resize live canvas '+JSON.stringify({width,height,before,opened}))
+     await noPageOverflow(shell)
+     const filename=directory+'/host-shell-heatmap-'+(liveUpdateEnabled?'sync':'standard')+'-'+width+'x'+height
+     await shell.screenshot({path:filename+'-class.png',animations:'disabled'})
+     await tile.click()
+     const detail=panel.locator('[aria-label="Selected Viber"]')
+     await detail.getByText('Heatmap evidence question',{exact:true}).waitFor()
+     await detail.getByText('Activity history',{exact:true}).waitFor()
+     await detail.getByRole('button',{name:'Message privately',exact:true}).waitFor({state:'visible'})
+     assert.equal(await detail.getByRole('button',{name:'Message privately',exact:true}).isEnabled(),true)
+     const individual=await canvas.boundingBox()
+     assert.ok(individual&&Math.abs(before.width-individual.width)<=2&&Math.abs(before.height-individual.height)<=2,'Individual evidence must not resize live canvas')
+     await shell.screenshot({path:filename+'-individual.png',animations:'disabled'})
+     await detail.getByRole('button',{name:'Back to Vibers',exact:true}).click()
+     await panel.getByText('Class heatmap',{exact:true}).waitFor()
+     await tile.click()
+     await detail.getByText('Heatmap evidence question',{exact:true}).waitFor()
+     await detail.getByRole('button',{name:'Message privately',exact:true}).click()
+     const privateConversation=panel.getByRole('dialog',{name:'Private conversation',exact:true})
+     await privateConversation.getByText('viber_actual · Private',{exact:true}).waitFor()
+     await privateConversation.getByLabel('Private message').waitFor({state:'visible'})
+     assert.equal(await workspace.getAttribute('data-v3-room-id'),roomId,'Private conversation remains inside the same host room')
+     const messageCanvas=await canvas.boundingBox()
+     assert.ok(messageCanvas&&Math.abs(before.width-messageCanvas.width)<=2&&Math.abs(before.height-messageCanvas.height)<=2,'In-place messaging preserves teaching canvas')
+     await shell.screenshot({path:filename+'-private-message.png',animations:'disabled'})
+     await privateConversation.getByRole('button',{name:'Close private conversation',exact:true}).click()
+     await privateConversation.waitFor({state:'detached'})
+     await panel.getByText('Class heatmap',{exact:true}).waitFor()
+     await panel.getByRole('button',{name:'Close popup',exact:true}).click()
+     await panel.waitFor({state:'detached'})
+     await workspace.waitFor({state:'visible'})
+     assert.equal(await workspace.getByRole('region',{name:'Classroom audio'}).count(),1,'Heatmap navigation retains one incumbent audio mount')
+     console.log('PASS: actual shared host class and individual heatmap, canonical evidence and unchanged canvas at '+width+'x'+height)
+    }
     await participants.click()
     await panel.waitFor({state:'visible'})
     await shell.evaluate(()=>{window.__fixtureAccountLost=true;window.dispatchEvent(new Event('fixture-account-lost'))})
     await panel.waitFor({state:'detached'})
     await workspace.waitFor({state:'detached'})
     assert.equal(await shell.locator('[data-canonical-classroom]').count(),0,'Account revocation unmounts the canonical frame')
+   }catch(error){
+    await captureClassroomFailure(shell,'public-host-heatmap',error)
+    throw error
    }finally{await shellFixture.context.close();await queue}
    for(const role of ['metrics-viber','metrics-outsider']){
     const unauthorized=await open(role,390,844)
@@ -2945,13 +3133,19 @@ try{
    assertPrivateMetrics()
    console.log('PASS: migrated SQL native browser metrics, late join, duplicate device, departure, reconnect, privacy, confirmed end and three populated viewports')
    console.log('PASS: actual home Return to class, explicit confirmed departure, same-device re-entry and ended recovery denial')
+  }catch(error){
+   await captureClassroomFailure(v,'migrated-viber',error)
+   throw error
   }finally{await entered.context.close();await queue}
  }finally{fixture=legacyFixture;await migrated.db.close()}
 
  assert.deepEqual(errors,[],'Browser runtime errors')
  console.log('PASS: actual responsive classroom UI with synthetic authenticated RPC transport, separate learner views, library reuse, draft recovery, slide navigation, board, private workpad, one-tap polls, hand acknowledgement, quiz reveal, offline/reconnect, outsider denial and ended history')
 }catch(e){
- for(const c of contexts)for(const p of c.pages())console.error(p.url(),(await p.locator('body').innerText().catch(()=>'' )).slice(0,3500))
+ for(const c of contexts)for(const p of c.pages()){
+  await captureClassroomFailure(p,'remaining-browser',e)
+  console.error(p.url(),(await p.locator('body').innerText().catch(()=>'' )).slice(0,3500))
+ }
  throw e
 }finally{
  await browser.close();await new Promise(ok=>server.close(ok));await fixture.db.close()
