@@ -2680,6 +2680,14 @@ try{
     assert.equal(await hostWorkspace.getAttribute('data-v3-room-id'),roomId)
     assert.equal(await hostWorkspace.getAttribute('data-v3-account-id'),parent)
     assert.equal(await joined.getAttribute('data-v3-room-id'),roomId)
+    const originalViber=joined.locator('#app[data-mode="live"][data-readonly="true"][data-v3-studio-live="original"]')
+    await originalViber.waitFor({state:'visible'})
+    for(const selector of ['.top','#nav','#work','.rail','.center','#tools','#stage','#programStage','.right','#inspector','#bottom'])assert.equal(await originalViber.locator(selector).count(),1,'Exactly one approved Studio slot '+selector)
+    assert.equal(await originalViber.locator('#slide,#slideTitle,#slideBody,#saved,#save,#add,#prepare,#rehearse').count(),0,'Viber does not mount private teacher preparation')
+    assert.equal(await originalViber.locator('[contenteditable=true]').count(),0,'No editable shared presentation')
+    assert.equal(await originalViber.locator('script').count(),0,'No duplicated Studio runtime')
+    assert.equal(await originalViber.getByRole('region',{name:'Classroom audio'}).count(),1)
+
     for(const root of [hostWorkspace,joined]){
      assert.equal(await root.getAttribute('data-canonical-classroom'),'true','Both real session roles mount the shared component')
      assert.equal(await root.getAttribute('data-classroom-kind'),'session')

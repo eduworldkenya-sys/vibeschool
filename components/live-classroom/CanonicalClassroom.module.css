@@ -562,3 +562,26 @@
 .shell[data-studio-workspace] .center{gap:8px}
 @media(max-width:900px),(max-height:540px){.shell[data-studio-workspace] .center{gap:4px}.shell[data-studio-workspace] .workspace{gap:5px}}
 .shell[data-studio-session-surface=native] .stage>.studioTeachingStage{flex:1 1 0;min-height:0;min-width:0}
+
+/* The Viber mounts the exact approved Studio DOM and its original stylesheet.
+   Only bridge constraints for existing React feature slots live here. */
+.originalViber[data-original-studio-viber]{position:fixed;inset:0;display:block;width:100%;height:100dvh;padding:0;margin:0;overflow:hidden}
+.originalMount{height:100%;width:100%;min-height:0;min-width:0}
+.originalViber [class="title-edit"] h1{font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.originalViber :global(.nav){display:flex;justify-content:center;min-width:0;overflow-x:auto}
+.originalViber :global(.nav)>*{min-width:0;flex:0 1 auto}
+.originalViber :global(.programStage){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;min-height:0;overflow:auto}
+.originalViber :global(.programStage)>*{min-width:0;max-width:100%}
+.originalViber :global(.programStage) [data-v3-fit-slide=true]{flex:1 1 0;min-height:0;min-width:0}
+.originalViber :global(.sessionFooter){display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;align-items:center;justify-content:flex-start}
+.originalViber :global(.sessionFooter .group){flex:0 0 auto;min-width:0;display:flex;align-items:center}
+.originalViber :global(.sessionFooter .group[hidden]){display:none}
+.originalViber :global(.right .inspector)>*{min-width:0;max-width:100%}
+.originalViber :global(.right .inspector) section[aria-label="Ask teacher"],.originalViber :global(.right .inspector) section[aria-label="My notes"]{position:relative;inset:auto;transform:none;width:100%;height:auto;max-height:none}
+.originalLoading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;background:#edf3fc;color:#101c3c}
+@media(max-width:760px),(max-height:480px){
+ .originalViber :global(.nav)>*{flex:0 0 auto}
+ .originalViber :global(.toolstrip){max-width:100%;min-width:0;overflow:auto;justify-self:stretch}
+ .originalViber[data-v3-mobile-tools-expanded=false] :global(.toolstrip) nav button:not([aria-label="Open classroom communication"]){display:none}
+ .originalViber :global(.work.showright .right){z-index:15}
+}

@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState,useRef,type ReactNode,type Ref,type KeyboardEventHandler} from 'react'
+import {createPortal} from 'react-dom'
 import styles from './CanonicalClassroom.module.css'
 // Reuse the incumbent Studio's visual primitives without mounting its preparation runtime.
 import studio from './VibeStudioPro.module.css'
@@ -43,7 +44,7 @@ function Action({action}:{action:ClassroomAction}){
 // selects another structural stylesheet or renders another classroom shell.
 // The sample is an adapter to this workspace; authenticated callers must use
 // the explicit session contract rather than a generic rendered legacy footer.
-export function StudioSessionWorkspace(p:ClassroomSessionPresentationProps){return <StudioWorkspace {...p}/>}
+export function StudioSessionWorkspace(p:ClassroomSessionPresentationProps){return p.role==='viber'?<OriginalStudioViber {...p}/>:<StudioWorkspace {...p}/>}
 export default function CanonicalClassroom(p:ClassroomPresentationProps){return <StudioWorkspace {...p}/>}
 function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentationProps){
  const session=p.kind==='session'?p:null
@@ -152,5 +153,132 @@ function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentati
     {session?session.referenceLayout&&session.headerActions&&<div className={styles.dockExit} data-classroom-dock-exit="true">{session.headerActions}</div>:<button type="button" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen?.().catch(()=>{});else void shell.current?.requestFullscreen?.().catch(()=>{})}}>Fullscreen</button>}
    </div>
   </section>
+ </main>
+}
+
+type OriginalStudioSlots={app:HTMLElement;work:HTMLElement;rail:HTMLElement;center:HTMLElement;stage:HTMLElement;right:HTMLElement;header:HTMLElement;title:HTMLElement;status:HTMLElement;clock:HTMLElement;nav:HTMLElement;thumbs:HTMLElement;tools:HTMLElement;program:HTMLElement;railHead:HTMLElement;rightHead:HTMLElement;inspector:HTMLElement;stageFoot:HTMLElement;footer:HTMLElement}
+const originalScope=':where([data-original-studio-viber])'
+// Scope the original stylesheet without changing its declarations or media
+// queries. Only the first Studio stylesheet is used, not product-shell CSS.
+function scopeOriginalStudioCSS(source:string){
+ const sheet=new CSSStyleSheet()
+ sheet.replaceSync(source)
+ const render=(rules:CSSRuleList):string=>Array.from(rules).map(rule=>{
+  if(rule instanceof CSSMediaRule)return '@media '+rule.conditionText+'{'+render(rule.cssRules)+'}'
+  if(!(rule instanceof CSSStyleRule))throw Error('Unexpected Studio stylesheet rule.')
+  // Approved source contains ordinary selector lists, not comma-containing
+  // functional selectors. Reject a changed contract rather than mis-scope it.
+  if(/:(?:is|not|has|where)\(/.test(rule.selectorText))throw Error('Studio selector contract changed.')
+  const selectors=rule.selectorText.split(',').map(value=>{
+   const sel=value.trim()
+   return sel===':root'||sel==='body'?originalScope:originalScope+' '+sel
+  }).join(',')
+  return selectors+'{'+rule.style.cssText+'}'
+ }).join('\n')
+ return render(sheet.cssRules)
+}
+function originalStudioTemplate(html:string){
+ const style=html.match(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/i)
+ const start=html.indexOf('<body><div class="app" id="app">')
+ const end=html.indexOf('<div class="menu" id="menu"',start)
+ if(!style||start<0||end<0)throw Error('Approved Studio layout unavailable.')
+ // Do not parse the account bootstrap, preparation runtime, or product markup.
+ const template=document.createElement('template')
+ template.innerHTML=html.slice(start+6,end).trim()
+ const app=template.content.firstElementChild
+ if(!(app instanceof HTMLElement)||app.id!=='app'||template.content.childElementCount!==1)throw Error('Invalid Studio structure.')
+ if(app.querySelector('script,iframe,object,embed,link,style,form,img,audio,video,base,meta'))throw Error('Unexpected executable Studio element.')
+ for(const node of [app,...Array.from(app.querySelectorAll('*'))])for(const attr of Array.from(node.attributes))if(/^on/i.test(attr.name)||/^(?:src|srcdoc|href|action|formaction|xlink:href)$/i.test(attr.name))throw Error('Unexpected Studio template attribute.')
+ const get=(selector:string)=>{const node=app.querySelector(selector);if(!(node instanceof HTMLElement))throw Error('Studio slot unavailable: '+selector);return node}
+ const slots:OriginalStudioSlots={app,work:get('#work'),rail:get('.rail'),center:get('.center'),stage:get('#stage'),right:get('.right'),header:get('.top'),title:get('.title-edit'),status:get('#modeChip'),clock:get('#sessionClock'),nav:get('#nav'),thumbs:get('#thumbs'),tools:get('#tools'),program:get('#programStage'),railHead:get('.railhead'),rightHead:get('.righthead'),inspector:get('#inspector'),stageFoot:get('.stagefoot'),footer:get('#bottom')}
+ // A Viber never receives private teacher controls, editable content, or
+ // preparation state. Only the neutral structural nodes survive.
+ for(const selector of ['#back','#rename','#saved','#save','#preview','#account','#add','#slide','#format'])app.querySelector(selector)?.remove()
+ for(const slot of [slots.title,slots.status,slots.clock,slots.nav,slots.thumbs,slots.tools,slots.program,slots.railHead,slots.rightHead,slots.inspector,slots.stageFoot,slots.footer])slot.replaceChildren()
+ app.dataset.mode='live';app.dataset.readonly='true'
+ slots.clock.hidden=false;slots.program.hidden=false
+ slots.center.setAttribute('aria-label','Teaching canvas')
+ slots.center.dataset.v3Canvas='true';slots.center.dataset.showContent='true'
+ for(const [part,node] of Object.entries({header:slots.header,context:slots.nav,workspace:slots.work,center:slots.center,toolbar:slots.tools,stage:slots.stage,dock:slots.footer,rail:slots.rail}))node.dataset.classroomPart=part
+ slots.rail.setAttribute('aria-label','Slides')
+ return {slots,css:scopeOriginalStudioCSS(style[1])}
+}
+function OriginalStudioViber(p:ClassroomSessionPresentationProps){
+ const mount=useRef<HTMLDivElement>(null)
+ const [layout,setLayout]=useState<{slots:OriginalStudioSlots;css:string}|null>(null)
+ const [error,setError]=useState(false),[attempt,setAttempt]=useState(0)
+ const [railOpen,setRailOpen]=useState(true),[compact,setCompact]=useState(false)
+ const focusBeforeCommunication=useRef<HTMLElement|null>(null)
+ const previousCommunication=useRef(false)
+ const communicationOpen=!!p.communication
+ useEffect(()=>{
+  const q=window.matchMedia('(max-width:760px), (max-height:480px)')
+  const update=()=>{setCompact(q.matches);setRailOpen(!q.matches)}
+  update();q.addEventListener('change',update)
+  return()=>q.removeEventListener('change',update)
+ },[])
+ useEffect(()=>{
+  const abort=new AbortController()
+  const host=mount.current
+  setLayout(null);setError(false)
+  // Fetch only the current account's existing same-origin approved shell.
+  // Extract static markup and CSS; neither execute nor mount its scripts,
+  // bootstrap, private draft, or second classroom controller.
+  void fetch('/onlineteacherv3',{credentials:'same-origin',cache:'no-store',signal:abort.signal}).then(async response=>{
+   if(!response.ok||new URL(response.url,location.origin).origin!==location.origin)throw Error('Studio unavailable.')
+   const result=originalStudioTemplate(await response.text())
+   if(abort.signal.aborted||!host)return
+   host.replaceChildren(result.slots.app)
+   setLayout(result)
+  }).catch(()=>{if(!abort.signal.aborted)setError(true)})
+  return()=>{abort.abort();host?.replaceChildren()}
+ },[p.roomId,p.accountId,attempt])
+ useEffect(()=>{
+  if(!layout)return
+  const {work,right,rail,inspector,app}=layout.slots
+  app.dataset.v3StudioLive='original'
+  work.classList.toggle('railclosed',!railOpen)
+  work.classList.toggle('rightclosed',!communicationOpen)
+  work.classList.toggle('showrail',compact&&railOpen&&!communicationOpen)
+  work.classList.toggle('showright',compact&&communicationOpen)
+  rail.classList.toggle('closed',!railOpen)
+  right.classList.toggle('closed',!communicationOpen)
+  rail.toggleAttribute('inert',compact&&communicationOpen)
+  right.setAttribute('aria-label',communicationOpen?'Classroom communication panel':'Classroom inspector')
+  if(communicationOpen&&!previousCommunication.current){
+   focusBeforeCommunication.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+   if(compact){inspector.tabIndex=-1;inspector.focus({preventScroll:true})}
+  }else if(!communicationOpen&&previousCommunication.current&&focusBeforeCommunication.current?.isConnected)focusBeforeCommunication.current.focus({preventScroll:true})
+  previousCommunication.current=communicationOpen
+ },[layout,railOpen,compact,communicationOpen])
+ const keyDown:KeyboardEventHandler<HTMLElement>=event=>{
+  if(event.key==='Escape'&&!event.defaultPrevented&&communicationOpen&&!(event.target as HTMLElement).closest('dialog[aria-modal="true"]')){
+   event.preventDefault();event.stopPropagation();p.onDismissCommunication?.();return
+  }
+  if(event.key==='Escape'&&!event.defaultPrevented&&p.mobileToolsExpanded&&compact){
+   event.preventDefault();event.stopPropagation();p.onDismissTools?.();return
+  }
+  p.onKeyDown(event)
+ }
+ const slots=layout?.slots
+ return <main id="product" ref={p.stageRef} className={p.className+' '+styles.originalViber} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" onKeyDown={keyDown}
+  data-original-studio-viber="true" data-v3-studio-live={layout?'original':undefined} data-v3-classroom-workspace={layout?true:undefined} data-vibeclass-workspace="shared" data-studio-workspace="true" data-studio-session-surface="original" data-classroom-kind="session" data-v3-approved-shell="true" data-v3-session-role="viber" data-v3-room-id={p.roomId} data-v3-account-id={p.accountId} data-v3-reference-layout={p.referenceLayout?true:undefined} data-online-viber="true" data-v3-mobile-tools-expanded={p.mobileToolsExpanded} data-adaptive-compact={compact}>
+  {layout&&<style>{layout.css}</style>}
+  <div ref={mount} className={styles.originalMount}/>
+  {!slots&&<section role="status" className={styles.originalLoading}>{error?<><p>Studio layout could not be loaded.</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button>{p.headerActions}{p.browse}</>:<p>Opening VibeStudio…</p>}</section>}
+  {slots&&<>
+   {createPortal(<h1 title={p.title}>{p.title}</h1>,slots.title)}
+   {createPortal(<><i/>{p.statusLabel}</>,slots.status)}
+   {createPortal(<>{p.clock??p.metrics}{p.connection}</>,slots.clock)}
+   {createPortal(<>{p.modes}<div data-classroom-part="tool-controls">{p.toolControls}</div></>,slots.nav)}
+   {createPortal(<><h2>Slides</h2><button type="button" aria-label={railOpen?'Collapse slides':'Expand slides'} aria-expanded={railOpen} onClick={()=>setRailOpen(v=>!v)}>{railOpen?'«':'»'}</button></>,slots.railHead)}
+   {createPortal(p.navigation,slots.thumbs)}
+   {createPortal(p.tools,slots.tools)}
+   {createPortal(<>{p.presentation}{p.stageOverlays}</>,slots.program)}
+   {createPortal(<div className="pill"><button type="button" aria-expanded={railOpen} onClick={()=>{if(communicationOpen)p.onDismissCommunication?.();setRailOpen(v=>!v)}}>Slides</button></div>,slots.stageFoot)}
+   {createPortal(<><strong>Communication</strong>{communicationOpen&&<button type="button" aria-label="Close communication" onClick={p.onDismissCommunication}>×</button>}</>,slots.rightHead)}
+   {createPortal(communicationOpen?p.communication:null,slots.inspector)}
+   {createPortal(<div className="sessionFooter" data-classroom-dock-controls="true"><div className="group">{p.audio}</div><nav className="group" aria-label="Learner tools" data-v3-participant-tools="true" data-studio-session-controls="viber" hidden={p.controls.hidden}>{p.controls.learner}</nav><div className="group">{p.headerActions}{p.browse}</div>{p.controls.reveal}{p.controls.overlays}</div>,slots.footer)}
+  </>}
  </main>
 }
