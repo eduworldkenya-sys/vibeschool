@@ -144,9 +144,7 @@ function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentati
     <div ref={session?.controls.anchorRef} className={styles.dockActions} data-classroom-dock-controls="true">
      {session?<><footer className={styles.studioSessionTools} data-studio-session-controls={session.role} aria-label={session.role==='teacher'?'Live classroom controls':'Viber session controls'} hidden={session.controls.hidden}>
       {session.role==='teacher'?<>
-       <div className={styles.studioToolGroup} role="group" aria-label="Teaching tools">{session.controls.teaching}</div>
-       <div className={styles.studioToolGroup} role="group" aria-label="Classroom communication">{session.controls.communication}</div>
-       <div className={styles.studioToolGroup} role="group" aria-label="Session controls">{session.controls.delivery}</div>
+       {session.controls.teaching}{session.controls.communication}{session.controls.delivery}
       </>:<nav className={styles.studioLearnerTools} aria-label="Learner tools" data-v3-participant-tools="true">{session.controls.learner}</nav>}
      </footer>{session.controls.reveal}{session.controls.overlays}</>:review?.sessionActions.map(a=><Action key={a.id} action={a}/>)}
     </div>
@@ -157,7 +155,7 @@ function StudioWorkspace(p:ClassroomPresentationProps|ClassroomSessionPresentati
 }
 
 type OriginalStudioSlots={app:HTMLElement;work:HTMLElement;rail:HTMLElement;center:HTMLElement;stage:HTMLElement;right:HTMLElement;header:HTMLElement;title:HTMLElement;status:HTMLElement;clock:HTMLElement;nav:HTMLElement;thumbs:HTMLElement;tools:HTMLElement;program:HTMLElement;railHead:HTMLElement;rightHead:HTMLElement;inspector:HTMLElement;stageFoot:HTMLElement;footer:HTMLElement}
-const originalScope=':where([data-original-studio-viber])'
+const originalScope='[data-original-studio-viber]'
 // Scope the original stylesheet without changing its declarations or media
 // queries. Only the first Studio stylesheet is used, not product-shell CSS.
 function scopeOriginalStudioCSS(source:string){
@@ -197,6 +195,10 @@ function originalStudioTemplate(html:string){
  for(const slot of [slots.title,slots.status,slots.clock,slots.nav,slots.thumbs,slots.tools,slots.program,slots.railHead,slots.rightHead,slots.inspector,slots.stageFoot,slots.footer])slot.replaceChildren()
  app.dataset.mode='live';app.dataset.readonly='true'
  slots.clock.hidden=false;slots.program.hidden=false
+ slots.header.classList.add('p-header');slots.work.classList.add('p-learner-layout');slots.center.classList.add('p-learner-stage');slots.footer.classList.add('p-learner-bar')
+ slots.footer.setAttribute('aria-label','Session dock')
+ slots.railHead.querySelector('button')?.remove()
+ slots.app.dataset.studioWorkspace='true'
  slots.center.setAttribute('aria-label','Teaching canvas')
  slots.center.dataset.v3Canvas='true';slots.center.dataset.showContent='true'
  for(const [part,node] of Object.entries({header:slots.header,context:slots.nav,workspace:slots.work,center:slots.center,toolbar:slots.tools,stage:slots.stage,dock:slots.footer,rail:slots.rail}))node.dataset.classroomPart=part
@@ -245,6 +247,9 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
   right.classList.toggle('closed',!communicationOpen)
   rail.toggleAttribute('inert',compact&&communicationOpen)
   right.setAttribute('aria-label',communicationOpen?'Classroom communication panel':'Classroom inspector')
+  if(communicationOpen)right.dataset.classroomPart='communication';else delete right.dataset.classroomPart
+  work.dataset.railOpen=String(railOpen);work.dataset.communicationOpen=String(communicationOpen)
+  right.toggleAttribute('inert',!communicationOpen)
   if(communicationOpen&&!previousCommunication.current){
    focusBeforeCommunication.current=document.activeElement instanceof HTMLElement?document.activeElement:null
    if(compact){inspector.tabIndex=-1;inspector.focus({preventScroll:true})}
@@ -262,21 +267,21 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  }
  const slots=layout?.slots
  return <main id="product" ref={p.stageRef} className={p.className+' '+styles.originalViber} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Live classroom" onKeyDown={keyDown}
-  data-original-studio-viber="true" data-v3-studio-live={layout?'original':undefined} data-v3-classroom-workspace={layout?true:undefined} data-vibeclass-workspace="shared" data-studio-workspace="true" data-studio-session-surface="original" data-classroom-kind="session" data-v3-approved-shell="true" data-v3-session-role="viber" data-v3-room-id={p.roomId} data-v3-account-id={p.accountId} data-v3-reference-layout={p.referenceLayout?true:undefined} data-online-viber="true" data-v3-mobile-tools-expanded={p.mobileToolsExpanded} data-adaptive-compact={compact}>
+  data-original-studio-viber="true" data-canonical-classroom={layout?'true':undefined} data-v3-studio-live={layout?'original':undefined} data-v3-classroom-workspace={layout?true:undefined} data-vibeclass-workspace="shared" data-studio-workspace="true" data-studio-session-surface="original" data-classroom-kind="session" data-v3-approved-shell="true" data-v3-session-role="viber" data-v3-room-id={p.roomId} data-v3-account-id={p.accountId} data-v3-reference-layout={p.referenceLayout?true:undefined} data-online-viber="true" data-v3-mobile-tools-expanded={p.mobileToolsExpanded} data-adaptive-compact={compact}>
   {layout&&<style>{layout.css}</style>}
   <div ref={mount} className={styles.originalMount}/>
   {!slots&&<section role="status" className={styles.originalLoading}>{error?<><p>Studio layout could not be loaded.</p><button type="button" onClick={()=>setAttempt(n=>n+1)}>Retry</button>{p.headerActions}{p.browse}</>:<p>Opening VibeStudio…</p>}</section>}
   {slots&&<>
    {createPortal(<h1 title={p.title}>{p.title}</h1>,slots.title)}
    {createPortal(<><i/>{p.statusLabel}</>,slots.status)}
-   {createPortal(<>{p.clock??p.metrics}{p.connection}</>,slots.clock)}
+   {createPortal(<>{p.clock}{p.metrics}{p.connection}</>,slots.clock)}
    {createPortal(<>{p.modes}<div data-classroom-part="tool-controls">{p.toolControls}</div></>,slots.nav)}
-   {createPortal(<><h2>Slides</h2><button type="button" aria-label={railOpen?'Collapse slides':'Expand slides'} aria-expanded={railOpen} onClick={()=>setRailOpen(v=>!v)}>{railOpen?'«':'»'}</button></>,slots.railHead)}
+   {createPortal(<><h2>Slides</h2><button type="button" aria-label={railOpen?'Collapse slide rail':'Expand slide rail'} aria-expanded={railOpen} onClick={()=>setRailOpen(v=>!v)}>{railOpen?'«':'»'}</button></>,slots.railHead)}
    {createPortal(p.navigation,slots.thumbs)}
    {createPortal(p.tools,slots.tools)}
    {createPortal(<>{p.presentation}{p.stageOverlays}</>,slots.program)}
    {createPortal(<div className="pill"><button type="button" aria-expanded={railOpen} onClick={()=>{if(communicationOpen)p.onDismissCommunication?.();setRailOpen(v=>!v)}}>Slides</button></div>,slots.stageFoot)}
-   {createPortal(<><strong>Communication</strong>{communicationOpen&&<button type="button" aria-label="Close communication" onClick={p.onDismissCommunication}>×</button>}</>,slots.rightHead)}
+   {createPortal(<strong>Communication</strong>,slots.rightHead)}
    {createPortal(communicationOpen?p.communication:null,slots.inspector)}
    {createPortal(<div className="sessionFooter" data-classroom-dock-controls="true"><div className="group">{p.audio}</div><nav className="group" aria-label="Learner tools" data-v3-participant-tools="true" data-studio-session-controls="viber" hidden={p.controls.hidden}>{p.controls.learner}</nav><div className="group">{p.headerActions}{p.browse}</div>{p.controls.reveal}{p.controls.overlays}</div>,slots.footer)}
   </>}

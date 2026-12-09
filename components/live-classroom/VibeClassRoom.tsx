@@ -6,6 +6,7 @@ import ClassroomManager,{type ClassroomViber} from './ClassroomManager'
 import type {LiveActivityPrompt,ViberEvidence} from '@/lib/live/learnerActivity'
 import {ExecutiveDialog} from './ExecutiveDialog'
 import styles from './VibeClassRoom.module.css'
+import studioLayout from './CanonicalClassroom.module.css'
 import nativeStyles from './NativeV3Workspace.module.css'
 import pro from './VibeStudioPro.module.css'
 import ClassroomIconButton from './ClassroomIconButton'
@@ -162,27 +163,27 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
       <button type="button" aria-label="Collapse communication panel" onClick={closePopup}><X size={17}/></button>
     </div><div className={nativeStyles.hostCommunicationBody}>{dialog==='chat'?chat(closePopup):dialog==='questions'?referenceHost.questions:notesPanel}</div></>:undefined
   const deliverySettings=<><div className={pro.panelHead}><strong>Teaching</strong><button type="button" aria-label={inspectorOpen?'Collapse delivery settings':'Expand delivery settings'} onClick={()=>setInspectorOpen(v=>!v)}><ChevronDown size={17}/></button></div>{inspectorOpen&&<><div className={pro.liveNow}><small>Now showing</small><strong>{programTitle}</strong><span>{editingLive?'Changes to the current slide are shared after sync.':'Edits here are private until shared.'}</span></div>{hasSharedContent&&<button type="button" onClick={onProgram}><Eye size={17}/>View shared program</button>}{hasReturn&&<button type="button" onClick={onReturnToSlide}><PanelTop size={17}/>Resume last shared slide</button>}{previewPanel&&<button type="button" onClick={e=>toggle('preview',e.currentTarget)}><Eye size={17}/>Viber view</button>}{notesPanel&&<button type="button" onClick={e=>toggle('notes',e.currentTarget)}><NotebookPen size={17}/>Presenter notes</button>}{flowPanel&&<button type="button" onClick={e=>toggle('flow',e.currentTarget)}><ListOrdered size={17}/>Session flow</button>}{onPreparedActivity&&<button type="button" disabled={busy||!online||status!=='active'} onClick={onPreparedActivity}>Start {preparedActivityLabel}</button>}{slideSettings}</>}</>
-  const teachingControls=<>{/* Existing teaching callbacks; no new authority. */}
+  const teachingControls=<div role="group" aria-label="Teaching tools" className={referenceHost?studioLayout.studioToolGroup:styles.teachingTools}>{/* Existing teaching callbacks; no new authority. */}
           <ClassroomIconButton type="button" label="Open slides workspace" onClick={()=>{onOpenWorkspace('slides');setPrivateId(null);setDialog(null)}}><PanelTop size={20} aria-hidden="true"/></ClassroomIconButton>
           <ClassroomIconButton type="button" label="Open whiteboard workspace" onClick={()=>{onOpenWorkspace('board');setPrivateId(null);setDialog(null)}}><Pencil size={20} aria-hidden="true"/></ClassroomIconButton>
           <ClassroomIconButton type="button" label="Resources" aria-expanded={resourcesOpen} onClick={()=>{if(dialog&&dialog!=='end')closePopup();onResources()}}><FolderOpen size={20} aria-hidden="true"/></ClassroomIconButton>
           {notesPanel&&<ClassroomIconButton type="button" label="Private notes" aria-expanded={dialog==='notes'} onClick={e=>toggle('notes',e.currentTarget)}><NotebookPen size={20} aria-hidden="true"/></ClassroomIconButton>}
           {flowPanel&&<ClassroomIconButton type="button" label="Lesson flow" aria-expanded={dialog==='flow'} onClick={e=>{toggle('flow',e.currentTarget)}}><ListOrdered size={20} aria-hidden="true"/></ClassroomIconButton>}
-</>
-  const communicationControls=<>
+</div>
+  const communicationControls=<div role="group" aria-label="Classroom communication" className={referenceHost?studioLayout.studioToolGroup:styles.sessionTools}>
         <div className={styles.audio}>{audio(setVoicePanel)}</div>
         <ClassroomIconButton type="button" label={`Vibers (${participants.length})`} aria-expanded={dialog==='learners'} onClick={e=>toggle('learners',e.currentTarget)}><Users size={20} aria-hidden="true"/><span aria-hidden="true">{participants.length}</span>{waiting.length>0&&<span className={styles.notice} aria-label="Waiting Vibers"/>}</ClassroomIconButton>
         <ClassroomIconButton type="button" className={styles.invite} label={'Invite'} aria-expanded={dialog==='invite'} onClick={e=>toggle('invite',e.currentTarget)}><Link2 size={20} aria-hidden="true"/></ClassroomIconButton>
         <ClassroomIconButton type="button" label={'Chat'} aria-expanded={dialog==='chat'} onClick={e=>toggle('chat',e.currentTarget)}><MessageSquare size={20} aria-hidden="true"/></ClassroomIconButton>{referenceHost&&<ClassroomIconButton type="button" label="Questions" aria-expanded={dialog==='questions'} onClick={e=>toggle('questions',e.currentTarget)}><MessageSquare size={20}/></ClassroomIconButton>}
         <ClassroomIconButton type="button" label={participants.some(p=>p.needsHelp)?`Hands (${participants.filter(p=>p.needsHelp).length})`:'Hands'} aria-expanded={dialog==='hands'} onClick={e=>toggle('hands',e.currentTarget)}><Hand size={20} aria-hidden="true"/>{participants.some(p=>p.needsHelp)&&<span aria-hidden="true">{participants.filter(p=>p.needsHelp).length}</span>}</ClassroomIconButton>
         <ClassroomIconButton type="button" label={'More'} aria-expanded={dialog==='more'} onClick={e=>toggle('more',e.currentTarget)}><MoreHorizontal size={20} aria-hidden="true"/></ClassroomIconButton>
-</>
-  const deliveryControls=<>
+</div>
+  const deliveryControls=<div role="group" aria-label="Session controls" className={referenceHost?studioLayout.studioToolGroup:styles.deliveryTools}>
         {status==='paused'&&<button type="button" disabled={busy||!online} onClick={onResume}>Resume</button>}
         <ClassroomIconButton type="button" label={focusMode?'Exit full screen':'Full screen'} aria-pressed={focusMode} onClick={onFullscreen}>{focusMode?<Minimize size={20} aria-hidden="true"/>:<Maximize size={20} aria-hidden="true"/>}</ClassroomIconButton>
         <ClassroomIconButton type="button" label="Hide controls" disabled={status==='paused'} onClick={()=>{setDialog(null);setHideDock(true)}}><ChevronDown size={20} aria-hidden="true"/></ClassroomIconButton>
         <button type="button" className={styles.end} disabled={busy} onClick={()=>setDialog('end')}>End class</button>
-</>
+</div>
   const revealControls=<>{hideDock&&<button className={styles.retrieve} type="button" onClick={()=>setHideDock(false)}><ChevronUp size={18}/> Show controls</button>}</>
   const classroomPopups=<>{dialog&&dialog!=='end'&&!(referenceHost&&['chat','questions','notes'].includes(dialog))&&<div key={dialog} ref={popupRef} className={styles.popup+(dialog==='learners'?' '+panel.popup:'')} data-panel={dialog} style={dialog==='notes'||dialog==='flow'||dialog==='preview'?undefined:{left:popupLeft}} role="region" aria-label={dialog==='chat'?'Class chat':dialog==='models'?'Interactive models':dialog}>
         {dialog==='chat'?chat(closePopup):<><div className={styles.popupHead}><ClassroomIconButton type="button" className={styles.dragHandle} label="Move panel with pointer or arrow keys" data-studio-drag-handle><GripVertical size={18}/></ClassroomIconButton><strong className={dialog==='learners'?panel.heading:undefined}>{dialog==='learners'?<><span className={panel.headingIcon}><Users size={19}/></span><span className={panel.headingText}>Vibers<small>{online&&!error?participants.filter(p=>p.connection==='recent').length+' recently synced':'Connection unknown'}{waiting.length?' · '+waiting.length+' waiting':''}</small></span></>:dialog==='hands'?'Raised hands':dialog==='invite'?'Invite Vibers':dialog==='notes'?'Private notes':dialog==='flow'?'Lesson flow':dialog==='preview'?'Viber preview':dialog==='models'?'Interactive models':'More tools'}</strong>{dialog==='learners'&&<div className={panel.headerActions}><ClassroomIconButton type="button" label="Open heatmap" onClick={()=>{setPrivateId(null);setViberView('heatmap')}}><BarChart3 size={18}/></ClassroomIconButton><ClassroomIconButton type="button" label="Minimize Vibers" onClick={closePopup}><Minus size={18}/></ClassroomIconButton></div>}<button type="button" aria-label="Close popup" onClick={closePopup}><X size={18}/></button></div>
@@ -217,9 +218,7 @@ export default function VibeClassRoom({onBrowse,referenceHost,modelPanel,slideSe
 </>} controls={<>
     {!referenceHost&&<><div ref={dockRef} className={styles.dockWrap} data-docked={true}>
       <footer className={styles.footer} aria-label="Live classroom controls" hidden={hideDock}>
-       <div className={styles.teachingTools} role="group" aria-label="Teaching tools">{teachingControls}</div>
-       <div className={styles.sessionTools} role="group" aria-label="Classroom communication">{communicationControls}</div>
-       <div className={styles.deliveryTools} role="group" aria-label="Session controls">{deliveryControls}</div>
+       {teachingControls}{communicationControls}{deliveryControls}
       </footer>{revealControls}{classroomPopups}
     </div>{endConfirmation}</>}
 

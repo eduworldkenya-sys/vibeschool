@@ -585,3 +585,10 @@
  .originalViber[data-v3-mobile-tools-expanded=false] :global(.toolstrip) nav button:not([aria-label="Open classroom communication"]){display:none}
  .originalViber :global(.work.showright .right){z-index:15}
 }
+
+.originalViber[data-original-studio-viber]{background-color:#edf3fc;background-image:radial-gradient(ellipse at 50% 0,#fff 0,transparent 70%);color:#101c3c}
+.originalViber :global(.right[aria-label="Classroom inspector"] .inspector){display:none}
+.originalViber :global(.sessionClock){display:flex;align-items:center;gap:5px;min-width:0}
+.originalViber :global(.sessionFooter)>nav{overflow-x:auto;flex:1 1 0;min-width:0}
+.originalViber :global(.sessionFooter)>div:last-of-type{flex:0 0 auto}
+@media(max-width:760px){.originalViber :global(.sessionClock){display:none}.originalViber :global(.sessionFooter)>div:last-of-type{max-width:100%;overflow-x:auto}}
