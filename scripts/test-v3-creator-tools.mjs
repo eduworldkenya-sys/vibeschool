@@ -743,3 +743,51 @@ test('Studio live entry requires matching account, room and acknowledged current
  ctx.saved=JSON.stringify(latest);ctx.revision=2;session.paused=true
  assert.equal(entry().draftRevision,2,'Confirmed paused recovery retains the same session')
 })
+
+test('in-place Studio hides pre-ACK chrome without dropping the recovery state',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3StudioActivated('),end=source.indexOf('function v3StudioLiveEntry(',start)
+ assert.ok(start>=0&&end>start)
+ const context={studioMode:'live',view:'program',session:{endedAt:null},v3RoomId:()=> 'room',v3ContinuityIsActive:()=>false}
+ runInNewContext(source.slice(start,end),context)
+ const draw=()=>[context.studioMode,context.view]
+ assert.equal(context.v3StudioActivated(),false)
+ assert.deepEqual(context.v3WithPreparationChrome(draw),['prepare','draft'])
+ assert.equal(context.studioMode,'live');assert.equal(context.view,'program')
+ assert.throws(()=>context.v3WithPreparationChrome(()=>{throw Error('draw')}),/draw/)
+ assert.equal(context.studioMode,'live');assert.equal(context.view,'program')
+ context.v3ContinuityIsActive=()=>true
+ assert.equal(context.v3StudioActivated(),true)
+ assert.deepEqual(context.v3WithPreparationChrome(draw),['live','program'])
+ context.session.endedAt=1
+ assert.equal(context.v3StudioActivated(),false)
+})
+test('original Studio starts one roster and rejects stale, ended and revoked responses',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3RosterCurrent('),end=source.indexOf("window.addEventListener('pagehide',v3StopRoster)",start)
+ assert.ok(start>=0&&end>start)
+ const account={id:'owner'},roomId='room',calls=[],timers=[]
+ let response={id:roomId,teacher:true,mode:'open',version:2,status:'active'},release
+ const context={session:{version:1,paused:false},studioMode:'live',window:{__v3Account:account},user:account,v3ContinuityActive:{},v3RosterGeneration:0,v3RosterTimer:0,v3RosterBusy:false,v3RosterKnown:false,v3CuePrompt:null,crypto:{randomUUID:()=> 'device'},v3StudioActivated:()=>!!context.v3ContinuityActive,v3RoomId:()=>roomId,v3RequireRoom:()=>roomId,v3TrackVersion:r=>context.session.version=r.version,v3NativeHostCall:async()=>{calls.push('get');if(release)await release;return response},v3LiveCall:async()=>{calls.push('wait');return {requests:[]}},v3ApplyRoster:()=>calls.push('apply'),v3ResetRoster:()=>{context.v3RosterGeneration++;context.v3RosterTimer=0;context.v3RosterBusy=false},v3StopRoster:()=>{calls.push('stop');context.v3ResetRoster()},v3CloseRefresh:()=>calls.push('close'),updateMode:()=>calls.push('mode'),finishSession:async()=>calls.push('archive'),$:()=>null,setInterval:fn=>{timers.push(fn);return timers.length},document:{activeElement:null},uStatus:()=>{},renderLiveInspector:()=>{}}
+ runInNewContext(source.slice(start,end),context)
+ context.v3StartRoster();context.v3StartRoster()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(timers.length,1);assert.deepEqual(calls,['get','wait','apply'])
+ let resolve;release=new Promise(r=>{resolve=r})
+ const old=timers[0]()
+ context.v3StopRoster();context.session={version:1,paused:false};resolve();await old;release=null
+ assert.equal(calls.filter(x=>x==='apply').length,1)
+ context.v3StartRoster();await new Promise(r=>setImmediate(r))
+ assert.equal(timers.length,2)
+ response={...response,version:3,status:'ended'}
+ await timers[1]()
+ assert.equal(context.v3ContinuityActive,null)
+ assert.equal(calls.filter(x=>x==='archive').length,1)
+ assert.equal(calls.filter(x=>x==='wait').length,2)
+ context.v3StartRoster();assert.equal(timers.length,2)
+ context.v3ContinuityActive={};context.session={version:1,paused:false}
+ response={...response,status:'active',teacher:false}
+ context.v3StartRoster();await new Promise(r=>setImmediate(r))
+ assert.equal(context.v3ContinuityActive,null)
+ assert.equal(calls.filter(x=>x==='apply').length,2)
+})
