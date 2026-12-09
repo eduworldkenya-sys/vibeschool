@@ -66,6 +66,7 @@ try{
  let roomId
  const calls=[],nativeCalls=[],hostCalls=[]
  let rpcQueue=Promise.resolve()
+ const queued=fn=>{const job=rpcQueue.then(fn);rpcQueue=job.then(()=>undefined,()=>undefined);return job}
  server=createServer(async(req,res)=>{
    const url=new URL(req.url,'http://127.0.0.1')
    if(assets.has(url.pathname)){res.writeHead(200,{'Content-Type':url.pathname.endsWith('.js')?'text/javascript':'text/css'});return res.end(assets.get(url.pathname))}
@@ -101,11 +102,11 @@ try{
        try{return await rpc(teacher,action,room,version,payload,null)}
        catch(error){throw classroomRpcError(error)}
      }
-     const response=await handleClassroomRequest(new Request(origin+req.url,{method:'POST',headers:{origin:req.headers.origin||'','content-type':req.headers['content-type']||''},body:raw}),origin,true,async()=>({accountId:teacher,personId:teacher,username:'teacherfixture',invoke:nativeInvoke}))
+     const response=await queued(()=>handleClassroomRequest(new Request(origin+req.url,{method:'POST',headers:{origin:req.headers.origin||'','content-type':req.headers['content-type']||''},body:raw}),origin,true,async()=>({accountId:teacher,personId:teacher,username:'teacherfixture',invoke:nativeInvoke})))
      const result=await response.json()
      if(result.ok&&body.action==='start'){
        roomId=result.data.roomId
-       const actual=await runStudioCommand({action:'get',roomId},invoke)
+       const actual=await queued(()=>runStudioCommand({action:'get',roomId},invoke))
        assert.equal(actual.discoveryVisibility,body.discoveryVisibility,'Canonical owner read must acknowledge requested visibility')
      }
      res.statusCode=response.status
@@ -115,7 +116,7 @@ try{
      try{
        let raw='';for await(const chunk of req)raw+=chunk
        const body=JSON.parse(raw);assert.equal(body.expectedId,teacher);calls.push(body.action)
-       const data=await runStudioCommand(body,invoke,studyTransport)
+       const data=await queued(()=>runStudioCommand(body,invoke,studyTransport))
        assert.ok(!['start','end','wait_list','wait_decide'].includes(body.action),'Host lifecycle must not fall back to Studio transport')
        res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:true,data}))
      }catch(e){console.error('Fixture request rejected:',e.message);res.statusCode=e.status||400;res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({ok:false,message:e.message}))}
@@ -141,29 +142,34 @@ try{
  const started=(await acknowledged.json()).data
  assert.match(started.roomId,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i)
  assert.equal(started.roomId,roomId)
- try{await page.waitForURL('**/onlineteacherv3/studio?hostRoom='+started.roomId)}
+ try{await page.waitForURL('**/onlineteacherv3?resumeRoom='+started.roomId)}
  catch(error){throw new Error('Archive start did not reach shared classroom; commands='+calls.join(',')+'; page errors='+errors.join('; ')+'; dialog='+await page.locator('#modalBody').innerText().catch(()=>''),{cause:error})}
- const host=page.locator('#product[data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"]')
+ const host=page.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"][data-v3-room-id="'+roomId+'"][data-v3-account-id="'+teacher+'"]')
  try{await host.waitFor()}catch(error){throw Error('Shared archive host not mounted: '+errors.join('; ')+'; '+(await page.locator('body').innerText()).slice(0,1500),{cause:error})}
- assert.equal(await host.getAttribute('data-vibeclass-workspace'),'shared')
+ assert.equal(await host.getAttribute('data-v3-classroom-workspace'),'true')
+ assert.equal(await page.locator('#product[data-v3-room-id]').count(),0,'Original Studio is the sole live workspace')
+ assert.equal(await host.locator('#livePresent').count(),1)
  assert.equal(calls.filter(action=>action==='workspace_save').length,1,'One acknowledged preparation handoff')
  // Suspend browser polling while the fixture adds the real admitted participant
  // and published slide. Serialize the fixture SQL role before resuming.
- await page.route('**/fixture-host-rpc',route=>route.abort())
+ const blockRpc=route=>route.abort()
+ for(const pattern of ['**/fixture-host-rpc','**/api/onlineteacherv3/classroom','**/api/onlineteacherv3/studio'])await page.route(pattern,blockRpc)
  await rpcQueue
  await rpc(solo,'wait_request',roomId,null,{},null)
  await rpc(teacher,'wait_decide',roomId,null,{host:true,studentId:id(33),admit:true},null)
  await rpc(solo,'join',roomId,null,{presenceDeviceId:id(901)},null)
  const current=await runStudioCommand({action:'get',roomId},invoke)
  await runStudioCommand({action:'publish_slide',roomId,version:current.version,requestId:id(910),number:1,total:1,slide:{title:'Recorded slide',body:'One half'}},invoke)
- await page.unroute('**/fixture-host-rpc')
+ for(const pattern of ['**/fixture-host-rpc','**/api/onlineteacherv3/classroom','**/api/onlineteacherv3/studio'])await page.unroute(pattern,blockRpc)
  // Reenter from the public route after the fixture's SQL changes.
  await page.reload()
  await host.waitFor()
- await host.getByRole('button',{name:'End class',exact:true}).click()
- await page.getByRole('dialog',{name:'End class?'}).getByRole('button',{name:'End class',exact:true}).click()
- await page.getByText('Session ended',{exact:true}).waitFor()
- await page.getByRole('button',{name:'Back to VibeClass',exact:true}).click()
+ await host.locator('#endClass').click()
+ await page.locator('#confirmEnd').click()
+ await page.locator('#summaryScreen').getByText('Class ended',{exact:true}).waitFor()
+ await page.locator('#summaryScreen').getByText('Saved classroom evidence',{exact:false}).waitFor()
+ await page.locator('#summaryScreen').getByRole('button',{name:'Back to VibeStudio',exact:true}).click()
+ await page.locator('#roleSwitch').click()
  await page.waitForURL('**/onlineteacherv3')
  await page.locator('[data-do="start"]:visible').first().click()
  await page.getByRole('button',{name:'Past classes',exact:true}).click()
@@ -183,17 +189,17 @@ try{
  await page.locator('#reflection').fill('Private saved across devices')
  await page.locator('#saveArchiveReflection').click()
  await page.getByText('Private reflection saved.',{exact:true}).waitFor()
- await runStudioCommand({action:'materials_save',materialId:id(911),title:'Follow-up saved lesson',revision:0,slides:[{title:'Review',body:'One half',notes:'PRIVATE'}]},invoke)
+ await queued(()=>runStudioCommand({action:'materials_save',materialId:id(911),title:'Follow-up saved lesson',revision:0,slides:[{title:'Review',body:'One half',notes:'PRIVATE'}]},invoke))
  await page.locator('#archiveAssign').click()
  await page.locator('#archiveAssignConfirm').click()
  await page.getByText('Follow-up assigned.',{exact:true}).waitFor()
- const linked=(await runStudioCommand({action:'archive_get',roomId},invoke)).followupAssignments[0]
+ const linked=(await queued(()=>runStudioCommand({action:'archive_get',roomId},invoke))).followupAssignments[0]
  assert.equal(linked.title,'Follow-up saved lesson')
- assert.equal((await study(solo,'get',linked.id)).title,linked.title)
+ assert.equal((await queued(()=>study(solo,'get',linked.id))).title,linked.title)
  await page.locator('[data-archive-revoke]').click()
  await page.locator('#archiveRevokeConfirm').click()
  await page.getByText('Follow-up access revoked.',{exact:true}).waitFor()
- await assert.rejects(study(solo,'get',linked.id),/live_not_authorized/)
+ await assert.rejects(queued(()=>study(solo,'get',linked.id)),/live_not_authorized/)
  const second=await browser.newContext({viewport:{width:390,height:844}})
  const fresh=await second.newPage();fresh.setDefaultTimeout(10000);fresh.on('pageerror',e=>errors.push(e.message))
  await fresh.goto(origin+'/onlineteacherv3')
@@ -213,8 +219,9 @@ try{
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Teaching start\s+Not recorded/)
  assert.match(await fresh.locator('#summaryScreen').innerText(),/Duration\s+Not recorded/)
  assert.equal(nativeCalls.filter(action=>action==='start').length,1,'Exactly one native classroom start')
- assert.equal(hostCalls.filter(action=>action==='end').length,1,'Exactly one canonical shared classroom end')
- assert.equal(nativeCalls.filter(action=>action==='end').length,0,'No legacy shell end command')
+ assert.equal(nativeCalls.filter(action=>action==='end').length,1,'Exactly one canonical native classroom end')
+ assert.equal(hostCalls.filter(action=>action==='end').length,0,'No secondary direct classroom end')
+ assert.equal(calls.filter(action=>action==='end').length,0,'No fallback Studio lifecycle end')
  assert.ok(calls.includes('archive_list')&&calls.includes('archive_get'))
  assert.deepEqual(errors,[])
  await second.close();await ctx.close()

@@ -33,8 +33,7 @@
     "activeMutationPaths": [
       ".github/workflows/v3-viber-display.yml",
       "app/onlineteacherv3/join/join.module.css",
-      "lib/onlineteacherv3/workspace-shell-binding.js",
-      "scripts/test-v3-viber-display-browser.mjs"
+      "lib/onlineteacherv3/workspace-shell-binding.js"
     ]
   },
   "requirements": [
@@ -376,7 +375,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:29:08.458Z",
-  "updatedAt": "2026-12-07T14:12:10.040Z",
+  "updatedAt": "2026-12-09T11:08:01.017Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207082908-f395b3.ndjson",
   "activation": {
     "runtime": false,
@@ -385,5 +384,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "cf0edbeb3a00dbbd58331bec370a611ff797e158a892c3991ad2b58606fc590b"
+  "lastJournalHash": "70e1403fb746fdb15d90220e3bdeadd2324e699b77bc2ae16bf4f463d53eff84"
 }

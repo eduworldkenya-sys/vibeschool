@@ -30,7 +30,7 @@ const bundle=await build({
  headerActions={<div className={styles.headerActions}><button aria-label="Leave classroom">×</button><button aria-label="Full screen">□</button></div>}
  content={<section className={styles.stage}><div className={styles.stageContent}><div style={{aspectRatio:'16/9',background:'#fff',width:'100%',maxWidth:800}}>Teaching slide</div></div></section>}
  audio={<button>Enable audio</button>}
- controls={<div className={styles.standardFooter}><footer className={styles.dock}><nav className={styles.learnerTools}><button aria-label="Raise hand"><Hand size={21}/><span>Hand</span></button><button><MessageSquare size={21}/><span>Ask</span></button><button><NotebookPen size={21}/><span>Notes</span></button><button><MessageSquare size={21}/><span>Chat</span></button><button><MoreHorizontal size={21}/><span>More</span></button></nav></footer></div>}/>};
+ controls={null} studioControls={{learner:<><button aria-label="Raise hand"><Hand size={21}/><span>Hand</span></button><button><MessageSquare size={21}/><span>Ask</span></button><button><NotebookPen size={21}/><span>Notes</span></button><button><MessageSquare size={21}/><span>Chat</span></button><button><MoreHorizontal size={21}/><span>More</span></button></>}}/>};
  createRoot(document.getElementById('root')).render(location.pathname.includes('classroom-panel')?<JoinPanel embedded signedIn/>:<NativeClassroomAdmission room={room} expectedId={account} renderWorkspace={()=> <Workspace/>}/>);
  `},bundle:true,write:false,outdir:'out',entryNames:'panel',jsx:'automatic',platform:'browser',
  define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"'},
@@ -125,14 +125,18 @@ try{
   assert.equal(joins,0)
   phase='admitted'
   await page.locator('#v3JoinPanel[data-v3-expanded="true"]').waitFor()
+  const workspace=panel.locator('#product[data-v3-session-role="viber"][data-v3-studio-live="original"]')
+  await workspace.waitFor()
   await panel.locator('[data-v3-canvas]').waitFor()
+  assert.equal(await workspace.locator('#app[data-v3-studio-live="original"]').count(),1)
+  assert.equal(await workspace.locator('#slide[contenteditable],#slideTitle,#slideBody,#deckTitle,#save,#livePresent').count(),0,'No private teacher editor or publishing controls in admitted Viber workspace')
   assert.equal(joins,1,'Display transition must not register again')
   const expanded=await rect(page.locator('#dialog')),expandedFrame=await rect(page.locator('#v3JoinPanel'))
   fits(expanded,viewport,'expanded dialog');fits(expandedFrame,viewport,'expanded iframe')
   assert.ok(Math.abs(expandedFrame.width-viewport.width)<=2&&Math.abs(expandedFrame.height-viewport.height)<=2,'Classroom iframe must occupy viewport '+JSON.stringify(expandedFrame))
   assert.equal(await page.locator('#closeModal').isVisible(),false,'Redundant parent close after native expansion')
   assert.equal(await panel.getByRole('button',{name:'Leave classroom'}).count(),1)
-  const canvas=await rect(panel.locator('[data-v3-canvas]')),chrome=await rect(panel.locator('.p-header'))
+  const canvas=await rect(panel.locator('[data-v3-canvas]')),chrome=await rect(workspace.locator('#app > .top'))
   fits(canvas,viewport,'teaching canvas');fits(chrome,viewport,'learner header')
   assert.ok(canvas.height>=viewport.height*.65,'Squeezed canvas '+JSON.stringify(canvas))
   assert.ok(chrome.height<=Math.min(100,viewport.height*.25),'Oversized learner header '+JSON.stringify(chrome))
