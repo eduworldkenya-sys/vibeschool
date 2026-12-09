@@ -175,24 +175,37 @@ function scopeOriginalStudioCSS(source:string){
  }).join('\n')
  return render(sheet.cssRules)
 }
-function originalStudioTemplate(html:string){
- const style=html.match(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/i)
- const start=html.indexOf('<body><div class="app" id="app">')
- const end=html.indexOf('<div class="menu" id="menu"',start)
- if(!style||start<0||end<0)throw Error('Approved Studio layout unavailable.')
- // Do not parse the account bootstrap, preparation runtime, or product markup.
+// The endpoint contains only reviewed static markup and CSS, never the
+// authenticated Studio document. Validate before inserting any DOM or CSS.
+const neutralStudioPath='/onlineteacherv3/studio/shell'
+const neutralFragmentHash='116d24438a96384e68e245e7bb8f5f0dc169a0f8223e1c626a26f4e5b61edc20'
+const neutralStyleHash='13eb075288102f5c95d1aa06639f0d0a4fec4bbfe4de3f1f821454c833956849'
+const neutralMarkupHash='c02e0787ce7b186c40b7b6ff693ac9d96ad0da78626dd3d27aff087061f8b32e'
+async function neutralDigest(text:string){
+ const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+ return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('')
+}
+async function originalStudioTemplate(payload:unknown){
+ if(!payload||typeof payload!=='object'||Array.isArray(payload))throw Error('Invalid Studio shell.')
+ const value=payload as Record<string,unknown>
+ const keys=['version','html','css','fragmentSha256','styleSha256','htmlSha256']
+ if(Object.keys(value).length!==keys.length||keys.some(k=>!Object.hasOwn(value,k))||
+  value.version!==1||typeof value.html!=='string'||typeof value.css!=='string'||
+  value.html.length!==796||value.css.length!==33089||
+  value.fragmentSha256!==neutralFragmentHash||value.styleSha256!==neutralStyleHash||value.htmlSha256!==neutralMarkupHash||
+  await neutralDigest(value.html)!==neutralMarkupHash||await neutralDigest(value.css)!==neutralStyleHash)throw Error('Studio shell signature changed.')
  const template=document.createElement('template')
- template.innerHTML=html.slice(start+6,end).trim()
+ template.innerHTML=value.html
  const app=template.content.firstElementChild
  if(!(app instanceof HTMLElement)||app.id!=='app'||template.content.childElementCount!==1)throw Error('Invalid Studio structure.')
- if(app.querySelector('script,iframe,object,embed,link,style,form,img,audio,video,base,meta'))throw Error('Unexpected executable Studio element.')
- for(const node of [app,...Array.from(app.querySelectorAll('*'))])for(const attr of Array.from(node.attributes))if(/^on/i.test(attr.name)||/^(?:src|srcdoc|href|action|formaction|xlink:href)$/i.test(attr.name))throw Error('Unexpected Studio template attribute.')
- const get=(selector:string)=>{const node=app.querySelector(selector);if(!(node instanceof HTMLElement))throw Error('Studio slot unavailable: '+selector);return node}
+ const allowedTags=new Set(['DIV','HEADER','SPAN','NAV','MAIN','ASIDE','SECTION','FOOTER'])
+ const allowedAttrs=new Set(['class','id','hidden'])
+ for(const node of [app,...Array.from(app.querySelectorAll('*'))]){
+  if(!allowedTags.has(node.tagName)||Array.from(node.attributes).some(a=>!allowedAttrs.has(a.name)))throw Error('Unexpected Studio template element.')
+ }
+ const get=(selector:string)=>{const matches=app.querySelectorAll(selector),node=matches[0];if(matches.length!==1||!(node instanceof HTMLElement))throw Error('Studio slot unavailable: '+selector);return node}
  const slots:OriginalStudioSlots={app,work:get('#work'),rail:get('.rail'),center:get('.center'),stage:get('#stage'),right:get('.right'),header:get('.top'),title:get('.title-edit'),status:get('#modeChip'),clock:get('#sessionClock'),nav:get('#nav'),thumbs:get('#thumbs'),tools:get('#tools'),program:get('#programStage'),railHead:get('.railhead'),rightHead:get('.righthead'),inspector:get('#inspector'),stageFoot:get('.stagefoot'),footer:get('#bottom')}
- // A Viber never receives private teacher controls, editable content, or
- // preparation state. Only the neutral structural nodes survive.
- for(const selector of ['#back','#rename','#saved','#save','#preview','#account','#add','#slide','#format'])app.querySelector(selector)?.remove()
- for(const slot of [slots.title,slots.status,slots.clock,slots.nav,slots.thumbs,slots.tools,slots.program,slots.railHead,slots.rightHead,slots.inspector,slots.stageFoot,slots.footer])slot.replaceChildren()
+ for(const slot of [slots.title,slots.status,slots.clock,slots.nav,slots.thumbs,slots.tools,slots.program,slots.railHead,slots.rightHead,slots.inspector,slots.stageFoot,slots.footer])if(slot.childNodes.length!==0)throw Error('Nonempty neutral Studio slot.')
  app.dataset.mode='live';app.dataset.readonly='true'
  slots.clock.hidden=false;slots.program.hidden=false
  slots.header.classList.add('p-header');slots.work.classList.add('p-learner-layout');slots.center.classList.add('p-learner-stage');slots.footer.classList.add('p-learner-bar')
@@ -207,7 +220,7 @@ function originalStudioTemplate(html:string){
  slots.rail.setAttribute('aria-label','Slides')
  // Identify the original inspector as the canonical docked communication body.
  slots.inspector.dataset.classroomContent='communication'
- return {slots,css:scopeOriginalStudioCSS(style[1])}
+ return {slots,css:scopeOriginalStudioCSS(value.css)}
 }
 function OriginalStudioViber(p:ClassroomSessionPresentationProps){
  const mount=useRef<HTMLDivElement>(null)
@@ -228,12 +241,14 @@ function OriginalStudioViber(p:ClassroomSessionPresentationProps){
   const abort=new AbortController()
   const host=mount.current
   setLayout(null);setError(false)
-  // Fetch only the current account's existing same-origin approved shell.
-  // Extract static markup and CSS; neither execute nor mount its scripts,
-  // bootstrap, private draft, or second classroom controller.
-  void fetch('/onlineteacherv3',{credentials:'same-origin',cache:'no-store',signal:abort.signal}).then(async response=>{
-   if(!response.ok||new URL(response.url,location.origin).origin!==location.origin)throw Error('Studio unavailable.')
-   const result=originalStudioTemplate(await response.text())
+  // Inert source-derived chrome only. Admission and session authority
+  // remain on the existing native controller; never fall back to host HTML.
+  void fetch(neutralStudioPath,{credentials:'omit',cache:'no-store',redirect:'error',signal:abort.signal}).then(async response=>{
+   if(!response.ok||response.url!==new URL(neutralStudioPath,location.origin).href||
+    !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type')||''))throw Error('Studio unavailable.')
+   const body=await response.text()
+   if(body.length>100000)throw Error('Studio shell response too large.')
+   const result=await originalStudioTemplate(JSON.parse(body))
    if(abort.signal.aborted||!host)return
    host.replaceChildren(result.slots.app)
    setLayout(result)
