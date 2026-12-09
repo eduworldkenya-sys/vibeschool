@@ -57,6 +57,19 @@ test('restored revision zero requires an acknowledged room-owned save before Stu
 test('fresh owner read rejects revoked authority before original live activation',async()=>{
  const t=setup({revokeBeforeActivation:true});assert.equal(await t.restore(),false);assert.equal(activations(t).length,0);assert.equal(t.calls.filter(x=>x[0]==='roster').length,0);assert.equal(t.app.dataset.v3StudioLive,undefined)
 })
+test('original host metrics use authoritative sample and registered count, not roster length',async()=>{
+ const t=setup();assert.equal(await t.restore(),true)
+ const now=new Date().toISOString(),metrics={teachingStartedAt:now,endedAt:null,sampledAt:now,elapsedSeconds:3661,registeredParticipantCount:4}
+ const state={id:room,teacher:true,status:'active',sessionMetrics:metrics}
+ assert.equal(t.sandbox.v3ContinuitySetMetrics(state),true)
+ assert.equal(t.sandbox.v3ContinuityCurrentMetrics().count,4)
+ assert.match(t.sandbox.liveTime(),/^01:01:0[12]$/)
+ assert.equal(t.sandbox.v3ContinuitySetMetrics({...state,id:prompt}),false)
+ assert.equal(t.sandbox.v3ContinuityCurrentMetrics().count,4)
+ assert.equal(t.sandbox.v3ContinuitySetMetrics({...state,sessionMetrics:{...metrics,sampledAt:'2020-01-01T00:00:00Z',registeredParticipantCount:99}}),false)
+ assert.equal(t.sandbox.v3ContinuityCurrentMetrics().count,4)
+ t.sandbox.user={id:prompt};assert.equal(t.sandbox.v3ContinuityCurrentMetrics(),null)
+})
 test('paused room stays paused',async()=>{const t=setup({status:'paused'});assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.paused,true)})
 for(const [name,options] of Object.entries({unowned:{owned:false},ended:{status:'ended'},wrongRole:{teacher:false},wrongRoom:{readRoom:prompt},accountMismatch:{owner:prompt}}))test('reject '+name,async()=>{const t=setup(options);assert.equal(await t.restore(),false);assert.equal(t.sandbox.session,null);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='shell'),false)})
 test('Viber return uses canonical invitation and not host recovery',()=>{const t=setup();t.sandbox.v3ContinuityReturn({id:room,own:false});assert.deepEqual(t.calls,[['navigate','/vibeclass/join?room='+room+'&resumeRoom='+room]])})
