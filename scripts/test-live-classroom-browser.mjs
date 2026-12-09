@@ -663,6 +663,8 @@ try{
      assert.equal(await joined.locator('[aria-label="Elapsed teaching time"]').isVisible(),true,'Authoritative clock visible at '+width+'x'+height)
      assert.equal(await joined.locator('[aria-label="Registered Vibers"]').isVisible(),true,'Registered count visible at '+width+'x'+height)
      const exploreMode=modes.getByRole('button',{name:'Explore Independently',exact:true})
+     const modeRegions=await modes.evaluate(el=>{const group=el.getBoundingClientRect();return {group:group.toJSON(),buttons:[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {label:b.textContent,rect:r.toJSON(),hit:b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),contained:r.left>=group.left-1&&r.right<=group.right+1}})}})
+     assert.ok(modeRegions.buttons.length===3&&modeRegions.buttons.every(b=>b.hit&&b.contained&&b.rect.width>0&&b.rect.height>0),'All mode targets must be independently reachable at '+width+'x'+height+' '+JSON.stringify(modeRegions))
      const modeTool=joined.getByRole('button',{name:/^(Expand|Collapse) teaching tools$/})
      if(await modeTool.isVisible()){
        const [modeBox,toolBox]=await Promise.all([exploreMode.boundingBox(),modeTool.boundingBox()])
@@ -2671,16 +2673,23 @@ try{
    // Keep the original final assertions and check persistence across live SQL.
    const modeTrace=await soleModes.evaluateHandle(group=>{
     const root=group.closest('#product')
-    const read=()=>({time:performance.now(),room:root?.getAttribute('data-v3-room-id'),connected:group.isConnected,modes:[...group.querySelectorAll('button')].map(b=>({text:b.textContent,pressed:b.getAttribute('aria-pressed'),disabled:b.disabled}))})
+    const describe=n=>n instanceof Element?{tag:n.tagName,id:n.id,label:n.getAttribute('aria-label'),text:n.closest('button')?.textContent?.trim(),cls:String(n.className).slice(0,120)}:null
+    const geometry=b=>{const r=b.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return {rect:r.toJSON(),hit:!!hit&&b.contains(hit),top:describe(hit),stack:document.elementsFromPoint(x,y).slice(0,5).map(describe)}}
+    const read=()=>({time:performance.now(),room:root?.getAttribute('data-v3-room-id'),connected:group.isConnected,focus:describe(document.activeElement),visibility:document.visibilityState,hasFocus:document.hasFocus(),nav:group.parentElement?.getBoundingClientRect().toJSON(),tracks:getComputedStyle(group.parentElement).gridTemplateColumns,group:geometry(group),modes:[...group.querySelectorAll('button')].map(b=>({text:b.textContent,pressed:b.getAttribute('aria-pressed'),disabled:b.disabled,...geometry(b)}))})
     const events=[{kind:'before',...read()}]
-    const record=e=>{events.push({kind:e.type,target:e.target?.closest?.('button')?.textContent,trusted:e.isTrusted,...read()});queueMicrotask(()=>events.push({kind:'microtask',...read()}));requestAnimationFrame(()=>events.push({kind:'frame',...read()}))}
+    const record=e=>{events.push({kind:e.type,target:describe(e.target),trusted:e.isTrusted,point:[e.clientX,e.clientY],path:e.composedPath().slice(0,6).map(describe),...read()});if(e.type==='click'){queueMicrotask(()=>events.push({kind:'microtask',...read()}));requestAnimationFrame(()=>events.push({kind:'frame',...read()}))}}
+    const types=['pointerdown','mousedown','pointerup','mouseup','click','focusin']
     const observer=new MutationObserver(()=>events.push({kind:'mutation',...read()}))
     observer.observe(group,{subtree:true,attributes:true,attributeFilter:['aria-pressed','disabled'],childList:true})
-    group.addEventListener('click',record,true)
-    return {events,read,stop:()=>{observer.disconnect();group.removeEventListener('click',record,true)}}
+    for(const type of types)document.addEventListener(type,record,true)
+    return {events,read,stop:()=>{observer.disconnect();for(const type of types)document.removeEventListener(type,record,true)}}
    })
    try{
     const explore=soleModes.getByRole('button',{name:'Explore Independently',exact:true})
+    const before=await modeTrace.evaluate(t=>t.read())
+    console.log('SINGLE SLIDE MODE GEOMETRY '+JSON.stringify(before))
+    assert.ok(before.modes.every(b=>b.hit&&b.rect.width>0&&b.rect.height>0),'All three presentation-mode centers must be reachable even when Return to Live is disabled '+JSON.stringify(before))
+    assert.ok(before.modes.every(b=>b.rect.left>=before.group.rect.left-1&&b.rect.right<=before.group.rect.right+1),'Mode buttons must remain in their allocated region '+JSON.stringify(before))
     await explore.click()
     console.log('SINGLE SLIDE MODE IMMEDIATE '+JSON.stringify(await modeTrace.evaluate(t=>({events:t.events,state:t.read()}))))
     await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Explore Independently'}).waitFor({state:'visible',timeout:2000})

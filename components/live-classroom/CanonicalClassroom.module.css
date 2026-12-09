@@ -692,3 +692,13 @@
  .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Ask teacher"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="My notes"]){flex:1 0 180px!important;min-height:180px!important}
  .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"] [role=log]){min-height:64px}
 }
+
+/* Original preparation navigation has five equal columns. Live Viber has
+   exactly two groups, so apply the same bounded region contract at desktop
+   and intermediate tablet sizes, not just the small-screen breakpoints. */
+@media(min-width:761px) and (min-height:481px){
+ .originalViber[data-original-studio-viber] :global(#nav:has(>[role=group][aria-label="Presentation mode"])){display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center;gap:5px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;min-width:0;width:100%;max-width:100%;box-sizing:border-box;gap:3px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]>button){min-width:0;width:100%;max-width:100%;white-space:normal;line-height:1.2;box-sizing:border-box}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"]){min-width:0;max-width:120px;overflow:hidden}
+}
