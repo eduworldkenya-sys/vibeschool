@@ -46,7 +46,6 @@
       "docs/engineering/vibeclass-session-archive.md",
       "lib/onlineteacherv3/archive-shell-binding.js",
       "scripts/test-vibeclass-archive-attendance.mjs",
-      "scripts/test-vibeclass-archive-shell.mjs",
       "scripts/test-vibeclass-archive-transport.mjs",
       "scripts/test-vibeclass-session-archive.mjs",
       "supabase/migrations/20261202193200_vibeclass_session_archive.sql",
@@ -394,7 +393,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-02T19:31:03.907Z",
-  "updatedAt": "2026-12-04T01:50:49.663Z",
+  "updatedAt": "2026-12-09T11:08:00.930Z",
   "journalPath": ".cyborg/journal/CYBORG-20261202193103-6e31ba.ndjson",
   "activation": {
     "runtime": false,
@@ -403,5 +402,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "9cebe4dc5b02011cacf3a94f9a6ceaa5b33a9a533350848f2bc3adc7c93a5223"
+  "lastJournalHash": "f58139aaa3dacb066b41533c54b510fd46978026ed1126e859f03ef240185629"
 }

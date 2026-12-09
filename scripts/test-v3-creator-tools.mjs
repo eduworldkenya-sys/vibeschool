@@ -485,18 +485,27 @@ test('confirmed teacher start preserves preparation and defers live UI and audio
  const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
  const start=source.indexOf('beginLive=async function(name,access'),end=source.indexOf('presentCurrent=async function',start)
  assert.ok(start>=0&&end>start)
- const roomId='00000000-0000-4000-8000-000000000009',calls=[]
- let response={id:roomId,version:1,title:'Prepared lesson',status:'active',discoveryVisibility:'public'}
- const context={beginLive:null,v3StartBusy:false,studioMode:'prepare',session:null,surface:'slides',program:null,programBlank:false,view:'draft',programCue:'none',v3RoomId:()=>context.session?.roomId||null,isRoomId:id=>id===roomId,v3LiveCall:async(action,payload)=>{calls.push(action);assert.equal(payload.discoveryVisibility,'public');return response},v3ResetRoster:()=>calls.push('reset'),$:id=>id==='v3InlineAudio'?{remove:()=>calls.push('remove old audio')}:null,v3CloseRefresh:()=>calls.push('close refresh'),toast:()=>{},save:()=>{throw Error('legacy save')},updateMode:()=>{throw Error('legacy chrome')},v3StartRoster:()=>{throw Error('legacy presence')},v3OpenClassControls:()=>{throw Error('legacy audio')}}
+ const roomId='00000000-0000-4000-8000-000000000009',accountId='00000000-0000-4000-8000-000000000008',calls=[]
+ const account={id:accountId}
+ let response={id:roomId,teacher:true,mode:'open',version:1,title:'Prepared lesson',status:'active',discoveryVisibility:'public'}
+ let changeAccount=false
+ const context={beginLive:null,v3StartBusy:false,studioMode:'prepare',session:null,surface:'slides',program:null,programBlank:false,view:'draft',programCue:'none',window:{__v3Account:account},user:account,v3RoomId:()=>context.session?.roomId||null,isRoomId:id=>id===roomId||id===accountId,v3LiveCall:async(action,payload)=>{calls.push(action);assert.equal(payload.discoveryVisibility,'public');if(changeAccount)context.window.__v3Account={id:roomId};return response},v3ResetRoster:()=>calls.push('reset'),$:id=>id==='v3InlineAudio'?{remove:()=>calls.push('remove old audio')}:null,v3CloseRefresh:()=>calls.push('close refresh'),toast:()=>{},save:()=>{throw Error('legacy save')},updateMode:()=>{throw Error('legacy chrome')},v3StartRoster:()=>{throw Error('legacy presence')},v3OpenClassControls:()=>{throw Error('legacy audio')}}
  runInNewContext(source.slice(start,end),context)
  await context.beginLive('Prepared lesson','waiting','public')
  assert.equal(context.session.roomId,roomId);assert.equal(context.studioMode,'live');assert.equal(context.view,'draft')
  assert.deepEqual(calls,['start','reset','remove old audio','close refresh'])
  await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/already starting or live/)
  assert.equal(calls.filter(x=>x==='start').length,1)
- context.session=null;context.studioMode='prepare';response={...response,id:'invalid'}
- await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/not acknowledged/)
+ context.session=null;context.studioMode='prepare';const valid=response
+ for(const patch of [{id:'invalid'},{teacher:false},{mode:'tuition'},{status:'paused'},{status:'ended'},{version:Number.MAX_SAFE_INTEGER+1}]){
+  response={...valid,...patch}
+  await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/not acknowledged/)
+  assert.equal(context.session,null);assert.equal(context.studioMode,'prepare')
+ }
+ response=valid;changeAccount=true
+ await assert.rejects(context.beginLive('Prepared lesson','waiting','public'),/account changed/)
  assert.equal(context.session,null);assert.equal(context.studioMode,'prepare')
+ assert.equal(context.v3StartBusy,false)
 })
 
 
@@ -703,4 +712,102 @@ test('capability C09/C10: heatmap roster retains separate canonical identities a
  assert.throws(()=>hostParticipantSnapshot({...base,teacher:false},room),/LIVE_ACCESS_REVOKED/)
  assert.throws(()=>hostParticipantSnapshot({...base,participants:[base.participants[0],base.participants[0]]},room),/INVALID_RESPONSE/)
  assert.throws(()=>hostWaitingSnapshot({roomId:foreign,requests:[]},room),/INVALID_RESPONSE/)
+})
+
+
+test('Studio live entry requires matching account, room and acknowledged current private draft before mode handoff',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3StudioLiveEntry('),end=source.indexOf('beginLive=async function',start)
+ assert.ok(start>=0&&end>start)
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const accountId=id(1),roomId=id(2),foreign=id(3)
+ const account={id:accountId},draft={slides:[{title:'Prepared lesson',notes:'PRIVATE SCRIPT'}],boardPages:['Private board'],slideIndex:0,boardPage:0}
+ const ctx={account:accountId,id:roomId,revision:1,saved:JSON.stringify(draft),conflict:false}
+ const session={id:roomId,roomId,version:2,endedAt:null,paused:false}
+ let latest=draft,current=true,invalidDraft=false
+ const context={window:{__v3Account:account},user:account,studioMode:'live',session,isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),v3RoomId:()=>context.session.roomId,v3ContinuityDraft:ctx,v3ContinuityDraftSaving:null,v3ContinuityDraftCurrent:c=>current&&c===ctx,v3ContinuityDraftPayload:()=>{if(invalidDraft)throw Error('private draft invalid');return latest}}
+ runInNewContext(source.slice(start,end),context)
+ const entry=()=>context.v3StudioLiveEntry(accountId,roomId)
+ const result=entry()
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),{mode:'live',role:'teacher',accountId,roomId,roomVersion:2,draftRevision:1})
+ assert.equal(Object.isFrozen(result),true)
+ assert.equal(JSON.stringify(result).includes('PRIVATE'),false)
+ assert.equal(context.v3StudioLiveEntry(accountId,foreign),null)
+ assert.equal(context.v3StudioLiveEntry(foreign,roomId),null)
+ for(const [target,key,value] of [[context,'studioMode','prepare'],[context,'user',{id:foreign}],[context.window,'__v3Account',{id:foreign}],[session,'id',foreign],[session,'endedAt',1],[session,'version',-1],[session,'version',Number.MAX_SAFE_INTEGER+1],[ctx,'account',foreign],[ctx,'id',foreign],[ctx,'revision',0],[ctx,'revision',1.5],[ctx,'conflict',true],[context,'v3ContinuityDraftSaving',Promise.resolve(true)],[ctx,'saved','unacknowledged']]){
+  const previous=target[key];target[key]=value;assert.equal(entry(),null,key);target[key]=previous
+ }
+ current=false;assert.equal(entry(),null);current=true
+ invalidDraft=true;assert.equal(entry(),null);invalidDraft=false
+ latest={...draft,slideIndex:1};assert.equal(entry(),null,'An edit during the save must not disappear in mode switch')
+ ctx.saved=JSON.stringify(latest);ctx.revision=2;session.paused=true
+ assert.equal(entry().draftRevision,2,'Confirmed paused recovery retains the same session')
+})
+
+test('in-place Studio hides pre-ACK chrome without dropping the recovery state',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3StudioActivated('),end=source.indexOf('function v3StudioLiveEntry(',start)
+ assert.ok(start>=0&&end>start)
+ const context={studioMode:'live',view:'program',session:{endedAt:null},v3RoomId:()=> 'room',v3ContinuityIsActive:()=>false}
+ runInNewContext(source.slice(start,end),context)
+ const draw=()=>[context.studioMode,context.view]
+ assert.equal(context.v3StudioActivated(),false)
+ assert.deepEqual(context.v3WithPreparationChrome(draw),['prepare','draft'])
+ assert.equal(context.studioMode,'live');assert.equal(context.view,'program')
+ assert.throws(()=>context.v3WithPreparationChrome(()=>{throw Error('draw')}),/draw/)
+ assert.equal(context.studioMode,'live');assert.equal(context.view,'program')
+ context.v3ContinuityIsActive=()=>true
+ assert.equal(context.v3StudioActivated(),true)
+ assert.deepEqual(context.v3WithPreparationChrome(draw),['live','program'])
+ context.session.endedAt=1
+ assert.equal(context.v3StudioActivated(),false)
+})
+test('original Studio starts one roster and rejects stale, ended and revoked responses',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3RosterCurrent('),end=source.indexOf("window.addEventListener('pagehide',v3StopRoster)",start)
+ assert.ok(start>=0&&end>start)
+ const account={id:'owner'},roomId='room',calls=[],timers=[]
+ let response={id:roomId,teacher:true,mode:'open',version:2,status:'active'},release
+ const context={session:{version:1,paused:false},studioMode:'live',window:{__v3Account:account},user:account,v3ContinuityActive:{},v3RosterGeneration:0,v3RosterTimer:0,v3RosterBusy:false,v3RosterKnown:false,v3CuePrompt:null,crypto:{randomUUID:()=> 'device'},v3StudioActivated:()=>!!context.v3ContinuityActive,v3RoomId:()=>roomId,v3RequireRoom:()=>roomId,v3TrackVersion:r=>context.session.version=r.version,v3NativeHostCall:async()=>{calls.push('get');if(release)await release;return response},v3LiveCall:async()=>{calls.push('wait');return {requests:[]}},v3ApplyRoster:()=>calls.push('apply'),v3ResetRoster:()=>{context.v3RosterGeneration++;context.v3RosterTimer=0;context.v3RosterBusy=false},v3StopRoster:()=>{calls.push('stop');context.v3ResetRoster()},v3CloseRefresh:()=>calls.push('close'),updateMode:()=>calls.push('mode'),finishSession:async()=>calls.push('archive'),$:()=>null,setInterval:fn=>{timers.push(fn);return timers.length},document:{activeElement:null},uStatus:()=>{},renderLiveInspector:()=>{}}
+ runInNewContext(source.slice(start,end),context)
+ context.v3StartRoster();context.v3StartRoster()
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.equal(timers.length,1);assert.deepEqual(calls,['get','wait','apply'])
+ let resolve;release=new Promise(r=>{resolve=r})
+ const old=timers[0]()
+ context.v3StopRoster();context.session={version:1,paused:false};resolve();await old;release=null
+ assert.equal(calls.filter(x=>x==='apply').length,1)
+ context.v3StartRoster();await new Promise(r=>setImmediate(r))
+ assert.equal(timers.length,2)
+ response={...response,version:3,status:'ended'}
+ await timers[1]()
+ assert.equal(context.v3ContinuityActive,null)
+ assert.equal(calls.filter(x=>x==='archive').length,1)
+ assert.equal(calls.filter(x=>x==='wait').length,2)
+ context.v3StartRoster();assert.equal(timers.length,2)
+ context.v3ContinuityActive={};context.session={version:1,paused:false}
+ response={...response,status:'active',teacher:false}
+ context.v3StartRoster();await new Promise(r=>setImmediate(r))
+ assert.equal(context.v3ContinuityActive,null)
+ assert.equal(calls.filter(x=>x==='apply').length,2)
+})
+
+test('native host get fails closed on wrong role, room or missing authority',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('async function v3NativeHostCall('),end=source.indexOf('async function v3LiveCall(',start)
+ assert.ok(start>=0&&end>start)
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const account={id:id(1)},room=id(2),person=id(3),other=id(4)
+ let status=200,body={ok:true,identity:{personId:person},data:{roomId:room,role:'teacher',mode:'open',version:3,status:'active',phase:'hosting'}}
+ const context={window:{__v3Account:account},user:account,isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),fetch:async()=>({status,ok:status===200,json:async()=>body})}
+ runInNewContext(source.slice(start,end),context)
+ const get=()=>context.v3NativeHostCall('get',{roomId:room})
+ assert.equal((await get()).teacher,true)
+ const valid=body
+ for(const patch of [{role:'viber'},{roomId:other},{version:-1},{status:'unverified'}]){
+  body={...valid,data:{...valid.data,...patch}}
+  await assert.rejects(get(),{code:'STATE_UNVERIFIED'})
+ }
+ body={...valid,identity:null};await assert.rejects(get(),{code:'STATE_UNVERIFIED'})
+ status=403;body={ok:false};await assert.rejects(get(),{code:'ACCESS_DENIED'})
 })

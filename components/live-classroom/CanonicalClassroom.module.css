@@ -531,3 +531,207 @@
 @media(max-width:900px),(max-height:540px){
  .shell[data-canonical-classroom][data-studio-workspace] .dock[data-classroom-part=dock]{padding:3px;padding-bottom:max(3px,env(safe-area-inset-bottom))}
 }
+
+/* The live Studio owns these session slots. No nested legacy dock, footer or
+   private workspace grid is mounted for authenticated native roles. */
+.shell[data-studio-session-surface=native] .dockActions{position:relative}
+.studioSessionTools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px;min-width:0;max-width:100%;width:100%;padding:0;background:transparent;border:0;box-shadow:none}
+.studioSessionTools[hidden]{display:none!important}
+.studioToolGroup,.studioLearnerTools{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;flex-wrap:wrap}
+.studioToolGroup>button,.studioLearnerTools>button{flex:0 0 auto;min-height:34px;white-space:nowrap;padding:4px 7px}
+.studioToolGroup[aria-label="Session controls"]{margin-left:auto}
+.studioToolGroup[aria-label="Session controls"]>button:last-child{color:#b91c1c;background:#fff1f2;border-color:#f3b1b7}
+.studioTeachingStage{display:grid;grid-template-columns:minmax(0,1fr) 38px;min-height:0;min-width:0;width:100%;gap:6px;flex:1 1 0}
+.studioTeachingStage[data-settings-expanded=true]{grid-template-columns:minmax(0,1fr) 245px}
+.studioCanvasArea{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}
+.studioCanvasArea>*{min-height:0;min-width:0}
+.studioCanvasArea>div:last-child,.studioCanvasArea>section:last-child{flex:1 1 0}
+.studioSettings{min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.studioTeachingStage[data-settings-expanded=false] .studioSettings strong{display:none}
+@media(max-width:1000px){
+ .studioTeachingStage,.studioTeachingStage[data-settings-expanded=true]{grid-template-columns:minmax(0,1fr)}
+ .studioSettings{display:none}
+}
+@media(max-width:900px),(max-height:540px){
+ .studioSessionTools,.studioToolGroup,.studioLearnerTools{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior-inline:contain}
+ .studioToolGroup{flex:0 0 auto;max-width:none}
+ .studioToolGroup[aria-label="Session controls"]{margin-left:0}
+}
+
+.shell[data-studio-session-surface=native] .stage>.studioTeachingStage{flex:1 1 0;min-height:0;min-width:0}
+
+/* The Viber mounts the exact approved Studio DOM and its original stylesheet.
+   Only bridge constraints for existing React feature slots live here. */
+.originalViber[data-original-studio-viber]{position:fixed;inset:0;display:block;width:100%;height:100dvh;padding:0;margin:0;overflow:hidden}
+.originalMount{height:100%;width:100%;min-height:0;min-width:0}
+.originalViber [class="title-edit"] h1{font-size:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.originalViber :global(.nav){display:flex;justify-content:center;min-width:0;overflow-x:auto}
+.originalViber :global(.nav)>*{min-width:0;flex:0 1 auto}
+.originalViber[data-original-studio-viber] :global(#programStage){display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;min-width:0;min-height:0;overflow:auto}
+.originalViber[data-original-studio-viber] :global(#programStage)>*{min-width:0;max-width:100%}
+.originalViber[data-original-studio-viber] :global(#programStage) [data-v3-fit-slide=true]{flex:1 1 0;min-height:0;min-width:0}
+.originalViber :global(.sessionFooter){display:flex;flex-wrap:nowrap;overflow-x:auto;min-width:0;max-width:100%;align-items:center;justify-content:flex-start}
+.originalViber :global(.sessionFooter .group){flex:0 0 auto;min-width:0;display:flex;align-items:center}
+.originalViber :global(.sessionFooter .group[hidden]){display:none}
+.originalViber :global(.right .inspector)>*{min-width:0;max-width:100%}
+.originalViber :global(.right .inspector) section[aria-label="Ask teacher"],.originalViber :global(.right .inspector) section[aria-label="My notes"]{position:relative;inset:auto;transform:none;width:100%;height:auto;max-height:none}
+.originalLoading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;background:#edf3fc;color:#101c3c}
+@media(max-width:760px),(max-height:480px){
+ .originalViber :global(.nav)>*{flex:0 0 auto}
+ .originalViber :global(.toolstrip){max-width:100%;min-width:0;overflow:auto;justify-self:stretch}
+ .originalViber[data-v3-mobile-tools-expanded=false] :global(.toolstrip) nav button:not([aria-label="Open classroom communication"]){display:none}
+ .originalViber :global(.work.showright .right){z-index:15}
+}
+
+.originalViber[data-original-studio-viber]{background-color:#edf3fc;background-image:radial-gradient(ellipse at 50% 0,#fff 0,transparent 70%);color:#101c3c}
+.originalViber :global(.right[aria-label="Classroom inspector"] .inspector){display:none}
+.originalViber[data-original-studio-viber] :global(#sessionClock){display:flex;align-items:center;gap:5px;flex:0 0 auto;min-width:0;white-space:nowrap}
+.originalViber :global(.sessionFooter)>nav{overflow-x:auto;flex:1 1 0;min-width:0}
+.originalViber :global(.sessionFooter)>div:last-of-type{flex:0 0 auto}
+@media(max-width:760px){.originalViber[data-original-studio-viber] :global(#sessionClock){gap:3px;font-size:10px}.originalViber :global(.sessionFooter)>div:last-of-type{max-width:100%;overflow-x:auto}}
+
+/* Restore previously available compact visibility controls in the original
+   header/nav/footer slots; do not change the approved preparation stylesheet. */
+.originalCompactToggle{display:none!important}
+.originalViber :global(#app>.top){grid-row:1}
+.originalViber :global(#app>.nav){grid-row:2}
+.originalViber :global(#app>.work){grid-row:3}
+.originalViber :global(#app>.bottom){grid-row:4}
+.originalViber :global(#app>.nav[hidden]),.originalViber :global([data-classroom-dock-controls][hidden]){display:none!important}
+.originalViber :global(.stagefoot){z-index:7}
+.originalViber :global([data-classroom-dock-exit]){flex:0 0 auto;display:flex;min-width:0}
+@media(max-width:900px),(max-height:540px){
+ .originalViber .originalCompactToggle{display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 auto;min-width:36px;min-height:28px;padding:3px 5px;font-size:10px}
+ .originalViber :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 55px}
+ .originalViber :global(.work[data-communication-open=true]>.rail){visibility:hidden}
+ .originalViber :global(.sessionFooter)>nav{flex:1 1 0;min-width:44px;overflow-x:auto}
+}
+@media(min-width:761px) and (max-height:540px),(min-width:761px) and (max-width:900px){
+ .originalViber :global(#app .work){grid-template-columns:minmax(0,1fr)}
+ .originalViber :global(#app .work>.rail),.originalViber :global(#app .work>.right){display:none}
+ .originalViber :global(#app .work.showrail>.rail),.originalViber :global(#app .work.showright>.right){display:flex;position:absolute;inset:0 auto 0 0;width:min(285px,40%);height:100%;z-index:10}
+ .originalViber :global(#app .work.showright>.right){inset:0 0 0 auto;z-index:15}
+ .originalViber :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 50px}
+}
+
+/* Short landscape screens retain a canvas-first layout without hiding any
+   session controls. Compact existing chrome tracks rather than relaxing
+   the cross-browser minimum teaching-canvas height. */
+@media (orientation:landscape) and (max-height:480px){
+ .originalViber[data-original-studio-viber] :global(#app){grid-template-rows:38px 36px minmax(0,1fr) 42px;gap:3px;padding:4px}
+ .originalViber[data-original-studio-viber] :global(#app[data-studio-header-open=false]){grid-template-rows:38px 0 minmax(0,1fr) 42px}
+ .originalViber[data-original-studio-viber] :global(#app>.nav){padding:2px;align-items:center}
+ .originalViber[data-original-studio-viber] :global(#app>.nav button){min-height:30px;height:30px;padding:2px 5px}
+ .originalViber[data-original-studio-viber] :global(#app>.bottom){padding:3px}
+ .originalViber[data-original-studio-viber] :global(#app>.bottom button){min-height:34px;height:34px;padding:3px 5px}
+}
+
+/* Keep the two live navigation groups in distinct hit regions on compact
+   devices. The approved preparation nav uses five grid tracks; its live
+   bridge needs only the mode group and contextual teaching-tools control. */
+@media(max-width:760px),(max-height:480px){
+ .originalViber[data-original-studio-viber] :global(#nav:has(>[role=group][aria-label="Presentation mode"])){display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center;width:100%;gap:4px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]){display:flex;min-width:0;width:100%;max-width:100%;gap:2px;padding:2px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]>button){flex:1 1 0;min-width:0;white-space:normal;overflow-wrap:normal;font-size:10px;line-height:1.1;padding:2px;min-height:28px;height:30px}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"]){min-width:0;max-width:96px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"] button){min-width:0;max-width:96px;white-space:normal;font-size:10px;line-height:1.1;padding:2px 4px;min-height:28px;height:30px}
+}
+
+/* The compact live dock has three independently bounded touch regions.
+   The portrait learner row is full-width; the short landscape dock retains
+   the existing height. Content may scroll inside its slot, never across it. */
+@media(max-width:900px),(max-height:540px){
+ .originalViber[data-original-studio-viber] :global(#bottom){min-width:0;min-height:0;padding:3px;overflow:hidden;box-sizing:border-box}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:3px;width:100%;height:100%;min-height:0;min-width:0;align-items:stretch;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter>.group){box-sizing:border-box;min-width:0;min-height:0;max-width:100%;width:100%;height:100%;margin:0;padding:0;border:0;gap:3px;justify-content:flex-start;align-items:center;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-audio]){grid-column:1;grid-row:1}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-audio]>div){display:block;flex:1 1 0;min-width:0;min-height:0;max-width:none;max-height:100%;overflow:auto;scrollbar-width:none}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-audio] [aria-label="Classroom audio"]){width:max-content;max-width:none;min-width:0;padding:0;gap:2px}
+ .originalViber[data-original-studio-viber] :global(#bottom [aria-label="Classroom audio"]>div:first-child){flex-wrap:nowrap;gap:3px}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-controls]){grid-column:2;grid-row:1;display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-controls][hidden]){display:none!important}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-controls]>button){flex:0 0 auto;min-width:44px;max-width:none;white-space:nowrap;overflow:visible;min-height:34px;height:34px}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-controls]>button>span){overflow:visible;white-space:nowrap;text-overflow:clip}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-exit]){grid-column:3;grid-row:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-exit]>*),.originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-exit] button){flex:0 0 auto;white-space:nowrap;max-width:none}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter:has(>[data-classroom-dock-controls][hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter:has(>[data-classroom-dock-controls][hidden])>[data-classroom-dock-exit]){grid-column:2}
+ .originalViber[data-original-studio-viber] :global(#tools){min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+}
+@media(max-width:900px) and (min-height:481px) and (orientation:portrait){
+ .originalViber[data-original-studio-viber] :global(#app){grid-template-rows:42px 48px minmax(0,1fr) 96px}
+ .originalViber[data-original-studio-viber] :global(#app[data-studio-header-open=false]){grid-template-rows:42px 0 minmax(0,1fr) 96px}
+ .originalViber[data-original-studio-viber] :global(#app:has(#bottom [data-classroom-dock-controls][hidden])){grid-template-rows:42px 48px minmax(0,1fr) 50px}
+ .originalViber[data-original-studio-viber] :global(#app[data-studio-header-open=false]:has(#bottom [data-classroom-dock-controls][hidden])){grid-template-rows:42px 0 minmax(0,1fr) 50px}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter){grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:42px minmax(0,1fr)}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-controls]){grid-column:1/-1;grid-row:2}
+ .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-exit]){grid-column:2;grid-row:1}
+ .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter:has(>[data-classroom-dock-controls][hidden])){grid-template-rows:minmax(0,1fr)}
+}
+
+/* The original compact rail is a vertical drawer, not the former horizontal
+   slide strip. Reserve distinct rows for its toggle, scrollable thumbnail
+   list and Return to Live action even on the narrowest phones. */
+@media(max-width:900px),(max-height:540px){
+ .originalViber[data-original-studio-viber] :global(#thumbs){min-width:0;min-height:0;flex:1 1 0;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[aria-label="Lesson progress"]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;align-content:start;flex:1 1 0;width:100%;height:100%;min-height:0;min-width:0;max-height:none;gap:4px;padding:4px;overflow:hidden;box-sizing:border-box}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=false]){grid-template-rows:auto auto;flex:0 0 auto;height:auto}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav>button){min-width:0;width:100%;min-height:36px;white-space:normal}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div){display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;width:100%;overflow-x:hidden;overflow-y:auto;gap:4px;overscroll-behavior:contain}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div>button){flex:0 0 auto;width:100%;min-width:0;min-height:44px;max-width:100%;height:auto;box-sizing:border-box}
+}
+
+/* The canonical communication body is a docked stack, not a second floating
+   sheet. Keep all tabs and content in separate layout tracks; the chat
+   component retains the existing transport, privacy and moderation logic. */
+.originalViber[data-original-studio-viber] :global(.right[aria-label="Classroom communication panel"]){min-width:0;min-height:0;overflow:hidden}
+.originalViber[data-original-studio-viber] :global(#inspector[data-classroom-content=communication]){display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;flex:1 1 0;overflow:auto;overscroll-behavior:contain}
+.originalViber[data-original-studio-viber] :global(#inspector>[role=tablist]){position:relative;flex:0 0 auto;min-width:0;max-width:100%;flex-wrap:wrap}
+.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Ask teacher"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="My notes"]){position:relative!important;inset:auto!important;transform:none!important;flex:1 1 0!important;min-width:0;min-height:0!important;width:100%!important;height:auto!important;max-height:none!important;max-width:100%!important;margin:0!important;box-shadow:none!important;overflow:auto;box-sizing:border-box}
+@media(max-width:900px),(max-height:540px){
+ .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Ask teacher"]),.originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="My notes"]){flex:1 0 180px!important;min-height:180px!important}
+ .originalViber[data-original-studio-viber] :global(#inspector>section[aria-label="Class chat"] [role=log]){min-height:64px}
+}
+
+/* Original preparation navigation has five equal columns. Live Viber has
+   exactly two groups, so apply the same bounded region contract at desktop
+   and intermediate tablet sizes, not just the small-screen breakpoints. */
+@media(min-width:761px) and (min-height:481px){
+ .originalViber[data-original-studio-viber] :global(#nav:has(>[role=group][aria-label="Presentation mode"])){display:grid;grid-template-columns:minmax(0,1fr) auto;justify-items:stretch;align-items:center;gap:5px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch;min-width:0;width:100%;max-width:100%;box-sizing:border-box;gap:3px;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#nav>[role=group][aria-label="Presentation mode"]>button){min-width:0;width:100%;max-width:100%;white-space:normal;line-height:1.2;box-sizing:border-box}
+ .originalViber[data-original-studio-viber] :global(#nav>[data-classroom-part="tool-controls"]){min-width:0;max-width:120px;overflow:hidden}
+}
+
+/* Original Viber's compact contextual tray must float in the existing
+   reserved tool track. Removing it from grid flow must not move the program
+   into row one or change the proportional canvas. The collapsed chat entry,
+   desktop, preparation and compatibility host retain their existing rules. */
+@media(max-width:700px) and (orientation:portrait),(max-height:480px) and (orientation:landscape){
+ .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app .center>#tools){
+  position:absolute;grid-column:1/-1;grid-row:1/2;inset:0;
+  width:auto;height:auto;min-width:0;min-height:0;max-width:100%;max-height:100%;
+  margin:0;padding:2px;box-sizing:border-box;justify-content:flex-start;overflow:hidden;
+ }
+ .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app .center>#stage){grid-column:1;grid-row:2}
+ .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app #tools>nav[aria-label="Canvas tools"]){
+  flex:1 1 auto;width:100%;min-width:0;max-width:100%;max-height:100%;
+  margin:0;padding:0 2px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-inline:contain
+ }
+ .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app .work.showright .center>#tools){right:min(285px,80vw)}
+}
+@media(min-width:761px) and (max-height:480px) and (orientation:landscape){
+ .originalViber[data-original-studio-viber][data-v3-mobile-tools-expanded=true] :global(#app .work.showright .center>#tools){right:min(285px,40%)}
+}
+
+/* Compact compatibility host popups are intentional overlays, not canvas
+   tracks. Own the overlay layer only while a popup is mounted and bound its
+   height to the measured room/dock space so all popup controls stay reachable. */
+@media(max-width:900px),(max-height:540px){
+ .shell[data-studio-session-surface=native][data-v3-session-role=teacher] .dock:has(.dockActions>:global([data-panel])){z-index:10}
+ .shell[data-studio-session-surface=native][data-v3-session-role=teacher] .dockActions>:global([data-panel]){
+  position:absolute;top:auto!important;bottom:calc(100% + 6px)!important;
+  max-height:min(635px,var(--studio-popup-available,55dvh))!important;
+  resize:none;overscroll-behavior:contain
+ }
+}

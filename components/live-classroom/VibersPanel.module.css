@@ -68,3 +68,23 @@
 .heatInfo{border-top:1px solid #e4e9f0;padding-top:10px;color:#748196;font-size:11px;line-height:1.5}
 .heatInfo svg{vertical-align:middle}
 @media(max-width:650px){.popup{height:min(630px,calc(100dvh - 170px));padding:0!important}.rosterTop{padding:10px}.metrics>div.metric{padding:7px}.metric small,.metrics .metric small{font-size:10px}.metric strong,.metrics .metric strong{font-size:19px}.scroll{padding-inline:10px}.heatGrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Short compatibility-host landscape: the bounded popup has one vertical
+   scroll owner. Header, roster/heatmap and footer stay in normal flow rather
+   than shrinking the inner scroll area to zero beneath the footer. All
+   participant tiles and footer actions remain reachable by scrolling.
+   Desktop, portrait and original public Studio heatmap are unchanged. */
+@media(max-height:480px) and (orientation:landscape){
+ :global([data-studio-session-surface=native][data-v3-session-role=teacher]) .popup[data-panel=learners]:has(>.manager[data-vibers-compact=true]){
+  overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;scroll-padding-block:4px;
+ }
+ :global([data-studio-session-surface=native][data-v3-session-role=teacher]) .popup[data-panel=learners]>.manager[data-vibers-compact=true]{
+  flex:0 0 auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+ }
+ :global([data-studio-session-surface=native][data-v3-session-role=teacher]) .popup[data-panel=learners]>.manager[data-vibers-compact=true]>.scroll{
+  flex:0 0 auto;min-height:0;max-height:none;overflow:visible;
+ }
+ :global([data-studio-session-surface=native][data-v3-session-role=teacher]) .popup[data-panel=learners]>.manager[data-vibers-compact=true]>.footer{
+  flex:0 0 auto;position:static;
+ }
+}

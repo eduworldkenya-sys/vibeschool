@@ -35,7 +35,10 @@
       "app/classroom-preview/page.tsx",
       "components/live-classroom/CanonicalClassroom.module.css",
       "components/live-classroom/CanonicalClassroom.tsx",
-      "scripts/test-classroom-preview-browser.mjs"
+      "scripts/test-classroom-preview-browser.mjs",
+      "scripts/test-v3-creator-browser.mjs",
+      "scripts/test-v3-viber-display-browser.mjs",
+      "scripts/test-vibeclass-archive-shell.mjs"
     ],
     "affectedDependencies": [],
     "excluded": [],
@@ -53,8 +56,11 @@
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "scripts/test-classroom-preview-browser.mjs",
       "scripts/test-live-classroom-browser.mjs",
+      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
-      "scripts/test-v3-viber-lifecycle-browser.mjs"
+      "scripts/test-v3-viber-display-browser.mjs",
+      "scripts/test-v3-viber-lifecycle-browser.mjs",
+      "scripts/test-vibeclass-archive-shell.mjs"
     ]
   },
   "requirements": [
@@ -403,7 +409,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:22.880Z",
-  "updatedAt": "2026-12-08T12:47:40.807Z",
+  "updatedAt": "2026-12-09T11:08:01.058Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083022-88dcd1.ndjson",
   "activation": {
     "runtime": false,
@@ -414,5 +420,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "42be88fe975020a19a1c110cdf4a82a52701e359019a809b50cdde2f5f3e2236"
+  "lastJournalHash": "a39ff351dcb40b9232ba6e700512d795161d385ecdd28a2b971731b45a6b1cbe"
 }
