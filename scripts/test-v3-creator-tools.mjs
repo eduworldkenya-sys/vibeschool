@@ -791,3 +791,23 @@ test('original Studio starts one roster and rejects stale, ended and revoked res
  assert.equal(context.v3ContinuityActive,null)
  assert.equal(calls.filter(x=>x==='apply').length,2)
 })
+
+test('native host get fails closed on wrong role, room or missing authority',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('async function v3NativeHostCall('),end=source.indexOf('async function v3LiveCall(',start)
+ assert.ok(start>=0&&end>start)
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const account={id:id(1)},room=id(2),person=id(3),other=id(4)
+ let status=200,body={ok:true,identity:{personId:person},data:{roomId:room,role:'teacher',mode:'open',version:3,status:'active',phase:'hosting'}}
+ const context={window:{__v3Account:account},user:account,isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),fetch:async()=>({status,ok:status===200,json:async()=>body})}
+ runInNewContext(source.slice(start,end),context)
+ const get=()=>context.v3NativeHostCall('get',{roomId:room})
+ assert.equal((await get()).teacher,true)
+ const valid=body
+ for(const patch of [{role:'viber'},{roomId:other},{version:-1},{status:'unverified'}]){
+  body={...valid,data:{...valid.data,...patch}}
+  await assert.rejects(get(),{code:'STATE_UNVERIFIED'})
+ }
+ body={...valid,identity:null};await assert.rejects(get(),{code:'STATE_UNVERIFIED'})
+ status=403;body={ok:false};await assert.rejects(get(),{code:'ACCESS_DENIED'})
+})
