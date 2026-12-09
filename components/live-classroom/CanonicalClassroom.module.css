@@ -668,3 +668,15 @@
  .originalViber[data-original-studio-viber] :global(#bottom [data-classroom-dock-exit]){grid-column:2;grid-row:1}
  .originalViber[data-original-studio-viber] :global(#bottom>.sessionFooter:has(>[data-classroom-dock-controls][hidden])){grid-template-rows:minmax(0,1fr)}
 }
+
+/* The original compact rail is a vertical drawer, not the former horizontal
+   slide strip. Reserve distinct rows for its toggle, scrollable thumbnail
+   list and Return to Live action even on the narrowest phones. */
+@media(max-width:900px),(max-height:540px){
+ .originalViber[data-original-studio-viber] :global(#thumbs){min-width:0;min-height:0;flex:1 1 0;overflow:hidden}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[aria-label="Lesson progress"]){display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;align-items:stretch;align-content:start;flex:1 1 0;width:100%;height:100%;min-height:0;min-width:0;max-height:none;gap:4px;padding:4px;overflow:hidden;box-sizing:border-box}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=false]){grid-template-rows:auto auto;flex:0 0 auto;height:auto}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav>button){min-width:0;width:100%;min-height:36px;white-space:normal}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div){display:flex;flex-direction:column;align-items:stretch;min-width:0;min-height:0;width:100%;overflow-x:hidden;overflow-y:auto;gap:4px;overscroll-behavior:contain}
+ .originalViber[data-original-studio-viber] :global(#thumbs>nav[data-expanded=true]>div>button){flex:0 0 auto;width:100%;min-width:0;min-height:44px;max-width:100%;height:auto;box-sizing:border-box}
+}

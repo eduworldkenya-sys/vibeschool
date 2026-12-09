@@ -684,6 +684,12 @@ try{
        }
      }
      await assertIndependentTargets()
+     if(width<=900||height<=540){
+       const tracks=await rail.evaluate(el=>Array.from(el.children).map(n=>({label:n.getAttribute('aria-label')||n.textContent?.slice(0,80),rect:n.getBoundingClientRect().toJSON(),scroll:[n.scrollWidth,n.scrollHeight],client:[n.clientWidth,n.clientHeight]})))
+       assert.equal(tracks.length,3,'Expanded drawer retains toggle, thumbnail list and return action')
+       for(let i=0;i<tracks.length;i++){const a=tracks[i].rect;assert.ok(a.width>0&&a.height>0,'Drawer track collapsed '+JSON.stringify({width,height,tracks}));if(i>0)assert.ok(tracks[i-1].rect.bottom<=a.top+1,'Vertical drawer tracks overlap '+JSON.stringify({width,height,tracks}))}
+       console.log('Compact slide drawer tracks '+JSON.stringify({width,height,tracks}))
+     }
      await auditTouchRegions(width,height,'drawer-open',['#app>.top','#nav','[data-classroom-part="rail"]','#bottom'])
      await railToggle.click()
      assert.equal(await railToggle.getAttribute('aria-expanded'),'false')
