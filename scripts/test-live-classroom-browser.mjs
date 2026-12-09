@@ -2658,7 +2658,11 @@ try{
    assert.ok(Math.abs(await seconds()-actual.sessionMetrics.elapsedSeconds)<=3,'Displayed elapsed must track actual server sample')
    assert.equal(await joined.getAttribute('data-v3-reference-layout'),'true')
    assert.equal(await joined.getByRole('navigation',{name:'Canvas tools'}).count(),1)
-   assert.equal(await joined.locator('.p-header').getByRole('group',{name:'Presentation mode'}).count(),1)
+   // The approved original Studio has a distinct #nav presentation-mode row.
+   // Preserve the one-mount assertion both globally and in that exact slot.
+   assert.equal(await joined.getByRole('group',{name:'Presentation mode'}).count(),1)
+   assert.equal(await joined.locator('#app>#nav[data-classroom-part="context"]').getByRole('group',{name:'Presentation mode'}).count(),1)
+   assert.equal(await joined.locator('.p-header').getByRole('group',{name:'Presentation mode'}).count(),0,'Do not duplicate the original Studio mode row')
    assert.equal(await joined.locator('.p-learner-bar').getByRole('button',{name:'Leave classroom'}).count(),1)
    const soleRail=joined.getByRole('navigation',{name:'Lesson progress'})
    const soleModes=joined.getByRole('group',{name:'Presentation mode'})
@@ -2749,6 +2753,16 @@ try{
     }else{
      assert.equal(navigationState.inert,false,'Desktop communication must not disable the separate slide rail')
      assert.equal(navigationState.inertAttribute,false,'Desktop rail must not retain compact inert attribute')
+    }
+    // Original Studio compact rails are closed on resize. Use the actual
+    // stage-foot opener before exercising the existing thumbnail assertions.
+    if(width<=900||height<=540){
+     if(!await rail.isVisible()){
+      const opener=joined.getByRole('button',{name:'Open slide rail',exact:true})
+      await opener.click()
+      await rail.waitFor({state:'visible'})
+      assert.equal(await joined.getByRole('button',{name:'Close slide rail',exact:true}).getAttribute('aria-expanded'),'true')
+     }
     }
     await rail.waitFor({state:'visible'})
     const toggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
