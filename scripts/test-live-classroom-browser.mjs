@@ -127,6 +127,25 @@ let queue=Promise.resolve()
 // response body before Playwright's Network.getResponseBody can retrieve it.
 // Keep the actual serialized response, not a fabricated acknowledgement.
 const nativeHttpEvidence=[]
+// Test-only two-read barrier. Claim requests before the SQL queue, so the
+// host publication can complete while the Viber's scoped private GET is held.
+let scopedReadGate=null
+function makeScopedReadGate(roomId,deviceId){
+ const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
+ const slots=Array.from({length:2},()=>{
+  const arrival=deferred(),release=deferred(),completion=deferred()
+  return {claimed:false,arrival:arrival.promise,released:release.promise,completion:completion.promise,
+   arrive:arrival.resolve,release:release.resolve,complete:completion.resolve}
+ })
+ let count=0
+ return {slots,claim(role,wire){
+  const p=wire?.params
+  if(count>=slots.length||role!=='metrics-viber'||wire?.name!=='vibe_live_command'||p?.p_action!=='get'||
+    p.p_session_id!==roomId||p.p_class_id!==null||p.p_version!==null||
+    p.p_payload?.host!==false||p.p_payload?.presenceDeviceId!==deviceId)return null
+  const slot=slots[count++];slot.claimed=true;slot.arrive(wire);return slot
+ },releaseAll(){for(const slot of slots)slot.release()}}
+}
 const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
   if(serveNeutralShell(req,res,path))return
@@ -245,6 +264,16 @@ const server=createServer(async(req,res)=>{
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
   if(!userRole||!Object.hasOwn(identity,userRole)){res.writeHead(403);return res.end()}
   let body='';for await(const part of req){body+=part;if(body.length>300000){res.writeHead(413);return res.end()}}
+  let gateWire
+  if(scopedReadGate){try{gateWire=JSON.parse(body)}catch{/* Existing RPC parser returns its normal error. */}}
+  const held=scopedReadGate?.claim(userRole,gateWire)
+  let heldResponse
+  if(held){
+    res.once('finish',()=>held.complete({response:heldResponse}))
+    res.once('close',()=>{if(!res.writableFinished)held.complete({error:'Scoped GET connection closed before response finished'})})
+    await held.released
+    if(res.destroyed)return
+  }
   const job=async()=>{
     try{
       const {name,params:p}=JSON.parse(body)
@@ -274,6 +303,7 @@ const server=createServer(async(req,res)=>{
   }
   const done=queue.then(job);queue=done.then(()=>undefined,()=>undefined)
   const response=await done
+  if(held)heldResponse=response
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(response))
 })
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)})
@@ -3479,41 +3509,56 @@ try{
    await notes.getByRole('button',{name:'Save notes',exact:true}).waitFor()
    await v.waitForFunction(value=>document.querySelector('[aria-label="My notes"] textarea')?.value===value&&document.querySelector('[aria-label="My notes"]')?.textContent?.includes('Notes saved privately'),savedRaceNote)
    assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).ownNote,savedRaceNote)
-   let releaseFirst,releaseSecond,firstReached,secondReached
-   const firstGate=new Promise(resolve=>{releaseFirst=resolve})
-   const secondGate=new Promise(resolve=>{releaseSecond=resolve})
-   const firstArrival=new Promise(resolve=>{firstReached=resolve})
-   const secondArrival=new Promise(resolve=>{secondReached=resolve})
-   let privateReads=0
-   const raceRoute=async route=>{
-    const request=route.request()
-    const wire=request.method()==='POST'?request.postDataJSON():null
-    if(wire?.name==='vibe_live_command'&&wire.params?.p_action==='get'&&wire.params?.p_session_id===roomId&&wire.params?.p_payload?.host===false){
-     privateReads++
-     if(privateReads===1){firstReached();await firstGate}
-     if(privateReads===2){secondReached();await secondGate}
-    }
-    await route.continue()
-   }
    const bounded=async(p,label)=>{
     let timer
     try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label)),15000)})])}
     finally{clearTimeout(timer)}
    }
-   let quiz
-   await v.route('**/rpc',raceRoute)
+   assert.ok(rejoined.presenceDeviceId,'Registered Viber must have a scoped device')
+   assert.equal(scopedReadGate,null,'Only one scoped read barrier may be active')
+   const gate=makeScopedReadGate(roomId,rejoined.presenceDeviceId)
+   const [firstRead,secondRead]=gate.slots
+   const checkCompletion=async(slot,label)=>{
+    const completed=await bounded(slot.completion,label+' did not finish')
+    assert.ok(!completed.error,label+': '+completed.error)
+    assert.equal(completed.response?.error,null,label+' must return authorized SQL state')
+    assert.equal(completed.response?.data?.id,roomId,label+' must return this classroom')
+    return completed.response.data
+   }
+   let quiz,raceError
+   scopedReadGate=gate
    try{
-    await bounded(firstArrival,'Expected first scoped classroom GET')
+    await bounded(firstRead.arrival,'Expected first scoped classroom GET')
     const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
+    const firstPublic=actualResponses().filter(x=>x.status===200&&x.request.action==='get'&&x.request.presenceDeviceId===rejoined.presenceDeviceId).at(-1)
+    assert.equal(firstPublic?.body.data?.prompt?.id,quizBefore.prompt.id,'First native public read precedes publication')
     quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
     assert.notEqual(quiz.prompt.id,quizBefore.prompt.id)
-    releaseFirst()
-    await bounded(secondArrival,'Expected coherent classroom retry')
+    firstRead.release()
+    const firstPrivate=await checkCompletion(firstRead,'First scoped private GET')
+    assert.equal(firstPrivate.prompt.id,quiz.prompt.id,'First private read observes the interleaved publication')
+    await bounded(secondRead.arrival,'Expected coherent classroom retry')
+    const retryPublic=actualResponses().filter(x=>x.status===200&&x.request.action==='get'&&x.request.presenceDeviceId===rejoined.presenceDeviceId).at(-1)
+    assert.equal(retryPublic?.body.data?.prompt?.id,quiz.prompt.id,'Retry re-reads the new native public prompt')
+    assert.notEqual(retryPublic?.request.observePresence,true,'Retry does not repeat presence observation')
     assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote,'Interleaved public/private refresh cannot blank the saved note')
     assert.equal(await shared.getByText('Heatmap evidence question',{exact:false}).count(),0,'Do not commit a partially reconciled new prompt')
-   }finally{
-    releaseFirst();releaseSecond()
-    await v.unroute('**/rpc',raceRoute)
+    secondRead.release()
+    const secondPrivate=await checkCompletion(secondRead,'Second scoped private GET')
+    assert.equal(secondPrivate.prompt.id,quiz.prompt.id)
+    assert.equal(secondPrivate.ownNote,savedRaceNote)
+   }catch(error){raceError=error;throw error}
+   finally{
+    // Release and drain only claimed requests. Never close/unroute an active
+    // browser handler, and keep the original assertion if cleanup also fails.
+    scopedReadGate=null
+    gate.releaseAll()
+    try{
+     await bounded(Promise.all(gate.slots.filter(slot=>slot.claimed).map(slot=>slot.completion)),'Scoped classroom GET cleanup did not finish')
+    }catch(cleanupError){
+     if(!raceError)throw cleanupError
+     console.error('Scoped classroom GET cleanup after original failure:',cleanupError)
+    }
    }
    await shared.getByText('Heatmap evidence question',{exact:false}).waitFor()
    assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote)
