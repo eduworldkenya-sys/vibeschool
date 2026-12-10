@@ -3664,3 +3664,7 @@ try{
 }finally{
  await browser.close();await new Promise(ok=>server.close(ok));await fixture.db.close()
 }
+
+// Execute the focused shared-renderer regression in the standard mandatory
+// classroom pilot, retaining the complete migrated SQL browser suite above.
+if(!liveUpdateEnabled)await import('./test-v3-presentation-parity-browser.mjs')
