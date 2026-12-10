@@ -136,7 +136,8 @@ const server=createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'text/html','Set-Cookie':'role='+role+'; HttpOnly; SameSite=Strict; Path=/'})
     return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"><style>body{margin:0;font-family:system-ui}</style></head><body><div id="root"></div><script src="/app.js"></script></body></html>')
   }
-  if(path==='/onlineteacherv3/studio'&&req.method==='GET'){
+  // Official public alias rewrites to the actual authorized Studio route.
+  if((path==='/onlineteacherv3/studio'||publicImplementationPath(path)==='/onlineteacherv3/studio')&&req.method==='GET'){
     const viewer=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
     if(!viewer||!Object.hasOwn(identity,viewer)){res.writeHead(403);return res.end()}
     const search=new URL(req.url,'http://127.0.0.1').searchParams
@@ -2917,6 +2918,7 @@ try{
     const programFrame=originalHost.locator('iframe[data-v3-host-program]')
     await programFrame.waitFor({state:'visible'})
     assert.equal(await programFrame.count(),1)
+    assert.equal(new URL(await programFrame.getAttribute('src'),origin).pathname,'/vibestudio','Restored host uses the direct official program route')
     const displayed=await rpc(parent,'get',roomId,null,{host:true},null)
     const promptId=displayed.presentedPromptId??displayed.prompt.id
     assert.equal(await programFrame.getAttribute('data-v3-host-program'),promptId)
@@ -3256,6 +3258,84 @@ try{
     await captureClassroomFailure(v,'reference-viber',error)
     throw error
    }finally{await hostReference.context.close();await queue}
+   // Fresh original-Studio publication, not pre-encoded direct SQL:
+   // reuse the already-authorized private deck and the same admitted Viber.
+   const parityHost=await open('metrics-host',1440,900)
+   try{
+    const host=parityHost.page
+    await v.setViewportSize({width:1440,height:900})
+    await host.goto(origin+'/onlineteacherv3')
+    await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+    const original=host.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"]')
+    await original.waitFor({state:'visible'})
+    const frame=original.locator('iframe[data-v3-host-program]')
+    const hostSlide=original.frameLocator('iframe[data-v3-host-program]').locator('[data-studio-appearance="original"][data-mini="false"]')
+    const viberSlide=shared.locator('[data-studio-appearance="original"][data-mini="false"]')
+    const signature=async locator=>locator.evaluate(el=>{
+      const r=el.getBoundingClientRect(),style=getComputedStyle(el),body=el.querySelector('h2')?.parentElement
+      if(!body)throw Error('Missing ordinary slide text')
+      const br=body.getBoundingClientRect(),title=body.querySelector('h2'),text=body.querySelector('p')
+      return {title:title?.textContent,text:text?.textContent,theme:el.getAttribute('data-theme'),layout:el.getAttribute('data-layout'),font:el.getAttribute('data-font'),ratio:r.width/r.height,
+       left:(br.left-r.left)/r.width,right:(r.right-br.right)/r.width,top:(br.top-r.top)/r.height,bottom:(r.bottom-br.bottom)/r.height,
+       titleSize:parseFloat(getComputedStyle(title).fontSize),bodySize:parseFloat(getComputedStyle(text).fontSize),width:el.clientWidth,
+       background:style.backgroundColor,ink:style.color,align:getComputedStyle(body).textAlign,
+       before:getComputedStyle(el,'::before').backgroundImage,after:getComputedStyle(el,'::after').backgroundImage}
+    })
+    const compare=async(layout,title,expectedBody)=>{
+      await hostSlide.getByText(title,{exact:true}).waitFor()
+      await viberSlide.getByText(title,{exact:true}).waitFor()
+      const [a,b]=await Promise.all([signature(hostSlide),signature(viberSlide)])
+      for(const x of [a,b]){
+       assert.equal(x.title,title);assert.equal(x.text,expectedBody);assert.equal(x.layout,layout);assert.equal(x.theme,'paper');assert.equal(x.align,'left')
+       assert.ok(Math.abs(x.ratio-(layout==='portrait'?3/4:16/9))<.035,'Shared page ratio '+JSON.stringify(x))
+       for(const [key,n] of [['left',.09],['right',.09],['top',.15],['bottom',.12]])assert.ok(Math.abs(x[key]-n)<.025,'Approved normalized text inset '+key+' '+JSON.stringify(x))
+       assert.ok(Math.abs(x.titleSize-Math.min(48,Math.max(18,.058*x.width)))<=1)
+       assert.ok(Math.abs(x.bodySize-Math.min(25,Math.max(12,.028*x.width)))<=1)
+       assert.match(x.before,/rgb\(29, 128, 239\).*rgb\(143, 211, 250\)/)
+       assert.equal(x.after,x.before)
+      }
+      for(const key of ['title','text','theme','layout','font','background','ink','align','before','after'])assert.equal(a[key],b[key],'Same acknowledged public appearance '+key)
+    }
+    for(const [index,layout,title,body] of [[0,'wide','Metrics slide one','Actual migrated classroom'],[1,'portrait','Metrics slide two','Authoritative classroom clock and registered Vibers']]){
+      await host.setViewportSize({width:1440,height:900});await v.setViewportSize({width:1440,height:900})
+      const before=await rpc(parent,'get',roomId,null,{host:true},null)
+      await original.locator('#thumbs button[data-select="'+index+'"]').click()
+      const ackResponse=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+      await original.locator('#livePresent').click()
+      const wire=await (await ackResponse).json()
+      assert.ok(wire.ok&&wire.data?.prompt?.id&&wire.data.prompt.id!==before.prompt.id,'Fresh teacher publish acknowledged')
+      const acknowledged=await rpc(parent,'get',roomId,null,{host:true},null)
+      assert.equal(acknowledged.presentedPromptId,wire.data.prompt.id)
+      await frame.waitFor({state:'visible'})
+      await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,acknowledged.presentedPromptId)
+      const frameUrl=new URL(await frame.getAttribute('src'),origin)
+      assert.equal(frameUrl.pathname,'/vibestudio')
+      assert.equal(frameUrl.searchParams.get('programPrompt'),acknowledged.presentedPromptId)
+      assert.equal(frameUrl.searchParams.get('programRevision'),String(wire.data.version))
+      assert.equal(await frame.count(),1)
+      for(const [width,height] of [[1440,900],[390,844],[320,640],[844,390]]){
+       await host.setViewportSize({width,height});await v.setViewportSize({width,height})
+       await compare(layout,title,body)
+       await host.screenshot({path:directory+'/fresh-host-'+layout+'-'+width+'x'+height+'-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
+       await v.screenshot({path:directory+'/fresh-viber-'+layout+'-'+width+'x'+height+'-'+(liveUpdateEnabled?'sync':'standard')+'.png',animations:'disabled'})
+      }
+    }
+    await host.setViewportSize({width:1440,height:900});await v.setViewportSize({width:1440,height:900})
+    const modes=joined.getByRole('group',{name:'Presentation mode'})
+    await modes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    const rail=joined.getByRole('navigation',{name:'Lesson progress'})
+    if(!await rail.isVisible())await joined.getByRole('button',{name:'Open slide rail',exact:true}).click()
+    const railToggle=rail.getByRole('button',{name:/^Slides(?: · \d+)?$/})
+    if(await railToggle.getAttribute('aria-expanded')==='false')await railToggle.click()
+    await rail.getByRole('button',{name:'Lesson page 1',exact:true}).click()
+    await viberSlide.getByText('Metrics slide one',{exact:true}).waitFor()
+    await hostSlide.getByText('Metrics slide two',{exact:true}).waitFor()
+    const current=await rpc(parent,'get',roomId,null,{host:true},null)
+    assert.equal(current.prompt.id,await frame.getAttribute('data-v3-host-program'),'Exploration cannot change the host publication')
+    await modes.getByRole('button',{name:'Return to Live',exact:true}).click()
+    await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
+    console.log('PASS: fresh original Teacher publication, authorized public iframe and registered Viber paper wide/portrait visual geometry at four viewports; independent explore and return')
+   }finally{await parityHost.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
    const lifecycleRequests=[]
