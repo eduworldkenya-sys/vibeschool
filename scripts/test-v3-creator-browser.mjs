@@ -704,11 +704,20 @@ try{
   assert.equal(liveFixture.prompt.body,beforeBoard,'Private board preview must not publish')
   const boardPublication=shell.waitForResponse(response=>response.ok()&&new URL(response.url()).pathname==='/api/onlineteacherv3/studio'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='publish_board')
   await host.locator('#livePresent').click()
-  await boardPublication
-  await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
-  assert.equal(liveFixture.prompt.kind,'board')
+  const boardResponse=await boardPublication
+  const boardWire=await boardResponse.json()
+  assert.ok(boardWire.ok)
+  assert.equal(boardWire.data.prompt.kind,'board')
+  assert.equal(boardWire.data.presentedPromptId,boardWire.data.prompt.id)
+  assert.equal(boardWire.data.prompt.body,boardResponse.request().postDataJSON().board)
+  assert.equal(liveFixture.prompt.body,boardWire.data.prompt.body)
   assert.ok(liveFixture.prompt.body.includes('protractor'))
   assert.notEqual(liveFixture.prompt.body,beforeBoard)
+  // Board publication intentionally preserves the current view. Explicitly
+  // open the shared program instead of requiring an automatic view change.
+  await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('Whiteboard presented to Vibers'))
+  await host.locator('#liveProgram').click()
+  await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
   // Browse and public return preserve the same room and original DOM.
   await host.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
   await shell.locator('[data-v3-continuity]').waitFor({state:'visible'})

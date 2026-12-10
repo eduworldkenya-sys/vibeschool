@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
+import {createHash} from 'node:crypto'
 import {readFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs'
 import {createLiveFixture,installUniversalViberFixture} from './live-classroom-test-fixture.mjs'
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
@@ -3430,6 +3431,73 @@ try{
     assert.equal(current.prompt.id,await frame.getAttribute('data-v3-host-program'),'Exploration cannot change the host publication')
     await modes.getByRole('button',{name:'Return to Live',exact:true}).click()
     await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
+    // P0: actual original Studio -> migrated SQL -> separately registered Viber.
+    // Re-publish slide 2 from Preview, then exercise Edit and Preview board paths.
+    await original.locator('#thumbs button[data-select="1"]').click()
+    await original.locator('#livePreview').click()
+    await original.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+    const previewSlide=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_slide')
+    await original.locator('#livePresent').click()
+    const slideResponse=await previewSlide,slideWire=await slideResponse.json()
+    assert.ok(slideResponse.ok()&&slideWire.ok,'Preview slide publication must be acknowledged')
+    assert.equal(slideWire.data.prompt.kind,'teach')
+    assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).prompt.id,slideWire.data.prompt.id)
+    await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
+    await original.locator('#liveDraft').click()
+    await original.locator('#slideTab').click()
+    await original.locator('#lBoard').click()
+    const canvas=original.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
+    const drawing=canvas.getByRole('img',{name:'Editable drawing board'})
+    const pen=async()=>{
+     await drawing.waitFor({state:'visible'})
+     await canvas.getByRole('button',{name:'Draw',exact:true}).click()
+     const bounds=await drawing.boundingBox()
+     assert.ok(bounds&&bounds.width>0&&bounds.height>0)
+     const x=bounds.x+bounds.width*.45,y=bounds.y+bounds.height*.45
+     await host.mouse.move(x,y);await host.mouse.down()
+     await host.mouse.move(x+20,y+10,{steps:8});await host.mouse.up()
+     await drawing.locator('[data-object] polyline').last().waitFor({state:'attached'})
+     await host.waitForFunction(()=>{try{return window.__v3CanvasPublicSnapshot('draft')?.kind==='board'&&window.__v3CanvasPublicSnapshot('draft')?.body.includes('"stroke"')}catch{return false}})
+    }
+    const publishBoard=async(preview)=>{
+     const expected=await host.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body)
+     const before=await rpc(parent,'get',roomId,null,{host:true},null)
+     if(preview){
+      await original.locator('#livePreview').click()
+      await original.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+      assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).prompt.id,before.prompt.id)
+     }
+     const response=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_board')
+     await original.locator('#livePresent').click()
+     const ack=await response,wire=await ack.json()
+     assert.ok(ack.ok()&&wire.ok,'Canonical board publication must be acknowledged')
+     const request=ack.request().postDataJSON()
+     assert.equal(request.roomId,roomId);assert.equal(request.version,before.version)
+     assert.equal(request.board,expected)
+     const result=wire.data
+     assert.equal(result.prompt.kind,'board');assert.equal(result.presentedPromptId,result.prompt.id)
+     assert.notEqual(result.prompt.id,before.prompt.id);assert.equal(result.prompt.body,expected)
+     const received=await rpc(viber,'get',roomId,null,{host:false},null)
+     assert.equal(received.prompt.id,result.prompt.id);assert.equal(received.prompt.body,expected)
+     await host.waitForFunction(()=>document.getElementById('toast').textContent.includes('Whiteboard presented to Vibers'))
+     await original.locator('#liveProgram').click()
+     await original.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
+     const board=shared.getByRole('img',{name:/^Shared board page /})
+     await board.waitFor({state:'visible'})
+     await board.locator('[data-object] polyline').last().waitFor({state:'attached'})
+     console.log('P0 BOARD ACK '+JSON.stringify({preview,roomId,promptId:result.prompt.id,version:result.version,sha:createHash('sha256').update(expected).digest('hex')}))
+    }
+    await original.locator('#add').click()
+    await pen();await publishBoard(false)
+    await original.locator('#liveDraft').click()
+    await original.locator('#add').click()
+    await pen();await publishBoard(true)
+    await original.locator('#lReturn').click()
+    await original.locator('#thumbs button[data-select="1"]').click()
+    const restoreSlide=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await original.locator('#livePresent').click();await restoreSlide
+    await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
+    console.log('PASS: P0 original Studio Preview slide and Edit/Preview pen boards reach the actual registered Viber via migrated SQL')
     console.log('PASS: fresh original Teacher publication, authorized public iframe and registered Viber paper wide/portrait visual geometry at four viewports; independent explore and return')
    }finally{await parityHost.context.close();await queue}
    // Group A uses the same actual original Studio and migrated registered
