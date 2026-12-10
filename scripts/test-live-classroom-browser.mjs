@@ -3821,7 +3821,15 @@ try{
      await chatRows.locator('div.stateRow').filter({hasText:chatMessage}).getByRole('button',{name:'Hide',exact:true}).click()
      await chatRows.getByText('Message hidden',{exact:false}).waitFor()
      await v.bringToFront()
-     await viberChat.getByText('Hidden by teacher',{exact:true}).waitFor()
+     // SQL excludes moderated messages entirely from non-host chat_list.
+     // Require the same persisted message ID to be absent on the Viber wire
+     // and the previously visible body to disappear from the open panel.
+     const hiddenId=received.messages.find(x=>x.body===chatMessage).id
+     const hiddenHost=await rpc(parent,'chat_list',roomId,null,{host:true},null)
+     assert.equal(hiddenHost.messages.find(x=>x.id===hiddenId)?.hidden,true)
+     const hiddenViber=await rpc(viber,'chat_list',roomId,null,{host:false},null)
+     assert.equal(hiddenViber.messages.some(x=>x.id===hiddenId),false,'Moderated message must not be returned to Viber')
+     await viberChat.getByText(chatMessage,{exact:true}).waitFor({state:'detached'})
      await viberChat.getByRole('button',{name:'Close class chat',exact:true}).click()
      await shell.bringToFront()
      await chatToggle.click()
