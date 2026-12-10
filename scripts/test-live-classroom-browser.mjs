@@ -2666,14 +2666,14 @@ try{
   const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
   await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
   for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql'])await db.exec(migration(name))
-  // This is a NEW database, not the legacy fixture above. Install the same
-  // existing board-update predecessors before presentation/identity migrations.
-  for(const name of ['20261127173000_live_classroom_slide_update.sql','20261129142400_live_classroom_canvas_image_objects.sql','20261129194203_live_classroom_viber_evidence.sql','20261129200004_live_classroom_viber_presence.sql','20261129213000_live_canvas_whiteboard_objects.sql','20261130110000_live_classroom_board_update.sql'])await db.exec(migration(name))
   await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01'),($3,'active',null,date '2018-01-01')",[viber,denied,minor])
   await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
   await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
   for(const name of ['20261130140000_live_presentation_cue.sql','20261130140100_live_presentation_cue_blank.sql'])await db.exec(migration(name))
   await installUniversalViberFixture(db,[{account:viber,identity:viberPerson},{account:denied,identity:deniedPerson},{account:minor,identity:minorPerson,verified:false},{account:parent,identity:hostPerson},{account:otherTeacher,identity:otherPerson}],parent)
+  // Shared identity/chat setup already installs the four earlier predecessors.
+  // Install only the missing board validation and update command, in dependency order.
+  for(const name of ['20261129213000_live_canvas_whiteboard_objects.sql','20261130110000_live_classroom_board_update.sql'])await db.exec(migration(name))
   const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
   const start=globalSql.indexOf('create table if not exists public.global_public_profiles'),end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
   assert.ok(start>=0&&end>start);await db.exec(globalSql.slice(start,end))
