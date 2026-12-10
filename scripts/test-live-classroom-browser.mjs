@@ -201,7 +201,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','chat_send','chat_toggle','chat_hide','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','chat_send','chat_toggle','chat_hide','publish_slide','publish_board','board_update','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
