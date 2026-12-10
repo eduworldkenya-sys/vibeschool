@@ -811,3 +811,126 @@ test('native host get fails closed on wrong role, room or missing authority',asy
  body={...valid,identity:null};await assert.rejects(get(),{code:'STATE_UNVERIFIED'})
  status=403;body={ok:false};await assert.rejects(get(),{code:'ACCESS_DENIED'})
 })
+
+
+// Group A regression: run the actual original Teacher IIFE functions.
+function groupASetup(){
+ const read=path=>readFileSync(new URL(path,import.meta.url),'utf8')
+ const binding=read('../lib/onlineteacherv3/creator-shell-binding.js'),continuity=read('../lib/onlineteacherv3/continuity-shell-binding.js'),material=read('../lib/onlineteacherv3/studio-materials-model.mjs'),original=read('../app/onlineteacherv3/VibeSchool-Pro-Universal.html')
+ const extract=(source,start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return source.slice(a,b)}
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0')
+ const account={id:id(1)},roomId=id(2),slideId=id(3),quizId=id(4),returnedId=id(5)
+ const question='VSLIDEASK1:'+JSON.stringify({kind:'quiz',question:'Choose one',options:['One','Two']})
+ const notes='VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE_NOTES',assessment:{body:question,option:1,explanation:'PRIVATE_EXPLANATION'}})
+ const slide={title:'Prepared',body:question,diagram:'none',theme:'paper',layout:'wide',font:'normal',number:1,total:1}
+ const slidePrompt={id:slideId,kind:'teach',body:'VSLIDE1:'+JSON.stringify(slide),revealed:false,answerKey:null,position:1}
+ const quizPrompt={id:quizId,kind:'quiz',body:'Choose one\nA. One\nB. Two',answerKey:'B. Two',revealed:false,position:2}
+ const local={id:'private-id',title:'Prepared',body:'',theme:'paper',layout:'text',size:'normal',diagram:'none',objects:[],ink:[],v3Canvas:{...slide},v3StoredNotes:notes,notes:'PRIVATE_NOTES'}
+ let room={id:roomId,teacher:true,mode:'open',status:'active',version:8,presentedPromptId:slideId,presentationBlank:false,prompt:slidePrompt,history:[slidePrompt]}
+ const messages=[],calls=[],buttons={}
+ const clear=()=>{for(const b of Object.values(buttons))b.isConnected=false;for(const k of Object.keys(buttons))delete buttons[k]}
+ const sandbox={window:{__v3Account:account},user:account,studioMode:'live',session:{version:8,paused:false,lastSlide:null,activity:null,quizzes:0},surface:'slides',deck:{slides:[local]},presentationDeck:{slides:[local]},view:'program',program:{kind:'slide',slide:{id:local.id,objects:[]},v3TeachingPrompt:{id:slideId,roomId}},programBlank:false,programCue:'pointer',v3CuePrompt:slideId,v3PresentBusy:false,creatorContent:null,launchQuiz:null,activityModal:null,resumeLastSlide:null,structuredClone,esc:String,
+  v3RoomId:()=>roomId,isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),cur:()=>sandbox.deck.slides[0],v3TextForMaterial:String,
+  v3TrackVersion:r=>{sandbox.session.version=Math.max(sandbox.session.version,r.version)},v3BoardDetach:()=>{},v3CloseRefresh:()=>{},switchSurface:x=>{sandbox.surface=x},updateMode:()=>{},syncOutput:()=>{},logEvent:()=>{},toast:x=>messages.push(x),uStatus:()=>{},crypto:{randomUUID:()=>id(9)},
+  modal:(_title,_body,footer)=>{clear();for(const k of ['confirmQuiz','refreshActivity','finishActivity'])if(footer.includes('id="'+k+'"'))buttons[k]={isConnected:true,disabled:false}},
+  document:{getElementById:k=>buttons[k]||null},closeModal:clear}
+ const invoke=fn=>{sandbox.v3LiveCall=async(action,payload)=>{calls.push({action,payload});return fn(action,payload)}}
+ invoke(async action=>{if(action==='get'||action==='activity_get')return room;throw Error('Unexpected '+action)})
+ const code=original.match(/function pubSlide\(s\)\{[^\n]+\}/)[0]+'\n'+material.replace(/^export \{[^\n]*\}\s*$/m,'')+'\n'+extract(continuity,'function v3ContinuityProgram(room){','// Fresh ordinary publication')+'\n'+extract(binding,'let v3ActivityBusy=false','function v3HideNavigationForModal(){')+'\n'+extract(binding,'function v3LastTeachingPrompt(room){','// Persistent private teleprompter')
+ runInNewContext(code,sandbox)
+ const activityRoom=(revealed=false)=>({...room,version:room.version+1,prompt:{...quizPrompt,revealed},presentedPromptId:quizId,history:[slidePrompt,{...quizPrompt,revealed}]})
+ return {sandbox,account,roomId,slideId,quizId,returnedId,question,notes,slide,slidePrompt,quizPrompt,local,calls,buttons,messages,getRoom:()=>room,setRoom:r=>{room=r},activityRoom,invoke}
+}
+test('Group A D1: canonical private key resolves only a matching published slide',()=>{
+ const t=groupASetup(),s=t.sandbox
+ assert.equal(s.v3ActivityDraft(t.getRoom()).answerKey,'B. Two')
+ assert.doesNotMatch(JSON.stringify(s.program),/PRIVATE_|answerKey/)
+ s.view='draft';assert.equal(s.v3ActivityDraft(t.getRoom()).answerKey,'B. Two')
+ s.view='program';t.local.v3StoredNotes='VSLIDENOTES1:'+JSON.stringify({text:'private',assessment:{body:'wrong',option:1,explanation:''}})
+ assert.equal(s.v3ActivityDraft(t.getRoom()),null)
+ t.local.v3StoredNotes=t.notes;t.local.v3Canvas={...t.slide,title:'Edited'}
+ assert.equal(s.v3ActivityDraft(t.getRoom()),null)
+ t.local.v3Canvas={...t.slide};s.program.v3TeachingPrompt.id=t.quizId
+ assert.equal(s.v3ActivityDraft(t.getRoom()),null)
+})
+test('Group A D1: legacy public quiz redaction remains; mismatched private options denied',()=>{
+ const t=groupASetup(),s=t.sandbox
+ t.local.objects=[{kind:'quiz',label:'Legacy question',type:'Quiz',options:['One','Two'],answer:2,explanation:'PRIVATE'}]
+ s.program.slide=s.pubSlide(t.local)
+ assert.equal(s.program.slide.objects[0].answer,undefined)
+ assert.equal(s.v3ActivityDraft(t.getRoom()).answerKey,'B. Two')
+ t.local.objects[0].options=['One','Changed'];assert.equal(s.v3ActivityDraft(t.getRoom()),null)
+})
+test('Group A D2: start and reveal use the acknowledged activity, not the previous slide',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ t.invoke(async(action,payload)=>{
+  if(action==='get'||action==='activity_get')return t.getRoom()
+  if(action==='activity_start'){assert.equal(payload.answerKey,'B. Two');t.setRoom(t.activityRoom());return t.getRoom()}
+  if(action==='activity_end'){t.setRoom(t.activityRoom(true));return t.getRoom()}
+  throw Error(action)
+ })
+ await s.launchQuiz();assert.ok(t.buttons.confirmQuiz);await t.buttons.confirmQuiz.onclick()
+ assert.equal(s.program.v3RestoredPrompt,t.quizId);assert.equal(s.session.activity.promptId,t.quizId);assert.equal(s.v3CuePrompt,t.quizId)
+ assert.equal(s.programCue,'none');assert.equal(s.session.quizzes,1);assert.doesNotMatch(JSON.stringify(s.program),/answerKey|PRIVATE_/)
+ assert.ok(t.buttons.finishActivity);await t.buttons.finishActivity.onclick()
+ assert.equal(s.program.v3RestoredRevision,t.getRoom().version);assert.equal(t.getRoom().prompt.revealed,true)
+ assert.equal(t.calls.filter(x=>x.action==='activity_start').length,1);assert.equal(t.calls.filter(x=>x.action==='activity_end').length,1)
+})
+test('Group A D2: wrong acknowledgment preserves old program; retry and lost ACK reconcile',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ let lost=false
+ t.invoke(async action=>{
+  if(action==='get'||action==='activity_get')return t.getRoom()
+  if(action==='activity_start'){if(lost){t.setRoom(t.activityRoom());throw Error('Lost ACK')}return {...t.activityRoom(),id:t.quizId}}
+  throw Error(action)
+ })
+ await s.launchQuiz();const button=t.buttons.confirmQuiz;await button.onclick()
+ assert.equal(button.disabled,false);assert.equal(s.program.v3TeachingPrompt.id,t.slideId);assert.equal(s.session.quizzes,0)
+ lost=true;await button.onclick()
+ assert.equal(s.program.v3RestoredPrompt,t.quizId);assert.equal(s.session.quizzes,1)
+ assert.equal(t.calls.filter(x=>x.action==='activity_start').length,2)
+})
+test('Group A D2: edited selection and changed account deny stale confirmation',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ await s.launchQuiz();const button=t.buttons.confirmQuiz
+ t.local.v3Canvas={...t.slide,title:'Edited'};await button.onclick()
+ assert.equal(t.calls.filter(x=>x.action==='activity_start').length,0);assert.equal(button.disabled,false)
+ s.window.__v3Account={id:t.quizId};await button.onclick()
+ assert.equal(t.calls.filter(x=>x.action==='activity_start').length,0)
+})
+test('Group A D3: cold return reuses exact historical public snapshot, never edited draft',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ t.setRoom(t.activityRoom(true));s.session.version=t.getRoom().version;s.program=s.v3ContinuityProgram(t.getRoom())
+ s.deck.slides=[{id:'unrelated',title:'PRIVATE_CHANGED_DRAFT'}]
+ t.invoke(async(action,payload)=>{
+  if(action==='get')return t.getRoom()
+  if(action==='publish_slide'){
+   assert.equal(payload.slide.body,t.slidePrompt.body);assert.equal(payload.number,1);assert.equal(payload.total,1)
+   const p={...t.slidePrompt,id:t.returnedId,position:3}
+   t.setRoom({...t.getRoom(),version:t.getRoom().version+1,prompt:p,presentedPromptId:p.id,history:[...t.getRoom().history,p]})
+   throw Error('Lost ACK')
+  }
+  throw Error(action)
+ })
+ await s.resumeLastSlide()
+ assert.equal(s.program.v3RestoredPrompt,t.returnedId);assert.equal(s.session.activity,null);assert.equal(s.v3CuePrompt,t.returnedId)
+ assert.equal(t.calls.filter(x=>x.action==='publish_slide').length,1);assert.doesNotMatch(JSON.stringify(s.program),/PRIVATE_/)
+})
+test('Group A D3: hidden current slide is restored without republishing',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ t.setRoom({...t.getRoom(),presentationBlank:true})
+ t.invoke(async(action,payload)=>{
+  if(action==='get')return t.getRoom()
+  if(action==='presentation_blank'){assert.equal(payload.promptId,t.slideId);assert.equal(payload.blank,false);t.setRoom({...t.getRoom(),presentationBlank:false,version:9});return t.getRoom()}
+  throw Error(action)
+ })
+ await s.resumeLastSlide();assert.equal(s.program.v3RestoredPrompt,t.slideId);assert.equal(s.programBlank,false)
+ assert.equal(t.calls.filter(x=>x.action==='publish_slide').length,0)
+})
+test('Group A D3: failed historical publication retains the current activity',async()=>{
+ const t=groupASetup(),s=t.sandbox
+ t.setRoom(t.activityRoom(true));s.session.version=t.getRoom().version;s.program=s.v3ContinuityProgram(t.getRoom())
+ t.invoke(async action=>{if(action==='get')return t.getRoom();throw Error('Publication refused')})
+ await s.resumeLastSlide();assert.equal(s.program.v3RestoredPrompt,t.quizId)
+ assert.equal(t.calls.filter(x=>x.action==='publish_slide').length,1);assert.ok(t.messages.includes('Publication refused'))
+})
