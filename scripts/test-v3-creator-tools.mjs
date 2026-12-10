@@ -934,3 +934,51 @@ test('Group A D3: failed historical publication retains the current activity',as
  await s.resumeLastSlide();assert.equal(s.program.v3RestoredPrompt,t.quizId)
  assert.equal(t.calls.filter(x=>x.action==='publish_slide').length,1);assert.ok(t.messages.includes('Publication refused'))
 })
+
+test('canonical Preview publication reloads selected source, stays private and fails closed on stale editor',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('window.__v3CanvasPublicSnapshot=function(which)'),end=source.indexOf('const creatorCanvasPresent=presentCurrent',start)
+ assert.ok(start>=0&&end>start)
+ const base={title:'Selected slide',body:'Selected content',theme:'paper',layout:'wide',font:'normal',diagram:'none',notes:'PRIVATE_CANARY'}
+ let selected={key:'slides:two',kind:'slide',number:2,total:3,disabled:true,slide:base}
+ let current={...selected,key:'slides:one',number:1,slide:{...base,title:'STALE'}}
+ let loads=0,projects=0,stale=false,available=true
+ const clone=value=>JSON.parse(JSON.stringify(value))
+ const api={load(value){loads++;if(!stale)current=clone(value);return clone(value)},read(){return clone(current)},snapshot(){projects++;return current.kind==='board'?{kind:'board',body:current.slide.body}:{kind:'slide',body:encodeSlide(current.slide,current.number,current.total)}}}
+ const program={v3CanvasSnapshot:{kind:'slide',body:'previous-public'}}
+ const ctx={window:{},view:'preview',surface:'slides',program,cur:()=>({v3Canvas:selected.slide}),v3CanvasPendingTool:null,v3CanvasEditor:()=>available?api:null,v3CanvasKey:()=>selected.key,v3CanvasInput:()=>clone(selected),structuredClone:clone}
+ runInNewContext(source.slice(start,end),ctx)
+ const snapshot=()=>ctx.window.__v3CanvasPublicSnapshot('draft')
+ let result=snapshot()
+ assert.equal(JSON.parse(result.body.slice(8)).title,'Selected slide')
+ assert.equal(JSON.parse(result.body.slice(8)).number,2)
+ assert.doesNotMatch(JSON.stringify(result),/PRIVATE_CANARY|STALE/)
+ assert.equal(current.disabled,true);assert.equal(loads,1)
+ selected={...selected,key:'slides:three',number:3,slide:{...base,title:'Third slide'}}
+ result=snapshot();assert.equal(JSON.parse(result.body.slice(8)).title,'Third slide');assert.equal(loads,2)
+ stale=true;selected={...selected,key:'slides:two',number:2}
+ assert.throws(snapshot,/Wait for the selected canonical canvas/);assert.equal(projects,2)
+ stale=false;ctx.surface='board';selected={...selected,key:'board:two',kind:'board',number:2,total:2,slide:{...base,body:'board-public'}}
+ assert.equal(snapshot().body,'board-public');assert.equal(current.kind,'board')
+ available=false;assert.throws(snapshot,/Wait for the selected canonical canvas/)
+ assert.equal(ctx.window.__v3CanvasPublicSnapshot('program').body,'previous-public')
+ ctx.view='program';available=true;assert.throws(snapshot,/Wait for the selected canonical canvas/)
+ ctx.view='draft';ctx.surface='slides';selected={...selected,key:'slides:three',kind:'slide',number:3,total:3}
+ assert.throws(snapshot,/Wait for the selected canonical canvas/)
+ current=clone(selected);const before=loads;assert.equal(snapshot().kind,'slide');assert.equal(loads,before)
+ assert.equal(program.v3CanvasSnapshot.body,'previous-public')
+})
+
+test('canonical Preview keeps the existing owner editor hidden and does not store or activate tools',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('function v3CanvasSync('),end=source.indexOf("window.addEventListener('message'",start)
+ assert.ok(start>=0&&end>start)
+ let visible,appended=0
+ const frame={style:{}},ctx={window:{__v3Account:{id:'owner'}},view:'preview',surface:'slides',cur:()=>({v3Canvas:{}}),v3CanvasPendingTool:'draw',v3CanvasFrame:null,v3CanvasLoaded:'stale',v3CanvasVisible:value=>{visible=value},document:{createElement:()=>frame},$:()=>({append(){appended++}}),v3CanvasEditor:()=>{throw Error('Preview must not run editor operations')}}
+ runInNewContext(source.slice(start,end),ctx)
+ ctx.v3CanvasSync()
+ assert.equal(appended,1);assert.equal(visible,false);assert.equal(ctx.v3CanvasLoaded,'')
+ assert.equal(ctx.v3CanvasPendingTool,'draw')
+ ctx.v3CanvasSync();assert.equal(appended,1)
+ ctx.view='program';ctx.v3CanvasSync();assert.equal(visible,false)
+})

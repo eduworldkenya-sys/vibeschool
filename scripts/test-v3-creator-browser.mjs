@@ -97,7 +97,7 @@ const hashes=[...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)].ma
 const savedMaterials=new Map()
 // Disposable HTTP fixture: verifies the actual runtime adapter's UI/command boundary, not production acceptance.
 const realRoomId='00000000-0000-4000-8000-000000000009',realViberId='00000000-0000-4000-8000-000000000010',promptId='00000000-0000-4000-8000-000000000011'
-let workspace={revision:0},handoffWrites=0,hostCommands=[];
+let workspace={revision:0},handoffWrites=0,hostCommands=[],loseWorkspaceAck=false,lostWorkspaceAcks=0;
 let liveFixture=null,startResult='fail',endResult='fail',roomStarts=0,roomCommands=[],nativeActions=[],studioLifecycle=[]
 const server=createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost')
@@ -219,7 +219,7 @@ const server=createServer((req,res)=>{
           if(body.action==='get')return reply(200,liveFixture)
           if(body.action==='wait_list')return reply(200,{requests:liveFixture.waiting})
           if(body.action==='workspace_get')return reply(200,workspace)
-          if(body.action==='workspace_save'){assert.equal(body.revision,workspace.revision);workspace={revision:workspace.revision+1,draft:body.draft};handoffWrites++;return reply(200,{revision:workspace.revision})}
+          if(body.action==='workspace_save'){assert.equal(body.revision,workspace.revision);workspace={revision:workspace.revision+1,draft:body.draft};handoffWrites++;if(loseWorkspaceAck){loseWorkspaceAck=false;lostWorkspaceAcks++;return reply(503,'Fixture committed draft but acknowledgement lost')}return reply(200,{revision:workspace.revision})}
           if(body.action==='wait_decide'){liveFixture.waiting=[];if(body.admit)liveFixture.participants=[{studentId:realViberId,name:'Independent fixture Viber',needsHelp:true,answer:null}];return reply(200,{ok:true})}
           if(body.action==='publish_slide'||body.action==='publish_board'){
             // Exercise the real server's public projection rather than inventing a version-only acknowledgement.
@@ -596,6 +596,7 @@ try{
   assert.equal(await shell.locator('#modeChip').innerText(),'Preparation')
   assert.equal(handoffWrites,0)
   await shell.evaluate(()=>{window.__fixtureOriginalStudio=document.getElementById('app')})
+  loseWorkspaceAck=true
   releaseHandoff()
   await shell.waitForURL('**/onlineteacherv3?resumeRoom='+realRoomId)
   const host=shell.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"][data-v3-room-id="'+realRoomId+'"][data-v3-account-id="'+account.id+'"]')
@@ -618,7 +619,9 @@ try{
   await audioPanel.getByRole('button',{name:'Hide microphone controls'}).click()
   await audioPanel.waitFor({state:'hidden'})
   assert.equal(ctx.pages().length,1)
-  assert.equal(handoffWrites,1,'Exactly one acknowledged shell room draft')
+  assert.equal(handoffWrites,1,'Exactly one committed shell room draft despite lost ACK')
+  assert.equal(lostWorkspaceAcks,1,'Actual HTTP response loses the first committed draft acknowledgement')
+  assert.equal(roomCommands.filter(action=>action==='workspace_get').length,2,'Initial read plus scoped recovery read')
   assert.ok(workspace.draft.slides.some(s=>s.title==='A real classroom fixture'),'Prepared slide survives handoff')
   assert.equal(roomStarts,3)
   assert.equal(liveFixture.discoveryVisibility,'public')
@@ -658,11 +661,63 @@ try{
   assert.equal(liveFixture.prompt.kind,'teach')
   assert.ok(decodeSlide(liveFixture.prompt.body),'canonical public slide must be acknowledged')
   assert.equal(decodeSlide(liveFixture.prompt.body).notes,undefined)
+  // Exercise the original Studio controls with a canonical rich second slide.
+  await host.locator('#liveDraft').click()
+  await host.locator('#add').click()
+  await host.locator('#slideTitle').fill('Second canonical live slide')
+  await host.locator('#slideBody').fill('Second slide public content')
+  await host.locator('[data-mode="Canvas"]').click()
+  await shell.locator('[data-tool="Ruler"]').click()
+  const liveCanvas=shell.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
+  await liveCanvas.getByRole('img',{name:'Editable drawing board'}).waitFor()
+  await liveCanvas.getByLabel('Teaching diagram',{exact:true}).selectOption('ruler')
+  await liveCanvas.getByRole('button',{name:'Insert diagram',exact:true}).click()
+  await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.ownerBoard?.includes('ruler'))
+  const priorPublished=liveFixture.prompt.body
+  await host.locator('#livePreview').click()
+  await host.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+  assert.equal(liveFixture.prompt.body,priorPublished,'Preview does not mutate the live program')
+  const secondPublication=shell.waitForResponse(response=>response.ok()&&new URL(response.url()).pathname==='/api/onlineteacherv3/studio'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='publish_slide')
+  await host.locator('#livePresent').click()
+  await secondPublication
+  await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
+  assert.equal(decodeSlide(liveFixture.prompt.body)?.title,'Second canonical live slide')
+  assert.notEqual(liveFixture.prompt.body,priorPublished)
+  assert.equal(decodeSlide(liveFixture.prompt.body)?.notes,undefined)
   const pointer=host.locator('#tools [data-session-tool="Pointer"]')
   await pointer.click()
   // The canonical cue command is asynchronous; require the acknowledged UI state.
   await host.locator('#tools [data-session-tool="Pointer"][aria-pressed="true"]').waitFor({state:'visible'})
   assert.equal(await pointer.getAttribute('aria-pressed'),'true')
+  // Actual original Studio whiteboard Preview and explicit Share board.
+  await host.locator('#liveDraft').click()
+  await host.locator('#slideTab').click()
+  await host.locator('#lBoard').click()
+  await liveCanvas.getByRole('img',{name:'Editable drawing board'}).waitFor()
+  await liveCanvas.getByRole('button',{name:'Instruments',exact:true}).click()
+  await liveCanvas.getByLabel('Teaching diagram',{exact:true}).selectOption('protractor')
+  await liveCanvas.getByRole('button',{name:'Insert diagram',exact:true}).click()
+  await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.kind==='board'&&window.__v3CanvasPublicSnapshot('draft')?.body.includes('protractor'))
+  const beforeBoard=liveFixture.prompt.body
+  await host.locator('#livePreview').click()
+  await host.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+  assert.equal(liveFixture.prompt.body,beforeBoard,'Private board preview must not publish')
+  const boardPublication=shell.waitForResponse(response=>response.ok()&&new URL(response.url()).pathname==='/api/onlineteacherv3/studio'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='publish_board')
+  await host.locator('#livePresent').click()
+  const boardResponse=await boardPublication
+  const boardWire=await boardResponse.json()
+  assert.ok(boardWire.ok)
+  assert.equal(boardWire.data.prompt.kind,'board')
+  assert.equal(boardWire.data.presentedPromptId,boardWire.data.prompt.id)
+  assert.equal(boardWire.data.prompt.body,boardResponse.request().postDataJSON().board)
+  assert.equal(liveFixture.prompt.body,boardWire.data.prompt.body)
+  assert.ok(liveFixture.prompt.body.includes('protractor'))
+  assert.notEqual(liveFixture.prompt.body,beforeBoard)
+  // Board publication intentionally preserves the current view. Explicitly
+  // open the shared program instead of requiring an automatic view change.
+  await shell.waitForFunction(()=>document.getElementById('toast').textContent.includes('Whiteboard presented to Vibers'))
+  await host.locator('#liveProgram').click()
+  await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
   // Browse and public return preserve the same room and original DOM.
   await host.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
   await shell.locator('[data-v3-continuity]').waitFor({state:'visible'})
