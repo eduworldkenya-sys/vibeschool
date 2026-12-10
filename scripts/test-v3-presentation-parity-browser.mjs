@@ -31,6 +31,28 @@ assert.equal(publicV3Destination(internalShell,()=>null),publicShell)
 assert.equal(publicImplementationPath(publicShell),internalShell)
 const identity={personId:expectedId,username:'fixture'}
 const registration={roomId,expectedId,identity,session,presenceDeviceId:uuid(4)}
+
+// The focused browser substitutes transport only, not the private coherence
+// contract. Both reads use the same active fixture snapshot; scope is explicit.
+function fixturePrivateRpc(request,active,registration){
+ const {name,args,account}=request??{}
+ const payload=args?.p_payload
+ const deny=message=>({data:null,error:{code:'42501',message}})
+ if(account!==registration.expectedId||name!=='vibe_live_command'||active.roomId!==registration.roomId||
+  active.role!=='viber'||args?.p_session_id!==registration.roomId||args.p_class_id!==null||
+  args.p_version!==null||payload?.host!==false||payload.presenceDeviceId!==registration.presenceDeviceId)
+  return deny('Unexpected fixture RPC scope')
+ if(args.p_action==='get'&&Object.keys(payload).length===2)
+  return {data:{id:active.roomId,teacher:false,status:active.status,version:active.version,presentedSeq:active.presentedSeq,
+   prompt:active.prompt?{id:active.prompt.id}:null,ownAnswer:null,ownNote:'',questions:[],dmUnread:0,chatUnread:0,chatEnabled:false,teachingPhase:'teaching'},error:null}
+ // Existing read-only annotation layer polls even for a noninteractive slide.
+ if(args.p_action==='ink_get'&&Object.keys(payload).length===3&&
+  (active.prompt?.id===payload.promptId||active.history.some(item=>item.id===payload.promptId)))
+  return {data:{revision:0,ink:[],canContribute:false,grantee:null,proposal:null,pending:false},error:null}
+ if(args.p_action==='chat_list'&&Object.keys(payload).length===2)
+  return {data:{messages:[],enabled:false,conversationId:null},error:null}
+ return deny('Unexpected fixture RPC action or payload')
+}
 const bundle=await build({
  stdin:{loader:'tsx',resolveDir:process.cwd(),contents:`
  import {createRoot} from 'react-dom/client'
@@ -54,7 +76,7 @@ const bundle=await build({
       export const getSupabaseClient=()=>supabase; export const isSupabaseConfigured=true;
       export const supabase={auth:{getSession:async()=>({data:{session:{user}}}),getUser:async()=>({data:{user}}),
         onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}})},
-        rpc:async()=>({data:{id:${JSON.stringify(roomId)},teacher:false}})};`}))
+        rpc:async(name,args)=>{const response=await fetch('/__parity/private-rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,args,account:user.id})});return response.json()}};`}))
  }}]
 })
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
@@ -64,17 +86,36 @@ try{
  const js=bundle.outputFiles.find(f=>f.path.endsWith('.js')).text
  const shellRequests=[]
  let activeSession=session
+ const privateReads=[],unexpectedRpc=[],pageErrors=[]
  await context.route('**/*',route=>{
   const path=new URL(route.request().url()).pathname
   if(path===internalShell)return route.fulfill({status:307,headers:{Location:publicV3Destination(path,()=>null)}})
   if(publicImplementationPath(path)===internalShell){shellRequests.push(path);return route.fulfill({status:shell.status,headers:shell.headers,body:shell.body})}
+  if(path==='/__parity/private-rpc'){
+   const request=route.request()
+   const input=request.method()==='POST'?request.postDataJSON():null
+   const result=fixturePrivateRpc(input,activeSession,registration)
+   if(result.error)unexpectedRpc.push({input,error:result.error})
+   else if(input.args.p_action==='get')privateReads.push({version:result.data.version,promptId:result.data.prompt?.id})
+   return route.fulfill({json:result})
+  }
   if(path==='/app.js')return route.fulfill({contentType:'application/javascript',body:js})
   if(path==='/api/onlineteacherv3/classroom')return route.fulfill({json:{ok:true,data:activeSession,identity}})
   if(path.startsWith('/api/'))return route.fulfill({json:{ok:true,items:[]}})
   return route.fulfill({contentType:'text/html',body:'<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'+css+'</style><main id="root"></main><script src="/app.js"></script>'})
  })
  const host=await context.newPage(),viber=await context.newPage()
- for(const page of [host,viber])page.on('pageerror',e=>console.error(e.message))
+ for(const page of [host,viber])page.on('pageerror',e=>{pageErrors.push(e.message);console.error(e.message)})
+ const assertHealthy=async expected=>{
+  const until=Date.now()+5000
+  while(!privateReads.some(read=>read.version===expected.version&&read.promptId===expected.prompt.id)&&Date.now()<until)
+   await new Promise(resolve=>setTimeout(resolve,50))
+  assert.ok(privateReads.some(read=>read.version===expected.version&&read.promptId===expected.prompt.id),'Expected scoped private GET '+JSON.stringify({expected:expected.version,privateReads,unexpectedRpc}))
+  await viber.locator('[data-online="true"]').filter({hasText:'Connected'}).first().waitFor({state:'visible',timeout:5000})
+  assert.deepEqual(unexpectedRpc,[],'Unexpected fixture RPC')
+  assert.deepEqual(pageErrors,[],'Unexpected page error')
+  assert.equal(await viber.getByRole('alert').filter({hasText:/sync|retry|access|connection/i}).count(),0,'Unexpected classroom sync error')
+ }
  await Promise.all([host.goto('http://localhost/host'),viber.goto('http://localhost/viber')])
  const canvas=page=>page.locator('[data-layout][data-learner-view][data-mini="false"]')
  const html=await canvas(host).innerHTML()
@@ -90,6 +131,7 @@ try{
  await canvas(viber).locator('h2').waitFor()
  assert.equal(await canvas(viber).getAttribute('data-learner-view'),'false')
  assert.equal(await canvas(viber).innerHTML(),html)
+ await assertHealthy(session)
  console.log('PASS: native Viber Follow Live matches HostProgram, Explore uses independent controls, Follow Live restores published content')
  // Fresh teacher publication is covered by the migrated SQL classroom pilot;
  // this focused fixture separately verifies the existing shared renderer.
@@ -111,8 +153,63 @@ try{
    bg:getComputedStyle(el).backgroundColor,ink:getComputedStyle(el).color,
    overflow:{x:body.scrollWidth-body.clientWidth,y:body.scrollHeight-body.clientHeight},inkVisible:[body.querySelector('h2'),body.querySelector('p')].every(node=>{const range=document.createRange();range.selectNodeContents(node);return Array.from(range.getClientRects()).filter(q=>q.width&&q.height).every(q=>q.left>=b.left-1&&q.right<=b.right+1&&q.top>=b.top-1&&q.bottom<=b.bottom+1)})}
  })
+ // Sample the actual sizing hierarchy, not the expected paper insets or fonts.
+ // A visible element can still be a tiny transient layout after viewport changes.
+ const layoutSample=page=>surface(page).evaluate(el=>{
+  const ancestors=[]
+  for(let node=el;node;node=node.parentElement){
+   const r=node.getBoundingClientRect(),s=getComputedStyle(node)
+   ancestors.push({tag:node.tagName,id:node.id,cls:String(node.className),part:node.getAttribute('data-classroom-part'),
+    fit:node.getAttribute('data-v3-fit-slide'),role:node.getAttribute('data-v3-session-role'),
+    rect:[r.x,r.y,r.width,r.height],client:[node.clientWidth,node.clientHeight],
+    container:s.containerType,display:s.display,flex:s.flex,grid:s.gridTemplateRows,overflow:s.overflow})
+  }
+  const root=el.closest('[data-original-studio-viber]')
+  return {viewport:[innerWidth,innerHeight],shell:root?{ready:root.getAttribute('data-v3-studio-live'),compact:root.getAttribute('data-adaptive-compact'),
+   error:root.querySelector('[data-studio-shell-error]')?.getAttribute('data-studio-shell-error')??null,
+   rail:root.querySelector('.p-learner-layout')?.className??null}:null,ancestors}
+ })
+ const usableLayout=(sample,role)=>{
+  const [vw,vh]=sample.viewport,min=Math.min(vw,vh)*.15
+  const [slide]=sample.ancestors
+  const sizing=sample.ancestors.slice(1).find(item=>item.container==='size')
+  return !!slide&&!!sizing&&slide.rect[2]>=min&&slide.rect[3]>=min&&
+   sizing.client[0]>=min&&sizing.client[1]>=min&&
+   slide.rect[2]<=sizing.client[0]+2&&slide.rect[3]<=sizing.client[1]+2&&
+   (role!=='viber'||sample.shell?.ready==='original'&&!sample.shell.error)
+ }
+ const sameLayout=(a,b)=>a.viewport.every((n,i)=>n===b.viewport[i])&&
+  JSON.stringify(a.shell)===JSON.stringify(b.shell)&&a.ancestors.length===b.ancestors.length&&
+  a.ancestors.every((item,i)=>{const other=b.ancestors[i];return item.tag===other.tag&&item.id===other.id&&item.cls===other.cls&&
+   item.container===other.container&&item.display===other.display&&item.rect.every((n,j)=>Math.abs(n-other.rect[j])<=.5)&&
+   item.client.every((n,j)=>n===other.client[j])})
+ const stableLayout=async(sample,role,viewport,{now=Date.now,pause=()=>new Promise(resolve=>setTimeout(resolve,50)),timeout=5000}={})=>{
+  const started=now();let first=null,previous=null,last=null,stableSince=null,count=0
+  const trace=[]
+  while(now()-started<timeout){
+   const current=await sample()
+   first??=current;last=current
+   const elapsed=now()-started
+   if(trace.length<8)trace.push({elapsed,slide:current.ancestors[0]?.rect,sizing:current.ancestors.slice(1).find(item=>item.container==='size')?.rect,shell:current.shell})
+   const usable=current.viewport.every((n,i)=>n===viewport[i])&&usableLayout(current,role)
+   if(usable){
+    if(previous&&sameLayout(previous,current)&&stableSince!==null)count++
+    else{stableSince=now();count=1}
+    if(count>=4&&now()-stableSince>=150)return {first,last,trace,elapsed}
+   }else{stableSince=null;count=0}
+   previous=current
+   await pause()
+  }
+  throw new Error('Presentation stage did not reach usable stable geometry '+JSON.stringify({role,viewport,first,last,trace}))
+ }
  const check=async(layout,title,body,font='normal')=>{
+  // The final Return to Live check deliberately uses different role viewports.
+  const viewports=[host,viber].map(page=>{const {width,height}=page.viewportSize();return [width,height]})
+  const diagnostics=await Promise.all([stableLayout(()=>layoutSample(host),'host',viewports[0]),stableLayout(()=>layoutSample(viber),'viber',viewports[1])])
+  console.log('PARITY layout readiness '+JSON.stringify({layout,viewports,host:diagnostics[0],viber:diagnostics[1]}))
+  await assertHealthy(paperSession)
   const [a,b]=await Promise.all([geometry(host),geometry(viber)])
+  for(const [i,item] of [a,b].entries())assert.ok(item.width>=Math.min(...viewports[i])*.15-2,'Presentation must remain usable after settling '+JSON.stringify({role:i?'viber':'host',viewport:viewports[i],item}))
   for(const item of [a,b]){
    assert.equal(item.title,title);assert.equal(item.body,body);assert.equal(item.layout,layout);assert.equal(item.theme,'paper');assert.equal(item.font,font);assert.equal(item.align,'left')
    assert.ok(Math.abs(item.ratio-(layout==='portrait'?3/4:16/9))<.035,JSON.stringify(item))
@@ -154,5 +251,6 @@ try{
  await surface(viber).getByText('Paper portrait',{exact:true}).waitFor()
  await surface(host).getByText('Paper portrait',{exact:true}).waitFor()
  await check('portrait','Paper portrait','Public portrait slide')
+ await assertHealthy(paperSession)
  console.log('PASS: original paper wide/portrait shared presentation geometry, decoration and follow/review at four viewport sizes')
 }finally{await browser.close()}

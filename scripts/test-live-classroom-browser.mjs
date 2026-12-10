@@ -49,13 +49,13 @@ const hostRouteCode=transformSync(readFileSync('app/onlineteacherv3/studio/page.
 const {isRoomId,classroomJoinHref}=await import('../lib/live/v3-join-route.mjs')
 const routeModule=async(viewer,query)=>{
  const module={exports:{}}
- const NativeHostedClassroom=()=>null,HostProgram=()=>null
+ const NativeHostedClassroom=()=>null,HostProgram=()=>null,CreatorCanvasSurface=()=>null
  const identityClient=async()=>({rpc:async(_name,p)=>{try{return {data:await fixture.rpc(identity[viewer],p.p_action,p.p_session_id,p.p_version,p.p_payload,p.p_class_id),error:null}}catch(error){return {data:null,error}}}})
- const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/components/onlineteacherv3/CreatorCanvasSurface':()=>null,'@/lib/identity/server':{identityClient},'../account':{readV3Account:async()=>({id:identity[viewer],handle:'@'+viewer})},'next/navigation':{redirect:href=>{throw Error('Unexpected host route redirect: '+href)}},'@/lib/live/v3-join-route.mjs':{isRoomId,classroomJoinHref},'@/lib/onlineteacherv3/studio-commands':{runStudioCommand},'@/lib/onlineteacherv3/host-program':{hostProgram},'@/components/onlineteacherv3/HostProgram':HostProgram,'@/components/live-classroom/LiveClassroom':{NativeHostedClassroom}}
+ const imports={'react/jsx-runtime':require(testModules+'/react/jsx-runtime'),'@/components/onlineteacherv3/CreatorCanvasSurface':CreatorCanvasSurface,'@/lib/identity/server':{identityClient},'../account':{readV3Account:async()=>({id:identity[viewer],handle:'@'+viewer})},'next/navigation':{redirect:href=>{throw Error('Unexpected host route redirect: '+href)}},'@/lib/live/v3-join-route.mjs':{isRoomId,classroomJoinHref},'@/lib/onlineteacherv3/studio-commands':{runStudioCommand},'@/lib/onlineteacherv3/host-program':{hostProgram},'@/components/onlineteacherv3/HostProgram':HostProgram,'@/components/live-classroom/LiveClassroom':{NativeHostedClassroom}}
  const resolve=name=>{if(!Object.hasOwn(imports,name))throw Error('Unmapped host route import '+name);return imports[name]}
  new Function('require','module','exports','process',hostRouteCode)(resolve,module,module.exports,{env:{...process.env,NEXT_PUBLIC_VIBE_LIVE_ENABLED:'true'}})
  const result=await module.exports.default({searchParams:Promise.resolve(query)})
- return result?.type===NativeHostedClassroom?{kind:'host',props:result.props}:result?.type===HostProgram?{kind:'program',props:result.props}:null
+ return result?.type===NativeHostedClassroom?{kind:'host',props:result.props}:result?.type===HostProgram?{kind:'program',props:result.props}:result?.type===CreatorCanvasSurface?{kind:'canvas',props:result.props}:null
 }
 const {chromium}=require(testModules+'/playwright')
 // Exercise public sample-only design review before the existing protected live pilot.
@@ -105,14 +105,14 @@ function CanvasPartFixture(){
  </>;
 }`;
 const result=await build({
-  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom,NativeHostedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; import HostProgram from './components/onlineteacherv3/HostProgram'; import StudioAudio from './app/onlineteacherv3/studio/audio/StudioAudio'; const role=window.__fixtureRole||location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(window.__fixtureProgramEntry?<HostProgram {...window.__fixtureProgramEntry}/>:window.__fixtureAudioEntry?<StudioAudio {...window.__fixtureAudioEntry}/>:window.__fixtureHostEntry?<NativeHostedClassroom {...window.__fixtureHostEntry}/>:new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
+  stdin:{contents:canvasPartFixture+"\nimport React from 'react'; import {createRoot} from 'react-dom/client'; import LiveClassroom,{NativeInvitedClassroom,NativeHostedClassroom} from './components/live-classroom/LiveClassroom'; import ScheduledLiveClassroom from './components/vibetutor/ScheduledLiveClassroom'; import StudioParticipants from './app/onlineteacherv3/studio/participants/StudioParticipants'; import HostProgram from './components/onlineteacherv3/HostProgram'; import CreatorCanvasSurface from './components/onlineteacherv3/CreatorCanvasSurface'; import StudioAudio from './app/onlineteacherv3/studio/audio/StudioAudio'; const role=window.__fixtureRole||location.pathname.slice(1); const booking=new URLSearchParams(location.search).get('booking'); createRoot(document.getElementById('root')).render(window.__fixtureCanvasEntry?<CreatorCanvasSurface {...window.__fixtureCanvasEntry}/>:window.__fixtureProgramEntry?<HostProgram {...window.__fixtureProgramEntry}/>:window.__fixtureAudioEntry?<StudioAudio {...window.__fixtureAudioEntry}/>:window.__fixtureHostEntry?<NativeHostedClassroom {...window.__fixtureHostEntry}/>:new URLSearchParams(location.search).has('hostHeatmap')?<StudioParticipants accountId={"+JSON.stringify(identity)+"[role]} roomId={new URLSearchParams(location.search).get('room')} initialView={new URLSearchParams(location.search).get('view')==='roster'?'roster':'heatmap'}/>:new URLSearchParams(location.search).has('canvasParts')?<CanvasPartFixture/>:new URLSearchParams(location.search).has('photoTransfer')?<PhotoTransferFixture/>:booking?<ScheduledLiveClassroom lessonId={booking}/>:new URLSearchParams(location.search).has('native')?<NativeInvitedClassroom room={new URLSearchParams(location.search).get('room')} expectedId={"+JSON.stringify(identity)+"[role]}/>:<LiveClassroom classId={role==='teacher'&&!new URLSearchParams(location.search).has('standalone')?'"+fixture.cls+"':null} teacher={role==='teacher'||role==='metrics-host'} instantEntry={new URLSearchParams(location.search).get('executive')==='1'} launchOnly={new URLSearchParams(location.search).get('launch')==='1'} back='/'/>);",loader:'tsx',resolveDir:process.cwd()},
   bundle:true,write:false,outdir:'out',entryNames:'app',jsx:'automatic',platform:'browser',
   nodePaths:[testModules],define:{'process.env.NEXT_PUBLIC_VIBE_SCHEDULED_LIVE_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_ENABLED':'"true"','process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIBE_LIVE_DAILY_ENABLED':'"true"','process.env.NEXT_PUBLIC_VIBE_LIVE_VOICE_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_MESH_PILOT_ENABLED':'"false"','process.env.NEXT_PUBLIC_VIBE_LIVE_SLIDE_UPDATE_ENABLED':JSON.stringify(liveUpdateEnabled?'true':'false')},
   plugins:[{name:'loopback-fixture',setup(b){
     b.onResolve({filter:/^(@\/lib\/supabase|next\/link)$/},args=>({path:args.path,namespace:'fixture'}))
     b.onLoad({filter:/.*/,namespace:'fixture'},args=>({loader:'jsx',resolveDir:process.cwd(),contents:args.path==='next/link'?
       "import React from 'react'; export default function Link({children,...props}) {return <a {...props}>{children}</a>}" :
-      "const role=window.__fixtureRole||location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:!globalThis.__fixtureAccountLost&&(window.__fixtureHostEntry||window.__fixtureProgramEntry||window.__fixtureAudioEntry||location.search.includes('native=1'))?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:callback=>{const lost=()=>callback('SIGNED_OUT',null);window.addEventListener('fixture-account-lost',lost);return {data:{subscription:{unsubscribe(){window.removeEventListener('fixture-account-lost',lost)}}}}}},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
+      "const role=window.__fixtureRole||location.pathname.slice(1); const ids="+JSON.stringify(identity)+"; export const supabase={from:(name)=>{const root={id:'00000000-0000-4000-8000-000000000060',title:'Live fraction reading',subject:'Mathematics',grade:'Grade 4',asset_kind:'learner_notes',status:'active',visibility:'public'};const version={id:'00000000-0000-4000-8000-000000000061',resource_id:root.id,version:1,payload:{content_text:'One quarter means one of four equal parts.'},lifecycle_status:'certified',rights_status:'cleared',certified_at:'2026-11-21T08:00:00Z'};const scheme={id:'00000000-0000-4000-8000-000000000062',topic:'Fractions',teacher_id:ids.teacher,class_id:'00000000-0000-4000-8000-000000000010'};const link={scheme_lesson_id:scheme.id,resource_id:root.id,resource_version_id:version.id,target_type:'scheme_lesson'};const forbiddenNotes={...root,id:'00000000-0000-4000-8000-000000000063',title:'Private marking scheme',asset_kind:'teacher_notes'};const forbiddenCPA={...root,id:'00000000-0000-4000-8000-000000000064',title:'CPA lesson',grade:'Professional Studies'};const rows=name==='live_classroom_assets'&&location.search.includes('photoTransfer')&&!globalThis.__denyPhotoTransfer?[{id:'00000000-0000-4000-8000-000000000902',session_id:'00000000-0000-4000-8000-000000000901',mime_type:'image/png'}]:name==='learning_resources'?[{...root,learning_resource_versions:globalThis.__testResourceWithdrawn?[]:[version]},forbiddenNotes,forbiddenCPA]:name==='learning_resource_versions'?(globalThis.__testResourceWithdrawn?[]:[version]):name==='scheme_of_work'?[scheme]:name==='teaching_resource_links'?[link]:[];const filters=[];let start=0,end;const read=(row,key)=>key.startsWith('learning_resource_versions.')?row.learning_resource_versions?.[0]?.[key.split('.')[1]]:row[key];const matching=()=>rows.filter(row=>filters.every(fn=>fn(row))).slice(start,end);const q={select:()=>q,range:(from,to)=>{start=from;end=to+1;return q},abortSignal:()=>q,or:(filter)=>{const term=filter.split('%')[1]?.toLowerCase();if(term)filters.push(row=>[row.title,row.subject,row.grade].some(field=>field?.toLowerCase().includes(term)));return q},eq:(key,val)=>{filters.push(row=>read(row,key)===val);return q},in:(key,values)=>{filters.push(row=>values.includes(read(row,key)));return q},not:(key,op,val)=>{if(op==='is'&&val===null)filters.push(row=>read(row,key)!=null);return q},is:(key,val)=>{filters.push(row=>row[key]===val);return q},order:()=>q,limit:()=>q,maybeSingle:async()=>name==='live_classroom_assets'&&!location.search.includes('photoTransfer')?fetch('/fixture-photo').then(r=>r.json()).then(result=>({data:result.data&&filters.every(fn=>fn(result.data))?result.data:null,error:null})):({data:matching()[0]??null,error:null}),then:(resolve,reject)=>(name==='live_classroom_assets'&&globalThis.__holdPhotoTransfer?new Promise(done=>{globalThis.__resumePhotoTransfer=done}):Promise.resolve()).then(()=>({data:matching(),error:null})).then(resolve,reject)};return q},auth:{getUser:async()=>({data:{user:{id:ids[role]}},error:null}),getSession:async()=>({data:{session:!globalThis.__fixtureAccountLost&&(window.__fixtureHostEntry||window.__fixtureProgramEntry||window.__fixtureAudioEntry||window.__fixtureCanvasEntry||location.search.includes('native=1'))?{user:{id:ids[role]}}:null},error:null}),onAuthStateChange:callback=>{const lost=()=>callback('SIGNED_OUT',null);window.addEventListener('fixture-account-lost',lost);return {data:{subscription:{unsubscribe(){window.removeEventListener('fixture-account-lost',lost)}}}}}},rpc:async(name,params)=>{if(name==='vibetutor_my_lessons'&&globalThis.__testScheduleReadFailure)return {data:null,error:{message:'Schedule temporarily unavailable'}};try { const r=await fetch('/rpc',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,params})});return await r.json()} catch(e){return {data:null,error:{message:'Connection interrupted'}}}}}; supabase.storage={from:()=>({createSignedUrl:async()=>({data:{signedUrl:'/fixture-photo?bytes=1'},error:null})})}; export const getSupabaseClient=()=>supabase;"}))
   }}]
 })
 const assets=new Map(result.outputFiles.map(f=>['/'+f.path.split('/').at(-1),f.contents]))
@@ -127,6 +127,25 @@ let queue=Promise.resolve()
 // response body before Playwright's Network.getResponseBody can retrieve it.
 // Keep the actual serialized response, not a fabricated acknowledgement.
 const nativeHttpEvidence=[]
+// Test-only two-read barrier. Claim requests before the SQL queue, so the
+// host publication can complete while the Viber's scoped private GET is held.
+let scopedReadGate=null
+function makeScopedReadGate(roomId,deviceId){
+ const deferred=()=>{let resolve;const promise=new Promise(r=>{resolve=r});return {promise,resolve}}
+ const slots=Array.from({length:2},()=>{
+  const arrival=deferred(),release=deferred(),completion=deferred()
+  return {claimed:false,arrival:arrival.promise,released:release.promise,completion:completion.promise,
+   arrive:arrival.resolve,release:release.resolve,complete:completion.resolve}
+ })
+ let count=0
+ return {slots,claim(role,wire){
+  const p=wire?.params
+  if(count>=slots.length||role!=='metrics-viber'||wire?.name!=='vibe_live_command'||p?.p_action!=='get'||
+    p.p_session_id!==roomId||p.p_class_id!==null||p.p_version!==null||
+    p.p_payload?.host!==false||p.p_payload?.presenceDeviceId!==deviceId)return null
+  const slot=slots[count++];slot.claimed=true;slot.arrive(wire);return slot
+ },releaseAll(){for(const slot of slots)slot.release()}}
+}
 const server=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://127.0.0.1').pathname
   if(serveNeutralShell(req,res,path))return
@@ -146,7 +165,7 @@ const server=createServer(async(req,res)=>{
     try{
       const entry=await job
       if(!entry){res.writeHead(403,{'Content-Type':'text/html'});return res.end('<p role="alert">Classroom access is unavailable.</p>')}
-      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script>window.__fixtureRole='+JSON.stringify(viewer)+';window.'+(entry.kind==='program'?'__fixtureProgramEntry':'__fixtureHostEntry')+'='+JSON.stringify(entry.props).replace(/</g,'\\u003c')+'</script><script src="/app.js"></script></body></html>')
+      res.writeHead(200,{'Content-Type':'text/html','Cache-Control':'no-store'});return res.end('<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body style="margin:0"><div id="root"></div><script>window.__fixtureRole='+JSON.stringify(viewer)+';window.'+(entry.kind==='canvas'?'__fixtureCanvasEntry':entry.kind==='program'?'__fixtureProgramEntry':'__fixtureHostEntry')+'='+JSON.stringify(entry.props).replace(/</g,'\\u003c')+'</script><script src="/app.js"></script></body></html>')
     }catch(error){res.writeHead(500);return res.end(String(error))}
   }
   // Use actual StudioAudio with SQL-backed owner read; no fabricated region.
@@ -181,7 +200,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','publish_slide','publish_board'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -245,6 +264,16 @@ const server=createServer(async(req,res)=>{
   const userRole=(req.headers.cookie??'').match(/(?:^|;\s*)role=([a-z-]+)(?:;|$)/)?.[1]
   if(!userRole||!Object.hasOwn(identity,userRole)){res.writeHead(403);return res.end()}
   let body='';for await(const part of req){body+=part;if(body.length>300000){res.writeHead(413);return res.end()}}
+  let gateWire
+  if(scopedReadGate){try{gateWire=JSON.parse(body)}catch{/* Existing RPC parser returns its normal error. */}}
+  const held=scopedReadGate?.claim(userRole,gateWire)
+  let heldResponse
+  if(held){
+    res.once('finish',()=>held.complete({response:heldResponse}))
+    res.once('close',()=>{if(!res.writableFinished)held.complete({error:'Scoped GET connection closed before response finished'})})
+    await held.released
+    if(res.destroyed)return
+  }
   const job=async()=>{
     try{
       const {name,params:p}=JSON.parse(body)
@@ -274,6 +303,7 @@ const server=createServer(async(req,res)=>{
   }
   const done=queue.then(job);queue=done.then(()=>undefined,()=>undefined)
   const response=await done
+  if(held)heldResponse=response
   res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify(response))
 })
 await new Promise((ok,fail)=>{server.once('error',fail);server.listen(0,'127.0.0.1',ok)})
@@ -3343,6 +3373,85 @@ try{
     await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
     console.log('PASS: fresh original Teacher publication, authorized public iframe and registered Viber paper wide/portrait visual geometry at four viewports; independent explore and return')
    }finally{await parityHost.context.close();await queue}
+   // Group A uses the same actual original Studio and migrated registered
+   // Viber, with a prepared canonical assessment whose key remains private.
+   const assessment='VSLIDEASK1:'+JSON.stringify({kind:'quiz',question:'Prepared activity checkpoint',options:['Alpha','Beta']})
+   const assessmentNotes='VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE activity preparation',assessment:{body:assessment,option:1,explanation:'PRIVATE rationale'}})
+   const activityWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+   const assessmentSlide={title:'Prepared activity',body:assessment,diagram:'none',theme:'paper',layout:'wide',font:'normal',notes:assessmentNotes}
+   await rpc(parent,'workspace_save',roomId,null,{host:true,revision:activityWorkspace.revision,draft:{...activityWorkspace.draft,slides:[...activityWorkspace.draft.slides,assessmentSlide],slideIndex:activityWorkspace.draft.slides.length}},null)
+   const activityHost=await open('metrics-host',1440,900)
+   try{
+    const host=activityHost.page
+    const openOriginal=async()=>{
+     await host.goto(origin+'/onlineteacherv3')
+     await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+     const root=host.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"]')
+     await root.waitFor({state:'visible'})
+     return root
+    }
+    let original=await openOriginal()
+    await original.locator('#thumbs button[data-select="'+activityWorkspace.draft.slides.length+'"]').click()
+    // The real canonical Canvas iframe loads asynchronously; await the
+    // same owner-bound public snapshot that the production action consumes.
+    await host.waitForFunction(expected=>{
+     try{
+      const snapshot=window.__v3CanvasPublicSnapshot('draft')
+      return snapshot?.kind==='slide'&&JSON.parse(snapshot.body.slice(8)).body===expected
+     }catch{return false}
+    },assessment)
+    const publication=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide')
+    await original.locator('#livePresent').click()
+    const publicationResponse=await publication
+    const publicationWire=await publicationResponse.json()
+    assert.ok(publicationResponse.ok()&&publicationWire.ok,'Prepared assessment publication rejected: '+JSON.stringify(publicationWire))
+    const published=publicationWire.data
+    assert.equal(published.prompt.kind,'teach')
+    assert.equal(JSON.parse(published.prompt.body.slice(8)).body,assessment)
+    assert.equal(JSON.stringify(await rpc(viber,'get',roomId,null,{host:false},null)).includes('PRIVATE activity preparation'),false)
+    await original.locator('[data-session-tool="Quiz"]').click()
+    await host.locator('#confirmQuiz').waitFor({state:'visible'})
+    const started=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='activity_start'&&res.ok())
+    await host.locator('#confirmQuiz').click()
+    const active=(await (await started).json()).data
+    assert.equal(active.prompt.kind,'quiz')
+    assert.equal(active.prompt.answerKey,'B. Beta')
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,active.prompt.id)
+    const privateRead=await rpc(viber,'get',roomId,null,{host:false},null)
+    assert.equal(privateRead.prompt.id,active.prompt.id)
+    assert.equal(privateRead.prompt.answerKey,null,'Unrevealed assessment key is not public')
+    await v.bringToFront()
+    await joined.getByRole('radio',{name:'B. Beta',exact:true}).check()
+    await joined.getByRole('button',{name:'Submit',exact:true}).click()
+    await joined.getByText(/Submitted:.*B\. Beta/).waitFor()
+    await host.bringToFront()
+    const revealed=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='activity_end'&&res.ok())
+    await host.locator('#finishActivity').click()
+    assert.equal((await (await revealed).json()).data.prompt.revealed,true)
+    // Cold recovery must keep the actual activity selected and the last
+    // teaching publication available even if the private deck was edited.
+    await host.goto('about:blank')
+    const edited=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+    await rpc(parent,'workspace_save',roomId,null,{host:true,revision:edited.revision,draft:{...edited.draft,slides:edited.draft.slides.map((slide,i)=>i===activityWorkspace.draft.slides.length?{...slide,title:'Private edited activity title'}:slide)}},null)
+    original=await openOriginal()
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,active.prompt.id)
+    await original.locator('#liveMore').click()
+    const resume=host.locator('#menu').getByText('Resume last shared slide',{exact:true})
+    await resume.waitFor({state:'visible'})
+    const returned=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await resume.click()
+    const back=(await (await returned).json()).data
+    assert.equal(back.prompt.body,published.prompt.body,'Return republishes exact canonical public snapshot')
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,back.prompt.id)
+    // Restore prior portrait publication for the unchanged lifecycle tests.
+    await original.locator('#thumbs button[data-select="1"]').click()
+    const restored=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await original.locator('#livePresent').click()
+    await restored
+    await v.bringToFront()
+    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+    console.log('PASS: original Teacher prepared quiz, registered Viber answer, reveal, cold return to exact public slide')
+   }catch(error){await captureClassroomFailure(activityHost.page,'original-activity-teacher',error);throw error}finally{await activityHost.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
    const lifecycleRequests=[]
@@ -3388,8 +3497,73 @@ try{
    assertPrivateMetrics()
    // Exercise the real populated ClassroomManager on its new host surface.
    // Use the canonical answer and help commands, not fabricated heatmap rows.
-   const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
-   const quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
+   // Deterministically interleave the real native public GET and scoped SQL
+   // GET. Keep the next private read held until the browser proves it did not
+   // replace its saved private note with the incomplete public projection.
+   await v.bringToFront()
+   const savedRaceNote='Private note survives interleaved publication'
+   await joined.getByRole('button',{name:'My Notes',exact:true}).click()
+   const notes=joined.getByRole('region',{name:'My notes',exact:true})
+   await notes.getByLabel('Personal notes').fill(savedRaceNote)
+   await notes.getByRole('button',{name:'Save notes',exact:true}).click()
+   await notes.getByRole('button',{name:'Save notes',exact:true}).waitFor()
+   await v.waitForFunction(value=>document.querySelector('[aria-label="My notes"] textarea')?.value===value&&document.querySelector('[aria-label="My notes"]')?.textContent?.includes('Notes saved privately'),savedRaceNote)
+   assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).ownNote,savedRaceNote)
+   const bounded=async(p,label)=>{
+    let timer
+    try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label)),15000)})])}
+    finally{clearTimeout(timer)}
+   }
+   assert.ok(rejoined.presenceDeviceId,'Registered Viber must have a scoped device')
+   assert.equal(scopedReadGate,null,'Only one scoped read barrier may be active')
+   const gate=makeScopedReadGate(roomId,rejoined.presenceDeviceId)
+   const [firstRead,secondRead]=gate.slots
+   const checkCompletion=async(slot,label)=>{
+    const completed=await bounded(slot.completion,label+' did not finish')
+    assert.ok(!completed.error,label+': '+completed.error)
+    assert.equal(completed.response?.error,null,label+' must return authorized SQL state')
+    assert.equal(completed.response?.data?.id,roomId,label+' must return this classroom')
+    return completed.response.data
+   }
+   let quiz,raceError
+   scopedReadGate=gate
+   try{
+    await bounded(firstRead.arrival,'Expected first scoped classroom GET')
+    const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
+    const firstPublic=actualResponses().filter(x=>x.status===200&&x.request.action==='get'&&x.request.presenceDeviceId===rejoined.presenceDeviceId).at(-1)
+    assert.equal(firstPublic?.body.data?.prompt?.id,quizBefore.prompt.id,'First native public read precedes publication')
+    quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
+    assert.notEqual(quiz.prompt.id,quizBefore.prompt.id)
+    firstRead.release()
+    const firstPrivate=await checkCompletion(firstRead,'First scoped private GET')
+    assert.equal(firstPrivate.prompt.id,quiz.prompt.id,'First private read observes the interleaved publication')
+    await bounded(secondRead.arrival,'Expected coherent classroom retry')
+    const retryPublic=actualResponses().filter(x=>x.status===200&&x.request.action==='get'&&x.request.presenceDeviceId===rejoined.presenceDeviceId).at(-1)
+    assert.equal(retryPublic?.body.data?.prompt?.id,quiz.prompt.id,'Retry re-reads the new native public prompt')
+    assert.notEqual(retryPublic?.request.observePresence,true,'Retry does not repeat presence observation')
+    assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote,'Interleaved public/private refresh cannot blank the saved note')
+    assert.equal(await shared.getByText('Heatmap evidence question',{exact:false}).count(),0,'Do not commit a partially reconciled new prompt')
+    secondRead.release()
+    const secondPrivate=await checkCompletion(secondRead,'Second scoped private GET')
+    assert.equal(secondPrivate.prompt.id,quiz.prompt.id)
+    assert.equal(secondPrivate.ownNote,savedRaceNote)
+   }catch(error){raceError=error;throw error}
+   finally{
+    // Release and drain only claimed requests. Never close/unroute an active
+    // browser handler, and keep the original assertion if cleanup also fails.
+    scopedReadGate=null
+    gate.releaseAll()
+    try{
+     await bounded(Promise.all(gate.slots.filter(slot=>slot.claimed).map(slot=>slot.completion)),'Scoped classroom GET cleanup did not finish')
+    }catch(cleanupError){
+     if(!raceError)throw cleanupError
+     console.error('Scoped classroom GET cleanup after original failure:',cleanupError)
+    }
+   }
+   await shared.getByText('Heatmap evidence question',{exact:false}).waitFor()
+   assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote)
+   await notes.getByRole('button',{name:'Close',exact:true}).click()
+   console.log('PASS: native scoped classroom GET publication race retains private note and commits only coherent prompt')
    await rpc(viber,'answer',roomId,quiz.version,{host:false,promptId:quiz.prompt.id,body:'A. One'},null)
    await rpc(viber,'help',roomId,null,{host:false},null)
    const hostHeatmap=await open('metrics-host',1440,900,heatmapUrl)
