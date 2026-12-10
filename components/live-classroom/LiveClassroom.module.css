@@ -1305,28 +1305,28 @@
 /* Fit the incumbent slide composition against its own frame, not the browser
    viewport. The frame remains the normalized cue/annotation coordinate surface.
    Keep authored overflow scrollable rather than dropping content. */
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]{
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original]){
  container-type:size; padding:0;gap:0;
 }
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationKicker{
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original]) .presentationKicker{
  margin:2cqw 3cqw 0;gap:1cqw;font-size:1.8cqw;line-height:1.2;
 }
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody{
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original]) .presentationBody{
  margin:1cqw 3cqw 2cqw;gap:1.5cqw;font-size:2.8cqw;line-height:1.35;
  min-height:0;min-width:0;overflow:auto;justify-content:safe center;
 }
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody h2{
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original]) .presentationBody h2{
  font-size:5cqw;line-height:1.15;flex:0 0 auto;max-width:100%;
 }
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .presentationBody p{
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original]) .presentationBody p{
  font-size:3cqw;line-height:1.45;flex:0 0 auto;
 }
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-font=large] .presentationBody p{font-size:3.8cqw}
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationKicker{font-size:3cqw}
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody{font-size:4.6cqw;gap:2cqw}
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody h2{font-size:8cqw}
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait] .presentationBody p{font-size:5cqw}
-:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false][data-layout=portrait][data-font=large] .presentationBody p{font-size:6.2cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-font=large] .presentationBody p{font-size:3.8cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-layout=portrait] .presentationKicker{font-size:3cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-layout=portrait] .presentationBody{font-size:4.6cqw;gap:2cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-layout=portrait] .presentationBody h2{font-size:8cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-layout=portrait] .presentationBody p{font-size:5cqw}
+:global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false]:not([data-studio-appearance=original])[data-layout=portrait][data-font=large] .presentationBody p{font-size:6.2cqw}
 :global([data-v3-reference-layout=true]) [data-v3-fit-slide=true] .presentationCanvas[data-mini=false] .slideDiagram{
  width:auto;max-width:100%;max-height:44cqh;flex:0 1 auto;min-height:0;border-radius:1cqw;
 }
@@ -1357,4 +1357,66 @@
 @media(max-height:540px) and (min-width:521px){
  .immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]>button{min-height:34px;flex-direction:row;gap:3px;font-size:10px;padding:3px 4px}
  .immersive[data-v3-reference-layout=true] :global([data-classroom-dock-controls]) .learnerTools[data-v3-participant-tools=true]>button>svg{width:16px;height:16px}
+}
+
+/* Original Studio's public ordinary-slide appearance. Source: approved
+   VibeSchool-Pro-Universal.html .programPage/.programText rules.
+   The renderer opts in only for published plain read-only slides. No editor,
+   thumbnails, interactive payloads, V1/V2, or non-native session changes. */
+.presentationCanvas[data-studio-appearance=original]{
+ position:relative;isolation:isolate;container-type:inline-size;min-width:0;min-height:0;
+ padding:0!important;gap:0;background:#fff;color:#101c3c;
+ font-family:Inter,Segoe UI,system-ui,sans-serif;border:1px solid #d9e4f2;
+ border-radius:10px!important;box-shadow:0 8px 20px #274b8220!important;
+ overflow:hidden;flex:none;
+}
+.presentationCanvas[data-studio-appearance=original][data-theme=paper]::before,
+.presentationCanvas[data-studio-appearance=original][data-theme=paper]::after{
+ content:"";position:absolute;width:55%;height:44%;z-index:-1;pointer-events:none;
+ background:linear-gradient(140deg,#1d80ef,#8fd3fa);opacity:.85;
+ border-radius:0 0 95% 0;left:-18%;top:-24%;transform:rotate(-18deg);
+}
+.presentationCanvas[data-studio-appearance=original][data-theme=paper]::after{
+ left:auto;top:auto;right:-17%;bottom:-27%;border-radius:95% 0 0 0;transform:rotate(-18deg);
+}
+.presentationCanvas[data-studio-appearance=original][data-theme=night]{background:#122344;color:white}
+.presentationCanvas[data-studio-appearance=original][data-theme=forest]{background:#eaf9f1}
+.presentationCanvas[data-studio-appearance=original] .presentationKicker{
+ position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+ clip-path:inset(50%);white-space:nowrap;border:0;
+}
+/* Keep the approved font clamps at readable canvas sizes. Their lower
+   bounds must also scale inside tiny fitted frames: the existing native
+   portrait/wide composition already established these proportional rates.
+   Apply to text descendants (cqw resolves against the slide itself), not
+   the frame's parent, and share the exact rule between HostProgram and Viber. */
+.presentationCanvas[data-studio-appearance=original] .presentationBody{
+ --studio-title-fit:5.8cqw;--studio-body-fit:3cqw;--studio-large-fit:3.8cqw;
+ position:absolute;inset:15% 9% 12%;display:flex;flex-direction:column;
+ align-items:stretch;justify-content:safe center;gap:5%;min-width:0;min-height:0;
+ margin:0;text-align:left;overflow:auto;
+}
+.presentationCanvas[data-studio-appearance=original][data-layout=portrait] .presentationBody{
+ --studio-title-fit:8cqw;--studio-body-fit:5cqw;--studio-large-fit:6.2cqw;
+}
+.presentationCanvas[data-studio-appearance=original] .presentationBody h2{
+ font-size:clamp(min(18px,var(--studio-title-fit)),5.8cqw,48px);line-height:1.13;letter-spacing:-.035em;
+ overflow-wrap:anywhere;margin:0;font-weight:700;flex:0 0 auto;
+}
+.presentationCanvas[data-studio-appearance=original] .presentationBody p{
+ font-size:clamp(min(12px,var(--studio-body-fit)),2.8cqw,25px);line-height:1.45;white-space:pre-wrap;
+ overflow-wrap:anywhere;max-width:100%;margin:0;color:inherit;flex:0 0 auto;
+}
+.presentationCanvas[data-studio-appearance=original][data-font=large] .presentationBody p{
+ font-size:clamp(min(14px,var(--studio-large-fit)),3.7cqw,32px)
+}
+/* The existing authorized HostProgram iframe is already the original page's
+   proportional box; its standalone renderer uses the same fit equations. */
+.stageContent[data-v3-host-program]{container-type:size;min-width:0;min-height:0}
+.stageContent[data-v3-host-program]>.presentationCanvas[data-studio-appearance=original]{
+ width:min(100cqw,177.7778cqh);height:min(100cqh,56.25cqw);aspect-ratio:16/9;
+ max-width:100%;max-height:100%;margin:auto;
+}
+.stageContent[data-v3-host-program]>.presentationCanvas[data-studio-appearance=original][data-layout=portrait]{
+ width:min(100cqw,75cqh);height:min(100cqh,133.3333cqw);aspect-ratio:3/4;
 }
