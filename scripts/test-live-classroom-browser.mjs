@@ -6,14 +6,29 @@ import {createLiveFixture,installUniversalViberFixture} from './live-classroom-t
 import {handleClassroomRequest,classroomRpcError} from '../lib/onlineteacherv3/classroom-commands.ts'
 import {bindV3CreatorShell} from '../lib/onlineteacherv3/creator-shell-source.ts'
 import {extractNeutralStudioShell} from '../lib/onlineteacherv3/neutral-studio-shell.mjs'
+import {publicV3Destination,publicImplementationPath} from '../lib/auth-routing.ts'
 const neutralShell=extractNeutralStudioShell(readFileSync('app/onlineteacherv3/VibeSchool-Pro-Universal.html','utf8'))
 const neutralCanary='PRIVATE_NEUTRAL_SHELL_BOOTSTRAP_CANARY'
 const neutralRequests=[]
 const neutralFullDocumentFetches=[]
+const neutralLegacyRequests=[]
+const neutralInternal='/onlineteacherv3/studio/shell'
+const neutralPublic='/vibestudio/shell'
+assert.equal(publicV3Destination(neutralInternal,()=>null),neutralPublic)
+assert.equal(publicImplementationPath(neutralPublic),neutralInternal)
 function serveNeutralShell(req,res,path){
  if(path==='/onlineteacherv3'&&['cors','same-origin'].includes(req.headers['sec-fetch-mode']))neutralFullDocumentFetches.push(path)
- if(path!=='/onlineteacherv3/studio/shell'||req.method!=='GET')return false
- neutralRequests.push({cookie:req.headers.cookie??null})
+ // Model the production middleware's retired implementation GET redirect,
+ // and public-to-internal rewrite using the actual canonical routing helpers.
+ if(req.method!=='GET')return false
+ if(path===neutralInternal){
+  neutralLegacyRequests.push(path)
+  res.writeHead(307,{Location:publicV3Destination(path,()=>null),'Cache-Control':'private, no-store'})
+  res.end();return true
+ }
+ if(publicImplementationPath(path)!==neutralInternal)return false
+ neutralRequests.push({cookie:req.headers.cookie??null,path})
+
  const body=JSON.stringify(neutralShell)
  assert.equal(body.includes(neutralCanary),false)
  res.writeHead(200,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'})
@@ -2956,7 +2971,8 @@ try{
     assert.equal(await originalViber.locator('script').count(),0,'No duplicated Studio runtime')
     assert.equal(await originalViber.getByRole('region',{name:'Classroom audio'}).count(),1)
    assert.ok(neutralRequests.length>0,'Migrated registered Viber requests real neutral contract')
-   assert.ok(neutralRequests.every(request=>request.cookie===null),'Neutral chrome requests never carry identity cookies')
+   assert.ok(neutralRequests.every(request=>request.cookie===null&&request.path===neutralPublic),'Neutral chrome requests use public route and never carry identity cookies')
+   assert.deepEqual(neutralLegacyRequests,[],'Registered workspace never requests retired redirecting route')
    assert.deepEqual(neutralFullDocumentFetches,[],'No participant fetch of complete authenticated Studio')
    assert.equal(await originalViber.evaluate((el,canary)=>el.outerHTML.includes(canary),neutralCanary),false)
 
