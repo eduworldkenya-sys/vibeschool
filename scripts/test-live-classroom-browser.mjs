@@ -2788,7 +2788,7 @@ try{
     const payload=request.postDataJSON()
     if(payload?.roomId!==roomId||payload?.action!=='get')return false
     const snapshot=(await response.json()).data
-    if(snapshot?.id!==roomId||snapshot?.prompt?.id!==cuePrompt)return false
+    if(snapshot?.roomId!==roomId||snapshot?.role!=='viber'||snapshot?.prompt?.id!==cuePrompt)return false
     const cue=snapshot.presentationCue
     return mode===null?cue===null:cue?.promptId===cuePrompt&&cue.mode===mode&&cue.remainingMs>0
    },{timeout:15000})
@@ -2797,6 +2797,7 @@ try{
     if(cueBusy||cueFailure)return
     cueBusy=true
     cueRequest=rpc(parent,'presentation_cue',roomId,null,{host:true,promptId:cuePrompt,mode:cueMode,x:500,y:500},null)
+     .then(ack=>{assert.ok(ack?.ok===true||ack?.ignored===true,'Canonical cue command must acknowledge or rate-limit')})
      .catch(error=>{cueFailure=error}).finally(()=>{cueBusy=false})
    }
    const settleCue=()=>v.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
@@ -2833,6 +2834,8 @@ try{
     clearInterval(cueTimer)
     await cueRequest
     await rpc(parent,'presentation_cue',roomId,null,{host:true,promptId:cuePrompt,mode:'none',x:0,y:0},null)
+    console.log('CUE ISOLATION RESPONSES '+JSON.stringify(actualResponses().filter(x=>x.request.action==='get').slice(-8).map(x=>({status:x.status,roomId:x.body.data?.roomId,role:x.body.data?.role,promptId:x.body.data?.prompt?.id,cue:x.body.data?.presentationCue}))))
+    if(cueFailure)throw cueFailure
    }
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
    const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:2,total:2})
