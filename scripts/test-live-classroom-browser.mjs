@@ -201,7 +201,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','chat_send','chat_toggle','chat_hide','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -3760,8 +3760,123 @@ try{
     const originalAudioPanel=originalHost.locator('#v3InlineAudio')
     await originalAudioPanel.frameLocator('iframe').getByRole('region',{name:'Classroom audio',exact:true}).waitFor({state:'visible'})
     await originalAudioPanel.getByRole('button',{name:'Hide microphone controls'}).click()
-    await originalHost.locator('#livePeople').click()
+    // P0 resilience: actual original Studio and SQL-backed registered Viber.
+    // Only the disposable browser transport is fault-injected.
+    const studioUrl='**/api/onlineteacherv3/studio',nativeUrl='**/api/onlineteacherv3/classroom'
+    const responseError=(route,status)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify({ok:false,code:status===403?'ACCESS_DENIED':'TEMPORARILY_UNAVAILABLE',message:'Disposable test response'})})
+    let chatFault='hold',chatWrites=0,releaseChat,chatArrived,chatDrained
+    const heldChat=new Promise(resolve=>{releaseChat=resolve})
+    const enteredChat=new Promise(resolve=>{chatArrived=resolve})
+    const drainedChat=new Promise(resolve=>{chatDrained=resolve})
+    const chatRoute=async route=>{
+     const action=route.request().method()==='POST'?route.request().postDataJSON()?.action:null
+     if(action==='chat_list'){
+      if(chatFault==='hold'){chatFault='fail';chatArrived();try{await heldChat;await responseError(route,503)}finally{chatDrained()}return}
+      if(chatFault==='fail')return responseError(route,503)
+      if(chatFault==='deny')return responseError(route,403)
+     }
+     if(action==='chat_send'){
+      chatWrites++
+      if(chatFault==='lost-send'){const result=await route.fetch();assert.equal(result.status(),200);chatFault='none';return responseError(route,503)}
+     }
+     return route.continue()
+    }
+    await shell.route(studioUrl,chatRoute)
+    const chatHint=shell.locator('#v3ChatHint'),chatRows=shell.locator('#v3ChatRows'),chatInput=shell.locator('#v3ChatBody'),chatSend=shell.locator('#v3ChatSend'),chatRetry=shell.locator('#v3ChatRetry'),chatToggle=shell.locator('#v3ChatToggle')
+    const chatMessage='P0 classroom resilience fixture message'
+    try{
+     await shell.bringToFront()
+     await originalHost.locator('#liveChat').click()
+     await bounded(enteredChat,'Initial chat read did not arrive')
+     assert.equal(await chatHint.innerText(),'Loading class chat…')
+     assert.equal(await chatSend.isDisabled(),true);assert.equal(await chatInput.isDisabled(),true)
+     // Close the old loading panel, open a newer panel, then deliver the old
+     // response; the newer panel must retain its own lifecycle and error state.
+     await shell.locator('#closeModal').click()
+     await originalHost.locator('#liveChat').click()
+     await chatHint.getByText(/Class chat unavailable/).waitFor()
+     releaseChat();await bounded(drainedChat,'Old chat read did not drain')
+     assert.equal(await chatSend.isDisabled(),true)
+     assert.match(await chatHint.innerText(),/Class chat unavailable/)
+     assert.equal(await chatRows.getByText('No messages yet.',{exact:true}).count(),0)
+     chatFault='none';await chatRetry.click()
+     await shell.waitForFunction(()=>document.getElementById('v3ChatToggle')?.disabled===false)
+     assert.equal(await chatToggle.innerText(),'Enable chat')
+     await chatToggle.click()
+     await shell.waitForFunction(()=>document.getElementById('v3ChatSend')?.disabled===false)
+     await chatInput.fill(chatMessage);chatFault='lost-send'
+     await chatSend.click()
+     await chatRows.getByText(chatMessage,{exact:false}).waitFor()
+     assert.equal(chatWrites,1,'Ambiguous committed send is not replayed')
+     assert.match(await chatHint.innerText(),/Action could not be confirmed/)
+     assert.equal(await chatInput.inputValue(),chatMessage)
+     const received=await rpc(viber,'chat_list',roomId,null,{host:false},null)
+     assert.equal(received.messages.filter(x=>x.body===chatMessage).length,1)
+     // The separate registered Viber must render the actual canonical message.
+     await v.bringToFront()
+     await joined.getByRole('button',{name:'Open classroom communication',exact:true}).click()
+     const viberChat=joined.getByRole('dialog',{name:'Class chat',exact:true})
+     await viberChat.getByText(chatMessage,{exact:true}).waitFor()
+     await shell.bringToFront()
+     await chatRows.locator('div.stateRow').filter({hasText:chatMessage}).getByRole('button',{name:'Hide',exact:true}).click()
+     await chatRows.getByText('Message hidden',{exact:false}).waitFor()
+     await v.bringToFront()
+     await viberChat.getByText('Hidden by teacher',{exact:true}).waitFor()
+     await viberChat.getByRole('button',{name:'Close class chat',exact:true}).click()
+     await shell.bringToFront()
+     await chatToggle.click()
+     await chatHint.getByText('Class chat is paused.',{exact:true}).waitFor()
+     assert.equal(await chatSend.isDisabled(),true)
+     // A terminal HTTP denial clears the previously visible rows and input.
+     chatFault='deny';await chatRetry.click()
+     await chatHint.getByText('Class chat access is no longer available.',{exact:true}).waitFor()
+     assert.equal(await chatRows.innerText(),'');assert.equal(await chatInput.inputValue(),'')
+     assert.equal(await chatSend.isDisabled(),true)
+     assert.equal(chatWrites,1)
+     await shell.locator('#closeModal').click()
+    }finally{releaseChat();await shell.unroute(studioUrl,chatRoute)}
+    console.log('PASS: original Studio chat immediate loading, failed initial read, stale panel, committed lost send ACK, separate Viber receipt, hide, pause and terminal denial')
+    // Freshly reopen the real participant iframe while only wait_list fails.
+    let waitingFault=true
+    const waitingRoute=route=>route.request().method()==='POST'&&route.request().postDataJSON()?.action==='wait_list'&&waitingFault?responseError(route,503):route.continue()
+    await shell.route(nativeUrl,waitingRoute)
     const originalPeople=shell.frameLocator('#v3HostHeatmap').getByRole('main',{name:'Classroom participants',exact:true})
+    try{
+     await originalHost.locator('#livePeople').click()
+     await originalPeople.getByText('Waiting requests unavailable. Roster shown read-only.',{exact:false}).waitFor()
+     await originalPeople.getByRole('button',{name:/^Vibers/}).click()
+     await originalPeople.getByText('viber_actual',{exact:true}).waitFor()
+     await originalPeople.getByRole('button',{name:/^Waiting/}).click()
+     await originalPeople.getByText('Waiting requests are unavailable, not confirmed empty.',{exact:true}).waitFor()
+     assert.equal(await originalPeople.getByText('No pending requests.',{exact:true}).count(),0)
+     waitingFault=false
+     await originalPeople.getByRole('region',{name:'Waiting requests'}).getByRole('button',{name:'Retry',exact:true}).click()
+     await originalPeople.getByText('No pending requests.',{exact:true}).waitFor()
+     await originalPeople.getByRole('button',{name:/^Vibers/}).click()
+     await v.bringToFront()
+     await joined.locator('[data-v3-action="raise-hand"]').click()
+     await joined.locator('[data-v3-action="lower-hand"]').waitFor()
+     await joined.locator('[data-v3-action="lower-hand"]').click()
+     await joined.locator('[data-v3-action="raise-hand"]').waitFor()
+     assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).participants.find(p=>p.studentId===viberPerson).needsHelp,false)
+     await joined.locator('[data-v3-action="raise-hand"]').click()
+     await joined.locator('[data-v3-action="lower-hand"]').waitFor()
+     await shell.bringToFront()
+     const ackButton=originalPeople.getByRole('button',{name:'Acknowledge hand for viber_actual',exact:true})
+     await ackButton.waitFor({state:'visible'})
+     const ackStart=nativeHttpEvidence.length
+     await ackButton.click()
+     await originalPeople.getByText('Hand acknowledgment sent.',{exact:true}).waitFor()
+     assert.equal(nativeHttpEvidence.slice(ackStart).filter(x=>x.viewer==='metrics-host'&&x.request.action==='ack').length,1)
+     assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).participants.find(p=>p.studentId===viberPerson).needsHelp,false)
+     await v.bringToFront();await joined.locator('[data-v3-action="raise-hand"]').waitFor()
+     await shell.bringToFront()
+     await shell.locator('#closeModal').click()
+     await shell.locator('#v3HostHeatmap').waitFor({state:'detached'})
+    }finally{await shell.unroute(nativeUrl,waitingRoute)}
+    console.log('PASS: original participant iframe partial roster, unknown waiting queue, retry and registered Viber raise/lower/teacher ack')
+    await originalHost.locator('#livePeople').click()
+    await originalPeople.waitFor({state:'visible'})
     await shell.locator('#closeModal').click()
     await shell.locator('#v3HostHeatmap').waitFor({state:'detached'})
     const originalCanvas=originalHost.locator('#stage')
