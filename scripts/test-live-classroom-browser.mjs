@@ -181,7 +181,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','publish_slide','publish_board'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -3343,6 +3343,71 @@ try{
     await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
     console.log('PASS: fresh original Teacher publication, authorized public iframe and registered Viber paper wide/portrait visual geometry at four viewports; independent explore and return')
    }finally{await parityHost.context.close();await queue}
+   // Group A uses the same actual original Studio and migrated registered
+   // Viber, with a prepared canonical assessment whose key remains private.
+   const assessment='VSLIDEASK1:'+JSON.stringify({kind:'quiz',question:'Prepared activity checkpoint',options:['Alpha','Beta']})
+   const assessmentNotes='VSLIDENOTES1:'+JSON.stringify({text:'PRIVATE activity preparation',assessment:{body:assessment,option:1,explanation:'PRIVATE rationale'}})
+   const activityWorkspace=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+   const assessmentSlide={title:'Prepared activity',body:assessment,diagram:'none',theme:'paper',layout:'wide',font:'normal',notes:assessmentNotes}
+   await rpc(parent,'workspace_save',roomId,null,{host:true,revision:activityWorkspace.revision,draft:{...activityWorkspace.draft,slides:[...activityWorkspace.draft.slides,assessmentSlide],slideIndex:activityWorkspace.draft.slides.length}},null)
+   const activityHost=await open('metrics-host',1440,900)
+   try{
+    const host=activityHost.page
+    const openOriginal=async()=>{
+     await host.goto(origin+'/onlineteacherv3')
+     await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+     const root=host.locator('#app[data-v3-studio-live="original"][data-v3-session-role="teacher"]')
+     await root.waitFor({state:'visible'})
+     return root
+    }
+    let original=await openOriginal()
+    await original.locator('#thumbs button[data-select="'+activityWorkspace.draft.slides.length+'"]').click()
+    const publication=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await original.locator('#livePresent').click()
+    const published=(await (await publication).json()).data
+    assert.equal(published.prompt.kind,'teach')
+    assert.equal(JSON.parse(published.prompt.body.slice(8)).body,assessment)
+    assert.equal(JSON.stringify(await rpc(viber,'get',roomId,null,{host:false},null)).includes('PRIVATE activity preparation'),false)
+    await original.locator('[data-session-tool="Quiz"]').click()
+    await host.locator('#confirmQuiz').waitFor({state:'visible'})
+    const started=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='activity_start'&&res.ok())
+    await host.locator('#confirmQuiz').click()
+    const active=(await (await started).json()).data
+    assert.equal(active.prompt.kind,'quiz')
+    assert.equal(active.prompt.answerKey,'B. Beta')
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,active.prompt.id)
+    const privateRead=await rpc(viber,'get',roomId,null,{host:false},null)
+    assert.equal(privateRead.prompt.id,active.prompt.id)
+    assert.equal(privateRead.prompt.answerKey,null,'Unrevealed assessment key is not public')
+    await v.bringToFront()
+    await joined.getByRole('radio',{name:'B. Beta',exact:true}).check()
+    await joined.getByRole('button',{name:'Submit',exact:true}).click()
+    await joined.getByText(/Submitted:.*B\. Beta/).waitFor()
+    await host.bringToFront()
+    const revealed=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='activity_end'&&res.ok())
+    await host.locator('#finishActivity').click()
+    assert.equal((await (await revealed).json()).data.prompt.revealed,true)
+    // Cold recovery must keep the actual activity selected and the last
+    // teaching publication available even if the private deck was edited.
+    original=await openOriginal()
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,active.prompt.id)
+    await original.locator('#liveMore').click()
+    const resume=host.getByText('Resume last shared slide',{exact:true})
+    await resume.waitFor({state:'visible'})
+    const returned=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await resume.click()
+    const back=(await (await returned).json()).data
+    assert.equal(back.prompt.body,published.prompt.body,'Return republishes exact canonical public snapshot')
+    await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,back.prompt.id)
+    // Restore prior portrait publication for the unchanged lifecycle tests.
+    await original.locator('#thumbs button[data-select="1"]').click()
+    const restored=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
+    await original.locator('#livePresent').click()
+    await restored
+    await v.bringToFront()
+    await shared.getByText('Metrics slide two',{exact:true}).waitFor()
+    console.log('PASS: original Teacher prepared quiz, registered Viber answer, reveal, cold return to exact public slide')
+   }finally{await activityHost.context.close();await queue}
    // The old fixture omitted archive attendance/leave. Run the original
    // departure regression against the actual migrated SQL authority instead.
    const lifecycleRequests=[]
