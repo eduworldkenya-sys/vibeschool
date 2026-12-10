@@ -3389,10 +3389,13 @@ try{
     assert.equal((await (await revealed).json()).data.prompt.revealed,true)
     // Cold recovery must keep the actual activity selected and the last
     // teaching publication available even if the private deck was edited.
+    await host.goto('about:blank')
+    const edited=await rpc(parent,'workspace_get',roomId,null,{host:true},null)
+    await rpc(parent,'workspace_save',roomId,null,{host:true,revision:edited.revision,draft:{...edited.draft,slides:edited.draft.slides.map((slide,i)=>i===activityWorkspace.draft.slides.length?{...slide,title:'Private edited activity title'}:slide)}},null)
     original=await openOriginal()
     await host.waitForFunction(id=>document.querySelector('iframe[data-v3-host-program]')?.dataset.v3HostProgram===id,active.prompt.id)
     await original.locator('#liveMore').click()
-    const resume=host.getByText('Resume last shared slide',{exact:true})
+    const resume=host.locator('#menu').getByText('Resume last shared slide',{exact:true})
     await resume.waitFor({state:'visible'})
     const returned=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
     await resume.click()

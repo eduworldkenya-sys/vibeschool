@@ -25,7 +25,11 @@ function setup({owned=true,status='active',teacher=true,readRoom=room,owner=acco
   if(action==='workspace_save'){calls.push([action,payload]);if(flags.revokeOnSave)sandbox.user={id:prompt};return {revision:payload.revision+(flags.saveAck?1:0)}}
   return prior(action,payload)
  }
- vm.createContext(sandbox);vm.runInContext(creator.slice(entryStart,entryEnd),sandbox);vm.runInContext(source,sandbox)
+ const extract=(start,end)=>{const a=creator.indexOf(start),b=creator.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return creator.slice(a,b)}
+ Object.assign(sandbox,{v3PresentBusy:false,v3ActivityBusy:false,v3BoardDetach(){}})
+ vm.createContext(sandbox)
+ vm.runInContext(creator.slice(entryStart,entryEnd)+'\n'+extract('function v3ActivityPrompt(room){','function v3ActivityChoice(')+'\n'+extract('function v3LastTeachingPrompt(room){','resumeLastSlide=async function'),sandbox)
+ vm.runInContext(source,sandbox)
  return {sandbox,calls,app,location,flags,storage,start:()=>vm.runInContext('beginLive()',sandbox),restore:()=>vm.runInContext('v3ContinuityRestore("'+room+'")',sandbox)}
 }
 test('studio no longer mounts legacy renderer; preserves canonical canvas and invite',()=>{assert.doesNotMatch(studio,/import LiveClassroom|<LiveClassroom/);assert.match(studio,/CreatorCanvasSurface/);assert.match(studio,/classroomJoinHref/)})
@@ -35,6 +39,23 @@ const activations=t=>t.calls.filter(x=>x[0]==='shell')
 const assertInPlace=t=>{assert.deepEqual(navigations(t),[]);assert.equal(activations(t).length,1);assert.equal(t.calls.filter(x=>x[0]==='roster').length,1);assert.equal(t.app.dataset.v3StudioLive,'original');assert.equal(t.app.dataset.v3RoomId,room);assert.equal(new URL(t.location.href).searchParams.get('resumeRoom'),room)}
 test('cold owner return restores the private draft in the original Studio without a second classroom',async()=>{
  const t=setup();assert.equal(await t.restore(),true);assert.equal(t.sandbox.session.roomId,room);assert.equal(t.sandbox.session.version,7);assert.equal(t.sandbox.program.v3CanvasSnapshot.body,body);assert.equal(t.sandbox.session.started,null);assert.equal(t.sandbox.deck.slides[0].notes,privateSlide.notes);assert.equal(t.sandbox.view,'program');assert.equal(t.sandbox.v3MaterialId,null);assert.equal(t.calls.filter(x=>x[0]==='workspace_get').length,1);assert.equal(t.sandbox.liveTime(),'--:--');assert.equal(t.sandbox.studioMode,'live');assert.deepEqual(t.calls.filter(x=>x[0]==='get').map(x=>x[1].roomId),[room,room]);assertInPlace(t);assert.equal(t.calls.some(x=>x[0]==='start'||x[0]==='stop-roster'),false);assert.ok(t.calls.findIndex(x=>x[0]==='close-refresh')<t.calls.findIndex(x=>x[0]==='roster'));assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='roster').length,1);assert.equal(t.calls.filter(x=>x[0]==='start').length,0)
+})
+test('passive activity projection uses current public identity and preserves private draft mode',async()=>{
+ const t=setup();assert.equal(await t.restore(),true)
+ const a={id:'00000000-0000-4000-8000-000000000004',kind:'quiz',body:'Choose one\nA. One\nB. Two',revealed:false,position:2}
+ const previous={id:prompt,kind:'teach',body,position:1}
+ const current={id:room,teacher:true,mode:'open',status:'active',version:8,presentedPromptId:a.id,prompt:a,history:[previous,a]}
+ t.sandbox.view='draft'
+ assert.equal(t.sandbox.v3ContinuityReconcileProgram(current),true)
+ assert.equal(t.sandbox.view,'draft');assert.equal(t.sandbox.program.v3RestoredPrompt,a.id)
+ assert.equal(t.sandbox.session.lastSlide.v3RestoredPrompt,prompt)
+ assert.equal(t.sandbox.session.activity.promptId,a.id)
+ t.sandbox.session.version=8
+ assert.equal(t.sandbox.v3ContinuityReconcileProgram({...current,version:7,presentedPromptId:prompt,prompt:previous}),false)
+ assert.equal(t.sandbox.v3ContinuityReconcileProgram({...current,id:a.id}),false)
+ assert.equal(t.sandbox.v3ContinuityReconcileProgram({...current,version:9,prompt:{...a,revealed:true}}),true)
+ assert.equal(t.sandbox.session.activity.revealed,true)
+ assert.equal(t.sandbox.deck.slides[0].notes,privateSlide.notes)
 })
 test('new host retry after workspace read failure preserves prepared content and starts only one room',async()=>{
  const t=setup({owned:false,workspaceRevision:0,workspaceReadFailures:1});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false);assert.equal(await t.restore(),true);assertInPlace(t);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);const saves=t.calls.filter(x=>x[0]==='workspace_save');assert.equal(saves.length,1);assert.equal(saves[0][1].revision,0);assert.equal(saves[0][1].draft.slides[0].body,privateSlide.body);assert.ok(t.calls.findIndex(x=>x[0]==='workspace_save')<t.calls.findIndex(x=>x[0]==='shell'))
