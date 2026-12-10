@@ -201,7 +201,7 @@ const server=createServer(async(req,res)=>{
     let raw='';for await(const part of req)raw+=part
     const input=JSON.parse(raw)
     const job=queue.then(async()=>{
-      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','chat_send','chat_toggle','chat_hide','publish_slide','publish_board','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
+      if(input.action==='get'||(viewer==='metrics-host'&&['continuity','workspace_get','workspace_save','chat_list','chat_send','chat_toggle','chat_hide','publish_slide','publish_board','board_update','activity_start','activity_get','activity_end','presentation_blank'].includes(input.action))){
         if(input.expectedId!==identity[viewer])throw new StudioCommandError('Account changed.',409)
         return runStudioCommand(input,async(action,room,version,payload)=>{
           try{return await fixture.rpc(identity[viewer],action,room,version,payload,null)}
@@ -2671,6 +2671,9 @@ try{
   await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
   for(const name of ['20261130140000_live_presentation_cue.sql','20261130140100_live_presentation_cue_blank.sql'])await db.exec(migration(name))
   await installUniversalViberFixture(db,[{account:viber,identity:viberPerson},{account:denied,identity:deniedPerson},{account:minor,identity:minorPerson,verified:false},{account:parent,identity:hostPerson},{account:otherTeacher,identity:otherPerson}],parent)
+  // Shared identity/chat setup already installs the four earlier predecessors.
+  // Install only the missing board validation and update command, in dependency order.
+  for(const name of ['20261129213000_live_canvas_whiteboard_objects.sql','20261130110000_live_classroom_board_update.sql'])await db.exec(migration(name))
   const globalSql=migration('20261104150000_global_public_choice_profiles.sql')
   const start=globalSql.indexOf('create table if not exists public.global_public_profiles'),end=globalSql.indexOf('create table if not exists public.global_profile_follows',start)
   assert.ok(start>=0&&end>start);await db.exec(globalSql.slice(start,end))
@@ -2694,6 +2697,8 @@ try{
   // Production continuity authorizes rediscovery of admitted unlisted rooms.
   await db.exec(migration('20261203172500_v3_classroom_continuity.sql'))
 
+  const boardCommand=await db.query("select pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure) as source")
+  assert.match(boardCommand.rows[0].source,/elsif p_action='board_update' then/,'Migrated browser fixture must execute the actual canonical board update')
   const hosted=await rpc(parent,'start',null,null,{host:true,mode:'open',title:'Native metrics classroom'},null)
   const roomId=hosted.id
   assert.equal(hosted.sessionMetrics.registeredParticipantCount,0)
@@ -3448,23 +3453,61 @@ try{
     await original.locator('#lBoard').click()
     const canvas=original.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
     const drawing=canvas.getByRole('img',{name:'Editable drawing board'})
-    const pen=async()=>{
+    const pen=async(offset=0)=>{
      await drawing.waitFor({state:'visible'})
      await canvas.getByRole('button',{name:'Draw',exact:true}).click()
      const bounds=await drawing.boundingBox()
      assert.ok(bounds&&bounds.width>0&&bounds.height>0)
-     const x=bounds.x+bounds.width*.45,y=bounds.y+bounds.height*.45
+     const x=bounds.x+bounds.width*(.45+offset),y=bounds.y+bounds.height*.45
      await host.mouse.move(x,y);await host.mouse.down()
      await host.mouse.move(x+20,y+10,{steps:8});await host.mouse.up()
      await drawing.locator('[data-object] polyline').last().waitFor({state:'attached'})
      await host.waitForFunction(()=>{try{return window.__v3CanvasPublicSnapshot('draft')?.kind==='board'&&window.__v3CanvasPublicSnapshot('draft')?.body.includes('"stroke"')}catch{return false}})
     }
-    const publishBoard=async(preview)=>{
+    const assertBoardProgram=async(result,strokeCount,restored=false)=>{
+     await frame.waitFor({state:'visible'})
+     await host.waitForFunction(({id,revision,restored})=>{const el=document.querySelector('iframe[data-v3-host-program]');if(el?.dataset.v3HostProgram!==id)return false;const actual=Number(new URL(el.src).searchParams.get('programRevision'));return restored?Number.isSafeInteger(actual)&&actual>=revision:actual===revision},{id:result.prompt.id,revision:result.version,restored})
+     assert.equal(await frame.count(),1,'Exactly one canonical Teacher Program frame')
+     const frameUrl=new URL(await frame.getAttribute('src'),origin)
+     assert.equal(frameUrl.pathname,'/vibestudio');assert.equal(frameUrl.searchParams.get('programRoom'),roomId)
+     assert.equal(frameUrl.searchParams.get('programPrompt'),result.prompt.id)
+     if(restored){
+      const authoritative=await rpc(parent,'get',roomId,null,{host:true},null)
+      const revision=Number(frameUrl.searchParams.get('programRevision'))
+      assert.ok(revision>=result.version&&revision<=authoritative.version,'Restored revision must be acknowledged and not from the future')
+     }else assert.equal(frameUrl.searchParams.get('programRevision'),String(result.version))
+     const projected=original.frameLocator('iframe[data-v3-host-program]').locator('[data-v3-host-program="'+roomId+'"][data-v3-prompt-id="'+result.prompt.id+'"]')
+     const teacherBoard=projected.getByRole('img',{name:/^Shared board page /})
+     const viberBoard=shared.getByRole('img',{name:/^Shared board page /})
+     const strokeSelector='[data-object] polyline'
+     const readStrokes=async board=>{
+      await board.waitFor({state:'visible'})
+      await board.locator(strokeSelector).nth(strokeCount-1).waitFor({state:'visible'})
+      const bounds=await board.boundingBox();assert.ok(bounds&&bounds.width>0&&bounds.height>0)
+      const strokes=await board.locator(strokeSelector).evaluateAll(nodes=>nodes.map(node=>({points:node.getAttribute('points'),stroke:node.getAttribute('stroke'),'stroke-width':node.getAttribute('stroke-width')})))
+      assert.equal(strokes.length,strokeCount);assert.ok(strokes.every(stroke=>stroke.points?.trim()),'Visible shared board contains the acknowledged pen strokes')
+      return strokes
+     }
+     const [teacherStrokes,viberStrokes]=await Promise.all([readStrokes(teacherBoard),readStrokes(viberBoard)])
+     assert.deepEqual(teacherStrokes,viberStrokes,'Teacher Program and actual registered Viber render identical shared strokes')
+     assert.equal((await projected.innerText()).includes(privateNote),false)
+     assert.equal((await joined.innerText()).includes(privateNote),false)
+     const stable=await frame.elementHandle();assert.ok(stable)
+     await host.setViewportSize({width:1400,height:900});await teacherBoard.waitFor({state:'visible'})
+     assert.ok(await frame.evaluate((el,previous)=>el===previous,stable),'Repaint preserves the same current Program frame')
+     await host.setViewportSize({width:1440,height:900});await stable.dispose()
+     return teacherStrokes
+    }
+    const publishBoard=async(preview,update=false)=>{
+     await drawing.waitFor({state:'visible'})
      const expected=await host.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body)
+     let strokeCount=await drawing.locator('[data-object] polyline').count();assert.ok(strokeCount>0)
+     assert.equal(await original.locator('iframe[data-v3-host-program]:visible').count(),0,'Private Edit cannot show the public Program frame')
      const before=await rpc(parent,'get',roomId,null,{host:true},null)
      if(preview){
       await original.locator('#livePreview').click()
       await original.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+      assert.equal(await original.locator('iframe[data-v3-host-program]:visible').count(),0,'Private Preview must not mount the public frame')
       assert.equal((await rpc(parent,'get',roomId,null,{host:true},null)).prompt.id,before.prompt.id)
      }
      const response=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_board')
@@ -3480,24 +3523,74 @@ try{
      const received=await rpc(viber,'get',roomId,null,{host:false},null)
      assert.equal(received.prompt.id,result.prompt.id);assert.equal(received.prompt.body,expected)
      await host.waitForFunction(()=>document.getElementById('toast').textContent.includes('Whiteboard presented to Vibers'))
+     let displayed=result
+     if(update){
+      assert.equal(preview,false)
+      const updateRequests=[],updateResponses=[]
+      const relevant=req=>new URL(req.url()).pathname==='/api/onlineteacherv3/studio'&&req.method()==='POST'&&req.postDataJSON()?.action==='board_update'
+      const onRequest=req=>{if(relevant(req)&&updateRequests.length<8){const p=req.postDataJSON();updateRequests.push({roomMatches:p.roomId===roomId,promptMatches:p.promptId===result.prompt.id,version:p.version,previousMatches:p.expectedBody===expected,changed:p.board!==expected,bodyLength:p.board?.length})}}
+      const onResponse=res=>{if(relevant(res.request())&&updateResponses.length<8)updateResponses.push({status:res.status(),ok:res.ok()})}
+      const draftState=()=>host.evaluate(()=>{const f=document.querySelector('iframe[title="Canonical VibeCanvas editor"]'),d=f?.contentWindow?.__v3CanvasEditor?.read();let snap;try{snap=window.__v3CanvasPublicSnapshot('draft')}catch{};return {button:document.getElementById('livePresent')?.textContent.trim(),frameVisible:!!f&&!f.hidden,kind:d?.kind,disabled:d?.disabled,keyPresent:!!d?.key,number:d?.number,total:d?.total,objects:d?.slide?.objects?.length,bodyLength:snap?.body?.length,programKind:window.__v3CanvasPublicSnapshot('program')?.kind}})
+      const beforePen=await draftState();let updateResponse
+      host.on('request',onRequest);host.on('response',onResponse)
+      try{
+       const pending=host.waitForResponse(res=>relevant(res.request())&&res.ok())
+       // Attach rejection handling immediately, including if the pen fails.
+       const settled=pending.then(response=>({response}),error=>({error}))
+       await pen(.12)
+       const outcome=await settled;if(outcome.error)throw outcome.error
+       updateResponse=outcome.response
+      }catch(error){
+       const authoritative=await rpc(parent,'get',roomId,null,{host:true},null)
+       console.log('P0 BOARD UPDATE DIAGNOSTIC '+JSON.stringify({beforePen,afterPen:await draftState().catch(()=>null),requests:updateRequests,responses:updateResponses,canonical:{promptMatches:authoritative.prompt?.id===result.prompt.id,version:authoritative.version,bodyChanged:authoritative.prompt?.body!==expected},errorType:error.name}))
+       throw error
+      }finally{host.off('request',onRequest);host.off('response',onResponse)}
+      const updated=await updateResponse.json(),request=updateResponse.request().postDataJSON()
+      assert.ok(updated.ok);assert.equal(request.promptId,result.prompt.id);assert.equal(request.expectedBody,expected)
+      displayed=updated.data
+      assert.equal(displayed.prompt.id,result.prompt.id);assert.ok(displayed.version>result.version)
+      assert.notEqual(displayed.prompt.body,expected);assert.equal(displayed.prompt.body,request.board)
+      await host.waitForFunction(()=>document.getElementById('livePresent')?.textContent.trim()==='Board live')
+      strokeCount=await drawing.locator('[data-object] polyline').count();assert.ok(strokeCount>=2)
+      const current=await rpc(viber,'get',roomId,null,{host:false},null)
+      assert.equal(current.prompt.id,displayed.prompt.id);assert.equal(current.prompt.body,displayed.prompt.body)
+     }
      await original.locator('#liveProgram').click()
      await original.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
-     const board=shared.getByRole('img',{name:/^Shared board page /})
-     await board.waitFor({state:'visible'})
-     await board.locator('[data-object] polyline').last().waitFor({state:'attached'})
-     console.log('P0 BOARD ACK '+JSON.stringify({preview,roomId,promptId:result.prompt.id,version:result.version,sha:createHash('sha256').update(expected).digest('hex')}))
+     await assertBoardProgram(displayed,strokeCount)
+     console.log('P0 BOARD ACK '+JSON.stringify({preview,update,roomId,promptId:displayed.prompt.id,version:displayed.version,sha:createHash('sha256').update(displayed.prompt.body).digest('hex')}))
+     return {displayed,strokeCount}
     }
     await original.locator('#add').click()
     await pen();await publishBoard(false)
     await original.locator('#liveDraft').click()
     await original.locator('#add').click()
     await pen();await publishBoard(true)
-    await original.locator('#lReturn').click()
+    await original.locator('#liveDraft').click()
+    const updatedBoard=await publishBoard(false,true)
+    // Hiding the public program must never leave the board frame visible.
+    await original.locator('#liveMore').click()
+    await host.locator('#menu').getByText('Hide presentation',{exact:true}).click()
+    await original.locator('#programStage').getByText('Presentation hidden',{exact:true}).waitFor()
+    assert.equal(await frame.count(),0,'Blank presentation must remove the public board frame')
+    assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).presentationBlank,true)
+    await original.locator('#liveMore').click()
+    await host.locator('#menu').getByText('Restore presentation',{exact:true}).click()
+    await assertBoardProgram(updatedBoard.displayed,updatedBoard.strokeCount,true)
+    // A new Teacher page must recover the same acknowledged board without republishing.
+    await host.goto(origin+'/onlineteacherv3')
+    await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+    await original.waitFor({state:'visible'})
+    await assertBoardProgram(updatedBoard.displayed,updatedBoard.strokeCount,true)
+    const recoveredBoard=await rpc(parent,'get',roomId,null,{host:true},null)
+    assert.equal(recoveredBoard.prompt.id,updatedBoard.displayed.prompt.id)
+    assert.equal(recoveredBoard.prompt.body,updatedBoard.displayed.prompt.body)
+    if(await original.locator('#lReturn').isVisible())await original.locator('#lReturn').click()
     await original.locator('#thumbs button[data-select="1"]').click()
     const restoreSlide=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
     await original.locator('#livePresent').click();await restoreSlide
     await compare('portrait','Metrics slide two','Authoritative classroom clock and registered Vibers')
-    console.log('PASS: P0 original Studio Preview slide and Edit/Preview pen boards reach the actual registered Viber via migrated SQL')
+    console.log('PASS: P0 original Studio Preview slide, Edit/Preview board Program parity, live revision and cold board recovery via actual registered Viber and migrated SQL')
     console.log('PASS: fresh original Teacher publication, authorized public iframe and registered Viber paper wide/portrait visual geometry at four viewports; independent explore and return')
    }finally{await parityHost.context.close();await queue}
    // Group A uses the same actual original Studio and migrated registered

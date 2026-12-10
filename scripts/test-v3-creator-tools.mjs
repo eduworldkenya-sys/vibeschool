@@ -1022,3 +1022,67 @@ test('late teacher chat response cannot reopen, overwrite, or clear a newer pane
  ctx.window.__v3Account={id:'other'};requests[1]({enabled:true,messages:[{id:'private',author:'PRIVATE',body:'secret'}]});await second
  assert.equal(elements.v3ChatRows.innerHTML,'');assert.equal(elements.v3ChatSend.disabled,true);assert.equal(timers.size,0)
 })
+
+function boardProgramFixture(){
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const extract=(start,end)=>{const a=source.indexOf(start),b=source.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return source.slice(a,b)}
+ const room='00000000-0000-4000-8000-000000000001',prompt='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003'
+ const privateSlide={id:'local-board',title:'PRIVATE',ink:[],objects:[]},old={kind:'slide',slide:{id:'old'},v3CanvasSnapshot:{kind:'plain-slide',body:'old'}}
+ const calls=[],errors=[]
+ let snapshot={kind:'board',body:'VBOARD1:public-stroke'},handler
+ const ack=(body=snapshot.body,version=8,patch={})=>({id:room,teacher:true,mode:'open',status:'active',presentationBlank:false,presentedPromptId:prompt,prompt:{id:prompt,kind:'board',body},version,...patch})
+ const clone=value=>JSON.parse(JSON.stringify(value))
+ const ctx={presentCurrent:null,session:{paused:false,version:7,slides:new Set(),boards:new Set()},program:old,programBlank:false,programCue:'none',studioMode:'live',view:'draft',idx:0,deck:{slides:[privateSlide]},v3PresentBusy:false,v3BoardLink:null,v3CuePrompt:null,creatorContent:null,
+  cur:()=>privateSlide,v3RoomId:()=>room,v3CanvasKey:()=> 'board:local-board',creatorSnapshot:()=>clone(snapshot),v3LiveModelSnapshot:()=>false,pubSlide:s=>({id:s.id,title:'Shared board',ink:[],objects:[]}),plain:String,esc:String,structuredClone:clone,isRoomId:x=>[room,prompt,other].includes(x),crypto:{randomUUID:()=>other},
+  v3BoardMatches:link=>!!link&&link.roomId===room,v3BoardRetry:()=>false,v3BoardDetach:()=>{ctx.v3BoardLink=null},v3BoardAttach:(result,context,snap)=>{ctx.v3BoardLink={...context,promptId:result.prompt.id,version:result.version,body:snap.body,pending:null,sent:null,failed:false}},v3TrackVersion:r=>{ctx.session.version=Math.max(ctx.session.version,r.version)},v3BoardLabel:()=>{},v3BoardSchedule:()=>{},v3BoardQueue:()=>{},updateMode:()=>{},syncOutput:()=>{},logEvent:()=>{},toast:()=>{},uStatus:e=>errors.push(e),v3LiveCall:async(action,payload)=>{calls.push({action,payload});return handler(action,payload)}}
+ handler=async()=>ack()
+ runInNewContext(extract('function v3BoardAcknowledged(', 'function v3BoardAttach(')+'\n'+extract('presentCurrent=async function(){','function v3CloseRefresh')+'\n'+extract('async function v3BoardFlush(){','function v3BoardRetry'),ctx)
+ return {ctx,room,prompt,other,old,calls,errors,ack,setSnapshot:x=>{snapshot=x},invoke:fn=>{handler=fn}}
+}
+test('fresh acknowledged board carries the canonical public Program descriptor; failed share preserves prior Program',async()=>{
+ const t=boardProgramFixture(),s=t.ctx
+ t.invoke(async(action)=>{if(action==='publish_board')throw Error('Lost ACK');return t.ack()})
+ await s.presentCurrent()
+ assert.equal(s.program.kind,'board');assert.equal(s.program.v3PublishedPrompt.id,t.prompt);assert.equal(s.program.v3PublishedPrompt.roomId,t.room);assert.equal(s.program.v3PublishedPrompt.revision,8)
+ assert.equal(s.program.v3CanvasSnapshot.body,'VBOARD1:public-stroke')
+ assert.equal(t.calls.filter(c=>c.action==='publish_board').length,1)
+ assert.equal(s.view,'draft');assert.equal(s.v3BoardLink.promptId,t.prompt)
+ const prior=s.program
+ t.setSnapshot({kind:'board',body:'VBOARD1:new'})
+ t.invoke(async()=>t.ack('VBOARD1:wrong',9))
+ await s.presentCurrent()
+ assert.equal(s.program,prior);assert.equal(s.program.v3PublishedPrompt.revision,8)
+ assert.ok(t.errors.length)
+})
+test('same-board acknowledged update advances descriptor and snapshot; stale, rejected or wrong prompt does not',async()=>{
+ const t=boardProgramFixture(),s=t.ctx
+ await s.presentCurrent()
+ const next='VBOARD1:second-stroke'
+ s.v3BoardLink.pending=next
+ t.invoke(async(action)=>{if(action==='board_update')throw Error('Lost ACK');return t.ack(next,9)})
+ await s.v3BoardFlush()
+ assert.equal(s.program.v3PublishedPrompt.revision,9);assert.equal(s.program.v3CanvasSnapshot.body,next);assert.equal(s.program.v3PublishedPrompt.id,t.prompt)
+ assert.equal(t.calls.filter(c=>c.action==='board_update').length,1)
+ for(const result of [t.ack('VBOARD1:third',9),t.ack('VBOARD1:third',10,{presentedPromptId:t.other}),t.ack('VBOARD1:wrong',10)]){
+  s.v3BoardLink.pending='VBOARD1:third';s.v3BoardLink.failed=false;t.invoke(async()=>result)
+  await s.v3BoardFlush()
+  assert.equal(s.program.v3PublishedPrompt.revision,9);assert.equal(s.program.v3CanvasSnapshot.body,next);assert.equal(s.v3BoardLink.failed,true)
+ }
+ s.v3BoardLink.pending='VBOARD1:third';s.v3BoardLink.failed=false
+ s.program.v3PublishedPrompt={id:t.other,roomId:t.room,revision:10}
+ t.invoke(async()=>t.ack('VBOARD1:third',11))
+ await s.v3BoardFlush()
+ assert.equal(s.program.v3PublishedPrompt.id,t.other);assert.equal(s.program.v3PublishedPrompt.revision,10);assert.equal(s.program.v3CanvasSnapshot.body,next)
+})
+test('ordinary slide descriptor and structured slide path remain unchanged',async()=>{
+ const t=boardProgramFixture(),s=t.ctx
+ const plain={kind:'plain-slide',title:'Title',body:'Body',theme:'paper',layout:'wide',font:'normal'}
+ t.setSnapshot(plain)
+ t.invoke(async()=>t.ack('unused',8,{prompt:{id:t.prompt,kind:'teach',body:'VSLIDE1:'+JSON.stringify({title:'Title',body:'Body',theme:'paper',layout:'wide',font:'normal',diagram:'none',number:1,total:1})}}))
+ await s.presentCurrent()
+ assert.equal(s.program.v3PublishedPrompt.id,t.prompt);assert.equal(s.program.v3CanvasSnapshot.kind,'plain-slide')
+ t.setSnapshot({kind:'slide',body:'VSLIDE1:structured'})
+ t.invoke(async()=>t.ack('unused',9,{prompt:{id:t.prompt,kind:'teach',body:'VSLIDE1:structured'}}))
+ await s.presentCurrent()
+ assert.equal(s.program.v3PublishedPrompt,undefined);assert.equal(s.program.v3TeachingPrompt.id,t.prompt)
+})
