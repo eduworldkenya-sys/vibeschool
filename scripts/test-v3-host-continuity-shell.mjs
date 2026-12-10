@@ -31,7 +31,7 @@ function setup({owned=true,status='active',teacher=true,readRoom=room,owner=acco
    assert.equal(payload.revision,serverWorkspace.revision)
    serverWorkspace={revision:payload.revision+1,draft:structuredClone(payload.draft)}
    if(flags.newerEdit)sandbox.v3DraftPayload=()=>({slides:[{...privateSlide,body:'Newer private edit'}],boardPages:['']})
-   if(flags.loseAck){flags.loseAck=false;throw Error('lost ACK')}
+   if(flags.loseAck){flags.loseAck=false;if(flags.loseRecoveryRead)flags.workspaceReadFailures++;throw Error('lost ACK')}
    return {revision:serverWorkspace.revision}
   }
   return prior(action,payload)
@@ -94,6 +94,39 @@ test('lost ACK recovery retains newer private edit at acknowledged revision',asy
  const recovery=JSON.parse(t.storage.get('vibe-v3:'+account+':class-draft:'+room))
  assert.equal(recovery.revision,1);assert.equal(recovery.draft.slides[0].body,'Newer private edit')
  assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
+})
+test('failed recovery read keeps the exact attempt and a retry does not write again',async()=>{
+ const t=setup({owned:false,workspaceRevision:0});t.flags.loseAck=true;t.flags.loseRecoveryRead=true
+ await t.start();assert.equal(activations(t).length,0)
+ const recovery=JSON.parse(t.storage.get('vibe-v3:'+account+':class-draft:'+room))
+ assert.equal(recovery.pending,true);assert.equal(recovery.revision,0)
+ assert.equal(await t.restore(),true);assertInPlace(t)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
+})
+test('cold return recognizes exact committed pending draft without another save',async()=>{
+ const t=setup();const key='vibe-v3:'+account+':class-draft:'+room
+ t.storage.set(key,JSON.stringify({revision:1,pending:true,draft:privateWorkspace.draft}))
+ assert.equal(await t.restore(),true);assertInPlace(t)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,0)
+ assert.equal(t.storage.has(key),false)
+})
+test('cold return rebases only a newer local edit after exact committed attempt',async()=>{
+ const t=setup();const key='vibe-v3:'+account+':class-draft:'+room
+ const latest={...privateWorkspace.draft,slides:[{...privateSlide,body:'Newer cold recovery edit'}]}
+ t.storage.set(key,JSON.stringify({revision:1,pending:true,attemptedDraft:privateWorkspace.draft,draft:latest}))
+ t.sandbox.v3DraftPayload=()=>({slides:latest.slides,boardPages:latest.boardPages})
+ assert.equal(await t.restore(),true);assertInPlace(t)
+ const saves=t.calls.filter(x=>x[0]==='workspace_save')
+ assert.equal(saves.length,1);assert.equal(saves[0][1].revision,2);assert.equal(saves[0][1].draft.slides[0].body,'Newer cold recovery edit')
+ assert.equal(t.storage.has(key),false)
+})
+test('cold return refuses mismatched pending payload even at next revision',async()=>{
+ const t=setup();const key='vibe-v3:'+account+':class-draft:'+room
+ const latest={...privateWorkspace.draft,clock:'9:59'}
+ t.storage.set(key,JSON.stringify({revision:1,pending:true,draft:latest}))
+ assert.equal(await t.restore(),false);assert.equal(activations(t).length,0)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,0)
+ assert.equal(JSON.parse(t.storage.get(key)).draft.clock,'9:59')
 })
 test('account change before save acknowledgement denies navigation',async()=>{
  const t=setup({owned:false,workspaceRevision:0,revokeOnSave:true});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false)

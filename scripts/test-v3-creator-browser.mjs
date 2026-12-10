@@ -689,6 +689,26 @@ try{
   // The canonical cue command is asynchronous; require the acknowledged UI state.
   await host.locator('#tools [data-session-tool="Pointer"][aria-pressed="true"]').waitFor({state:'visible'})
   assert.equal(await pointer.getAttribute('aria-pressed'),'true')
+  // Actual original Studio whiteboard Preview and explicit Share board.
+  await host.locator('#liveDraft').click()
+  await host.locator('#slideTab').click()
+  await host.locator('#lBoard').click()
+  await liveCanvas.getByRole('img',{name:'Editable drawing board'}).waitFor()
+  await liveCanvas.getByRole('button',{name:'Instruments',exact:true}).click()
+  await liveCanvas.getByLabel('Teaching diagram',{exact:true}).selectOption('protractor')
+  await liveCanvas.getByRole('button',{name:'Insert diagram',exact:true}).click()
+  await shell.waitForFunction(()=>window.__v3CanvasPublicSnapshot('draft')?.kind==='board'&&window.__v3CanvasPublicSnapshot('draft')?.body.includes('protractor'))
+  const beforeBoard=liveFixture.prompt.body
+  await host.locator('#livePreview').click()
+  await host.locator('#programStage').getByText('Private preview',{exact:false}).waitFor()
+  assert.equal(liveFixture.prompt.body,beforeBoard,'Private board preview must not publish')
+  const boardPublication=shell.waitForResponse(response=>response.ok()&&new URL(response.url()).pathname==='/api/onlineteacherv3/studio'&&response.request().method()==='POST'&&response.request().postDataJSON()?.action==='publish_board')
+  await host.locator('#livePresent').click()
+  await boardPublication
+  await host.locator('#programStage').getByText('Viber program',{exact:false}).waitFor()
+  assert.equal(liveFixture.prompt.kind,'board')
+  assert.ok(liveFixture.prompt.body.includes('protractor'))
+  assert.notEqual(liveFixture.prompt.body,beforeBoard)
   // Browse and public return preserve the same room and original DOM.
   await host.getByRole('button',{name:'Browse VibeSchool',exact:true}).click()
   await shell.locator('[data-v3-continuity]').waitFor({state:'visible'})
