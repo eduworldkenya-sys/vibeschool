@@ -18,8 +18,10 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
   const [view,setView]=useState<'roster'|'waiting'|'heatmap'>(initialView)
   const [stale,setStale]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('')
   const [recipient,setRecipient]=useState<ClassroomViber|null>(null),[invite,setInvite]=useState(false)
+  const [rosterKnown,setRosterKnown]=useState(false),[waitingKnown,setWaitingKnown]=useState(false)
+  const freshAuthority=useRef(false)
   const lifetime=useRef<AbortController|null>(null),refreshing=useRef(false),acting=useRef(false),terminal=useRef(false),epoch=useRef(0),person=useRef<string|undefined>(undefined)
-  const clear=useCallback(()=>{terminal.current=true;epoch.current++;lifetime.current?.abort();setSnapshot(null);setWaiting([]);setRecipient(null);setInvite(false);setStale(true);setNotice('');setError('Classroom access is no longer available.')},[])
+  const clear=useCallback(()=>{terminal.current=true;freshAuthority.current=false;epoch.current++;lifetime.current?.abort();setSnapshot(null);setWaiting([]);setRosterKnown(false);setWaitingKnown(false);setRecipient(null);setInvite(false);setStale(true);setNotice('');setError('Classroom access is no longer available.')},[])
   const signal=useCallback(()=>{const s=lifetime.current?.signal;if(!s||s.aborted||terminal.current)throw Error('LIVE_ACCESS_REVOKED');return s},[])
   const ensureAccount=useCallback(async()=>{const s=signal();const {data,error}=await supabase.auth.getSession();s.throwIfAborted();if(error||data.session?.user.id!==accountId||terminal.current)throw Error('LIVE_ACCESS_REVOKED')},[accountId,signal])
   const native=useCallback(async(action:'wait_list'|'wait_decide'|'ack',fields:Record<string,unknown>={})=>{
@@ -36,8 +38,9 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
     try{
       s.throwIfAborted()
       const response=await fetch('/api/onlineteacherv3/studio',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({expectedId:accountId,roomId,action:'get'}),signal:controller.signal})
-      const body=await response.json();await ensureAccount()
+      await ensureAccount()
       if([401,403].includes(response.status)||response.status===409)throw Error('LIVE_ACCESS_REVOKED')
+      const body=await response.json();await ensureAccount()
       if(!response.ok||body?.ok!==true)throw Error('INVALID_RESPONSE')
       return hostParticipantSnapshot(body.data,roomId)
     }finally{clearTimeout(timeout);s.removeEventListener('abort',abort)}
@@ -46,15 +49,31 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
     if(refreshing.current||acting.current||terminal.current||!lifetime.current||document.visibilityState==='hidden')return
     refreshing.current=true;const stamp=epoch.current,s=lifetime.current.signal
     try{
-      const [next,requests]=await Promise.all([read(),native('wait_list')])
-      if(s.aborted||stamp!==epoch.current||terminal.current)return
-      const nextWaiting=hostWaitingSnapshot(requests,roomId)
-      setSnapshot(next);setWaiting(nextWaiting);setStale(false);setError('')
-    }catch(e){if(!s.aborted&&stamp===epoch.current){if(revoked(e))clear();else{setStale(true);setError('Classroom evidence could not sync. Retry when connected.')}}}
+      // Both reads retain their original authority checks. Terminal denial
+      // revokes immediately, even if the other read is still outstanding.
+      const current=()=>!s.aborted&&stamp===epoch.current&&!terminal.current
+      const observe=async<T,>(work:()=>Promise<T>)=>{
+        try{return await work()}catch(e){if(current()&&revoked(e))clear();throw e}
+      }
+      const [roster,requests]=await Promise.allSettled([
+        observe(read),observe(async()=>hostWaitingSnapshot(await native('wait_list'),roomId)),
+      ])
+      if(!current())return
+      const rosterOk=roster.status==='fulfilled',waitingOk=requests.status==='fulfilled'
+      freshAuthority.current=rosterOk&&waitingOk
+      setRosterKnown(rosterOk);setWaitingKnown(waitingOk)
+      if(roster.status==='fulfilled')setSnapshot(roster.value)
+      if(requests.status==='fulfilled')setWaiting(requests.value)
+      // An independently confirmed roster is useful for reading, but
+      // neither admission nor evidence/DM/hand actions become available
+      // until BOTH authorities are fresh. Never report an unknown queue as empty.
+      setStale(!freshAuthority.current)
+      setError(rosterOk&&waitingOk?'':!rosterOk&&!waitingOk?'Classroom evidence and waiting requests unavailable. Retry when connected.':rosterOk?'Waiting requests unavailable. Roster shown read-only.':'Roster unavailable. Classroom actions paused until both reads recover.')
+    }catch(e){if(!s.aborted&&stamp===epoch.current){if(revoked(e))clear();else{freshAuthority.current=false;setRosterKnown(false);setWaitingKnown(false);setStale(true);setError('Classroom evidence could not sync. Retry when connected.')}}}
     finally{refreshing.current=false}
   },[read,native,roomId,clear])
   useEffect(()=>{
-    const controller=new AbortController();lifetime.current=controller;terminal.current=false;person.current=undefined
+    const controller=new AbortController();lifetime.current=controller;terminal.current=false;freshAuthority.current=false;person.current=undefined
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'||(session&&session.user.id!==accountId))clear()})
     const wake=()=>void refresh()
     void refresh();const timer=setInterval(wake,4000)
@@ -62,10 +81,10 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
     return()=>{controller.abort();epoch.current++;subscription.unsubscribe();clearInterval(timer);document.removeEventListener('visibilitychange',wake);window.removeEventListener('online',wake);if(lifetime.current===controller)lifetime.current=null}
   },[accountId,refresh,clear])
   const mutate=async(action:'wait_decide'|'ack',studentId:string,admit?:boolean)=>{
-    if(acting.current||stale||terminal.current||!snapshot)return
+    if(acting.current||stale||!freshAuthority.current||terminal.current||!snapshot)return
     if(action==='ack'&&!snapshot.participants.some(p=>p.studentId===studentId&&p.needsHelp))return
     if(action==='wait_decide'&&!waiting.some(p=>p.studentId===studentId))return
-    acting.current=true;epoch.current++;setBusy(true);setStale(true);setNotice(action==='ack'?'Acknowledging hand…':'Sending admission decision…')
+    acting.current=true;freshAuthority.current=false;epoch.current++;setBusy(true);setStale(true);setNotice(action==='ack'?'Acknowledging hand…':'Sending admission decision…')
     try{
       const result=await native(action,action==='ack'?{studentId}:{studentId,admit})
       if(action==='wait_decide'&&result.decided!==true)throw Error('INVALID_RESPONSE')
@@ -78,6 +97,7 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
   const command=useCallback(async(action:string,id:string|null=null,version:number|null=null,payload:Record<string,unknown>={})=>{
     if(id!==roomId||!['get','dm_list','dm_read','dm_send','dm_typing'].includes(action))throw Error('LIVE_ACCESS_REVOKED')
     await ensureAccount()
+    if(!freshAuthority.current)throw Error('Classroom evidence unavailable. Refresh before continuing.')
     const {data,error}=await supabase.rpc('vibe_live_command',{p_action:action,p_class_id:null,p_session_id:roomId,p_version:version,p_payload:{...payload,host:true}})
     await ensureAccount()
     if(error){if(error.code==='42501'){clear();throw Error('LIVE_ACCESS_REVOKED')}throw Error('Classroom evidence unavailable.')}
@@ -88,12 +108,12 @@ export default function StudioParticipants({accountId,roomId,initialView='heatma
     if(!result||result.id!==roomId||result.teacher!==true||result.mode!=='open'){clear();throw Error('LIVE_ACCESS_REVOKED')}
     return readViberEvidence(result.viberEvidence,studentId)
   },[command,roomId,clear])
-  if(!snapshot)return <p role="status">{error||'Checking classroom authorization…'}{!terminal.current&&error&&<button type="button" onClick={()=>void refresh()}>Retry</button>}</p>
+  if(!snapshot||(!rosterKnown&&!snapshot.participants.length))return <p role="status">{error||'Checking classroom authorization…'}{!terminal.current&&error&&<button type="button" onClick={()=>void refresh()}>Retry</button>}</p>
   const selected=recipient&&snapshot.participants.find(p=>p.studentId===recipient.studentId)
   return <main style={{padding:8,maxWidth:600,margin:'auto'}} aria-label="Classroom participants">
     {error&&<p role="alert">{error} <button type="button" onClick={()=>void refresh()}>Retry</button></p>}
     {notice&&<p role="status">{notice}</p>}
     {invite&&!stale&&<label>Invitation link <input readOnly value={new URL(classroomJoinHref(roomId),window.location.origin).href} onFocus={e=>e.currentTarget.select()}/><button type="button" onClick={()=>setInvite(false)}>Close</button></label>}
-    {selected&&!stale?<LivePrivateChat roomId={roomId} teacher recipient={selected} status={snapshot.status} command={command} onClose={()=>setRecipient(null)}/>:<ClassroomManager compact={{view,onView:setView,waiting,waitingError:stale?error:'',onAdmission:(id,admit)=>void mutate('wait_decide',id,admit),onInvite:()=>setInvite(true),voice:null}} participants={snapshot.participants} activityActive={snapshot.activityActive} currentPrompt={snapshot.currentPrompt} history={snapshot.history} loadEvidence={loadEvidence} waitingCount={waiting.length} pendingQuestions={snapshot.pendingQuestions} busy={busy} stale={stale} onMessage={setRecipient} onAcknowledge={id=>void mutate('ack',id)}/>}
+    {view==='waiting'&&!waitingKnown?<section aria-label="Waiting requests"><p role="status">Waiting requests are unavailable, not confirmed empty.</p><button type="button" onClick={()=>setView('roster')}>Vibers</button> <button type="button" onClick={()=>void refresh()}>Retry</button></section>:selected&&!stale?<LivePrivateChat roomId={roomId} teacher recipient={selected} status={snapshot.status} command={command} onClose={()=>setRecipient(null)}/>:<ClassroomManager compact={{view,onView:setView,waiting:waitingKnown?waiting:[],waitingError:stale?error:'',onAdmission:(id,admit)=>void mutate('wait_decide',id,admit),onInvite:()=>{if(freshAuthority.current)setInvite(true)},voice:null}} participants={snapshot.participants} activityActive={snapshot.activityActive} currentPrompt={snapshot.currentPrompt} history={snapshot.history} loadEvidence={loadEvidence} waitingCount={waitingKnown?waiting.length:0} pendingQuestions={snapshot.pendingQuestions} busy={busy} stale={stale} onMessage={p=>{if(freshAuthority.current)setRecipient(p)}} onAcknowledge={id=>void mutate('ack',id)}/>}
   </main>
 }

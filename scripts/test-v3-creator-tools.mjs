@@ -982,3 +982,43 @@ test('canonical Preview keeps the existing owner editor hidden and does not stor
  ctx.v3CanvasSync();assert.equal(appended,1)
  ctx.view='program';ctx.v3CanvasSync();assert.equal(visible,false)
 })
+
+test('teacher class chat mounts immediately, retries reads, and never automatically replays a mutation',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const a=source.indexOf('chatModal=async function(){'),b=source.indexOf('inviteModal=function(){',a)
+ assert.ok(a>=0&&b>a)
+ const room='room',account={id:'owner'},calls=[],timers=new Map()
+ let elements={},nextTimer=0,pending,mode='pending'
+ const node=()=>({disabled:false,value:'',textContent:'',innerHTML:'',querySelectorAll:()=>[]})
+ const ctx={chatModal:null,session:{},window:{__v3Account:account,setInterval:fn=>{timers.set(++nextTimer,fn);return nextTimer}},user:account,v3RoomId:()=>room,v3StudioActivated:()=>true,v3RoomRefreshTimer:0,
+  v3CloseRefresh:()=>{timers.delete(ctx.v3RoomRefreshTimer);ctx.v3RoomRefreshTimer=0},clearInterval:id=>timers.delete(id),document:{visibilityState:'visible'},crypto:{randomUUID:()=>'request-id'},esc:String,
+  modal:()=>{elements=Object.fromEntries(['v3ChatRows','v3ChatHint','v3ChatBody','v3ChatSend','v3ChatToggle','v3ChatRetry','overlay'].map(k=>[k,node()]));elements.overlay.hidden=false},
+  $:id=>elements[id],v3LiveCall:async(action,payload)=>{calls.push({action,payload});if(action==='chat_send')throw Error('Lost ACK');if(mode==='pending')return new Promise((resolve,reject)=>{pending={resolve,reject}});if(mode==='deny')throw Object.assign(Error('Forbidden'),{code:'LIVE_ACCESS_REVOKED'});return {enabled:mode!=='paused',messages:[]}}}
+ runInNewContext(source.slice(a,b),ctx)
+ const open=ctx.chatModal()
+ assert.match(elements.v3ChatHint.textContent,/^$/);assert.equal(elements.v3ChatSend.disabled,true);assert.equal(calls.length,1)
+ pending.reject(Error('503'));await open
+ assert.match(elements.v3ChatHint.textContent,/unavailable/);assert.equal(elements.v3ChatRetry.disabled,false)
+ mode='ready';await elements.v3ChatRetry.onclick()
+ assert.match(elements.v3ChatRows.innerHTML,/No messages yet/);assert.equal(elements.v3ChatSend.disabled,false)
+ elements.v3ChatBody.value='test'
+ elements.v3ChatSend.onclick();await new Promise(r=>setImmediate(r))
+ assert.equal(calls.filter(x=>x.action==='chat_send').length,1);assert.equal(elements.v3ChatBody.value,'test');assert.match(elements.v3ChatHint.textContent,/could not be confirmed/)
+ mode='paused';await elements.v3ChatRetry.onclick();assert.equal(elements.v3ChatSend.disabled,true);assert.equal(elements.v3ChatToggle.disabled,false)
+ mode='deny';await elements.v3ChatRetry.onclick();assert.match(elements.v3ChatHint.textContent,/access is no longer available/);assert.equal(elements.v3ChatRows.innerHTML,'');assert.equal(elements.v3ChatRetry.disabled,true);assert.equal(timers.size,0)
+})
+
+test('late teacher chat response cannot reopen, overwrite, or clear a newer panel timer',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const a=source.indexOf('chatModal=async function(){'),b=source.indexOf('inviteModal=function(){',a)
+ const account={id:'owner'},timers=new Map(),requests=[]
+ let elements={},serial=0,mounts=0
+ const ctx={chatModal:null,session:{},window:{__v3Account:account,setInterval:fn=>{timers.set(++serial,fn);return serial}},user:account,v3RoomId:()=> 'room',v3StudioActivated:()=>true,v3RoomRefreshTimer:0,v3CloseRefresh:()=>{timers.delete(ctx.v3RoomRefreshTimer);ctx.v3RoomRefreshTimer=0},clearInterval:id=>timers.delete(id),document:{visibilityState:'visible'},esc:String,
+  modal:()=>{mounts++;elements=Object.fromEntries(['v3ChatRows','v3ChatHint','v3ChatBody','v3ChatSend','v3ChatToggle','v3ChatRetry','overlay'].map(k=>[k,{value:'',innerHTML:'',textContent:'',querySelectorAll:()=>[]}]))},$:id=>elements[id],v3LiveCall:()=>new Promise(resolve=>requests.push(resolve))}
+ runInNewContext(source.slice(a,b),ctx)
+ const first=ctx.chatModal();const second=ctx.chatModal()
+ requests[0]({enabled:true,messages:[{id:'old',author:'OLD',body:'stale'}]});await first
+ assert.equal(mounts,2);assert.equal(elements.v3ChatRows.innerHTML,'');assert.equal(ctx.v3RoomRefreshTimer,2);assert.ok(timers.has(2))
+ ctx.window.__v3Account={id:'other'};requests[1]({enabled:true,messages:[{id:'private',author:'PRIVATE',body:'secret'}]});await second
+ assert.equal(elements.v3ChatRows.innerHTML,'');assert.equal(elements.v3ChatSend.disabled,true);assert.equal(timers.size,0)
+})
