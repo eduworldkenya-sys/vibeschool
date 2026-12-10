@@ -20,9 +20,20 @@ function setup({owned=true,status='active',teacher=true,readRoom=room,owner=acco
  const P={hidden:true,querySelector:()=>null}
  const sandbox={URL,Date,structuredClone,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},window:{__v3Account:{id:account},history:{state:null,replaceState:(_a,_b,url)=>{location.href=String(url)}},addEventListener(){}},location,user:{id:owner},session:null,studioMode:'prepare',program:null,programBlank:false,programCue:'none',view:'draft',v3CuePrompt:null,P,D:{},isRoomId:s=>typeof s==='string'&&/^[0-9a-f-]{36}$/.test(s),v3RoomId:()=>sandbox.session?.roomId??null,beginLive:async()=>{calls.push(['start']);sandbox.session={id:room,roomId:room,name:'Original class',started:Date.now(),version:7,endedAt:null};sandbox.studioMode='live';return true},openReady(){},doAction(){},finishSession:async()=>{},updateMode(){},liveTime:()=> 'original timer',hostStudio:()=>calls.push(['shell']),v3StartRoster:()=>calls.push(['roster']),v3StopRoster:()=>calls.push(['stop-roster']),v3CloseRefresh:()=>calls.push(['close-refresh']),toast:m=>calls.push(['toast',m]),esc:s=>String(s).replace(/</g,'&lt;'),classroomJoinHref:id=>'/vibeclass/join?room='+id,document:{querySelectorAll:()=>[],createElement:()=>({}),head:{append(){}},hidden:false},$:id=>id==='app'?app:null,MutationObserver:class{observe(){}},setInterval(){},queueMicrotask(){},v3LiveCall:async(action,payload)=>{calls.push([action,payload]);if(action==='continuity')return {rooms:owned?[{id:room,own:true,status}]:[]};if(action==='get')return {id:readRoom,teacher:teacher&&!(revokeBeforeActivation&&calls.filter(x=>x[0]==='get').length>1),mode:'open',status,title:'Original class',version:7,prompt:{id:prompt,kind:'teach',body},presentedPromptId:prompt,discoveryVisibility:'unlisted'};throw Error('unexpected action '+action)}}
  Object.assign(sandbox,{showProgram(){},v3SaveMaterial:async()=>false,v3MaterialLoading:null,v3MaterialSaving:null,v3MaterialEpoch:0,v3MaterialId:null,v3MaterialReady:false,v3MaterialFault:false,v3MaterialStatus:m=>calls.push(['draft-status',m]),v3MaterialToDecks,newSlide:(title,body)=>({title,body,objects:[],ink:[]}),v3InstallDecks:next=>{sandbox.presentationDeck=next.presentation;sandbox.boardDeck=next.boards},surface:'slides',idx:0,presentationIndex:0,boardIndex:0,deck:null,v3CanvasLoaded:'',render(){},snapshot:()=>'',lastSnapshot:'',v3DraftPayload:()=>({slides:[privateSlide],boardPages:['']}),v3MaterialWorkspace})
+ let serverWorkspace=workspaceRevision===0?{revision:0,draft:null}:{revision:workspaceRevision,draft:structuredClone(privateWorkspace.draft)}
  const prior=sandbox.v3LiveCall;sandbox.v3LiveCall=async(action,payload)=>{
-  if(action==='workspace_get'){calls.push([action,payload]);if(flags.workspaceReadFailures>0){flags.workspaceReadFailures--;throw Error('workspace unavailable')}return workspaceRevision===0?{revision:0,draft:null}:structuredClone(privateWorkspace)}
-  if(action==='workspace_save'){calls.push([action,payload]);if(flags.revokeOnSave)sandbox.user={id:prompt};return {revision:payload.revision+(flags.saveAck?1:0)}}
+  if(action==='workspace_get'){calls.push([action,payload]);if(flags.workspaceReadFailures>0){flags.workspaceReadFailures--;throw Error('workspace unavailable')}return structuredClone(serverWorkspace)}
+  if(action==='workspace_save'){
+   calls.push([action,payload])
+   if(flags.revokeOnSave)sandbox.user={id:prompt}
+   if(flags.conflictingSave){serverWorkspace={revision:payload.revision+1,draft:{...structuredClone(payload.draft),clock:'9:59'}};throw Error('conflict')}
+   if(!flags.saveAck)return {revision:payload.revision}
+   assert.equal(payload.revision,serverWorkspace.revision)
+   serverWorkspace={revision:payload.revision+1,draft:structuredClone(payload.draft)}
+   if(flags.newerEdit)sandbox.v3DraftPayload=()=>({slides:[{...privateSlide,body:'Newer private edit'}],boardPages:['']})
+   if(flags.loseAck){flags.loseAck=false;throw Error('lost ACK')}
+   return {revision:serverWorkspace.revision}
+  }
   return prior(action,payload)
  }
  const extract=(start,end)=>{const a=creator.indexOf(start),b=creator.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return creator.slice(a,b)}
@@ -62,6 +73,27 @@ test('new host retry after workspace read failure preserves prepared content and
 })
 test('unacknowledged private save blocks handoff, retains browser recovery, and can retry',async()=>{
  const t=setup({owned:false,workspaceRevision:0,saveAck:false});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.ok(t.storage.get('vibe-v3:'+account+':class-draft:'+room));t.flags.saveAck=true;assert.equal(await t.restore(),true);assert.equal(t.calls.filter(x=>x[0]==='start').length,1);assertInPlace(t);assert.equal(t.storage.has('vibe-v3:'+account+':class-draft:'+room),false)
+})
+test('committed lost ACK is recovered by one scoped read without duplicate write',async()=>{
+ const t=setup({owned:false,workspaceRevision:0});t.flags.loseAck=true
+ await t.start();assertInPlace(t)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_get').length,2)
+ assert.equal(t.storage.has('vibe-v3:'+account+':class-draft:'+room),false)
+})
+test('conflicting server draft is never accepted or overwritten',async()=>{
+ const t=setup({owned:false,workspaceRevision:0});t.flags.conflictingSave=true
+ await t.start();assert.equal(activations(t).length,0)
+ assert.equal(await t.restore(),false)
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
+ assert.ok(t.storage.has('vibe-v3:'+account+':class-draft:'+room))
+})
+test('lost ACK recovery retains newer private edit at acknowledged revision',async()=>{
+ const t=setup({owned:false,workspaceRevision:0});t.flags.loseAck=true;t.flags.newerEdit=true
+ await t.start()
+ const recovery=JSON.parse(t.storage.get('vibe-v3:'+account+':class-draft:'+room))
+ assert.equal(recovery.revision,1);assert.equal(recovery.draft.slides[0].body,'Newer private edit')
+ assert.equal(t.calls.filter(x=>x[0]==='workspace_save').length,1)
 })
 test('account change before save acknowledgement denies navigation',async()=>{
  const t=setup({owned:false,workspaceRevision:0,revokeOnSave:true});await t.start();assert.equal(navigations(t).length,0);assert.equal(activations(t).length,0);assert.equal(t.calls.some(x=>x[0]==='stop-roster'),false)
