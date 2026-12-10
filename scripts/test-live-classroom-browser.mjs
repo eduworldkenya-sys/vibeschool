@@ -3570,12 +3570,12 @@ try{
     const updatedBoard=await publishBoard(false,true)
     // Hiding the public program must never leave the board frame visible.
     await original.locator('#liveMore').click()
-    await original.getByText('Hide presentation',{exact:true}).click()
+    await host.locator('#menu').getByText('Hide presentation',{exact:true}).click()
     await original.locator('#programStage').getByText('Presentation hidden',{exact:true}).waitFor()
     assert.equal(await frame.count(),0,'Blank presentation must remove the public board frame')
     assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).presentationBlank,true)
     await original.locator('#liveMore').click()
-    await original.getByText('Restore presentation',{exact:true}).click()
+    await host.locator('#menu').getByText('Restore presentation',{exact:true}).click()
     await assertBoardProgram(updatedBoard.displayed,updatedBoard.strokeCount,true)
     // A new Teacher page must recover the same acknowledged board without republishing.
     await host.goto(origin+'/onlineteacherv3')
