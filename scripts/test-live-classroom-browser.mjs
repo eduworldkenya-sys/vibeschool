@@ -3388,8 +3388,58 @@ try{
    assertPrivateMetrics()
    // Exercise the real populated ClassroomManager on its new host surface.
    // Use the canonical answer and help commands, not fabricated heatmap rows.
-   const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
-   const quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
+   // Deterministically interleave the real native public GET and scoped SQL
+   // GET. Keep the next private read held until the browser proves it did not
+   // replace its saved private note with the incomplete public projection.
+   await v.bringToFront()
+   const savedRaceNote='Private note survives interleaved publication'
+   await joined.getByRole('button',{name:'My Notes',exact:true}).click()
+   const notes=joined.getByRole('region',{name:'My notes',exact:true})
+   await notes.getByLabel('Personal notes').fill(savedRaceNote)
+   await notes.getByRole('button',{name:'Save notes',exact:true}).click()
+   await notes.getByRole('button',{name:'Save notes',exact:true}).waitFor()
+   await v.waitForFunction(value=>document.querySelector('[aria-label="My notes"] textarea')?.value===value&&document.querySelector('[aria-label="My notes"]')?.textContent?.includes('Notes saved privately'),savedRaceNote)
+   assert.equal((await rpc(viber,'get',roomId,null,{host:false},null)).ownNote,savedRaceNote)
+   let releaseFirst,releaseSecond,firstReached,secondReached
+   const firstGate=new Promise(resolve=>{releaseFirst=resolve})
+   const secondGate=new Promise(resolve=>{releaseSecond=resolve})
+   const firstArrival=new Promise(resolve=>{firstReached=resolve})
+   const secondArrival=new Promise(resolve=>{secondReached=resolve})
+   let privateReads=0
+   const raceRoute=async route=>{
+    const request=route.request()
+    const wire=request.method()==='POST'?request.postDataJSON():null
+    if(wire?.name==='vibe_live_command'&&wire.params?.p_action==='get'&&wire.params?.p_session_id===roomId&&wire.params?.p_payload?.host===false){
+     privateReads++
+     if(privateReads===1){firstReached();await firstGate}
+     if(privateReads===2){secondReached();await secondGate}
+    }
+    await route.continue()
+   }
+   const bounded=async(p,label)=>{
+    let timer
+    try{return await Promise.race([p,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(label)),15000)})])}
+    finally{clearTimeout(timer)}
+   }
+   let quiz
+   await v.route('**/rpc',raceRoute)
+   try{
+    await bounded(firstArrival,'Expected first scoped classroom GET')
+    const quizBefore=await rpc(parent,'get',roomId,null,{host:true},null)
+    quiz=await rpc(parent,'publish',roomId,quizBefore.version,{host:true,kind:'quiz',body:'Heatmap evidence question\nA. One\nB. Two',answerKey:'A. One'},null)
+    assert.notEqual(quiz.prompt.id,quizBefore.prompt.id)
+    releaseFirst()
+    await bounded(secondArrival,'Expected coherent classroom retry')
+    assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote,'Interleaved public/private refresh cannot blank the saved note')
+    assert.equal(await shared.getByText('Heatmap evidence question',{exact:false}).count(),0,'Do not commit a partially reconciled new prompt')
+   }finally{
+    releaseFirst();releaseSecond()
+    await v.unroute('**/rpc',raceRoute)
+   }
+   await shared.getByText('Heatmap evidence question',{exact:false}).waitFor()
+   assert.equal(await notes.getByLabel('Personal notes').inputValue(),savedRaceNote)
+   await notes.getByRole('button',{name:'Close',exact:true}).click()
+   console.log('PASS: native scoped classroom GET publication race retains private note and commits only coherent prompt')
    await rpc(viber,'answer',roomId,quiz.version,{host:false,promptId:quiz.prompt.id,body:'A. One'},null)
    await rpc(viber,'help',roomId,null,{host:false},null)
    const hostHeatmap=await open('metrics-host',1440,900,heatmapUrl)

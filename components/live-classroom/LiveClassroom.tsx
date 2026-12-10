@@ -511,9 +511,9 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
         const {data,error}=await supabase.auth.getSession()
         if(signal.aborted||error||data.session?.user.id!==registered.expectedId)throw Error('LIVE_ACCESS_REVOKED')
       }
-      const request=async(command:'get'|'help'|'lower'|'leave')=>{
+      const request=async(command:'get'|'help'|'lower'|'leave',allowPresence=true)=>{
         try{
-          const observe=command==='get'&&payload.observePresence===true&&mounted.current&&document.visibilityState==='visible'&&navigator.onLine
+          const observe=allowPresence&&command==='get'&&payload.observePresence===true&&mounted.current&&document.visibilityState==='visible'&&navigator.onLine
           return await requestNativeClassroom({expectedId:registered.expectedId,personId:registered.identity.personId,action:command,fields:observe?{...fields,observePresence:true}:fields,signal})
         }catch(e){
           if(e instanceof Error&&['ACCOUNT_CHANGED','IDENTITY_CHANGED','SIGN_IN_REQUIRED','ACCESS_DENIED','ADMISSION_DENIED'].includes(e.message))throw Error('LIVE_ACCESS_REVOKED')
@@ -522,25 +522,27 @@ export default function LiveClassroom({classId,teacher,back,hostModes=['tuition'
       }
       if(action==='leave')return (await request('leave')).data
       if(action==='get'||action==='help'||action==='lower'){
-        const response=await request(action)
-        const accepted=selectNativeWorkspaceSnapshot(nativeSnapshot.current,response.data,registered.roomId,'viber')
-        nativeSnapshot.current=accepted
-        const next=nativeRoom(accepted,registered)
-        if(next.status==='ended')return next
-        // The public native snapshot intentionally omits private self state.
-        // Keep the canonical self-scoped read for notes, submitted answers and
-        // chat flags. Presence is observed only by the native mounted-visible
-        // refresh above. This canonical private read is strictly read-only.
-        await ensureAccount()
-        const {data:privateRoom,error:privateFailure}=await supabase.rpc('vibe_live_command',{p_action:'get',p_class_id:null,p_session_id:registered.roomId,p_version:null,p_payload:{host:false,presenceDeviceId:registered.presenceDeviceId}})
-        await ensureAccount()
-        if(privateFailure)throw Error(privateFailure.code==='42501'?'LIVE_ACCESS_REVOKED':privateFailure.message||'Could not sync the classroom.')
-        const own=privateRoom as Room|null
-        if(!own||own.id!==registered.roomId||own.teacher!==false)throw Error('LIVE_ACCESS_REVOKED')
-        if(own.version===next.version&&(own.presentedSeq??0)===(next.presentedSeq??0)&&own.prompt?.id===next.prompt?.id)
-          return {...next,ownAnswer:own.ownAnswer,ownNote:own.ownNote,questions:own.questions,dmUnread:own.dmUnread,chatUnread:own.chatUnread,chatEnabled:own.chatEnabled,teachingPhase:own.teachingPhase}
-        return next
-      }
+        // One native action only. A publication can advance between the two
+        // authorized reads; never commit a public-only snapshot on that race.
+        // Retry with read-only get (no repeated presence observation/help/lower).
+        for(let attempt=0;attempt<3;attempt++){
+          const response=await request(attempt===0?action:'get',attempt===0)
+          const accepted=selectNativeWorkspaceSnapshot(nativeSnapshot.current,response.data,registered.roomId,'viber')
+          nativeSnapshot.current=accepted
+          const next=nativeRoom(accepted,registered)
+          if(next.status==='ended')return next
+          await ensureAccount()
+          const {data:privateRoom,error:privateFailure}=await supabase.rpc('vibe_live_command',{p_action:'get',p_class_id:null,p_session_id:registered.roomId,p_version:null,p_payload:{host:false,presenceDeviceId:registered.presenceDeviceId}})
+          await ensureAccount()
+          if(privateFailure)throw Error(privateFailure.code==='42501'?'LIVE_ACCESS_REVOKED':privateFailure.message||'Could not sync the classroom.')
+          const own=privateRoom as Room|null
+          if(!own||own.id!==registered.roomId||own.teacher!==false)throw Error('LIVE_ACCESS_REVOKED')
+          if(own.status===next.status&&own.version===next.version&&(own.presentedSeq??0)===(next.presentedSeq??0)&&own.prompt?.id===next.prompt?.id)
+            return {...next,ownAnswer:own.ownAnswer,ownNote:own.ownNote,questions:own.questions,dmUnread:own.dmUnread,chatUnread:own.chatUnread,chatEnabled:own.chatEnabled,teachingPhase:own.teachingPhase}
+        }
+        // The caller retains its last coherent state and existing adaptive
+        // retry/error path. No cross-prompt answer or partial private state.
+        throw Error('Classroom changed during sync. Retrying.')      }
       // Existing content/chat/workbook operations remain on their canonical
       // authorized engine. The registered account and room are checked before
       // and after each call; SQL permissions remain the final authority.
