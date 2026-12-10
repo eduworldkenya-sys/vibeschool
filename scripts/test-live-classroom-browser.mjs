@@ -2666,6 +2666,9 @@ try{
   const migration=name=>readFileSync(new URL('../supabase/migrations/'+name,import.meta.url),'utf8')
   await db.exec("alter table storage.buckets add primary key(id); alter table storage.objects add column metadata jsonb; alter table storage.objects enable row level security;")
   for(const name of ['20261121073938_live_private_session_assets.sql','20261125000100_live_slide_study.sql'])await db.exec(migration(name))
+  // This is a NEW database, not the legacy fixture above. Install the same
+  // existing board-update predecessors before presentation/identity migrations.
+  for(const name of ['20261127173000_live_classroom_slide_update.sql','20261129142400_live_classroom_canvas_image_objects.sql','20261129194203_live_classroom_viber_evidence.sql','20261129200004_live_classroom_viber_presence.sql','20261129213000_live_canvas_whiteboard_objects.sql','20261130110000_live_classroom_board_update.sql'])await db.exec(migration(name))
   await db.query("insert into profiles(id,account_status,role,date_of_birth) values ($1,'active',null,date '1980-01-01'),($2,'active',null,date '1980-01-01'),($3,'active',null,date '2018-01-01')",[viber,denied,minor])
   await db.query("update profiles set date_of_birth=date '1980-01-01' where id in ($1,$2,$3)",[parent,otherTeacher,cpa])
   await db.query("update independent_learner_identities set age_band='adult' where user_id=$1",[cpa])
@@ -2694,6 +2697,8 @@ try{
   // Production continuity authorizes rediscovery of admitted unlisted rooms.
   await db.exec(migration('20261203172500_v3_classroom_continuity.sql'))
 
+  const boardCommand=await db.query("select pg_get_functiondef('vibe_live.command(text,uuid,uuid,integer,jsonb)'::regprocedure) as source")
+  assert.match(boardCommand.rows[0].source,/elsif p_action='board_update' then/,'Migrated browser fixture must execute the actual canonical board update')
   const hosted=await rpc(parent,'start',null,null,{host:true,mode:'open',title:'Native metrics classroom'},null)
   const roomId=hosted.id
   assert.equal(hosted.sessionMetrics.registeredParticipantCount,0)
@@ -3521,9 +3526,26 @@ try{
      let displayed=result
      if(update){
       assert.equal(preview,false)
-      const pending=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='board_update'&&res.ok())
-      await pen(.12)
-      const updateResponse=await pending,updated=await updateResponse.json(),request=updateResponse.request().postDataJSON()
+      const updateRequests=[],updateResponses=[]
+      const relevant=req=>new URL(req.url()).pathname==='/api/onlineteacherv3/studio'&&req.method()==='POST'&&req.postDataJSON()?.action==='board_update'
+      const onRequest=req=>{if(relevant(req)&&updateRequests.length<8){const p=req.postDataJSON();updateRequests.push({roomMatches:p.roomId===roomId,promptMatches:p.promptId===result.prompt.id,version:p.version,previousMatches:p.expectedBody===expected,changed:p.board!==expected,bodyLength:p.board?.length})}}
+      const onResponse=res=>{if(relevant(res.request())&&updateResponses.length<8)updateResponses.push({status:res.status(),ok:res.ok()})}
+      const draftState=()=>host.evaluate(()=>{const f=document.querySelector('iframe[title="Canonical VibeCanvas editor"]'),d=f?.contentWindow?.__v3CanvasEditor?.read();let snap;try{snap=window.__v3CanvasPublicSnapshot('draft')}catch{};return {button:document.getElementById('livePresent')?.textContent.trim(),frameVisible:!!f&&!f.hidden,kind:d?.kind,disabled:d?.disabled,keyPresent:!!d?.key,number:d?.number,total:d?.total,objects:d?.slide?.objects?.length,bodyLength:snap?.body?.length,programKind:window.__v3CanvasPublicSnapshot('program')?.kind}})
+      const beforePen=await draftState();let updateResponse
+      host.on('request',onRequest);host.on('response',onResponse)
+      try{
+       const pending=host.waitForResponse(res=>relevant(res.request())&&res.ok())
+       // Attach rejection handling immediately, including if the pen fails.
+       const settled=pending.then(response=>({response}),error=>({error}))
+       await pen(.12)
+       const outcome=await settled;if(outcome.error)throw outcome.error
+       updateResponse=outcome.response
+      }catch(error){
+       const authoritative=await rpc(parent,'get',roomId,null,{host:true},null)
+       console.log('P0 BOARD UPDATE DIAGNOSTIC '+JSON.stringify({beforePen,afterPen:await draftState().catch(()=>null),requests:updateRequests,responses:updateResponses,canonical:{promptMatches:authoritative.prompt?.id===result.prompt.id,version:authoritative.version,bodyChanged:authoritative.prompt?.body!==expected},errorType:error.name}))
+       throw error
+      }finally{host.off('request',onRequest);host.off('response',onResponse)}
+      const updated=await updateResponse.json(),request=updateResponse.request().postDataJSON()
       assert.ok(updated.ok);assert.equal(request.promptId,result.prompt.id);assert.equal(request.expectedBody,expected)
       displayed=updated.data
       assert.equal(displayed.prompt.id,result.prompt.id);assert.ok(displayed.version>result.version)
