@@ -19,7 +19,8 @@ assert.ok(prompt.body && !prompt.body.includes('Private rehearsal note'))
 const session={roomId,role:'viber',mode:'open',phase:'registered',status:'active',title:'Parity fixture',
  version:7,presentedSeq:4,prompt,presentedPromptId:prompt.id,presentedScrollRatio:0,presentationBlank:false,
  presentationCue:null,history:[{...prompt,position:1,createdAt:'2026-12-07T00:00:00Z'}]}
-const first={...prompt,id:uuid(5),body:encodeSlide({title:'Paper wide',body:'Public wide slide',theme:'paper',layout:'wide',font:'normal'},1,2)}
+const denseWideBody='Public wide slide\nThe whole class reads the same published content.'
+const first={...prompt,id:uuid(5),body:encodeSlide({title:'Paper wide',body:denseWideBody,theme:'paper',layout:'wide',font:'large'},1,2)}
 const latest={...prompt,id:uuid(6),body:encodeSlide({title:'Paper portrait',body:'Public portrait slide',theme:'paper',layout:'portrait',font:'normal'},2,2)}
 const paperSession={...session,version:8,presentedSeq:5,prompt:latest,presentedPromptId:latest.id,
  history:[{...first,position:1,createdAt:'2026-12-07T00:00:00Z'},{...latest,position:2,createdAt:'2026-12-07T00:01:00Z'}]}
@@ -86,7 +87,8 @@ try{
  await viber.getByLabel('Explore diagram independently').waitFor()
  assert.equal(await canvas(viber).getAttribute('data-learner-view'),'true')
  await viber.getByRole('group',{name:'Presentation mode'}).getByRole('button',{name:'Follow Live',exact:true}).click()
- await viber.locator('[data-learner-view="false"]').waitFor()
+ await canvas(viber).locator('h2').waitFor()
+ assert.equal(await canvas(viber).getAttribute('data-learner-view'),'false')
  assert.equal(await canvas(viber).innerHTML(),html)
  console.log('PASS: native Viber Follow Live matches HostProgram, Explore uses independent controls, Follow Live restores published content')
  // Fresh teacher publication is covered by the migrated SQL classroom pilot;
@@ -102,24 +104,29 @@ try{
  const geometry=async(page)=>surface(page).evaluate(el=>{
   const r=el.getBoundingClientRect(),body=el.querySelector('h2').parentElement,b=body.getBoundingClientRect()
   const h=getComputedStyle(body.querySelector('h2')),p=getComputedStyle(body.querySelector('p'))
-  return {title:body.querySelector('h2').textContent,body:body.querySelector('p').textContent,ratio:r.width/r.height,layout:el.dataset.layout,theme:el.dataset.theme,
+  return {title:body.querySelector('h2').textContent,body:body.querySelector('p').textContent,ratio:r.width/r.height,layout:el.dataset.layout,theme:el.dataset.theme,font:el.dataset.font,
    inset:[(b.left-r.left)/r.width,(r.right-b.right)/r.width,(b.top-r.top)/r.height,(r.bottom-b.bottom)/r.height],
    align:getComputedStyle(body).textAlign,titleSize:parseFloat(h.fontSize),bodySize:parseFloat(p.fontSize),width:el.clientWidth,
    before:getComputedStyle(el,'::before').backgroundImage,after:getComputedStyle(el,'::after').backgroundImage,
-   bg:getComputedStyle(el).backgroundColor,ink:getComputedStyle(el).color}
+   bg:getComputedStyle(el).backgroundColor,ink:getComputedStyle(el).color,
+   overflow:{x:body.scrollWidth-body.clientWidth,y:body.scrollHeight-body.clientHeight},inkVisible:[body.querySelector('h2'),body.querySelector('p')].every(node=>{const range=document.createRange();range.selectNodeContents(node);return Array.from(range.getClientRects()).filter(q=>q.width&&q.height).every(q=>q.left>=b.left-1&&q.right<=b.right+1&&q.top>=b.top-1&&q.bottom<=b.bottom+1)})}
  })
- const check=async(layout,title,body)=>{
+ const check=async(layout,title,body,font='normal')=>{
   const [a,b]=await Promise.all([geometry(host),geometry(viber)])
   for(const item of [a,b]){
-   assert.equal(item.title,title);assert.equal(item.body,body);assert.equal(item.layout,layout);assert.equal(item.theme,'paper');assert.equal(item.align,'left')
+   assert.equal(item.title,title);assert.equal(item.body,body);assert.equal(item.layout,layout);assert.equal(item.theme,'paper');assert.equal(item.font,font);assert.equal(item.align,'left')
    assert.ok(Math.abs(item.ratio-(layout==='portrait'?3/4:16/9))<.035,JSON.stringify(item))
    for(let i=0;i<4;i++)assert.ok(Math.abs(item.inset[i]-[.09,.09,.15,.12][i])<.025,JSON.stringify(item))
-   assert.ok(Math.abs(item.titleSize-Math.min(48,Math.max(18,.058*item.width)))<=1)
-   assert.ok(Math.abs(item.bodySize-Math.min(25,Math.max(12,.028*item.width)))<=1)
+   const portrait=layout==='portrait',large=font==='large'
+   const titleSize=Math.min(48,Math.max(Math.min(18,(portrait?.08:.058)*item.width),.058*item.width))
+   const bodySize=large?Math.min(32,Math.max(Math.min(14,(portrait?.062:.038)*item.width),.037*item.width)):Math.min(25,Math.max(Math.min(12,(portrait?.05:.03)*item.width),.028*item.width))
+   assert.ok(Math.abs(item.titleSize-titleSize)<=1,'Shared fitted title typography '+JSON.stringify(item))
+   assert.ok(Math.abs(item.bodySize-bodySize)<=1,'Shared fitted body typography '+JSON.stringify(item))
+   assert.ok(item.inkVisible&&item.overflow.x<=2&&item.overflow.y<=2,'Full authored short/dense text remains visible '+JSON.stringify(item))
    assert.match(item.before,/rgb\(29, 128, 239\).*rgb\(143, 211, 250\)/)
    assert.equal(item.after,item.before)
   }
-  for(const key of ['title','body','layout','theme','align','before','after','bg','ink'])assert.equal(a[key],b[key],key)
+  for(const key of ['title','body','layout','theme','font','align','before','after','bg','ink'])assert.equal(a[key],b[key],key)
  }
  const viewports=[[1440,900],[390,844],[320,640],[844,390]]
  for(const [width,height] of viewports){
@@ -139,7 +146,7 @@ try{
  await surface(host).getByText('Paper wide',{exact:true}).waitFor()
  for(const [width,height] of viewports){
   await Promise.all([host.setViewportSize({width,height}),viber.setViewportSize({width,height})])
-  await check('wide','Paper wide','Public wide slide')
+  await check('wide','Paper wide',denseWideBody,'large')
  }
  await host.goto('http://localhost/vibestudio?fixture=paper')
  await viber.setViewportSize({width:1440,height:900})

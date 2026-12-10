@@ -3279,7 +3279,8 @@ try{
        left:(br.left-r.left)/r.width,right:(r.right-br.right)/r.width,top:(br.top-r.top)/r.height,bottom:(r.bottom-br.bottom)/r.height,
        titleSize:parseFloat(getComputedStyle(title).fontSize),bodySize:parseFloat(getComputedStyle(text).fontSize),width:el.clientWidth,
        background:style.backgroundColor,ink:style.color,align:getComputedStyle(body).textAlign,
-       before:getComputedStyle(el,'::before').backgroundImage,after:getComputedStyle(el,'::after').backgroundImage}
+       before:getComputedStyle(el,'::before').backgroundImage,after:getComputedStyle(el,'::after').backgroundImage,
+       overflow:{x:body.scrollWidth-body.clientWidth,y:body.scrollHeight-body.clientHeight},inkVisible:[title,text].every(node=>{const range=document.createRange();range.selectNodeContents(node);return Array.from(range.getClientRects()).filter(b=>b.width&&b.height).every(b=>b.left>=br.left-1&&b.right<=br.right+1&&b.top>=br.top-1&&b.bottom<=br.bottom+1)})}
     })
     const compare=async(layout,title,expectedBody)=>{
       await hostSlide.getByText(title,{exact:true}).waitFor()
@@ -3289,10 +3290,16 @@ try{
        assert.equal(x.title,title);assert.equal(x.text,expectedBody);assert.equal(x.layout,layout);assert.equal(x.theme,'paper');assert.equal(x.align,'left')
        assert.ok(Math.abs(x.ratio-(layout==='portrait'?3/4:16/9))<.035,'Shared page ratio '+JSON.stringify(x))
        for(const [key,n] of [['left',.09],['right',.09],['top',.15],['bottom',.12]])assert.ok(Math.abs(x[key]-n)<.025,'Approved normalized text inset '+key+' '+JSON.stringify(x))
-       assert.ok(Math.abs(x.titleSize-Math.min(48,Math.max(18,.058*x.width)))<=1)
-       assert.ok(Math.abs(x.bodySize-Math.min(25,Math.max(12,.028*x.width)))<=1)
+       // Original desktop bounds are unchanged; tiny fitted canvases use
+       // the previously verified portrait/wide proportional lower bound.
+       const portrait=x.layout==='portrait',large=x.font==='large'
+       const titleSize=Math.min(48,Math.max(Math.min(18,(portrait?.08:.058)*x.width),.058*x.width))
+       const bodySize=large?Math.min(32,Math.max(Math.min(14,(portrait?.062:.038)*x.width),.037*x.width)):Math.min(25,Math.max(Math.min(12,(portrait?.05:.03)*x.width),.028*x.width))
+       assert.ok(Math.abs(x.titleSize-titleSize)<=1,'Shared fitted title typography '+JSON.stringify(x))
+       assert.ok(Math.abs(x.bodySize-bodySize)<=1,'Shared fitted body typography '+JSON.stringify(x))
        assert.match(x.before,/rgb\(29, 128, 239\).*rgb\(143, 211, 250\)/)
        assert.equal(x.after,x.before)
+       assert.ok(x.inkVisible&&x.overflow.x<=2&&x.overflow.y<=2,'Fresh shared short slide text fully visible '+JSON.stringify(x))
       }
       for(const key of ['title','text','theme','layout','font','background','ink','align','before','after'])assert.equal(a[key],b[key],'Same acknowledged public appearance '+key)
     }
