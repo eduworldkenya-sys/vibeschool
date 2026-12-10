@@ -2778,6 +2778,65 @@ try{
     console.log('SINGLE SLIDE MODE TRACE '+JSON.stringify(await modeTrace.evaluate(t=>({events:t.events,state:t.read()}))))
     await modeTrace.evaluate(t=>t.stop());await modeTrace.dispose()
    }
+   // An actual authorized, unexpired cue must follow the live program only.
+   // Use the migrated SQL command and the normal browser GET, not a synthetic DOM cue.
+   const cuePrompt=actual.prompt.id
+   const cueOverlay=joined.locator('[data-live-cue]')
+   const waitCue=mode=>v.waitForResponse(async response=>{
+    const request=response.request()
+    if(new URL(response.url()).pathname!=='/api/onlineteacherv3/classroom'||request.method()!=='POST'||!response.ok())return false
+    const payload=request.postDataJSON()
+    if(payload?.roomId!==roomId||payload?.action!=='get')return false
+    const snapshot=(await response.json()).data
+    if(snapshot?.roomId!==roomId||snapshot?.role!=='viber'||snapshot?.prompt?.id!==cuePrompt)return false
+    const cue=snapshot.presentationCue
+    return mode===null?cue===null:cue?.promptId===cuePrompt&&cue.mode===mode&&cue.remainingMs>0
+   },{timeout:15000})
+   let cueMode='pointer',cueBusy=false,cueFailure=null,cueRequest=Promise.resolve()
+   const sendCue=()=>{
+    if(cueBusy||cueFailure)return
+    cueBusy=true
+    cueRequest=rpc(parent,'presentation_cue',roomId,null,{host:true,promptId:cuePrompt,mode:cueMode,x:500,y:500},null)
+     .then(ack=>{assert.ok(ack?.ok===true||ack?.ignored===true,'Canonical cue command must acknowledge or rate-limit')})
+     .catch(error=>{cueFailure=error}).finally(()=>{cueBusy=false})
+   }
+   const settleCue=()=>v.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+   const initialCue=waitCue('pointer')
+   const cueTimer=setInterval(sendCue,550)
+   try{
+    sendCue()
+    await initialCue
+    await joined.locator('[data-live-cue="pointer"]').waitFor({state:'visible',timeout:15000})
+    await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Explore Independently'}).waitFor({state:'visible'})
+    cueMode='spotlight'
+    await waitCue('spotlight')
+    await settleCue()
+    assert.equal(await cueOverlay.count(),0,'A fresh same-prompt teacher spotlight must not enter native Explore')
+    assert.equal(await joined.getByRole('region',{name:'Shared lesson',exact:true}).getByText('Metrics slide one',{exact:true}).isVisible(),true,'Explore retains the same authored slide')
+    await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
+    await waitCue('spotlight')
+    await joined.locator('[data-live-cue="spotlight"]').waitFor({state:'visible',timeout:15000})
+    await soleModes.getByRole('button',{name:'Explore Independently',exact:true}).click()
+    await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Explore Independently'}).waitFor({state:'visible'})
+    assert.equal(await cueOverlay.count(),0,'Entering Explore hides the current valid cue')
+    clearInterval(cueTimer)
+    await cueRequest
+    if(cueFailure)throw cueFailure
+    // Observe server expiry while exploring; Return must not resurrect an expired cue.
+    await waitCue(null)
+    await soleModes.getByRole('button',{name:'Return to Live',exact:true}).click()
+    await soleModes.locator('button[aria-pressed="true"]').filter({hasText:'Follow Live'}).waitFor({state:'visible'})
+    await waitCue(null)
+    await settleCue()
+    assert.equal(await cueOverlay.count(),0,'Expired cue stays absent on Return to Live')
+   }finally{
+    clearInterval(cueTimer)
+    await cueRequest
+    await rpc(parent,'presentation_cue',roomId,null,{host:true,promptId:cuePrompt,mode:'none',x:0,y:0},null)
+    console.log('CUE ISOLATION RESPONSES '+JSON.stringify(actualResponses().filter(x=>x.request.action==='get').slice(-8).map(x=>({status:x.status,roomId:x.body.data?.roomId,role:x.body.data?.role,promptId:x.body.data?.prompt?.id,cue:x.body.data?.presentationCue}))))
+    if(cueFailure)throw cueFailure
+   }
    const current=await rpc(parent,'get',roomId,null,{host:true},null)
    const second='VSLIDE1:'+JSON.stringify({title:'Metrics slide two',body:'Authoritative classroom clock and registered Vibers',diagram:'none',theme:'paper',layout:'portrait',font:'normal',number:2,total:2})
    await rpc(parent,'publish',roomId,current.version,{host:true,kind:'teach',body:second},null)
