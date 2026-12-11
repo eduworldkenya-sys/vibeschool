@@ -3568,6 +3568,36 @@ try{
     await pen();await publishBoard(true)
     await original.locator('#liveDraft').click()
     const updatedBoard=await publishBoard(false,true)
+    // Publication counts are distinct authoritative prompt IDs, not local
+    // authored deck objects or the number of live revision updates.
+    const publishedCounts=async()=>{
+     const room=await rpc(parent,'get',roomId,null,{host:true},null)
+     assert.ok(Array.isArray(room.history))
+     return ['teach','board'].map(kind=>String(new Set(room.history.filter(row=>row.kind===kind).map(row=>row.id)).size))
+    }
+    const checkEndCounts=async(expected)=>{
+     const actions=[]
+     const observe=req=>{if(req.method()==='POST'&&new URL(req.url()).pathname==='/api/onlineteacherv3/studio')actions.push(req.postDataJSON()?.action)}
+     host.on('request',observe)
+     try{
+      await original.locator('#endClass').click()
+      const dialog=host.getByRole('dialog',{name:'End class?'})
+      await dialog.waitFor({state:'visible'})
+      assert.equal(await dialog.getByText('Published slide prompts',{exact:true}).count(),1)
+      assert.equal(await dialog.getByText('Published whiteboard prompts',{exact:true}).count(),1)
+      assert.deepEqual(await Promise.all(['v3EndSlidePrompts','v3EndBoardPrompts'].map(id=>dialog.locator('#'+id).innerText())),expected)
+      assert.match(await dialog.locator('#v3EndCountNote').innerText(),/Final delivery totals appear in the saved summary/)
+      assert.equal(await dialog.getByRole('button',{name:'End class',exact:true}).isEnabled(),true)
+      await dialog.getByRole('button',{name:'Keep teaching',exact:true}).click()
+      await dialog.waitFor({state:'hidden'})
+      assert.equal(actions.filter(action=>action==='get'||action==='archive_get'||action==='end').length,0,'Opening/cancelling counts must not fetch history or end the class')
+     }finally{host.off('request',observe)}
+     assert.equal(await joined.getByRole('button',{name:'End class',exact:true}).count(),0)
+    }
+    const publicationTotals=await publishedCounts()
+    assert.ok(Number(publicationTotals[0])>=2)
+    assert.equal(publicationTotals[1],'3','Three board publications; same-prompt revision is not a fourth')
+    await checkEndCounts(publicationTotals)
     // Hiding the public program must never leave the board frame visible.
     await original.locator('#liveMore').click()
     await host.locator('#menu').getByText('Hide presentation',{exact:true}).click()
@@ -3585,6 +3615,42 @@ try{
     const recoveredBoard=await rpc(parent,'get',roomId,null,{host:true},null)
     assert.equal(recoveredBoard.prompt.id,updatedBoard.displayed.prompt.id)
     assert.equal(recoveredBoard.prompt.body,updatedBoard.displayed.prompt.body)
+    assert.deepEqual(await publishedCounts(),publicationTotals)
+    await checkEndCounts(publicationTotals)
+    // Perturb only the synthetic owner's actual GET response. No production
+    // endpoint or SQL mutation: verify deduplication and missing raw history
+    // via the same cold recovery path, rather than defaulting to local zero.
+    const studioUrl='**/api/onlineteacherv3/studio'
+    for(const fault of ['duplicate','missing','conflicting']){
+     let injected=0
+     const inject=async route=>{
+      const request=route.request()
+      if(request.method()!=='POST'||request.postDataJSON()?.action!=='get'||request.postDataJSON()?.roomId!==roomId)return route.continue()
+      const response=await route.fetch(),wire=await response.json()
+      if(response.ok()&&wire.ok&&wire.data?.id===roomId&&wire.data.teacher===true&&Array.isArray(wire.data.history)){
+       injected++
+       if(fault==='missing')delete wire.data.history
+       else if(fault==='duplicate')wire.data.history.push({...wire.data.history.find(row=>row.kind==='board')})
+       else wire.data.history.push({...wire.data.history.find(row=>row.kind==='board'),kind:'teach'})
+      }
+      await route.fulfill({response,json:wire})
+     }
+     await host.route(studioUrl,inject)
+     try{
+      await host.goto(origin+'/onlineteacherv3')
+      await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+      await original.waitFor({state:'visible'})
+      await assertBoardProgram(updatedBoard.displayed,updatedBoard.strokeCount,true)
+      assert.ok(injected>0,'Actual owner GET fault exercised '+fault)
+      await checkEndCounts(fault==='duplicate'?publicationTotals:['Unavailable','Unavailable'])
+     }finally{await host.unroute(studioUrl,inject)}
+    }
+    await host.goto(origin+'/onlineteacherv3')
+    await host.getByRole('button',{name:'LIVE · Return to class',exact:true}).first().click()
+    await original.waitFor({state:'visible'})
+    await checkEndCounts(publicationTotals)
+    assert.deepEqual(await publishedCounts(),publicationTotals)
+    console.log('PASS: authoritative distinct publication counts after board revision and cold recovery; duplicate/missing/conflicting history, no extra modal fetch and Viber denied')
     if(await original.locator('#lReturn').isVisible())await original.locator('#lReturn').click()
     await original.locator('#thumbs button[data-select="1"]').click()
     const restoreSlide=host.waitForResponse(res=>new URL(res.url()).pathname==='/api/onlineteacherv3/studio'&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='publish_slide'&&res.ok())
