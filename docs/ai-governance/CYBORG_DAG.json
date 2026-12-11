@@ -10,7 +10,8 @@
     "security":{"dependsOn":["preflight"]},
     "exact-head-ci":{"dependsOn":["test-integrity","security"]},
     "independent-assurance":{"dependsOn":["exact-head-ci"]},
-    "certification":{"dependsOn":["independent-assurance"]},
+    "owner-release-disposition":{"dependsOn":["exact-head-ci"]},
+    "certification":{"dependsOn":["exact-head-ci","owner-release-disposition","independent-assurance"]},
     "merge":{"dependsOn":["certification"]},
     "post-merge":{"dependsOn":["merge"]},
     "learning":{"dependsOn":["post-merge"]}

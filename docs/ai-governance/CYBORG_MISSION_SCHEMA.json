@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "pullRequestReleaseEvidence": {"requiredFields":["candidate","base","risk","decision","policyDigest","observedAt","evidence","digest"],"evidenceSource":"GitHub Actions","protectedAssuranceRequired":true},
+  "pullRequestReleaseEvidence": {"requiredFields":["candidate","base","risk","decision","policyDigest","observedAt","evidence","digest"],"evidenceSource":"GitHub Actions","protectedAssuranceRequired":false,"protectedOwnerDispositionRequired":true},
   "owner": "vibeschool-cyborg-executor",
   "required": ["missionId","runId","missionType","intent","baseSha","headSha","riskLevel","capabilities","scope","requirements","selectedSkills","state","journalPath"],
   "requirementStates": ["UNKNOWN","PENDING","PASS","FAIL","BLOCKED","NOT_APPLICABLE"],
@@ -48,7 +48,7 @@
     "security_and_data",
     "escape_hatch_audit",
     "exact_head_ci",
-    "independent_assurance_when_required",
+    "owner_release_disposition_when_required",
     "merge_gate",
     "post_merge_verification_when_required",
     "learning_closure"

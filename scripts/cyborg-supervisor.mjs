@@ -1,6 +1,7 @@
 import fs from 'node:fs'
 import crypto from 'node:crypto'
 import {normalizeLeasePaths,acquireLease,narrowLease,releaseLease,releaseCompletedLease,leaseSnapshot,inspectLeaseCandidates} from './cyborg-lease-registry.mjs'
+import { protectedSkillIds } from './cyborg-release.mjs'
 
 const root=process.env.CYBORG_ROOT||'.cyborg'
 const missionsDir=`${root}/missions`, journalDir=`${root}/journal`
@@ -32,11 +33,22 @@ function applyTemplate(m){
  const templates=readJson('docs/ai-governance/CYBORG_MISSION_TEMPLATES.json')
  const ids=templates.templates?.[m.missionType]
  if(!Array.isArray(ids)||!ids.length)throw new Error(`No executable mission template for ${m.missionType}`)
- const grade=x=>x.includes('production')||x.includes('runtime')||x.includes('deployment')?'E7':x.includes('independent')?'E6':x.includes('exact_head_ci')||x.includes('required_checks')?'E5':x.includes('security')||x.includes('authorization')||x.includes('tenant')||x.includes('negative')||x.includes('threat')?'E4':x.includes('integration')||x.includes('journey')?'E3':'E1'
+ const grade=x=>x.includes('production')||x.includes('runtime')||x.includes('deployment')?'E7':x.includes('independent')?'E6':x.includes('exact_head_ci')||x.includes('required_checks')?'E5':x.includes('security')||x.includes('authorization')||x.includes('tenant')||x.includes('negative')||x.includes('threat')||x==='privilege_safety'||x==='escape_hatch_audit'?'E4':x.includes('integration')||x.includes('journey')||x==='test_integrity'||x==='preflight'?'E3':'E1'
  const idFor=x=>ids.includes(x)?`R${String(ids.indexOf(x)+1).padStart(2,'0')}-${x}`:x
- m.requirements=ids.map(x=>({id:idFor(x),description:x.replaceAll('_',' '),mandatory:true,state:'UNKNOWN',minimumEvidenceGrade:grade(x),evidenceIds:[],dependencies:(templates.dependencyRules?.[x]||[]).map(idFor),negativePaths:[]}))
+ m.requirements=ids.map(x=>({id:idFor(x),description:x.replaceAll('_',' '),mandatory:true,state:'UNKNOWN',minimumEvidenceGrade:grade(x),evidenceIds:[],dependencies:(templates.dependencyRules?.[x]||[]).filter(dep=>ids.includes(dep)).map(idFor),negativePaths:[]}))
  m.templateVersion=templates.version
  m.templateId=m.missionType
+ if(m.missionType==='RELEASE'&&process.env.CYBORG_PROTECTED_PATHS_JSON){
+  const paths=JSON.parse(process.env.CYBORG_PROTECTED_PATHS_JSON)
+  if(!Array.isArray(paths)||!paths.length||paths.some(p=>typeof p!=='string'||!p))throw new Error('Invalid protected release paths')
+  const routing=readJson('docs/ai-governance/SKILL_ROUTING.json')
+  for(const id of protectedSkillIds(paths,registry,routing)){
+   const prior=m.selectedSkills.find(s=>s.id===id)
+   if(prior){prior.required=true;prior.result='PENDING';prior.reason='protected release scope'}
+   else m.selectedSkills.push({id,activation:'protected-release',required:true,result:'PENDING',reason:'protected release scope'})
+  }
+  m.releaseCandidatePaths=[...paths].sort()
+ }
 }
 function compile(){mkdir();const intent=args[0]||process.env.CYBORG_MISSION;if(!intent)throw new Error('Mission intent required');const missionType=(args[1]||inferType(intent)).toUpperCase();if(!kernel.missionTypes.includes(missionType))throw new Error(`Unsupported mission type ${missionType}`);const baseSha=process.env.CYBORG_BASE_SHA||'UNRESOLVED',headSha=process.env.CYBORG_HEAD_SHA||process.env.GITHUB_SHA||'UNRESOLVED',missionId=id();const m={schemaVersion:schema.version,kernelVersion:kernel.version,registryVersion:registry.version,missionId,runId:crypto.randomUUID(),missionType,intent,baseSha,headSha,riskLevel:['SECURITY','DATABASE','RELEASE'].includes(missionType)?'R5':['IMPLEMENTATION','REPAIR','WORKER_ENGINE'].includes(missionType)?'R2':'R0',capabilities:capabilities(missionType),scope:{mission:[],affectedDependencies:[],excluded:[]},requirements:defaults(missionType),selectedSkills:selectSkills(intent,missionType),evidence:[],contradictions:[],findings:[],decisions:[],technicalDebt:[],attempts:{},state:'MISSION',learningClosure:false,createdAt:now(),updatedAt:now(),journalPath:journalPath(missionId),activation:{runtime:false,schedulers:false,publishing:false,payments:false,consequentialAuthority:false}};if(cmd!=='compile')applyTemplate(m);if(cmd==='discover-shadow'){m.shadow=true;m.capabilities=m.capabilities.filter(c=>['READ_REPO','READ_CI','READ_RUNTIME'].includes(c))};appendJournal(m,{action:'MISSION_COMPILED',result:'PASS',missionType,intent,selectedSkills:m.selectedSkills.map(s=>s.id)});if(cmd!=='compile')appendJournal(m,{action:'MISSION_TEMPLATE_APPLIED',result:'PASS',templateId:m.templateId,templateVersion:m.templateVersion,requirementCount:m.requirements.length});save(m);return m}
 function discoverShadow(){

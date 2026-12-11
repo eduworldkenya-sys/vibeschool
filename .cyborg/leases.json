@@ -2963,5 +2963,28 @@
     ],
     "acquiredAt": "2026-12-08T15:20:26.038Z",
     "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261211133100-97922e",
+    "runId": "9ef0bbc7-c859-4d3f-a4f0-6fd62fa5228f",
+    "paths": [
+      ".github/control-plane/policy.json",
+      "docs/ai-governance/CANONICAL_AGENT_GUARDRAILS.md",
+      "docs/ai-governance/CYBORG_AGENT_KERNEL.json",
+      "docs/ai-governance/CYBORG_DAG.json",
+      "docs/ai-governance/CYBORG_EVIDENCE_SCHEMA.json",
+      "docs/ai-governance/CYBORG_EXECUTOR.md",
+      "docs/ai-governance/CYBORG_MISSION_SCHEMA.json",
+      "docs/ai-governance/CYBORG_MISSION_TEMPLATES.json",
+      "docs/ai-governance/MANDATORY_SKILLS.md",
+      "docs/ai-governance/OPERATING_DOCTRINE.md",
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs",
+      "scripts/cyborg-supervisor.mjs",
+      "scripts/validate-agent-governance.mjs"
+    ],
+    "acquiredAt": "2026-12-11T13:31:00.795Z",
+    "releasedAt": null
   }
 ]

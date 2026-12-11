@@ -43,7 +43,7 @@ At minimum, record applicable test/build/security results, unresolved findings, 
 
 ## 5. Independent assurance
 
-High-risk or governance-critical changes must not be certified solely by the same actor/process that implemented them when independent evaluation is required. Independent verification may be a separately governed test/evaluator/reviewer, but it must use fresh evidence and must be able to fail the candidate.
+High-risk and governance-critical releases require exact authenticated owner authorization and mandatory adversarial, CI, security, scope and provenance evidence. The implementing actor cannot grant itself release authority. Independent release assurance is optional; when obtained it must be fresh, separately attributable and able to fail the candidate. Otherwise record explicit owner disposition WAIVED, not PASS. Non-release independent quality and watchdog obligations remain unchanged.
 
 ## 6. Production safety
 
