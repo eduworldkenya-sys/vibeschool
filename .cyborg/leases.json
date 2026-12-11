@@ -2219,7 +2219,6 @@
       ".github/workflows/v3-responsive-workspace.yml",
       "components/live-classroom/CanvasOverlayController.ts",
       "components/live-classroom/CanvasOverlayGeometry.ts",
-      "components/live-classroom/LiveObjectBoard.tsx",
       "components/live-classroom/VibeCanvasDock.module.css",
       "components/live-classroom/VibeCanvasDock.tsx",
       "components/live-classroom/VibeCanvasSlide.tsx",
@@ -2309,6 +2308,41 @@
           "scripts/test-v3-responsive-workspace.mjs"
         ],
         "previousRevision": "b87a9568cd5c3356e410ce0b8bb5417eb1b1b5562749bdc6993c9c30dff618cc"
+      },
+      {
+        "at": "2026-12-11T19:34:53.632Z",
+        "previousPaths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/LiveObjectBoard.tsx",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "paths": [
+          ".github/workflows/v3-responsive-workspace.yml",
+          "components/live-classroom/CanvasOverlayController.ts",
+          "components/live-classroom/CanvasOverlayGeometry.ts",
+          "components/live-classroom/VibeCanvasDock.module.css",
+          "components/live-classroom/VibeCanvasDock.tsx",
+          "components/live-classroom/VibeCanvasSlide.tsx",
+          "components/onlineteacherv3/CreatorCanvasSurface.tsx",
+          "docs/engineering/v3-responsive-workspace.md",
+          "lib/live/workspace-fit.d.mts",
+          "lib/live/workspace-fit.mjs",
+          "lib/onlineteacherv3/creator-shell-source.ts",
+          "scripts/test-v3-responsive-workspace-browser.mjs",
+          "scripts/test-v3-responsive-workspace.mjs"
+        ],
+        "previousRevision": "34f7f084a7959fc93d0c821d9753ae82ce1e75f2a03331c3da89d61da852f083"
       }
     ]
   },
@@ -2885,8 +2919,6 @@
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "lib/onlineteacherv3/neutral-studio-shell.mjs",
       "scripts/test-classroom-preview-browser.mjs",
-      "scripts/test-live-classroom-browser.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
       "scripts/test-v3-neutral-studio-shell.mjs",
       "scripts/test-v3-viber-display-browser.mjs",
@@ -2894,7 +2926,57 @@
       "scripts/test-vibeclass-archive-shell.mjs"
     ],
     "acquiredAt": "2026-12-07T08:30:22.989Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-11T19:34:53.866Z",
+        "previousPaths": [
+          "app/classroom-preview/PreviewFixture.tsx",
+          "app/classroom-preview/page.tsx",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/page.tsx",
+          "app/onlineteacherv3/studio/shell/route.ts",
+          "components/live-classroom/CanonicalClassroom.module.css",
+          "components/live-classroom/CanonicalClassroom.tsx",
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveClassroom.tsx",
+          "components/live-classroom/NativeV3Workspace.module.css",
+          "components/live-classroom/VibeClassRoom.tsx",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "lib/onlineteacherv3/neutral-studio-shell.mjs",
+          "scripts/test-classroom-preview-browser.mjs",
+          "scripts/test-live-classroom-browser.mjs",
+          "scripts/test-v3-creator-browser.mjs",
+          "scripts/test-v3-host-continuity-shell.mjs",
+          "scripts/test-v3-neutral-studio-shell.mjs",
+          "scripts/test-v3-viber-display-browser.mjs",
+          "scripts/test-v3-viber-lifecycle-browser.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs"
+        ],
+        "paths": [
+          "app/classroom-preview/PreviewFixture.tsx",
+          "app/classroom-preview/page.tsx",
+          "app/onlineteacherv3/join/JoinPanel.tsx",
+          "app/onlineteacherv3/studio/page.tsx",
+          "app/onlineteacherv3/studio/shell/route.ts",
+          "components/live-classroom/CanonicalClassroom.module.css",
+          "components/live-classroom/CanonicalClassroom.tsx",
+          "components/live-classroom/LiveClassroom.module.css",
+          "components/live-classroom/LiveClassroom.tsx",
+          "components/live-classroom/NativeV3Workspace.module.css",
+          "components/live-classroom/VibeClassRoom.tsx",
+          "lib/onlineteacherv3/continuity-shell-binding.js",
+          "lib/onlineteacherv3/neutral-studio-shell.mjs",
+          "scripts/test-classroom-preview-browser.mjs",
+          "scripts/test-v3-host-continuity-shell.mjs",
+          "scripts/test-v3-neutral-studio-shell.mjs",
+          "scripts/test-v3-viber-display-browser.mjs",
+          "scripts/test-v3-viber-lifecycle-browser.mjs",
+          "scripts/test-vibeclass-archive-shell.mjs"
+        ],
+        "previousRevision": "97f4976c1cc522bd28bf467c940dd01517c54b46441bb613c23a4d88ef810182"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261207083023-fd18d5",
@@ -2985,6 +3067,17 @@
       "scripts/validate-agent-governance.mjs"
     ],
     "acquiredAt": "2026-12-11T13:31:00.795Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261211193454-acb20f",
+    "runId": "fcd9f77c-7755-47d8-8250-f68b25befde2",
+    "paths": [
+      "components/live-classroom/LiveObjectBoard.tsx",
+      "scripts/test-live-classroom-browser.mjs",
+      "scripts/test-v3-creator-browser.mjs"
+    ],
+    "acquiredAt": "2026-12-11T19:34:54.093Z",
     "releasedAt": null
   }
 ]
