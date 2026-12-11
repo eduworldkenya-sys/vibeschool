@@ -2492,17 +2492,35 @@
     "runId": "da5ca3bc-d8e4-4902-8203-497e5f625f05",
     "paths": [
       ".github/workflows/agent-governance.yml",
-      "scripts/cyborg-certify.mjs",
       "scripts/cyborg-mission-compiler.mjs",
       "scripts/cyborg-prompt-entry-test.mjs",
-      "scripts/cyborg-prompt-entry.mjs",
-      "scripts/cyborg-release.mjs",
-      "scripts/cyborg-release.test.mjs",
-      "scripts/cyborg-supervisor-test.mjs",
-      "scripts/cyborg-supervisor.mjs"
+      "scripts/cyborg-prompt-entry.mjs"
     ],
     "acquiredAt": "2026-12-05T06:37:34.679Z",
-    "releasedAt": null
+    "releasedAt": null,
+    "narrowingHistory": [
+      {
+        "at": "2026-12-11T08:36:39.571Z",
+        "previousPaths": [
+          ".github/workflows/agent-governance.yml",
+          "scripts/cyborg-certify.mjs",
+          "scripts/cyborg-mission-compiler.mjs",
+          "scripts/cyborg-prompt-entry-test.mjs",
+          "scripts/cyborg-prompt-entry.mjs",
+          "scripts/cyborg-release.mjs",
+          "scripts/cyborg-release.test.mjs",
+          "scripts/cyborg-supervisor-test.mjs",
+          "scripts/cyborg-supervisor.mjs"
+        ],
+        "paths": [
+          ".github/workflows/agent-governance.yml",
+          "scripts/cyborg-mission-compiler.mjs",
+          "scripts/cyborg-prompt-entry-test.mjs",
+          "scripts/cyborg-prompt-entry.mjs"
+        ],
+        "previousRevision": "c62022766967dee794c03dad25b437b2f2c5cba08fedd3069f80a3215d7d1440"
+      }
+    ]
   },
   {
     "missionId": "CYBORG-20261205063734-a670dc",
@@ -2961,6 +2979,19 @@
       "intelligent-teaching"
     ],
     "acquiredAt": "2026-12-08T15:20:26.038Z",
+    "releasedAt": null
+  },
+  {
+    "missionId": "CYBORG-20261211083639-e6b852",
+    "runId": "46bffdfc-fb34-4465-83b8-2f1a865a0484",
+    "paths": [
+      "scripts/cyborg-certify.mjs",
+      "scripts/cyborg-release.mjs",
+      "scripts/cyborg-release.test.mjs",
+      "scripts/cyborg-supervisor-test.mjs",
+      "scripts/cyborg-supervisor.mjs"
+    ],
+    "acquiredAt": "2026-12-11T08:36:39.702Z",
     "releasedAt": null
   }
 ]
