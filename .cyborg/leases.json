@@ -2502,7 +2502,8 @@
       "scripts/cyborg-supervisor.mjs"
     ],
     "acquiredAt": "2026-12-05T06:37:34.679Z",
-    "releasedAt": null
+    "releasedAt": "2026-12-11T12:35:23.687Z",
+    "releaseReason": "explicit-release"
   },
   {
     "missionId": "CYBORG-20261205063734-a670dc",

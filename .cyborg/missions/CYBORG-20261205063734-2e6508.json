@@ -33,17 +33,7 @@
     ],
     "affectedDependencies": [],
     "excluded": [],
-    "activeMutationPaths": [
-      ".github/workflows/agent-governance.yml",
-      "scripts/cyborg-certify.mjs",
-      "scripts/cyborg-mission-compiler.mjs",
-      "scripts/cyborg-prompt-entry-test.mjs",
-      "scripts/cyborg-prompt-entry.mjs",
-      "scripts/cyborg-release.mjs",
-      "scripts/cyborg-release.test.mjs",
-      "scripts/cyborg-supervisor-test.mjs",
-      "scripts/cyborg-supervisor.mjs"
-    ]
+    "activeMutationPaths": []
   },
   "requirements": [
     {
@@ -384,10 +374,10 @@
   "decisions": [],
   "technicalDebt": [],
   "attempts": {},
-  "state": "MISSION",
+  "state": "BLOCKED_OWNER",
   "learningClosure": false,
   "createdAt": "2026-12-05T06:37:34.573Z",
-  "updatedAt": "2026-12-05T06:51:23.387Z",
+  "updatedAt": "2026-12-11T12:35:23.693Z",
   "journalPath": ".cyborg/journal/CYBORG-20261205063734-2e6508.ndjson",
   "activation": {
     "runtime": false,
@@ -396,5 +386,10 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "2fbd1fb2e73081bfc9a4472eb9ac8fc039b8ef6d1f8a22ea8ac2d4efa09a9359"
+  "lastJournalHash": "498daefd7a7279c745a35acb5f03d30f3fbf0a3c7142fb5a285b9eb93864d864",
+  "blocker": {
+    "type": "BLOCKED_OWNER",
+    "reason": "Owner-directed retirement; previous mission superseded",
+    "createdAt": "2026-12-11T12:35:23.353Z"
+  }
 }
