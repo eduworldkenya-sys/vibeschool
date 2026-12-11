@@ -44,7 +44,6 @@
       ".github/workflows/v3-responsive-workspace.yml",
       "components/live-classroom/CanvasOverlayController.ts",
       "components/live-classroom/CanvasOverlayGeometry.ts",
-      "components/live-classroom/LiveObjectBoard.tsx",
       "components/live-classroom/VibeCanvasDock.module.css",
       "components/live-classroom/VibeCanvasDock.tsx",
       "components/live-classroom/VibeCanvasSlide.tsx",
@@ -385,7 +384,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-04T07:59:57.790Z",
-  "updatedAt": "2026-12-05T07:13:59.863Z",
+  "updatedAt": "2026-12-11T19:34:53.655Z",
   "journalPath": ".cyborg/journal/CYBORG-20261204075957-bf361b.ndjson",
   "activation": {
     "runtime": false,
@@ -394,5 +393,5 @@
     "payments": false,
     "consequentialAuthority": false
   },
-  "lastJournalHash": "547bc1d9013389f8a062d48266f7bc4269015a2d5583691ae6d2b75c2a4180bf"
+  "lastJournalHash": "e24c2832f461aeddc20c8c556aaeebe9340786beb76cd517ef14a84c594883d9"
 }

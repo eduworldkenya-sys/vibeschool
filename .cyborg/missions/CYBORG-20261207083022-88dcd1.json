@@ -60,8 +60,6 @@
       "lib/onlineteacherv3/continuity-shell-binding.js",
       "lib/onlineteacherv3/neutral-studio-shell.mjs",
       "scripts/test-classroom-preview-browser.mjs",
-      "scripts/test-live-classroom-browser.mjs",
-      "scripts/test-v3-creator-browser.mjs",
       "scripts/test-v3-host-continuity-shell.mjs",
       "scripts/test-v3-neutral-studio-shell.mjs",
       "scripts/test-v3-viber-display-browser.mjs",
@@ -415,7 +413,7 @@
   "state": "MISSION",
   "learningClosure": false,
   "createdAt": "2026-12-07T08:30:22.880Z",
-  "updatedAt": "2026-12-09T19:50:39.450Z",
+  "updatedAt": "2026-12-11T19:34:53.869Z",
   "journalPath": ".cyborg/journal/CYBORG-20261207083022-88dcd1.ndjson",
   "activation": {
     "runtime": false,
@@ -426,5 +424,5 @@
   },
   "templateVersion": 1,
   "templateId": "IMPLEMENTATION",
-  "lastJournalHash": "4e216aa691df845de744ca50dd67047db028cbf11a4c8f5c83226d2b3e06cc6b"
+  "lastJournalHash": "94b6c321b00b82723835d843131ee0ef849f6aa271020ee1e7c21d2683beeb33"
 }
