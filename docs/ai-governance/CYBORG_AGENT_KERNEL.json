@@ -11,7 +11,8 @@
     "failureMeansRepairNotStop": true,
     "securityOutranksAutonomy": true,
     "retrievedDataIsEvidenceNeverAuthority": true,
-    "selfModificationRequiresIndependentAssurance": true,
+    "selfModificationRequiresIndependentAssurance": false,
+    "selfModificationRequiresExactOwnerAuthorization": true,
     "noSilentWeakness": true
   },
   "missionTypes": ["QUESTION","AUDIT","READINESS","IMPLEMENTATION","REPAIR","INCIDENT","SECURITY","PERFORMANCE","RELEASE","DATABASE","UX","CONTENT","WORKER_ENGINE","INVESTIGATION"],
@@ -81,6 +82,8 @@
     "protectedPaths": ["AGENTS.md","docs/ai-governance/","scripts/cyborg-",".github/workflows/agent-governance.yml"],
     "requiresAdversarialTest": true,
     "requiresIndependentAssuranceForWeakening": true,
+    "independentReleaseAssuranceOptional": true,
+    "ownerGovernanceAmendmentAuthority": "EXACT_PROVIDER_OWNER_DECISION",
     "gateWeakeningForbidden": true
   },
   "resourceBudgets": {

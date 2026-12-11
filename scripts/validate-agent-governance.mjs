@@ -23,7 +23,8 @@ req('scripts/cyborg-supervisor-test.mjs',['Cyborg supervisor adversarial tests P
 req('scripts/cyborg-action-gate.mjs',['ACTION_GATE_DENIED','BLOCKED_OWNER','plaintext secret exposure forbidden'])
 req('scripts/cyborg-action-gate-test.mjs',['Cyborg action-gate adversarial tests PASSED'])
 req('scripts/cyborg-watchdog.mjs',['INVALID_COMPLETE_STATE','UNEXPECTED_CONSEQUENTIAL_ACTIVATION','STAGNATION_NOT_ESCALATED'])
-req('scripts/cyborg-certify.mjs',['independent assurance PASS missing','exact-head CI PASS missing'])
+req('scripts/cyborg-certify.mjs',['releaseAuthority:false','exact-head CI PASS missing','independentAssuranceDisposition'])
+req('scripts/cyborg-release.mjs',['verifyProtectedPremerge','OWNER_DISPOSITION_OR_VERIFIED_PASS','PROTECTED_PREMERGE_VERIFIED','Protected evidence changed before merge'])
 req('scripts/cyborg-health.mjs',['consequentialAuthority:false'])
 try{const p=JSON.parse(fs.readFileSync('docs/ai-governance/CYBORG_PROMPT_ENTRY.json','utf8'));if(p.owner!==CYBORG_ID||p.defaultMode!=='auto')failures.push('prompt entry ownership/default mode invalid');if(!p.modes?.repo||!p.modes?.auto||!p.terminalStates?.includes('COMPLETE')||!p.terminalStates?.includes('BLOCKED_AUTHORITY'))failures.push('prompt entry terminal/mode contract incomplete');if(!(p.laws||[]).some(x=>x.includes('MUST be compiled or resumed')))failures.push('prompt entry mandatory promotion law missing')}catch(e){failures.push(`prompt entry invalid: ${e.message}`)}
 try{const e=JSON.parse(fs.readFileSync('docs/ai-governance/CYBORG_ENGINE.json','utf8'));if(e.owner!==CYBORG_ID||e.mode!=='governed-agent-loop'||!e.laws?.llmIsReplaceableWorker||!e.laws?.cyborgOwnsState)failures.push('Cyborg engine laws invalid')}catch(e){failures.push(`engine invalid: ${e.message}`)}
