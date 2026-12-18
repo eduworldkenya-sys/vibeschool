@@ -23,7 +23,7 @@
     "contradictedEvidenceMustBeInvalidated": true
   },
   "certification": {
-    "requiredFields": ["headSha","baseSha","cyborgVersion","registryVersion","routingVersion","engineVersion","evidenceDigest","independentAssurance","createdAt"],
+    "requiredFields": ["headSha","baseSha","cyborgVersion","registryVersion","routingVersion","engineVersion","evidenceDigest","independentAssurance","independentAssuranceDisposition","createdAt"],
     "staleWhen": ["headSha changes","governance version changes","required evidence fails or is contradicted","dependency is invalidated","freshness policy expires"]
   }
 }

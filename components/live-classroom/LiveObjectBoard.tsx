@@ -16,6 +16,97 @@ import {VibeCanvasDock,type CanvasCategory} from './VibeCanvasDock'
 import labStyles from './VibeCanvasDock.module.css'
 import styles from './LiveClassroom.module.css'
 
+type TextPart={text:string;mark:number}
+type TextMeasure=(text:string,mark:number,size:number,font:string)=>number
+const textInset=2
+let textMeasureContext:CanvasRenderingContext2D|null|undefined
+function browserTextMeasure():TextMeasure|undefined{
+ if(typeof document==='undefined')return undefined
+ if(textMeasureContext===undefined)textMeasureContext=document.createElement('canvas').getContext('2d')
+ const ctx=textMeasureContext
+ if(!ctx)return undefined
+ return (text,mark,size,font)=>{
+  ctx.font=(mark&2?'italic':'normal')+' '+(mark&1?'bold':'normal')+' '+size+'px '+font
+  const m=ctx.measureText(text)
+  return Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0))
+ }
+}
+function mergeTextParts(parts:TextPart[]):TextPart[]{
+ const merged:TextPart[]=[]
+ for(const part of parts){
+  const last=merged.at(-1)
+  if(last&&last.mark===part.mark)last.text+=part.text
+  else merged.push({...part})
+ }
+ return merged
+}
+function layoutStyledBoardText(o:BoardObject,measure?:TextMeasure){
+ const style=o.textStyle??{},size=style.size??Math.max(11,Math.min(32,o.h))
+ const font=style.font??'sans-serif',base=boardTextEmphasis(style)
+ const marks=boardTextMarks(o.text??'',style,o.textRuns)
+ const limit=Math.max(1,o.w-2*textInset),lines:TextPart[][]=[]
+ const width=(parts:TextPart[])=>measure?mergeTextParts(parts).reduce((n,p)=>n+measure(p.text,p.mark,size,font),0):0
+ let offset=0
+ for(const [index,raw] of (o.text??'').split('\n').entries()){
+  const paragraph=raw.replace(/\r$/,'')
+  const prefix=style.list==='bullet'?'• ':style.list==='number'?(index+1)+'. ':''
+  let line:TextPart[]=prefix?[{text:prefix,mark:base}]:[]
+  let content=false,position=offset
+  const flush=()=>{lines.push(mergeTextParts(line));line=[];content=false}
+  for(const token of paragraph.split(/(\s+)/).filter(Boolean)){
+   const parts=Array.from(token,(text,i)=>({text,mark:marks[position+i]??base}))
+   position+=parts.length
+   if(width([...line,...parts])<=limit){line.push(...parts);content=true;continue}
+   // Prefer word boundaries; split overlong words without splitting graphemes.
+   if(content&&!/^\s+$/.test(token)&&width(parts)<=limit)flush()
+   if(width([...line,...parts])<=limit){line.push(...parts);content=true;continue}
+   const clusters=typeof Intl.Segmenter==='function'
+    ?Array.from(new Intl.Segmenter(undefined,{granularity:'grapheme'}).segment(token),part=>part.segment)
+    :Array.from(token)
+   let start=0
+   for(const cluster of clusters){
+    const end=start+Array.from(cluster).length,piece=parts.slice(start,end)
+    if(line.length&&width([...line,...piece])>limit)flush()
+    line.push(...piece);content=true;start=end
+   }
+  }
+  flush()
+  // Style offsets remain code points of the raw text, including CRLF.
+  offset+=Array.from(raw).length+1
+ }
+ return {lines,size,font,width:Math.max(0,...lines.map(width)),height:Math.ceil(2*textInset+lines.length*size*1.25)}
+}
+function fitStyledBoardText(o:BoardObject,newObject=false){
+ const layout=layoutStyledBoardText(o,browserTextMeasure())
+ const h=Math.min(440,Math.max(o.h,layout.height))
+ const y=newObject&&h<=220?Math.min(o.y,220-h):o.y
+ return {...o,h,y,...(h!==o.h&&o.textStyle?.size===undefined?{textStyle:{...o.textStyle,size:layout.size}}:{})}
+}
+function styledBoardTextNeedsRoom(o:BoardObject){
+ const layout=layoutStyledBoardText(o,browserTextMeasure())
+ return layout.width>Math.max(1,o.w-2*textInset)+.01||layout.height>o.h||
+  (o.angle===0&&o.x>=0&&o.x<320&&o.y>=0&&o.y<220&&(o.x+o.w>320||o.y+o.h>220))
+}
+function StyledBoardText({object:o}:{object:BoardObject}){
+ // SSR and initial hydration use the same hard-line layout; measure after mount.
+ const [ready,setReady]=useState(false)
+ useEffect(()=>setReady(true),[])
+ const style=o.textStyle??{},layout=layoutStyledBoardText(o,ready?browserTextMeasure():undefined)
+ const {size,font,lines}=layout,marks=!!o.textRuns
+ const anchor=style.align==='center'?'middle':style.align==='right'?'end':'start'
+ const x=anchor==='middle'?o.w/2:anchor==='end'?Math.max(0,o.w-textInset):textInset
+ // Keep the rendered clip, hitbox, selection and rotation pivot on the same canonical geometry.
+ return <svg width={o.w} height={o.h} overflow="hidden">
+  <text x={x} y={size+textInset} fill={o.color} fontSize={size} fontFamily={font} textAnchor={anchor}
+   fontWeight={style.bold?'bold':undefined} fontStyle={style.italic?'italic':undefined}
+   textDecoration={!marks&&style.underline?'underline':undefined} xmlSpace="preserve">
+   {lines.map((line,index)=><tspan key={index} data-board-text-line="" x={x} y={size+textInset+index*size*1.25}>
+    {marks?line.map((part,i)=><tspan key={i} fontWeight={part.mark&1?'bold':'normal'} fontStyle={part.mark&2?'italic':'normal'} textDecoration={part.mark&4?'underline':'none'}>{part.text}</tspan>):line.map(part=>part.text).join('')}
+   </tspan>)}
+  </text>
+ </svg>
+}
+
 function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolean,thumbnail:boolean,onDemoCommit?: (demo:SlideDemo)=>void){
  if(o.preparedImage)return <foreignObject width={o.w} height={o.h}>
   {ownerPreview&&!thumbnail?<StudioFilePreview reference={o.preparedImage} title="Prepared photo" fit={o.preparedImage.fit}/>:<span>Photo</span>}
@@ -37,35 +128,7 @@ function objectContent(o:BoardObject,roomId:string|undefined,ownerPreview:boolea
  if(o.kind==='rectangle')return <rect width={o.w} height={o.h} {...common}/>
  if(o.kind==='ellipse')return <ellipse cx={o.w/2} cy={o.h/2} rx={o.w/2} ry={o.h/2} {...common}/>
  if(o.kind==='triangle')return <path d={`M${o.w/2} 0L${o.w} ${o.h}H0Z`} {...common}/>
- if(o.kind==='text'&&(o.textStyle||o.textRuns)){
-  const style=o.textStyle??{}
-  const marks=o.textRuns&&boardTextMarks(o.text??'',style,o.textRuns)
-  let offset=0
-  const size=style.size??Math.max(11,Math.min(32,o.h))
-  const anchor=style.align==='center'?'middle':style.align==='right'?'end':'start'
-  const x=anchor==='middle'?o.w/2:anchor==='end'?o.w:0
-  return <svg width={o.w} height={o.h} overflow="hidden">
-   <text x={x} y={size} fill={o.color} fontSize={size} fontFamily={style.font} textAnchor={anchor}
-    fontWeight={style.bold?'bold':undefined} fontStyle={style.italic?'italic':undefined}
-    textDecoration={!marks&&style.underline?'underline':undefined} xmlSpace="preserve">
-    {(o.text??'').split('\n').map((line,index)=>{
-     const chars=Array.from(line)
-     const spans:ReactNode[]=[]
-     if(marks)for(let start=0;start<chars.length;){
-      const mark=marks[offset+start]
-      let end=start+1
-      while(end<chars.length&&marks[offset+end]===mark)end++
-      spans.push(<tspan key={start} fontWeight={mark&1?'bold':'normal'} fontStyle={mark&2?'italic':'normal'} textDecoration={mark&4?'underline':'none'}>{chars.slice(start,end).join('').replace(/\r$/,'')}</tspan>)
-      start=end
-     }
-     offset+=chars.length+1
-     return <tspan key={index} x={x} dy={index?size*1.25:0}>
-      {style.list==='bullet'?'• ':style.list==='number'?(index+1)+'. ':''}{marks?spans:line.replace(/\r$/,'')}
-     </tspan>
-    })}
-   </text>
-  </svg>
- }
+  if(o.kind==='text'&&(o.textStyle||o.textRuns))return <StyledBoardText object={o}/>
  if(o.kind==='text')return <text x="0" y={Math.max(11,Math.min(32,o.h))} fontSize={Math.max(11,Math.min(32,o.h))} fill={o.color} textLength={o.text&&o.text.length>4?o.w:undefined} lengthAdjust="spacingAndGlyphs">{o.text}</text>
  if(o.kind==='diagram'&&o.demo)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><DemoDrawing demo={o.demo} onCommit={onDemoCommit}/></svg>
  if(o.kind==='diagram'&&o.diagram)return <svg x="0" y="0" width={o.w} height={o.h} viewBox="0 0 320 180" preserveAspectRatio="xMidYMid meet"><TeachingDiagram diagram={o.diagram} embedded/></svg>
@@ -113,7 +176,7 @@ function InlineBoardText({object,onFinish,emphasisControl}:{object:BoardObject;e
  return <foreignObject width={Math.max(70,object.w)} height={Math.max(34,object.h)}>
   <textarea ref={field} aria-label="Edit text on canvas" aria-keyshortcuts="Control+B Control+I Control+U Meta+B Meta+I Meta+U" title="Select text, then use Ctrl or Command with B, I, or U" className={styles.inlineBoardText}
    defaultValue={object.text??''} maxLength={180} spellCheck={false}
-   style={{color:object.color,fontFamily:style?.font,fontSize:style?.size??Math.max(11,Math.min(32,object.h)),
+   style={{color:object.color,fontFamily:style||object.textRuns?style?.font??'sans-serif':undefined,overflowWrap:'anywhere',whiteSpace:'pre-wrap',fontSize:style?.size??Math.max(11,Math.min(32,object.h)),
     fontWeight:style?.bold?'bold':undefined,fontStyle:style?.italic?'italic':undefined,
     textDecoration:style?.underline?'underline':undefined,textAlign:style?.align}}
    onPointerDown={event=>event.stopPropagation()}
@@ -249,6 +312,7 @@ function BoardTextEditor({value,disabled,multiline,onChange}:{value:string;disab
  const [draft,setDraft]=useState<string|null>(null)
  const composing=useRef(false)
  function update(text:string){
+  if(disabled)return
   setDraft(text)
   if(text.trim())onChange(text)
  }
@@ -272,8 +336,8 @@ function TextFormatting({object,disabled,onChange,onRangeEmphasis}:{object:Board
  const style=object.textStyle??{}
  function format(patch:BoardTextStyle){
   const textStyle={...style,size:Math.max(11,Math.min(32,object.h)),...object.textStyle,...patch}
-  const lines=(object.text??'').split(/\r?\n/).length
-  onChange({textStyle,h:Math.min(440,Math.max(object.h,Math.ceil(lines*textStyle.size*1.25)))})
+  const h=fitStyledBoardText({...object,textStyle}).h
+  onChange({textStyle,h})
  }
  return <div className={styles.boardTools+' '+styles.boardIconToolbar} role="group" aria-label="Text formatting">
   {textEmphasis.map(([key,label,Icon],index)=><button key={key} type="button" aria-label={onRangeEmphasis?label+" selected text":label} title={onRangeEmphasis?label+" selected text":label} aria-pressed={onRangeEmphasis?undefined:!!style[key]} disabled={disabled} onPointerDown={event=>{if(onRangeEmphasis)event.preventDefault()}} onClick={()=>onRangeEmphasis?onRangeEmphasis(1<<index):format({[key]:!style[key]})}><Icon aria-hidden="true"/></button>)}
@@ -359,7 +423,15 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
  const inlineTextObject=!disabled?(newText??doc.objects.find(object=>object.id===textEditing&&object.kind==='text'&&!object.locked)):undefined
 
  const commit=(next:BoardDocument)=>{const encoded=encodeBoard(next);if(!encoded){setMessage('Board page full. Add a page or remove an object.');return false}setMessage('');if(encoded!==value)onChange(encoded);return true}
- function patchObject(p:Partial<BoardObject>,allowLocked=false){if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return;commit({...doc,objects:doc.objects.map(o=>o.id===selected?{...o,...p}:o)})}
+ function patchObject(p:Partial<BoardObject>,allowLocked=false){
+  if(disabled||!selectedObject||(!allowLocked&&selectedObject.locked))return false
+  const next={...selectedObject,...p}
+  const saved=commit({...doc,objects:doc.objects.map(o=>o.id===selected?next:o)})
+  if(saved&&next.kind==='text'&&(next.textStyle||next.textRuns)&&
+   (p.text!==undefined||p.textStyle!==undefined||p.textRuns!==undefined||p.w!==undefined||p.h!==undefined)&&styledBoardTextNeedsRoom(next))
+   setMessage('Text retained. Move, widen or resize the text object to see every line.')
+  return saved
+ }
  function setGroup(group:boolean){
   if(disabled||selectedObjects.some(object=>object.locked))return
   const groupId=group?crypto.randomUUID().replaceAll('-',''):undefined
@@ -432,8 +504,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   if(newText?.id===original.id){
    setNewText(null);setTool('select');setCategory('select')
    if(disabled||text===undefined||!text.trim())return
-   const style=newText.textStyle??{size:18};const h=Math.min(440,Math.max(newText.h,Math.ceil(text.split(/\r?\n/).length*(style.size??18)*1.25)))
-   if(commit({...doc,objects:[...doc.objects,{...newText,text,textRuns,textStyle:style,h}]}))setSelected(original.id)
+    const next=fitStyledBoardText({...newText,text,textRuns,textStyle:newText.textStyle??{size:18}},true)
+    if(commit({...doc,objects:[...doc.objects,next]})){
+     setSelected(original.id)
+     if(styledBoardTextNeedsRoom(next))setMessage('Text retained. Move, widen or resize the text object to see every line.')
+    }
    return
   }
   const object=doc.objects.find(item=>item.id===original.id)
@@ -445,9 +520,10 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    return
   }
   const size=object.textStyle?.size??Math.max(11,Math.min(32,object.h))
-  const textStyle=text.includes('\n')||object.textStyle?{...object.textStyle,size}:undefined
-  const h=textStyle?Math.min(440,Math.max(object.h,Math.ceil(text.split(/\r?\n/).length*size*1.25))):object.h
-  commit({...doc,objects:doc.objects.map(item=>item.id===original.id?{...item,text,h,textStyle,textRuns}:item)})
+   const textStyle=text.includes('\n')||object.textStyle||textRuns?{...object.textStyle,size}:undefined
+   const candidate={...object,text,textStyle,textRuns}
+   const next=textStyle?fitStyledBoardText(candidate):candidate
+   if(commit({...doc,objects:doc.objects.map(item=>item.id===original.id?next:item)})&&textStyle&&styledBoardTextNeedsRoom(next))setMessage('Text retained. Move, widen or resize the text object to see every line.')
  }
  function alignSelection(axis:'x'|'y'){
   if(disabled||selectedObjects.length<2||selectedObjects.some(object=>object.locked))return
@@ -548,7 +624,9 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    if(newText||inlineTextObject){releaseTouch(e.pointerId);return}
    if(o?.kind==='text'&&!o.locked){setSelected(o.id);setTextEditing(o.id);setCategory('text');setContextOpen(true);releaseTouch(e.pointerId);return}
    if(o){releaseTouch(e.pointerId);return}
-   releaseTouch(e.pointerId);setSelected(null);if(studioMode){setCategory('text');setTool('text')}setNewText({...createObject('text',{x:clamp(xy.x,0,300),y:clamp(xy.y,0,200)}),w:Math.max(40,Math.min(180,320-xy.x)),h:36,text:'',textStyle:{size:18}});setContextOpen(true);return
+   releaseTouch(e.pointerId);setSelected(null);if(studioMode){setCategory('text');setTool('text')}
+   const x=clamp(xy.x,0,250),y=clamp(xy.y,0,184)
+   setNewText({...createObject('text',{x,y}),w:Math.min(180,320-x),h:36,text:'',textStyle:{size:18}});setContextOpen(true);return
   }
   if(tool==='text'||tool==='diagram'||tool==='image')return
   let moving:BoardObject[]=[]
@@ -743,6 +821,15 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
   {allowInstruments&&<div className={styles.boardTools}><label>Adjustable teaching tool<select aria-label="Adjustable teaching tool" value={demoKind} disabled={disabled} onChange={e=>{const k=e.target.value as DemoKind;if(Object.prototype.hasOwnProperty.call(DEMO_RANGES,k))setDemoKind(k)}}><TeachingModelOptions/></select></label><button type="button" disabled={disabled} onClick={addDemo}>Insert tool</button></div>}
   <div className={styles.boardTools}>{doc.objects.some(object=>object.kind==='image')?<small>Board export is unavailable for classroom photos.</small>:<><button disabled={!!inlineTextObject} onClick={()=>exportCurrent('svg')}>Export SVG</button><button disabled={!!inlineTextObject} onClick={()=>exportCurrent('png')}>Export PNG</button></>}<small>{`${Math.round(value.length/BOARD_LIMIT*100)}% page used`}</small></div>
  </>
+ const fitTextControl=selectedObject?.kind==='text'&&(selectedObject.textStyle||selectedObject.textRuns)&&styledBoardTextNeedsRoom(selectedObject)?<>
+  <small role="status">Some text may be clipped. Fit text, or move or widen this object to see every line.</small>
+  <button type="button" disabled={disabled||!!selectedObject.locked} onClick={()=>{
+   // Only an explicit action may reposition old text, and only unrotated on-page text.
+   const onPage=selectedObject.angle===0&&selectedObject.x>=0&&selectedObject.x+selectedObject.w<=320&&selectedObject.y>=0&&selectedObject.y+selectedObject.h<=220
+   const next=fitStyledBoardText(selectedObject,onPage)
+   patchObject({h:next.h,y:next.y,textStyle:next.textStyle})
+  }}>Fit text</button>
+ </>:null
  const context=selectedObject&&<div className={styles.boardSelectionControls} role="group" aria-label="Selected object controls">
   {allowInstruments&&selectedObject?.demo&&<DemoControls demo={selectedObject.demo} disabled={disabled||!!selectedObject.locked} onChange={demo=>patchObject({demo})}/>}
   {floatingTools&&selectedObject.kind==='text'&&<button type="button" disabled={disabled||selectedObject.locked} onClick={()=>setTextEditing(selectedObject.id)}>Edit text on canvas</button>}
@@ -752,9 +839,11 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    const textRuns=selectedObject.textRuns?boardTextRuns(marksAfterTextChange(originalText,text,boardTextMarks(originalText,selectedObject.textStyle,selectedObject.textRuns),base),base):undefined
    if(!allowAdjustable||!text.includes('\n')&&!selectedObject.textStyle){patchObject({text,textRuns});return}
    const textStyle={size:Math.max(11,Math.min(32,selectedObject.h)),...selectedObject.textStyle}
-   patchObject({text,textStyle,textRuns,h:Math.min(440,Math.max(selectedObject.h,Math.ceil(text.split(/\r?\n/).length*textStyle.size*1.25)))})
+    const next=fitStyledBoardText({...selectedObject,text,textStyle,textRuns})
+    patchObject({text,textStyle,textRuns,h:next.h})
   }}/>}
   {(allowAdjustable||floatingTools)&&selectedObject.kind==='text'&&<TextFormatting object={selectedObject} disabled={disabled||!!selectedObject.locked} onChange={patchObject} onRangeEmphasis={inlineTextObject?.id===selectedObject.id?bit=>inlineEmphasis.current?.(bit):undefined}/>}
+   {!inlineTextObject&&fitTextControl}
   <div className={styles.boardTools}>
    {selectedObject.preparedImage&&<label>Image fit<select value={selectedObject.preparedImage.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({preparedImage:{...selectedObject.preparedImage!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
    {selectedObject.image&&<label>Image fit<select value={selectedObject.image.fit} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({image:{...selectedObject.image!,fit:e.target.value==='cover'?'cover':'contain'}})}><option value="contain">Fit entire image</option><option value="cover">Fill and crop</option></select></label>}
@@ -804,6 +893,7 @@ function EditableObjectBoard({value,page,onChange,disabled,onUndo,onRedo,canUndo
    if(newText)setNewText(o=>o?{...o,...patch}:o);else patchObject(patch)
   }}/>:<small>Click anywhere on the canvas and type.</small>}
   {selectedObject?.kind==='text'&&!inlineTextObject&&<button type="button" disabled={disabled||selectedObject.locked} onClick={()=>setTextEditing(selectedObject.id)}>Edit text on canvas</button>}
+   {!inlineTextObject&&fitTextControl}
   {selectedObject?.kind==='text'&&!inlineTextObject&&<><label>Text colour<select aria-label="Text colour" value={selectedObject.color} disabled={disabled||selectedObject.locked} onChange={e=>patchObject({color:e.target.value as BoardColor})}>{BOARD_COLORS.map((c,i)=><option value={c} key={c}>{['Ink','Blue','Red','Green','Gold','Violet'][i]}</option>)}</select></label><details><summary>Text object actions</summary><div className={styles.boardTools}>
    <button type="button" disabled={disabled} aria-pressed={!!selectedObject.locked} onClick={()=>patchObject({locked:!selectedObject.locked},true)}>{selectedObject.locked?'Unlock':'Lock'}</button>
    <button type="button" disabled={disabled||selectedObject.locked} onClick={()=>patchObject({angle:(selectedObject.angle+15)%360})}>Rotate</button>

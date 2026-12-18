@@ -2056,6 +2056,35 @@ try{
  const hideContext=async()=>{const close=boardWorkspace.getByRole('button',{name:'Close formatting toolbar',exact:true});if(await close.count())await close.click()}
  const showContext=async()=>{if(!await boardContext.count())await boardDock.getByRole('button',{name:'Select',exact:true}).click()}
  const chooseInstrument=async kind=>{await boardDock.getByRole('button',{name:'Instruments',exact:true}).click();await boardWorkspace.getByLabel('Adjustable teaching tool').selectOption(kind);await boardWorkspace.getByRole('button',{name:'Insert tool',exact:true}).click();await hideContext()}
+ // Check visible glyph bounds, not only textContent (the old renderer retained the full string).
+ for(const [marker,multiline] of [['Whiteboard QA check 0912',true],['QA OK',false],['ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',true],['First line\nUnicode 🧪 é second line',true]]){
+  await boardDock.getByRole('button',{name:'Text',exact:true}).click()
+  await hideContext()
+  const point=await drawing.evaluate(svg=>{const p=new DOMPoint(160,110).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y}})
+  await lp.mouse.click(point.x,point.y)
+  const field=drawing.getByLabel('Edit text on canvas',{exact:true})
+  await field.fill(marker)
+  await field.press('Control+Enter')
+  const rendered=drawing.locator('[data-object] text')
+  await rendered.waitFor()
+  await rendered.locator('tspan[data-board-text-line]').first().waitFor()
+  const geometry=await rendered.evaluate(text=>{
+   const box=text.getBBox(),inner=text.ownerSVGElement,outer=text.closest('svg[aria-label="Editable drawing board"]')
+   const corners=[[box.x,box.y],[box.x+box.width,box.y+box.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(text.getScreenCTM()).matrixTransform(outer.getScreenCTM().inverse()))
+   const lines=[...text.querySelectorAll('[data-board-text-line]')].map(line=>line.textContent)
+   return {lines,left:box.x,top:box.y,right:box.x+box.width,bottom:box.y+box.height,w:inner.width.baseVal.value,h:inner.height.baseVal.value,boardLeft:corners[0].x,boardTop:corners[0].y,boardRight:corners[1].x,boardBottom:corners[1].y}
+  })
+  assert.equal(geometry.lines.join(''),marker.replace(/\n/g,''),'Soft wrapping must not discard code points')
+  assert.equal(geometry.lines.length>1,multiline,'Long text wraps; short text stays on one line')
+  assert.ok(geometry.left>=-1&&geometry.top>=-1&&geometry.right<=geometry.w+1&&geometry.bottom<=geometry.h+1,'Glyphs fit their SVG clipping rectangle')
+  assert.ok(geometry.boardLeft>=-1&&geometry.boardTop>=-1&&geometry.boardRight<=321&&geometry.boardBottom<=221,'Glyphs fit the board')
+  await boardWorkspace.getByRole('button',{name:'Edit text on canvas',exact:true}).click()
+  assert.equal(await field.inputValue(),marker,'Re-edit recovers raw text without inserted soft newlines')
+  await field.press('Escape')
+  await boardDock.getByRole('button',{name:'Undo',exact:true}).click()
+  assert.equal(await drawing.locator('[data-object]').count(),0,'One undo removes the original text commit')
+  await hideContext()
+ }
  await boardDock.getByRole('button',{name:'Draw',exact:true}).click()
  await boardContext.waitFor()
  assert.deepEqual(await drawing.boundingBox(),boardBounds,'Independent tools leave the viewport unchanged')

@@ -32,7 +32,7 @@ For new or materially changed regression tests, prove the test detects the prote
 For every failing required check: bind the failure to the exact candidate SHA; fetch the exact failed job/log; classify root cause; repair the canonical cause; run appropriate preflight; rerun only what is necessary; repeat until green or a genuine typed boundary exists. Blind reruns are forbidden.
 
 ### evidence-and-certification
-IMPLEMENTED means code exists; VERIFIED means relevant behavior has current evidence; CERTIFIED means all required independent/governed gates pass for the exact candidate; MERGED means GitHub confirms the intended exact head was merged. Evidence freshness, grade and provenance are part of the claim.
+IMPLEMENTED means code exists; VERIFIED means relevant behavior has current evidence; CERTIFIED means all required governed gates pass for the exact candidate, with applicable protected owner disposition and separate optional independent assurance; MERGED means GitHub confirms the intended exact head was merged. Evidence freshness, grade and provenance are part of the claim.
 
 ### dependency-integrity-loop
 If later work exposes a defect in an earlier dependency, verify it, identify affected descendants, invalidate stale READY/CERTIFIED evidence, repair the earliest canonical root cause, re-run affected evidence, then resume the interrupted work.

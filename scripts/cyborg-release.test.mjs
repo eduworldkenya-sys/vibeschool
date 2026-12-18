@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases, createGitHubApi, reviewDecisions, processReleaseQueue, verifyAutomatedAssurance } from './cyborg-release.mjs';
+import { assessRelease, releaseRisk, validateBookkeeping, selectProviderRuns, sequenceReleases, createGitHubApi, reviewDecisions, processReleaseQueue, verifyAutomatedAssurance, verifyProtectedPremerge, validateProtectedScope, ownerGovernanceDecision } from './cyborg-release.mjs';
 
 const policy = JSON.parse(readFileSync('.github/control-plane/policy.json'));
 const candidate = 'a'.repeat(40);
@@ -394,4 +394,80 @@ test('documentation cannot bypass the always-required Agent Governance check', (
     ? { ...run, conclusion: 'failure' } : run) }).decision, 'BLOCKED');
   const workflow = readFileSync('.github/workflows/agent-governance.yml', 'utf8');
   assert.doesNotMatch(workflow.split('permissions:')[0], /paths(?:-ignore)?:/);
+});
+
+function protectedFixture(disposition="WAIVED"){
+ const proposedPolicy=structuredClone(policy);proposedPolicy.cyborg_release.protectedAssuranceMode="OWNER_DISPOSITION_OR_VERIFIED_PASS";
+ const preCommit="c".repeat(40),decisionCommit="d".repeat(40),policyDigest="1".repeat(64),paths=["scripts/cyborg-release.mjs"],requiredSkills=["fixture-required"],id="CYBORG-20261202120000-abcdef",runId="fixture-run";
+ const names=protectedFixture.requirements,post=protectedFixture.pending;
+ const m={missionId:id,runId,missionType:"RELEASE",templateId:"RELEASE",templateVersion:2,state:"MISSION",headSha:candidate,baseSha:base,
+ activation:{runtime:false,schedulers:false,publishing:false,payments:false,consequentialAuthority:false},capabilities:["READ_REPO","READ_CI","READ_DB","READ_RUNTIME"],
+ scope:{mission:[],activeMutationPaths:[]},releaseCandidatePaths:paths,contradictions:[],findings:[],selectedSkills:[{id:requiredSkills[0],required:true,result:"PASS"}],requirements:[],evidence:[]};
+ const rows=[];
+ const digest=v=>createHash("sha256").update(v).digest("hex");
+ const append=(action,fields={})=>{const core={timestamp:new Date(now).toISOString(),missionId:id,runId,state:"MISSION",actor:"fixture",action,result:"PASS",headSha:candidate,prevHash:rows.at(-1)?.eventHash||"GENESIS",...fields};rows.push({...core,eventHash:digest(JSON.stringify(core))});};
+ append("MISSION_COMPILED");append("MISSION_TEMPLATE_APPLIED");append("SKILL_RESULT",{skill:requiredSkills[0]});
+ const ci=new Set(["required_checks","preflight","test_integrity","negative_paths","security_gate","privilege_safety","escape_hatch_audit"]),runs=passed.map((x,i)=>({...x,id:777+i}));
+ for(const [i,name] of [...names,...post].entries()){
+  const rid="R"+String(i+1).padStart(2,"0")+"-"+name,grade=name==="required_checks"?"E5":["negative_paths","security_gate","privilege_safety","escape_hatch_audit"].includes(name)?"E4":["preflight","test_integrity"].includes(name)?"E3":"E1";
+  const r={id:rid,mandatory:true,state:post.includes(name)?"UNKNOWN":"PASS",minimumEvidenceGrade:grade,evidenceIds:[]};m.requirements.push(r);
+  if(r.state==="PASS"){const e={id:"e"+i,requirementId:rid,result:"PASS",grade,headSha:candidate,createdAt:new Date(now).toISOString(),fresh:true,independent:false,producer:"fixture",
+   source:ci.has(name)?"https://github.com/eduworldkenya-sys/vibeschool/actions/runs/777":"https://github.com/eduworldkenya-sys/vibeschool/commit/"+candidate,
+   provenance:{repository:"eduworldkenya-sys/vibeschool",sha:candidate,baseSha:base,observation:"fixture evidence only"}};m.evidence.push(e);r.evidenceIds.push(e.id);append("EVIDENCE_RECORDED",{evidenceId:e.id,requirementId:rid,grade,source:e.source});}
+ }
+ const snap=()=>{m.lastJournalHash=rows.at(-1).eventHash;m.updatedAt=rows.at(-1).timestamp;return {mission:structuredClone(m),journal:rows.map(x=>JSON.stringify(x)).join("\n")+"\n"};};
+ const pre=snap(),owner={reviewId:22,actorId:1,candidate,base,protectedCheckpoint:preCommit,governanceAmendmentPolicyDigest:policyDigest},r=m.requirements.find(x=>x.id.endsWith("-owner_release_disposition"));
+ const e={id:"owner-receipt",requirementId:r.id,kind:"owner-release-disposition",result:"PASS",grade:"E1",independent:false,headSha:candidate,fresh:true,createdAt:new Date(now).toISOString(),
+ source:"https://github.com/eduworldkenya-sys/vibeschool/pull/2447#pullrequestreview-22",provenance:{repository:"eduworldkenya-sys/vibeschool",sha:candidate,baseSha:base,policyDigest,checkpoint:preCommit,reviewId:22,actorId:1,assuranceDisposition:disposition}};
+ m.evidence.push(e);r.state="PASS";r.evidenceIds.push(e.id);append("EVIDENCE_RECORDED",{evidenceId:e.id,requirementId:r.id,grade:e.grade,source:e.source});
+ const checks=["Exact-current-main freshness","Control-plane adversarial regression","Workflow recursion and privilege safety","Tier A/B impact and control-plane certification","Full Linux validation","Agent Governance"].map((name,i)=>({name,id:i,app:{id:15368},head_sha:candidate,status:"completed",conclusion:"success",completed_at:new Date(now).toISOString()}));
+ return {policy:proposedPolicy,policyDigest,pull:{number:2447,head:{sha:candidate},base:{sha:base,ref:"main",repo:{owner:{id:1},full_name:"eduworldkenya-sys/vibeschool"}},state:"open",draft:false,mergeable:true},base,assessment:evaluate({paths}),reviews:{owner,waiver:disposition==="WAIVED"?{...owner,reason:"fixture only"}:null,assurance:disposition==="PASS"?{reviewId:23,actorId:2,candidate,base}:null},checks,branchProtected:true,scopeValid:true,preCommit,decisionCommit,pre,decision:snap(),runs,paths,requiredSkills,now};
+}
+protectedFixture.requirements=["exact_candidate","configuration_truth","migration_compatibility","preflight","test_integrity","negative_paths","security_gate","privilege_safety","escape_hatch_audit","lease_integrity","journal_integrity","required_checks","rollback_or_recovery","observability"];
+protectedFixture.pending=["owner_release_disposition","merge_gate","deployment_evidence","post_release_verification","learning_closure"];
+function protectedPositive(){
+ for(const disposition of ["WAIVED","PASS"]){const f=protectedFixture(disposition),r=verifyProtectedPremerge(f);assert.equal(r.decision,"PROTECTED_PREMERGE_VERIFIED",r.reason);assert.equal(r.independentAssuranceDisposition,disposition);assert.equal(r.postMerge,"PENDING");assert.equal(Boolean(r.independentAssurance),disposition==="PASS");}
+}
+function protectedNegative(){
+ const f=protectedFixture(),variants=[
+ {policy:{...f.policy,cyborg_release:{...f.policy.cyborg_release,protectedAssuranceMode:undefined}}},{scopeValid:false},{branchProtected:false},{reviews:{owner:null}},{reviews:{...f.reviews,waiver:null}},{reviews:{...f.reviews,owner:{...f.reviews.owner,actorId:2}}},{reviews:{...f.reviews,owner:{...f.reviews.owner,protectedCheckpoint:base}}},{reviews:{...f.reviews,owner:{...f.reviews.owner,base:candidate}}},{pull:{...f.pull,head:{sha:base}}},{pull:{...f.pull,base:{...f.pull.base,sha:candidate}}},{checks:f.checks.slice(1)},{checks:[...f.checks,{...f.checks[0],id:999,conclusion:"failure"}]},{now:now+86400001},{runs:[]},{assessment:{...f.assessment,reasons:[...f.assessment.reasons,"CI failed"]}},{pre:{...f.pre,journal:""}},{decision:{...f.decision,journal:f.pre.journal}},{pre:{...f.pre,mission:{...f.pre.mission,capabilities:[...f.pre.mission.capabilities,"MERGE_PR"]}}},{pre:{...f.pre,mission:{...f.pre.mission,evidence:[]}}},{requiredSkills:["missing-skill"]},{decision:{...f.decision,mission:{...f.decision.mission,activation:{...f.decision.mission.activation,payments:true}}}}];
+ for(const change of variants)assert.equal(verifyProtectedPremerge({...f,...change}).decision,"BLOCKED");
+}
+function protectedOwnerParser(){
+ const pull={user:{id:1},head:{sha:candidate},base:{repo:{owner:{id:1,type:"User"}}}},body="CYBORG RELEASE APPROVE "+candidate+" "+base+"\nCYBORG WAIVE INDEPENDENT ASSURANCE "+candidate+" "+base+"\nfixture reason\nCYBORG PROTECTED EVIDENCE "+"c".repeat(40),review={id:22,user:{id:1},commit_id:candidate,state:"COMMENTED",submitted_at:new Date(now).toISOString(),body};
+ const f={pull,base,contributorIds:new Set(),reviewerCanAssure:()=>false,now};
+ assert.equal(reviewDecisions({...f,reviews:[review]}).owner.protectedCheckpoint,"c".repeat(40));
+ assert.equal(reviewDecisions({...f,reviews:[{...review,submitted_at:new Date(now-86400001).toISOString()}]}).owner,null);
+ assert.equal(reviewDecisions({...f,reviews:[{...review,commit_id:base}]}).owner,null);
+ assert.equal(reviewDecisions({...f,reviews:[{...review,user:{id:2}}]}).owner,null);
+ assert.equal(reviewDecisions({...f,reviews:[{...review,body:body+"\nCYBORG PROTECTED EVIDENCE "+base}]}).owner.protectedCheckpoint,undefined);
+}
+test('protected owner disposition and optional genuine assurance preserve pending postmerge',protectedPositive);
+test('protected premerge rejects missing, stale or altered authority and evidence',protectedNegative);
+test('protected owner checkpoint pin is attributable and fresh',protectedOwnerParser);
+
+test('A2 exact owner governance authority and first transition evidence-only boundary',()=>{
+ const f=protectedFixture(),oldBase="4ce914e5eef8d0fb6f0a58793de507fecfa053c0",oldPolicyDigest="48c9382104ba7af6ff3d132079d5c5039c1d5ef11e0a71bc5120cbf213cd8ebf";
+ const scope=[".github/control-plane/policy.json","docs/ai-governance/CYBORG_EXECUTOR.md","docs/ai-governance/CYBORG_AGENT_KERNEL.json","docs/ai-governance/CYBORG_MISSION_SCHEMA.json","docs/ai-governance/CYBORG_MISSION_TEMPLATES.json","docs/ai-governance/CYBORG_DAG.json","docs/ai-governance/CYBORG_EVIDENCE_SCHEMA.json","docs/ai-governance/CANONICAL_AGENT_GUARDRAILS.md","docs/ai-governance/MANDATORY_SKILLS.md","docs/ai-governance/OPERATING_DOCTRINE.md","scripts/cyborg-release.mjs","scripts/cyborg-certify.mjs","scripts/cyborg-supervisor.mjs","scripts/validate-agent-governance.mjs","scripts/cyborg-release.test.mjs"];
+ const predecessor=structuredClone(f.policy);delete predecessor.cyborg_release.protectedAssuranceMode;delete predecessor.cyborg_release.ownerGovernanceAmendmentAuthority;
+ const pull={...f.pull,base:{...f.pull.base,sha:oldBase,repo:{...f.pull.base.repo,owner:{id:1,type:"User"}}}};
+ const owner={...f.reviews.owner,base:oldBase,governanceTransitionPolicyDigest:oldPolicyDigest};
+ const input={policy:predecessor,policyDigest:oldPolicyDigest,pull,base:oldBase,reviews:{owner},paths:scope,transitionEvidenceOnly:true};
+ assert.equal(ownerGovernanceDecision(input),true);
+ for(const change of [{transitionEvidenceOnly:false},{base:base},{policyDigest:"f".repeat(64)},{paths:[...scope,"app/api/private.ts"]},{paths:scope.slice(1)},{reviews:{owner:null}},{reviews:{owner:{...owner,actorId:2}}},{reviews:{owner:{...owner,candidate:base}}},{reviews:{owner:{...owner,governanceTransitionPolicyDigest:undefined}}},{policy:f.policy}])assert.equal(ownerGovernanceDecision({...input,...change}),false);
+ const permanent=structuredClone(f.policy);permanent.cyborg_release.ownerGovernanceAmendmentAuthority="EXACT_PROVIDER_OWNER_DECISION";
+ const next={...f,policy:permanent};
+ assert.equal(verifyProtectedPremerge(next).decision,"PROTECTED_PREMERGE_VERIFIED");
+ assert.equal(verifyProtectedPremerge({...next,reviews:{...next.reviews,owner:{...next.reviews.owner,governanceAmendmentPolicyDigest:undefined}}}).decision,"BLOCKED");
+ assert.equal(verifyProtectedPremerge({...next,scopeValid:false}).decision,"BLOCKED");
+ assert.equal(verifyProtectedPremerge({...next,branchProtected:false}).decision,"BLOCKED");
+ assert.equal(verifyProtectedPremerge({...next,checks:[]}).decision,"BLOCKED");
+ const reviewPull={...pull,user:{id:1}},contract=candidate+" "+oldBase;
+ const body="CYBORG RELEASE APPROVE "+contract+"\nCYBORG WAIVE INDEPENDENT ASSURANCE "+contract+"\nExplicit owner policy transition.\nCYBORG PROTECTED EVIDENCE "+f.preCommit+"\nCYBORG GOVERNANCE TRANSITION "+contract+" "+oldPolicyDigest;
+ const review={id:22,user:{id:1},commit_id:candidate,state:"COMMENTED",submitted_at:new Date(now).toISOString(),body};
+ const parse=reviews=>reviewDecisions({pull:reviewPull,base:oldBase,reviews,contributorIds:new Set(),reviewerCanAssure:()=>false,now});
+ assert.equal(parse([review]).owner.governanceTransitionPolicyDigest,oldPolicyDigest);
+ assert.equal(parse([{...review,body:body+"\nCYBORG GOVERNANCE TRANSITION "+contract+" "+oldPolicyDigest}]).owner.governanceTransitionPolicyDigest,undefined);
+ assert.equal(parse([{...review,body:body.replace("Explicit owner policy transition.\n","")}]).waiver,null);
+ assert.equal(parse([{...review,submitted_at:new Date(now-86400001).toISOString()}]).owner,null);
 });

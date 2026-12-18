@@ -462,6 +462,140 @@ try{
  }
  {
  savedMaterials.clear()
+ const textContext=await browser.newContext({viewport:{width:1363,height:936}})
+ const shell=await textContext.newPage()
+ const errors=[];shell.on('pageerror',e=>errors.push(e.message))
+ async function openBoard(){
+  await shell.locator('[data-do="universal:tools"]:visible').first().click()
+  await shell.locator('[data-u="board"]').click()
+  await shell.waitForFunction(()=>!document.getElementById('app').inert)
+  const canvas=shell.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
+  await canvas.getByRole('img',{name:'Editable drawing board'}).waitFor()
+  return canvas
+ }
+ await shell.goto(origin+'/onlineteacherv3')
+ let canvas=await openBoard()
+ let drawing=canvas.getByRole('img',{name:'Editable drawing board'})
+ const marker='Whiteboard QA check 0912',short='QA OK'
+ const clickAt=async(x,y)=>{
+  const point=await drawing.evaluate((svg,[x,y])=>{const p=new DOMPoint(x,y).matrixTransform(svg.getScreenCTM()),r=svg.getBoundingClientRect();return {x:p.x-r.x,y:p.y-r.y}},[x,y])
+  await drawing.click({position:point})
+ }
+ for(const [text,x,y] of [[marker,160,110],[short,12,20]]){
+  if(text===short){await canvas.getByRole('button',{name:'Select',exact:true}).click();await clickAt(10,10)}
+  await canvas.getByRole('button',{name:'Text',exact:true}).click()
+  const close=canvas.getByRole('button',{name:'Close formatting toolbar',exact:true})
+  if(await close.count())await close.click()
+  await clickAt(x,y)
+  const field=canvas.getByLabel('Edit text on canvas',{exact:true})
+  await field.fill(text)
+  await field.press('Control+Enter')
+  await shell.waitForFunction(text=>window.__v3CanvasPublicSnapshot('draft')?.body.includes(JSON.stringify(text)),text)
+ }
+ const snapshot=await shell.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body)
+ const doc=JSON.parse(snapshot.slice('VBOARD1:'.length))
+ assert.deepEqual(doc.objects.map(o=>o.text),[marker,short])
+ // Autosave may already have acknowledged this exact snapshot.
+ if(![...savedMaterials.values()].some(m=>m.boardPages[0]===snapshot)){
+  const ack=shell.waitForResponse(res=>res.ok()&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='materials_save'&&res.request().postDataJSON()?.boardPages?.[0]===snapshot)
+  await shell.locator('#save').click()
+  await ack
+ }
+ await shell.waitForFunction(()=>document.getElementById('saveText')?.textContent==='Saved to VibeSchool')
+ const saved=[...savedMaterials.values()].find(m=>m.boardPages[0]===snapshot)
+ assert.ok(saved,'Exact board snapshot acknowledged by isolated material authority')
+ const read=shell.waitForResponse(res=>res.ok()&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='materials_get'&&res.request().postDataJSON()?.materialId===saved.id)
+ await shell.reload()
+ canvas=await openBoard();drawing=canvas.getByRole('img',{name:'Editable drawing board'})
+ await read
+ await shell.waitForFunction(body=>window.__v3CanvasPublicSnapshot('draft')?.body===body,snapshot)
+ const assertVisible=async(index,text,multi)=>{
+  const shape=drawing.locator('[data-object]').nth(index).locator('text')
+  await shape.locator('[data-board-text-line]').first().waitFor()
+  const result=await shape.evaluate(el=>{
+   const b=el.getBBox(),clip=el.ownerSVGElement,outer=el.closest('svg[aria-label="Editable drawing board"]')
+   const corners=[[b.x,b.y],[b.x+b.width,b.y],[b.x,b.y+b.height],[b.x+b.width,b.y+b.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(el.getScreenCTM()).matrixTransform(outer.getScreenCTM().inverse()))
+   return {lines:[...el.querySelectorAll('[data-board-text-line]')].map(l=>l.textContent),x:b.x,y:b.y,right:b.x+b.width,bottom:b.y+b.height,w:clip.width.baseVal.value,h:clip.height.baseVal.value,onPage:corners.every(p=>p.x>=-1&&p.x<=321&&p.y>=-1&&p.y<=221)}
+  })
+  assert.equal(result.lines.join(''),text)
+  assert.equal(result.lines.length>1,multi)
+  assert.ok(result.x>=-1&&result.y>=-1&&result.right<=result.w+1&&result.bottom<=result.h+1&&result.onPage,'Glyphs fit canonical object and board')
+ }
+ await assertVisible(0,marker,true);await assertVisible(1,short,false)
+ assert.deepEqual(errors,[])
+ await textContext.close()
+ // Fresh contexts prevent local recovery from masking canonical readback.
+ for(const [y,h,style,runs] of [[110,36,{size:18},undefined],[184,36,{size:18},undefined],[110,18,{font:'sans-serif'},undefined],[110,18,undefined,[[0,15,1]]]]){
+  const historical={...doc,objects:doc.objects.map((o,i)=>i===0?{...o,y,h,textStyle:style,textRuns:runs}:o)}
+  const historicalBody='VBOARD1:'+JSON.stringify(historical)
+  const latest=savedMaterials.get(saved.id)
+  savedMaterials.set(saved.id,{...latest,boardPages:[historicalBody,...latest.boardPages.slice(1)]})
+  const fresh=await browser.newContext({viewport:{width:1363,height:936}})
+  const historicalPage=await fresh.newPage()
+  historicalPage.on('pageerror',e=>errors.push(e.message))
+  const historicalRead=historicalPage.waitForResponse(res=>res.ok()&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='materials_get'&&res.request().postDataJSON()?.materialId===saved.id)
+  await historicalPage.goto(origin+'/onlineteacherv3')
+  await historicalPage.locator('[data-do="universal:tools"]:visible').first().click()
+  await historicalPage.locator('[data-u="board"]').click()
+  const historicalCanvas=historicalPage.frameLocator('iframe[title="Canonical VibeCanvas editor"]')
+  drawing=historicalCanvas.getByRole('img',{name:'Editable drawing board'})
+  await drawing.waitFor()
+  await historicalRead
+  await historicalPage.waitForFunction(body=>window.__v3CanvasPublicSnapshot('draft')?.body===body,historicalBody)
+  const object=drawing.locator('[data-object]').first()
+  await historicalCanvas.getByRole('button',{name:'Select',exact:true}).click()
+  const hit=await object.evaluate(el=>{
+   const rect=el.querySelector('rect')
+   const board=el.closest('svg[aria-label="Editable drawing board"]')
+   const b=board.getBoundingClientRect()
+   const r=rect.getBBox()
+   for(let y=3;y<r.height-2;y+=3){
+    for(let x=3;x<r.width-2;x+=3){
+     const p=new DOMPoint(x,y).matrixTransform(rect.getScreenCTM())
+     if(document.elementFromPoint(p.x,p.y)?.closest('[data-object]')===el)
+      return {x:p.x-b.x-board.clientLeft,y:p.y-b.y-board.clientTop}
+    }
+   }
+   return null
+  })
+  assert.ok(hit,'Text object obstructed by canvas toolbar')
+  await drawing.click({position:hit})
+  const fit=historicalCanvas.getByRole('button',{name:'Fit text',exact:true})
+  await fit.waitFor()
+  assert.equal(await object.locator('svg').getAttribute('height'),String(h))
+  assert.equal(await historicalPage.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body),historicalBody,'No implicit fit/move on reopen or selection')
+  await fit.click()
+  await historicalPage.waitForFunction(h=>JSON.parse(window.__v3CanvasPublicSnapshot('draft').body.slice('VBOARD1:'.length)).objects[0].h>h,h)
+  const fitted=JSON.parse((await historicalPage.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body)).slice('VBOARD1:'.length))
+  assert.equal(fitted.objects[0].text,marker)
+  assert.equal(fitted.objects[0].id,historical.objects[0].id)
+  assert.deepEqual(fitted.objects[0].textStyle,{...style,size:18},'One Fit preserves the pre-fit effective font size and other style')
+  assert.deepEqual(fitted.objects[0].textRuns,runs)
+  assert.equal(fitted.objects[0].x,historical.objects[0].x)
+  assert.equal(fitted.objects[0].y,Math.min(y,220-fitted.objects[0].h))
+  assert.deepEqual(fitted.objects[1],historical.objects[1])
+  await assertVisible(0,marker,true)
+  const fittedBody=await historicalPage.evaluate(()=>window.__v3CanvasPublicSnapshot('draft').body)
+  const saveExact=async body=>{
+   if(savedMaterials.get(saved.id)?.boardPages[0]!==body){
+    const ack=historicalPage.waitForResponse(res=>res.ok()&&res.request().method()==='POST'&&res.request().postDataJSON()?.action==='materials_save'&&res.request().postDataJSON()?.materialId===saved.id&&res.request().postDataJSON()?.boardPages?.[0]===body)
+    await historicalPage.locator('#save').click()
+    await ack
+   }
+   await historicalPage.waitForFunction(()=>document.getElementById('saveText')?.textContent==='Saved to VibeSchool')
+   assert.equal(savedMaterials.get(saved.id).boardPages[0],body)
+  }
+  await saveExact(fittedBody)
+  await historicalCanvas.getByRole('button',{name:'Undo',exact:true}).click()
+  await historicalPage.waitForFunction(body=>window.__v3CanvasPublicSnapshot('draft')?.body===body,historicalBody)
+  await saveExact(historicalBody)
+  await fresh.close()
+ }
+ assert.deepEqual(errors,[])
+ console.log('PASS: original owner Studio iframe whiteboard text, acknowledged material save/reload and historical-box fit/undo.')
+ }
+ {
+ savedMaterials.clear()
  const ctx=await browser.newContext({viewport:{width:1400,height:900}})
  const shell=await ctx.newPage()
  const errors=[];shell.on('pageerror',e=>errors.push(e.message))

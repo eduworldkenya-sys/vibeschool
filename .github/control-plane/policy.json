@@ -31,6 +31,8 @@
     "CI": [".github/workflows/", ".github/actions/", ".github/control-plane/", "engineering_control_plane", "ci/"]
   },
   "cyborg_release": {
+    "protectedAssuranceMode": "OWNER_DISPOSITION_OR_VERIFIED_PASS",
+    "ownerGovernanceAmendmentAuthority": "EXACT_PROVIDER_OWNER_DECISION",
     "documentation": [
       "docs/",
       "README"

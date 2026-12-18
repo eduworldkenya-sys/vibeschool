@@ -151,7 +151,7 @@ export function assessRelease({ candidate, base, paths, policy, runs, mergeable,
       reasons.push(`Unresolved applicable Actions run: ${run.path}`);
     }
   }
-  if (risk === 'PROTECTED') reasons.push('Protected scope requires the existing independent assurance and authorization process');
+  if (risk === 'PROTECTED') reasons.push('Protected scope requires explicit protected checkpoint verification');
   return { decision: reasons.length ? 'BLOCKED' : 'CERTIFIED', candidate, base, risk, required, reasons };
 }
 
@@ -235,6 +235,132 @@ function routineMergeSupported(risk) {
   }
 }
 
+const protectedRequirements = ["exact_candidate","configuration_truth","migration_compatibility","preflight","test_integrity","negative_paths","security_gate","privilege_safety","escape_hatch_audit","lease_integrity","journal_integrity","required_checks","rollback_or_recovery","observability"];
+const protectedPending = ["owner_release_disposition","merge_gate","deployment_evidence","post_release_verification","learning_closure"];
+function protectedMinGrade(name){return name==="required_checks"?5:["negative_paths","security_gate","privilege_safety","escape_hatch_audit"].includes(name)?4:["preflight","test_integrity"].includes(name)?3:1;}
+
+function protectedSameSet(a,b){return Array.isArray(a)&&Array.isArray(b)&&a.length===new Set(a).size&&b.length===new Set(b).size&&equal([...a].sort(),[...b].sort());}
+
+function protectedFresh(value,now){const age=now-Date.parse(value);return age>=0&&age<=86400000;}
+
+function protectedJournal(bytes,m){
+ if(typeof bytes!=="string"||!bytes.trim()||!bytes.endsWith("\n")||!/^CYBORG-\d{14}-[a-f0-9]{6}$/.test(m.missionId)||!m.runId)throw Error("Invalid protected journal");
+ const rows=journalRows(bytes,m);
+ if(!rows.length||rows.at(-1).eventHash!==m.lastJournalHash||rows.at(-1).headSha!==m.headSha||rows.some(r=>!Number.isFinite(Date.parse(r.timestamp))))throw Error("Protected journal/manifest mismatch");
+ return rows;
+}
+
+function protectedInactive(m){return equal(m.activation,{runtime:false,schedulers:false,publishing:false,payments:false,consequentialAuthority:false});}
+
+export function protectedSkillIds(paths,registry,routing){
+ const glob=p=>new RegExp("^"+p.replace(/[.+^{}()|[\]\\$]/g,"\\$&").replace(/\*\*/g,"§§").replace(/\*/g,"[^/]*").replace(/§§/g,".*")+"$");
+ const all=[...registry.core,...registry.agentCore,...registry.vibeschoolDomains];
+ const ids=new Set([...registry.core,...registry.agentCore].filter(s=>s.activation!=="triggered").map(s=>s.id));
+ for(const id of [...routing.defaultCore,"production-readiness","security-authority-gate","test-the-test"])ids.add(id);
+ for(const route of routing.routes)if(paths.some(p=>route.patterns.some(pattern=>glob(pattern).test(p))))for(const id of route.skills)ids.add(id);
+ if(paths.some(p=>p.startsWith(".cyborg/")||p.startsWith("docs/ai-governance/")||p.startsWith("scripts/cyborg-")||p.startsWith(".github/")))ids.add("worker-engine-governance");
+ if([...ids].some(id=>!all.some(s=>s.id===id)))throw Error("Unknown protected skill");
+ return [...ids].sort();
+}
+
+// First transition is evidence-only: it cannot make candidate code trusted or
+// authorize integration. The permanent owner decision is separately authenticated.
+const firstTransitionBase = "4ce914e5eef8d0fb6f0a58793de507fecfa053c0";
+const firstTransitionPolicyDigest = "48c9382104ba7af6ff3d132079d5c5039c1d5ef11e0a71bc5120cbf213cd8ebf";
+const firstTransitionPaths = [".github/control-plane/policy.json","docs/ai-governance/CYBORG_EXECUTOR.md","docs/ai-governance/CYBORG_AGENT_KERNEL.json","docs/ai-governance/CYBORG_MISSION_SCHEMA.json","docs/ai-governance/CYBORG_MISSION_TEMPLATES.json","docs/ai-governance/CYBORG_DAG.json","docs/ai-governance/CYBORG_EVIDENCE_SCHEMA.json","docs/ai-governance/CANONICAL_AGENT_GUARDRAILS.md","docs/ai-governance/MANDATORY_SKILLS.md","docs/ai-governance/OPERATING_DOCTRINE.md","scripts/cyborg-release.mjs","scripts/cyborg-certify.mjs","scripts/cyborg-supervisor.mjs","scripts/validate-agent-governance.mjs","scripts/cyborg-release.test.mjs"];
+function governanceScope(paths) {
+  return paths.some(p=>p==="AGENTS.md"||p===".github/control-plane/policy.json"||p==="scripts/validate-agent-governance.mjs"||p.startsWith("docs/ai-governance/")||p.startsWith("scripts/cyborg-"));
+}
+export function ownerGovernanceDecision({policy,policyDigest,pull,base,reviews,paths,transitionEvidenceOnly=false}) {
+  const owner=reviews?.owner;
+  if(!owner||owner.actorId!==pull.base.repo.owner.id||owner.candidate!==pull.head.sha||owner.base!==base||!Number.isSafeInteger(owner.reviewId))return false;
+  if(transitionEvidenceOnly) {
+    return base===firstTransitionBase&&policyDigest===firstTransitionPolicyDigest&&
+      policy.cyborg_release.protectedAssuranceMode===undefined&&
+      owner.governanceTransitionPolicyDigest===policyDigest&&protectedSameSet(paths,firstTransitionPaths);
+  }
+  return policy.cyborg_release.protectedAssuranceMode==="OWNER_DISPOSITION_OR_VERIFIED_PASS"&&
+    (!governanceScope(paths)||policy.cyborg_release.ownerGovernanceAmendmentAuthority!=="EXACT_PROVIDER_OWNER_DECISION"||
+      owner.governanceAmendmentPolicyDigest===policyDigest);
+}
+
+export function verifyProtectedPremerge({policy,policyDigest,pull,base,assessment,reviews,automatedAssurance,checks,branchProtected,scopeValid,preCommit,decisionCommit,pre,decision,runs,paths,requiredSkills,transitionEvidenceOnly=false,now=Date.now()}){
+ const deny=reason=>({decision:"BLOCKED",reason});
+ try{
+  const candidate=pull.head.sha;
+  if(!ownerGovernanceDecision({policy,policyDigest,pull,base,reviews,paths,transitionEvidenceOnly}))return deny("Trusted policy or exact governance owner decision");
+  if(!shaPattern.test(candidate)||!shaPattern.test(base)||!/^[a-f0-9]{64}$/.test(policyDigest)||pull.base.sha!==base||pull.base.ref!=="main"||pull.base.repo.full_name!==repository||pull.state!=="open"||pull.draft||pull.mergeable!==true)return deny("Exact candidate/base");
+  if(assessment.risk!=="PROTECTED"||assessment.candidate!==candidate||assessment.base!==base||assessment.decision!=="BLOCKED"||!equal(assessment.reasons,["Protected scope requires explicit protected checkpoint verification"]))return deny("Mandatory CI or preflight");
+  if(branchProtected!==true||scopeValid!==true)return deny("Branch protection or scoped lease");
+  for(const name of [...requiredContexts,"Agent Governance"]){
+   const latest=checks.filter(c=>c.name===name&&c.app?.id===15368).sort((a,b)=>b.id-a.id)[0];
+   if(!latest||latest.head_sha!==candidate||latest.status!=="completed"||latest.conclusion!=="success"||!protectedFresh(latest.completed_at,now))return deny("Required check "+name);
+  }
+  const owner=reviews.owner,waiver=reviews.waiver,independent=reviews.assurance||automatedAssurance;
+  if(!owner||owner.actorId!==pull.base.repo.owner.id||owner.candidate!==candidate||owner.base!==base||!Number.isSafeInteger(owner.reviewId)||owner.protectedCheckpoint!==preCommit||!shaPattern.test(preCommit)||!shaPattern.test(decisionCommit)||preCommit===decisionCommit)return deny("Exact authenticated owner checkpoint decision");
+  const disposition=independent?"PASS":waiver?.actorId===owner.actorId&&waiver.reviewId===owner.reviewId&&waiver.candidate===candidate&&waiver.base===base&&typeof waiver.reason==="string"&&waiver.reason.trim()?"WAIVED":null;
+  if(!disposition)return deny("Explicit assurance disposition missing");
+  const m=pre.mission,d=decision.mission,rows=protectedJournal(pre.journal,m),later=protectedJournal(decision.journal,d);
+  if(m.missionType!=="RELEASE"||m.templateId!=="RELEASE"||m.templateVersion!==2||m.state!=="MISSION"||m.headSha!==candidate||m.baseSha!==base||!protectedInactive(m)||!protectedInactive(d)||!protectedSameSet(m.capabilities,["READ_REPO","READ_CI","READ_DB","READ_RUNTIME"])||m.scope.activeMutationPaths?.length||m.scope.mission.length||!protectedSameSet(m.releaseCandidatePaths,paths)||m.contradictions.some(c=>!c.resolvedAt)||m.findings.some(f=>!["RESOLVED","NOT_APPLICABLE"].includes(f.disposition))||!requiredSkills.length||requiredSkills.some(id=>!m.selectedSkills.some(s=>s.id===id&&s.required===true&&s.result==="PASS"))||m.selectedSkills.some(s=>s.required&&s.result!=="PASS"))return deny("Mission scope, required skills or unresolved findings");
+  if(requiredSkills.some(id=>{const e=rows.filter(r=>r.action==="SKILL_RESULT"&&r.skill===id).at(-1);return !e||e.result!=="PASS"||e.headSha!==candidate;}))return deny("Required skill result not journaled");
+  const requirement=name=>m.requirements.find(r=>r.id.endsWith("-"+name));
+  if(!protectedSameSet(m.requirements.map(r=>r.id.replace(/^R\d+-/,"")),[...protectedRequirements,...protectedPending])||m.requirements.some(r=>r.mandatory!==true)||protectedPending.some(name=>requirement(name)?.state!=="UNKNOWN"||requirement(name).evidenceIds.length))return deny("Premerge phase coverage");
+  const used=new Set(),ciProof=new Set(["required_checks","preflight","test_integrity","negative_paths","security_gate","privilege_safety","escape_hatch_audit"]);
+  for(const name of protectedRequirements){
+   const r=requirement(name);
+   if(!r||r.state!=="PASS"||!r.evidenceIds.length||!/^E[0-7]$/.test(r.minimumEvidenceGrade)||Number(r.minimumEvidenceGrade.slice(1))<protectedMinGrade(name))return deny("Requirement "+name);
+   for(const id of r.evidenceIds){
+    if(used.has(id))return deny("Duplicate evidence");used.add(id);
+    const e=m.evidence.find(x=>x.id===id);
+    if(!e||e.requirementId!==r.id||e.headSha!==candidate||e.result!=="PASS"||e.fresh!==true||e.invalidatedAt||e.independent!==false||e.provenance?.repository!==repository||e.provenance?.sha!==candidate||e.provenance?.baseSha!==base||typeof e.provenance.observation!=="string"||!e.provenance.observation.trim()||!protectedFresh(e.createdAt,now)||typeof e.producer!=="string"||!e.producer.trim()||!/^E[0-7]$/.test(e.grade)||Number(e.grade.slice(1))<Number(r.minimumEvidenceGrade.slice(1)))return deny("Evidence "+name);
+    const sr=/^https:\/\/github\.com\/eduworldkenya-sys\/vibeschool\/actions\/runs\/(\d+)$/.exec(e.source)?.[1];
+    const sc=/^https:\/\/github\.com\/eduworldkenya-sys\/vibeschool\/commit\/([a-f0-9]{40})$/.exec(e.source)?.[1];
+    const run=sr&&runs.find(x=>String(x.id)===sr&&validRun(x,candidate,now));
+    if(ciProof.has(name)&&!run||!(run||[candidate,base,preCommit].includes(sc)))return deny("Unattributable source "+name);
+    if(!rows.some(row=>row.action==="EVIDENCE_RECORDED"&&row.evidenceId===id&&row.requirementId===r.id&&row.result==="PASS"&&row.source===e.source&&row.grade===e.grade&&row.headSha===candidate))return deny("Unjournaled evidence "+name);
+   }
+  }
+  if(m.evidence.length!==used.size||!decision.journal.startsWith(pre.journal)||later.length!==rows.length+1)return deny("Unbound evidence or non-append-only decision");
+  const event=later.at(-1),r=requirement("owner_release_disposition"),item=d.evidence.at(-1),source="https://github.com/"+repository+"/pull/"+pull.number+"#pullrequestreview-"+owner.reviewId;
+  const provenance={repository,sha:candidate,baseSha:base,policyDigest,checkpoint:preCommit,reviewId:owner.reviewId,actorId:owner.actorId,assuranceDisposition:disposition};
+  if(!item||item.kind!=="owner-release-disposition"||item.requirementId!==r.id||item.result!=="PASS"||item.grade!=="E1"||item.independent!==false||item.headSha!==candidate||item.source!==source||item.fresh!==true||item.invalidatedAt||!protectedFresh(item.createdAt,now)||!equal(item.provenance,provenance)||used.has(item.id)||event.action!=="EVIDENCE_RECORDED"||event.evidenceId!==item.id||event.requirementId!==r.id||event.result!=="PASS"||event.grade!=="E1"||event.source!==source)return deny("Owner disposition not journaled");
+  const expected=structuredClone(m),er=expected.requirements.find(x=>x.id===r.id);er.state="PASS";er.evidenceIds.push(item.id);expected.evidence.push(item);expected.lastJournalHash=event.eventHash;expected.updatedAt=event.timestamp;
+  if(!equal(expected,d))return deny("Decision modified unrelated state");
+  return {decision:transitionEvidenceOnly?"OWNER_TRANSITION_EVIDENCE_VERIFIED":"PROTECTED_PREMERGE_VERIFIED",...(transitionEvidenceOnly?{releaseAuthority:false,policyActivation:false}:{}),candidate,base,policyDigest,ownerReviewId:owner.reviewId,independentAssuranceDisposition:disposition,independentAssurance:independent||null,checkpoint:preCommit,decisionCheckpoint:decisionCommit,missionId:m.missionId,runId:m.runId,journalHash:d.lastJournalHash,postMerge:"PENDING",deployment:"UNVERIFIED"};
+ }catch(error){return deny("Invalid protected evidence: "+error.message);}
+}
+
+export function validateProtectedScope(paths,read,base,candidate,templates){
+ const same=protectedSameSet,owns=(p,q)=>p===q||q.startsWith(p+"/");
+ try{
+  const raw=read("base",".cyborg/leases.json"),prior=JSON.parse(raw);
+  if(!Array.isArray(prior)||!paths.length)return false;
+  if(!paths.some(p=>p.startsWith(".cyborg/"))){
+   return paths.every(p=>{
+    const active=prior.filter(row=>row.releasedAt===null&&row.paths.some(q=>owns(q,p)));if(active.length!==1)return false;
+    const row=active[0],m=JSON.parse(read("base",".cyborg/missions/"+row.missionId+".json"));protectedJournal(read("base",".cyborg/journal/"+row.missionId+".ndjson"),m);
+    return m.missionId===row.missionId&&m.runId===row.runId&&m.baseSha===base&&[base,candidate].includes(m.headSha)&&m.state!=="COMPLETE"&&!String(m.state).startsWith("BLOCKED_")&&m.capabilities.includes("EDIT_CODE")&&same(m.scope.activeMutationPaths,row.paths);
+   });
+  }
+  if(paths.length!==5||!paths.includes(".cyborg/leases.json"))return false;
+  const nextRaw=read("head",".cyborg/leases.json"),next=JSON.parse(nextRaw);
+  if(!Array.isArray(next)||next.length!==prior.length+1)return false;
+  const changes=prior.map((r,i)=>equal(r,next[i])?-1:i).filter(i=>i>=0);
+  if(changes.length!==1)return false;
+  const i=changes[0],old=prior[i],narrow=next[i],added=next.at(-1),keep=narrow.paths,take=added.paths;
+  if(old.releasedAt!==null||added.releasedAt!==null||prior.some(x=>x.missionId===added.missionId)||!keep.length||!take.length||!same([...keep,...take],old.paths)||keep.some(p=>take.some(q=>owns(p,q)||owns(q,p))))return false;
+  const hash=s=>createHash("sha256").update(s).digest("hex"),history=narrow.narrowingHistory?.at(-1);
+  if(!history||!same(history.previousPaths,old.paths)||!same(history.paths,keep)||history.previousRevision!==hash(raw)||!equal(narrow,{...old,paths:keep,narrowingHistory:[...(old.narrowingHistory||[]),history]})||!equal(added,{missionId:added.missionId,runId:added.runId,paths:take,acquiredAt:added.acquiredAt,releasedAt:null})||!Number.isFinite(Date.parse(added.acquiredAt))||prior.some((row,j)=>j!==i&&row.releasedAt===null&&row.paths.some(p=>take.some(q=>owns(p,q)||owns(q,p)))))return false;
+  const mp=id=>".cyborg/missions/"+id+".json",jp=id=>".cyborg/journal/"+id+".ndjson";
+  if(!same(paths,[".cyborg/leases.json",mp(old.missionId),jp(old.missionId),mp(added.missionId),jp(added.missionId)]))return false;
+  const om=JSON.parse(read("base",mp(old.missionId))),nm=JSON.parse(read("head",mp(old.missionId))),oj=read("base",jp(old.missionId)),nj=read("head",jp(old.missionId)),orows=protectedJournal(oj,om),nrows=protectedJournal(nj,nm),event=nrows.at(-1);
+  const middle=[...prior];middle[i]=narrow;
+  if(om.missionId!==old.missionId||om.runId!==old.runId||om.state==="COMPLETE"||!same(om.scope.activeMutationPaths,old.paths)||!nj.startsWith(oj)||nrows.length!==orows.length+1||event.action!=="SCOPE_LEASE_NARROWED"||event.result!=="PASS"||event.state!==om.state||!same(event.previousPaths,old.paths)||!same(event.paths,keep)||event.registryRevision!==hash(JSON.stringify(middle,null,2)+"\n")||!equal(nm,{...om,scope:{...om.scope,activeMutationPaths:keep},lastJournalHash:event.eventHash,updatedAt:event.timestamp}))return false;
+  const m=JSON.parse(read("head",mp(added.missionId))),rows=protectedJournal(read("head",jp(added.missionId)),m);
+  return m.missionId===added.missionId&&m.runId===added.runId&&m.headSha===base&&m.baseSha===base&&m.missionType==="IMPLEMENTATION"&&m.templateId==="IMPLEMENTATION"&&m.templateVersion===templates.version&&m.state==="MISSION"&&protectedInactive(m)&&same(m.capabilities,["READ_REPO","READ_CI","READ_DB","READ_RUNTIME","RUN_TESTS","EDIT_CODE","CREATE_BRANCH","CREATE_PR"])&&same(m.scope.mission,take)&&same(m.scope.activeMutationPaths,take)&&m.scope.affectedDependencies.length===0&&m.scope.excluded.length===0&&same(m.requirements.map(x=>x.id.replace(/^R\d+-/,"")),templates.templates.IMPLEMENTATION)&&m.requirements.every(x=>x.mandatory===true&&x.state==="UNKNOWN"&&x.evidenceIds.length===0)&&m.selectedSkills.length>0&&m.selectedSkills.every(x=>x.required?x.result==="PENDING":x.result==="NOT_APPLICABLE")&&["evidence","contradictions","findings","decisions","technicalDebt"].every(k=>m[k].length===0)&&m.learningClosure===false&&rows.length===3&&rows.every(row=>row.result==="PASS"&&row.state==="MISSION"&&row.headSha===base)&&rows[0].action==="MISSION_COMPILED"&&rows[1].action==="MISSION_TEMPLATE_APPLIED"&&rows[2].action==="SCOPE_LEASE_ACQUIRED"&&same(rows[2].paths,take)&&rows[2].registryRevision===hash(nextRaw);
+ }catch{return false;}
+}
+
 const lane = { DOCUMENTATION: 'FAST', STANDARD: 'STANDARD', PROTECTED: 'PROTECTED' };
 
 function verifyIntegration(mergeSha, candidate, expectedBase) {
@@ -308,9 +434,18 @@ export function reviewDecisions({ pull, base, reviews, contributorIds, reviewerC
     const receipt = { reviewId: review.id, actorId: id, candidate: head, base };
     if (id === owner.id && owner.type === 'User' && ['APPROVED', 'COMMENTED'].includes(review.state)) {
       const lines = review.body?.trim().split(/\r?\n/);
-      if (lines?.[0] === 'CYBORG RELEASE APPROVE ' + contract) decisions.owner = receipt;
+      if (lines?.[0] === 'CYBORG RELEASE APPROVE ' + contract) {
+        const pins=lines.filter(line=>line.startsWith('CYBORG PROTECTED EVIDENCE '));
+        const pin=pins.length===1&&/^CYBORG PROTECTED EVIDENCE [0-9a-f]{40}$/.test(pins[0])?pins[0].split(' ').at(-1):null;
+        decisions.owner=pin?{...receipt,protectedCheckpoint:pin}:receipt;
+        for(const [prefix,key] of [['CYBORG GOVERNANCE TRANSITION ','governanceTransitionPolicyDigest'],['CYBORG GOVERNANCE AMEND ','governanceAmendmentPolicyDigest']]){
+          const matches=lines.filter(line=>line.startsWith(prefix));
+          const exactPrefix=prefix+contract+' ';
+          if(matches.length===1&&matches[0].startsWith(exactPrefix)&&/^[a-f0-9]{64}$/.test(matches[0].slice(exactPrefix.length)))decisions.owner[key]=matches[0].slice(exactPrefix.length);
+        }
+      }
       if (lines?.[0] === 'CYBORG RELEASE APPROVE ' + contract &&
-          lines[1] === 'CYBORG WAIVE INDEPENDENT ASSURANCE ' + contract && lines.slice(2).join(' ').trim()) {
+          lines[1] === 'CYBORG WAIVE INDEPENDENT ASSURANCE ' + contract && lines.slice(2).filter(line=>!line.startsWith('CYBORG PROTECTED EVIDENCE ')&&!line.startsWith('CYBORG GOVERNANCE TRANSITION ')&&!line.startsWith('CYBORG GOVERNANCE AMEND ')).join(' ').trim()) {
         decisions.waiver = { ...receipt, reason: lines.slice(2).join(' ').trim() };
       }
     }
@@ -409,8 +544,10 @@ export function runReleaseShadow(numbers) {
 
 export function runPullRequestRelease(args, { shadow = false, review = false, expected, trustedHead, routineBatch = false, assurance } = {}) {
   const [number, operation = '--assess', ...extra] = args;
-  if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge', '--merge-authorized'].includes(operation) || extra.length) {
-    throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge|--merge-authorized]');
+  const transitionEvidenceOnly=extra[0]==='--governance-transition';
+  const protectedArgs=extra.length===4&&['--protected-checkpoint','--governance-transition'].includes(extra[0])&&shaPattern.test(extra[1])&&shaPattern.test(extra[2])&&/^CYBORG-\d{14}-[a-f0-9]{6}$/.test(extra[3])?extra.slice(1):null;
+  if (!/^[1-9][0-9]*$/.test(number ?? '') || !['--assess', '--merge', '--merge-authorized'].includes(operation) || (extra.length&&!protectedArgs)||(protectedArgs&&(shadow||expected||routineBatch||operation==='--merge'))||(transitionEvidenceOnly&&operation!=='--assess')) {
+    throw new Error('Usage: cyborg-certify.mjs --pull-request <number> [--assess|--merge|--merge-authorized] [--protected-checkpoint <pre-owner-commit> <decision-commit> <mission-id>]');
   }
   if (routineBatch && (!expected || !trustedHead || operation !== '--merge-authorized')) throw new Error('Invalid routine batch context');
   if (shadow && operation !== '--assess') throw new Error('Shadow mode is read-only');
@@ -431,7 +568,8 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
   if (expected && (candidate !== expected.candidate || base !== expected.base)) {
     return { decision: 'WAITING_FOR_RECONCILIATION', candidate, base, phase: 'Understand' };
   }
-  const providerBase = shadow || Boolean(trustedHead);
+  const providerBase = shadow || Boolean(trustedHead) || transitionEvidenceOnly;
+  if(transitionEvidenceOnly&&(git('rev-parse','HEAD')!==candidate||git('status','--porcelain')))throw new Error('Transition evidence requires clean exact candidate checkout');
   if (!shaPattern.test(base) || (!providerBase && (git('rev-parse', 'HEAD') !== base || git('status', '--porcelain')))) {
     throw new Error('Run the release gate from a clean checkout of current protected main');
   }
@@ -468,7 +606,7 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     `${endpoint}/actions/runs?head_sha=${candidate}&event=pull_request&per_page=100`,
   );
   if (count > providerRuns.length) throw new Error('Actions inventory exceeds the verified page');
-  const runs = selectProviderRuns(providerRuns, pull, shadow || operation === '--merge-authorized' ? base : undefined);
+  const runs = selectProviderRuns(providerRuns, pull, shadow || operation === '--merge-authorized' || protectedArgs ? base : undefined);
   const bookkeeping = validateBookkeeping(paths,
     (revision, path) => execFileSync('git', ['show', `${revision === 'base' ? base : candidate}:${path}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }),
     evidence => {
@@ -491,7 +629,7 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     evidence: runs.map(({ id, run_attempt, path, head_sha, conclusion, updated_at }) =>
       ({ id, run_attempt, path, head_sha, conclusion, updated_at, producer: 'GitHub Actions' })),
   };
-  if (review || operation === '--merge-authorized' && !routineBatch) {
+  if (review || protectedArgs || operation === '--merge-authorized' && !routineBatch) {
     record.reviews = readReviewDecisions(pull, base, result.risk);
   }
   if (routineBatch && result.risk !== 'PROTECTED') record.authorization = 'OPERATOR_AUTHORIZED_ROUTINE_BATCH';
@@ -499,6 +637,39 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     record.automatedAssurance = verifyAutomatedAssurance(assurance, { policy, policyDigest: record.policyDigest,
       pullRequest: Number(number), candidate, base });
   }
+
+  function assessProtectedLive(livePull){
+    if(!protectedArgs||result.risk!=='PROTECTED'||specialMode||branchHead()!==base)return {decision:'BLOCKED',reason:'Protected checkpoint required'};
+    const [preCommit,decisionCommit,id]=protectedArgs,mp='.cyborg/missions/'+id+'.json',jp='.cyborg/journal/'+id+'.ndjson';
+    git('fetch','--no-tags','--no-write-fetch-head','https://github.com/'+repository+'.git',preCommit,decisionCommit);
+    if(git('rev-list','--parents','-n','1',preCommit)!==preCommit+' '+base||
+       git('rev-list','--parents','-n','1',decisionCommit)!==decisionCommit+' '+preCommit)return {decision:'BLOCKED',reason:'Checkpoint lineage'};
+    for(const [from,to,kind] of [[base,preCommit,'A'],[preCommit,decisionCommit,'M']]){
+      const changed=git('diff','--name-only','--no-renames','-z',from,to).split('\0').filter(Boolean);
+      const typed=git('diff','--name-only','--no-renames','--diff-filter='+kind,'-z',from,to).split('\0').filter(Boolean);
+      if(!protectedSameSet(changed,[mp,jp])||!protectedSameSet(typed,[mp,jp])||
+        /(?:mode change|create mode (?!100644)|delete mode (?!100644))/.test(git('diff','--summary','--no-renames',from,to)))return {decision:'BLOCKED',reason:'Checkpoint scope'};
+    }
+    const readGit=(revision,path)=>execFileSync('git',['show',revision+':'+path],{encoding:'utf8',stdio:['ignore','pipe','pipe']});
+    const pair=commit=>({mission:JSON.parse(readGit(commit,mp)),journal:readGit(commit,jp)});
+    const pre=pair(preCommit),decision=pair(decisionCommit);
+    if(pre.mission.missionId!==id||decision.mission.missionId!==id)return {decision:'BLOCKED',reason:'Checkpoint mission identity'};
+    const currentRuns=api(endpoint+'/actions/runs?head_sha='+candidate+'&event=pull_request&per_page=100');
+    if(currentRuns.total_count>currentRuns.workflow_runs.length)return {decision:'BLOCKED',reason:'Incomplete CI inventory'};
+    const selected=selectProviderRuns(currentRuns.workflow_runs,livePull,base);
+    const currentAssessment=assessRelease({candidate,base,paths,policy,runs:selected,mergeable:livePull.mergeable,sensitiveContent,bookkeeping});
+    const checkPage=api(endpoint+'/commits/'+candidate+'/check-runs?per_page=100');
+    if(checkPage.total_count>checkPage.check_runs.length)return {decision:'BLOCKED',reason:'Incomplete check inventory'};
+    const registry=JSON.parse(readGit(base,'docs/ai-governance/SKILL_REGISTRY.json')),routing=JSON.parse(readGit(base,'docs/ai-governance/SKILL_ROUTING.json'));
+    const templates=JSON.parse(readGit(base,'docs/ai-governance/CYBORG_MISSION_TEMPLATES.json'));
+    return verifyProtectedPremerge({policy,policyDigest:record.policyDigest,pull:livePull,base,assessment:currentAssessment,
+      reviews:readReviewDecisions(livePull,base,'PROTECTED'),automatedAssurance:record.automatedAssurance,checks:checkPage.check_runs,
+      branchProtected:routineMergeSupported('PROTECTED'),scopeValid:validateProtectedScope(paths,(revision,path)=>readGit(revision==='base'?base:candidate,path),base,candidate,templates),
+      preCommit,decisionCommit,pre,decision,runs:selected,paths,requiredSkills:protectedSkillIds(paths,registry,routing),transitionEvidenceOnly});
+  }
+  let protectedReceipt;
+  if(protectedArgs){protectedReceipt=assessProtectedLive(pull);record.protectedPremerge=protectedReceipt;record.decision=protectedReceipt.decision;}
+
   if (shadow) {
     const fresh = api(`${endpoint}/pulls/${number}`);
     if (fresh.head.sha !== candidate || fresh.state !== 'open' || fresh.draft || branchHead() !== base) {
@@ -511,7 +682,8 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
   }
   if (!expected) printDecision(record);
   if (expected && (result.decision !== 'CERTIFIED' || !routineBatch && !record.reviews?.owner)) return record;
-  if (result.decision !== 'CERTIFIED') return false;
+  if(transitionEvidenceOnly)return operation==='--assess'&&protectedReceipt?.decision==='OWNER_TRANSITION_EVIDENCE_VERIFIED';
+  if (protectedArgs ? protectedReceipt?.decision!=='PROTECTED_PREMERGE_VERIFIED' : result.decision !== 'CERTIFIED') return false;
   if (operation === '--assess') return true;
   if (operation === '--merge-authorized' && !routineBatch && !record.reviews.owner) {
     throw new Error('An exact-candidate GitHub owner decision is required');
@@ -529,6 +701,10 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     if (expected) return { decision: 'WAITING_FOR_RECONCILIATION', candidate, base, phase: 'Understand' };
     throw new Error('Protected main changed during decision refresh');
   }
+  if(protectedArgs){
+    const finalReceipt=assessProtectedLive(api(endpoint+'/pulls/'+number));
+    if(!equal(finalReceipt,protectedReceipt)||branchHead()!==base)throw new Error('Protected evidence changed before merge');
+  }
   const merged = api(`${endpoint}/pulls/${number}/merge`, '--method', 'PUT', '-f', `sha=${candidate}`, '-f', 'merge_method=merge');
   if (!merged.merged || !shaPattern.test(merged.sha)) throw new Error('GitHub did not confirm merge');
   const { main, verified } = verifyIntegration(merged.sha, candidate, base);
@@ -542,7 +718,7 @@ export function runPullRequestRelease(args, { shadow = false, review = false, ex
     }
   }
   const confirmation = { ...record, decision: verified ? 'POST_MERGE_VERIFIED' : 'POST_MERGE_BLOCKED',
-    mergeSha: merged.sha, main, deployment };
+    mergeSha: merged.sha, main, deployment, ...(protectedArgs?{releaseMissionCompletion:'PENDING',runtimeAcceptance:'UNVERIFIED'}:{}) };
   if (expected) return confirmation;
   printDecision(confirmation);
   return verified;

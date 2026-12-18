@@ -43,7 +43,7 @@ Status language is an auditable claim, not a writing style.
 
 - `IMPLEMENTED`: code/config exists at the stated SHA.
 - `VERIFIED`: required direct evidence for that exact SHA is fresh and green.
-- `CERTIFIED`: all required evidence grades, independent assurance and control-plane conditions are satisfied for that exact SHA.
+- `CERTIFIED`: all required evidence grades, applicable protected owner disposition and control-plane conditions are satisfied for that exact SHA; independent release assurance is optional and never fabricated.
 - `MERGE READY`: exact-head checks/reviews/freshness are current and no blocking contradiction remains.
 - `MERGED`: GitHub proves the intended verified head was merged.
 - `POST-MERGE VERIFIED`: required resulting-main and production/runtime checks pass.
