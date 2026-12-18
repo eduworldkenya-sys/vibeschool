@@ -1086,3 +1086,49 @@ test('ordinary slide descriptor and structured slide path remain unchanged',asyn
  await s.presentCurrent()
  assert.equal(s.program.v3PublishedPrompt,undefined);assert.equal(s.program.v3TeachingPrompt.id,t.prompt)
 })
+
+test('end confirmation uses only current authorized distinct published prompt counts, not local sets or native default history',()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('let v3PublishedCounts=null'),end=source.indexOf('// Local handoff descriptor',start)
+ assert.ok(start>=0&&end>start)
+ const room='00000000-0000-4000-8000-000000000001',account='00000000-0000-4000-8000-000000000002',other='00000000-0000-4000-8000-000000000003'
+ const a='00000000-0000-4000-8000-000000000004',b='00000000-0000-4000-8000-000000000005',c='00000000-0000-4000-8000-000000000006',quiz='00000000-0000-4000-8000-000000000007'
+ const owner={id:room,roomId:room,version:8,endedAt:null,slides:new Set(),boards:new Set()}
+ const nodes=Object.fromEntries(['v3EndSlidePrompts','v3EndBoardPrompts','v3EndCountNote'].map(k=>[k,{textContent:''}]))
+ let active=true
+ const ctx={session:owner,studioMode:'live',window:{__v3Account:{id:account}},user:{id:account},isRoomId:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),v3RoomId:()=>ctx.session.roomId,v3StudioActivated:()=>active,$:id=>nodes[id]}
+ runInNewContext(source.slice(start,end),ctx)
+ const history=[{id:a,kind:'teach'},{id:b,kind:'teach'},{id:c,kind:'board'},{id:c,kind:'board'},{id:quiz,kind:'quiz'}]
+ const base={id:room,teacher:true,mode:'open',status:'active',version:8,history,prompt:{id:c,kind:'board'},presentedPromptId:c}
+ const remember=(row=base,who=owner,identity=account)=>ctx.v3RememberPublishedCounts(row,who,identity)
+ const check=(slides,boards)=>{assert.equal(nodes.v3EndSlidePrompts.textContent,slides);assert.equal(nodes.v3EndBoardPrompts.textContent,boards)}
+ assert.equal(remember(),true);check('2','1')
+ assert.equal(remember({...base,status:'paused'}),true);check('2','1')
+ for(const patch of [{history:undefined},{version:7},{id:other},{teacher:false},{mode:'tuition'},{status:'ended'},{history:[{id:'bad',kind:'teach'}]},{history:[...history,{id:c,kind:'teach'}]},{history:[...history,{id:other,kind:'unknown'}]},{prompt:undefined},{prompt:{id:other,kind:'teach'}},{presentedPromptId:other}]){
+  assert.equal(remember({...base,...patch}),false);check('Unavailable','Unavailable')
+ }
+ assert.equal(remember({...base,history:[],prompt:null,presentedPromptId:null}),true);check('0','0')
+ assert.equal(remember(),true)
+ ctx.v3TrackVersion({...base,version:9,history:[]});check('Unavailable','Unavailable')
+ assert.equal(remember({...base,version:9}),true);check('2','1')
+ ctx.v3TrackVersion({...base,version:10,history:[...history,{id:other,kind:'teach'}]},true);check('3','1')
+ ctx.window.__v3Account={id:other};ctx.v3PaintEndCounts();check('Unavailable','Unavailable')
+ assert.equal(remember({...base,version:10}),false)
+ ctx.window.__v3Account={id:account};active=false;ctx.v3PaintEndCounts();check('Unavailable','Unavailable')
+ active=true;ctx.session={...owner};ctx.v3PaintEndCounts();check('Unavailable','Unavailable')
+ assert.equal(remember({...base,version:10}),false)
+})
+test('end confirmation preserves end action and summary boundary without fetching counts or reading browser sets',async()=>{
+ const source=readFileSync(new URL('../lib/onlineteacherv3/creator-shell-binding.js',import.meta.url),'utf8')
+ const start=source.indexOf('endConfirm=function(){'),end=source.indexOf('const v3RenderFooterLocal',start)
+ assert.ok(start>=0&&end>start)
+ let body='',footer='',painted=0,ends=0,closed=0
+ const button={disabled:false,isConnected:true}
+ const ctx={endConfirm:null,v3RoomId:()=> 'room',liveTime:()=> '01:23',v3PaintEndCounts:()=>{painted++},modal:(title,content,actions)=>{assert.equal(title,'End class?');body=content;footer=actions},$:id=>id==='confirmEnd'?button:null,finishSession:async()=>{ends++;ctx.studioMode='ended'},studioMode:'live',closeModal:()=>{closed++},toast:()=>{}}
+ runInNewContext(source.slice(start,end),ctx)
+ ctx.endConfirm()
+ assert.match(body,/Published slide prompts/);assert.match(body,/Published whiteboard prompts/)
+ assert.match(body,/Unavailable/);assert.match(body,/Final delivery totals appear in the saved summary/)
+ assert.match(footer,/confirmEnd/);assert.equal(painted,1)
+ await button.onclick();assert.equal(ends,1);assert.equal(closed,1);assert.equal(button.disabled,false)
+})
