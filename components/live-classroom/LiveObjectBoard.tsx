@@ -2,7 +2,7 @@
 import {ArrowUpRight, Combine, Bold, Circle, Eraser, Hand, Highlighter, Italic, Minus, MousePointer2, Pen, Redo2, Shapes, Square, Triangle, Type, Underline, Undo2} from 'lucide-react'
 import {supabase} from '@/lib/supabase'
 import {createPortal} from 'react-dom'
-import {useEffect,useImperativeHandle,useRef,useState,type Ref,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
+import {useEffect,useImperativeHandle,useLayoutEffect,useRef,useState,type Ref,type ClipboardEvent,type PointerEvent,type ReactNode} from 'react'
 import {TeachingDiagram} from './LiveTeachingDiagram'
 import {diagramLabel,defaultDemo,DEMO_RANGES,type DemoKind,type SlideDemo} from './LiveSlideProtocol'
 import {DemoDrawing,DemoControls} from './LiveAdjustableDiagram'
@@ -88,15 +88,16 @@ function styledBoardTextNeedsRoom(o:BoardObject){
   (o.angle===0&&o.x>=0&&o.x<320&&o.y>=0&&o.y<220&&(o.x+o.w>320||o.y+o.h>220))
 }
 function StyledBoardText({object:o}:{object:BoardObject}){
- // SSR and initial hydration use the same hard-line layout; measure after mount.
+ // Keep server/hydration markup identical, then measure before the first client paint.
+ // Never expose the provisional hard-line layout as visible committed text.
  const [ready,setReady]=useState(false)
- useEffect(()=>setReady(true),[])
+ useLayoutEffect(()=>setReady(true),[])
  const style=o.textStyle??{},layout=layoutStyledBoardText(o,ready?browserTextMeasure():undefined)
  const {size,font,lines}=layout,marks=!!o.textRuns
  const anchor=style.align==='center'?'middle':style.align==='right'?'end':'start'
  const x=anchor==='middle'?o.w/2:anchor==='end'?Math.max(0,o.w-textInset):textInset
  // Keep the rendered clip, hitbox, selection and rotation pivot on the same canonical geometry.
- return <svg width={o.w} height={o.h} overflow="hidden">
+ return <svg width={o.w} height={o.h} overflow="hidden" visibility={ready?undefined:'hidden'} data-board-text-measured={ready}>
   <text x={x} y={size+textInset} fill={o.color} fontSize={size} fontFamily={font} textAnchor={anchor}
    fontWeight={style.bold?'bold':undefined} fontStyle={style.italic?'italic':undefined}
    textDecoration={!marks&&style.underline?'underline':undefined} xmlSpace="preserve">
